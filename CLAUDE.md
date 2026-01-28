@@ -89,8 +89,9 @@ This project uses Steve Yegge's "beads" approach for task decomposition:
 2. **Beads should be testable** - Every change should have a clear way to verify correctness
 3. **String beads linearly when dependent** - Identify dependencies and order work accordingly
 4. **Parallelize independent beads** - Work on unrelated features simultaneously when possible
+5. **File new beads for discovered work** - When you encounter bugs, refactoring opportunities, or improvements while working on an unrelated bead, do not fix them inline. Instead, create a new bead (todo item or issue) to address it later. Stay focused on the current bead.
 
-When planning work, create explicit bead lists in todo items or comments.
+When planning work, create explicit bead lists in todo items or comments. Resist the temptation to "fix while you're in there" — scope creep derails beads.
 
 ## Development Workflow
 
@@ -179,5 +180,5 @@ Keep dependencies minimal. Prefer stdlib where practical. Suggested packages:
 - `Makefile` - Common development tasks
 - `docker-compose.yml` - Local development services
 - `.github/workflows/ci.yml` - CI pipeline configuration
-- `cmd/server/main.go` - Application entrypoint (once created)
+- `cmd/server/main.go` - Application entrypoint
 - `internal/domain/` - Core business types and logic
