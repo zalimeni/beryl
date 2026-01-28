@@ -8,19 +8,26 @@ Beryl is an AI-powered web application for meal planning and shopping list maint
 
 ```bash
 # Build
-go build ./...
+make build              # or: go build -o bin/server ./cmd/server
 
 # Run tests
-go test ./...
+make test               # or: go test ./...
+make test-race          # with race detection
+make test-cover         # with coverage report
 
-# Run with race detection
-go test -race ./...
+# Lint
+make lint               # or: golangci-lint run
 
-# Run linter
-golangci-lint run
+# Development server with hot reload
+air                     # requires: go install github.com/air-verse/air@latest
 
-# Start development server (once implemented)
-go run cmd/server/main.go
+# Docker
+docker compose up       # start app + PostgreSQL
+docker compose up -d    # detached mode
+docker compose down     # stop services
+
+# Pre-commit hooks (one-time setup)
+pip install pre-commit && pre-commit install
 ```
 
 ## Architecture
@@ -169,5 +176,8 @@ Keep dependencies minimal. Prefer stdlib where practical. Suggested packages:
 
 - `CLAUDE.md` - This file; guidelines for AI assistants
 - `go.mod` - Module definition and dependencies
+- `Makefile` - Common development tasks
+- `docker-compose.yml` - Local development services
+- `.github/workflows/ci.yml` - CI pipeline configuration
 - `cmd/server/main.go` - Application entrypoint (once created)
 - `internal/domain/` - Core business types and logic
