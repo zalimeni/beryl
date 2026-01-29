@@ -36,3 +36,11 @@ go.work.sum
 # Air (hot reload)
 tmp/
 build-errors.log
+
+# Beads task management
+# Database is local-only; JSONL and config are version controlled
+.beads/beads.db
+.beads/beads.db-shm
+.beads/beads.db-wal
+.beads/*.lock
+.beads/dolt/
