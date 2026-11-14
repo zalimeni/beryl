@@ -14,6 +14,8 @@ export default defineConfig([
     '**/dist/**',
     '**/coverage/**',
     '**/next-env.d.ts',
+    // Spikes are standalone, throwaway packages with their own tooling.
+    'spikes/**',
   ]),
   js.configs.recommended,
   tseslint.configs.recommended,
