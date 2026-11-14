@@ -233,3 +233,13 @@ create index recipe_ingredients_needs_review_idx
 create trigger recipe_ingredients_set_updated_at
   before update on recipe_ingredients
   for each row execute function set_updated_at();
+
+-- Row-level security -------------------------------------------------------
+-- Turn row-level security on for every table now, with no policies. That
+-- denies all access through the public API roles until a later migration
+-- adds role-based policies. The service role and the table owner still
+-- have access.
+alter table canonical_ingredients enable row level security;
+alter table ingredient_aliases enable row level security;
+alter table recipes enable row level security;
+alter table recipe_ingredients enable row level security;
