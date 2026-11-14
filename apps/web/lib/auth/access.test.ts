@@ -113,6 +113,9 @@ describe('safeNextPath', () => {
     'https://evil.example/',
     '//evil.example',
     '/\\evil.example',
+    '/.\\evil.example',
+    '/.//evil.example/phish',
+    '/x/..//evil.example',
     '/\tevil',
     '/%0a',
     'javascript:alert(1)',
@@ -124,10 +127,15 @@ describe('safeNextPath', () => {
     expect(new URL(result, 'http://beryl.invalid').origin).toBe('http://beryl.invalid');
   });
 
-  it.each(['https://evil.example/', '//evil.example', '/\\evil.example', '/\tevil'])(
-    'maps %j to the home page',
-    (raw) => {
-      expect(safeNextPath(raw)).toBe('/');
-    },
-  );
+  it.each([
+    'https://evil.example/',
+    '//evil.example',
+    '/\\evil.example',
+    '/.\\evil.example',
+    '/.//evil.example/phish',
+    '/x/..//evil.example',
+    '/\tevil',
+  ])('maps %j to the home page', (raw) => {
+    expect(safeNextPath(raw)).toBe('/');
+  });
 });

@@ -116,7 +116,13 @@ export function safeNextPath(raw: unknown): string {
   if (url.origin !== base) {
     return HOME_PATH;
   }
-  return `${url.pathname}${url.search}${url.hash}`;
+  const result = `${url.pathname}${url.search}${url.hash}`;
+  // Normalising can collapse `/.//evil.example` into `//evil.example`, which
+  // a browser reads as another site. Check the result, not just the input.
+  if (result.startsWith('//') || result.startsWith('/\\')) {
+    return HOME_PATH;
+  }
+  return result;
 }
 
 function hasControlCharacter(value: string): boolean {
