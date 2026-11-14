@@ -1,7 +1,7 @@
 import type { PGlite } from '@electric-sql/pglite';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createMigratedDb } from './migrated-db';
-import { anon, asActor, createAuthUser, queryAs, user, type Actor } from './rls';
+import { anon, asActor, createAuthUser, queryAs, service, user, type Actor } from './rls';
 
 const INSUFFICIENT_PRIVILEGE = '42501';
 const RAISE_EXCEPTION = 'P0001';
@@ -207,6 +207,13 @@ describe('recipe data policies', () => {
     expect(await attempt(actors.admin, `truncate public.${table} cascade`)).toMatchObject(denied);
   });
 
+  it.each([...Object.keys(contentTables), 'members'])(
+    'deny truncate on %s to service_role',
+    async (table) => {
+      expect(await attempt(service, `truncate public.${table} cascade`)).toMatchObject(denied);
+    },
+  );
+
   it('take effect at once when a role changes', async () => {
     const select = 'select count(*)::int as n from public.recipes';
     expect(await attempt(actors.groceries, select, [], 'count')).toEqual(ok(0));
@@ -240,6 +247,13 @@ describe('members policies', () => {
     );
     expect(rows).toEqual([{ user_id: ids[name] }]);
   });
+
+  it.each(['admin', 'editor', 'groceries', 'outsider', 'guest'] as const)(
+    'deny truncate on members to %s',
+    async (name) => {
+      expect(await attempt(actors[name], 'truncate public.members cascade')).toMatchObject(denied);
+    },
+  );
 
   it('deny anon any access', async () => {
     expect(await attempt(anon, 'select count(*)::int as n from public.members')).toMatchObject(
@@ -411,6 +425,45 @@ describe('current_member_role()', () => {
 describe('last-admin guard', () => {
   const lastAdmin = { status: 'error', code: RAISE_EXCEPTION, message: LAST_ADMIN };
 
+  it('block demoting every admin in one statement', async () => {
+    await db.query(`update public.members set role = 'admin' where user_id = $1`, [ids.editor]);
+    const result = await attempt(
+      actors.admin,
+      `update public.members set role = 'editor' where role = 'admin'`,
+    );
+    expect(result).toEqual(lastAdmin);
+    const { rows } = await db.query<{ n: number }>(
+      `select count(*)::int as n from public.members where role = 'admin'`,
+    );
+    expect(rows[0]!.n).toBe(2);
+  });
+
+  it('block an upsert that would demote the last admin', async () => {
+    const result = await attempt(
+      actors.admin,
+      `insert into public.members (user_id, role) values ($1, 'editor')
+       on conflict (user_id) do update set role = excluded.role`,
+      [ids.admin],
+    );
+    expect(result).toEqual(lastAdmin);
+    const { rows } = await db.query<{ role: string }>(
+      'select role from public.members where user_id = $1',
+      [ids.admin],
+    );
+    expect(rows[0]!.role).toBe('admin');
+  });
+
+  it('allow an upsert that demotes an admin while another remains', async () => {
+    await db.query(`update public.members set role = 'admin' where user_id = $1`, [ids.editor]);
+    const result = await attempt(
+      actors.admin,
+      `insert into public.members (user_id, role) values ($1, 'editor')
+       on conflict (user_id) do update set role = excluded.role`,
+      [ids.admin],
+    );
+    expect(result).toEqual(ok(1));
+  });
+
   it('block deleting the last admin', async () => {
     const result = await attempt(actors.admin, 'delete from public.members where user_id = $1', [
       ids.admin,
@@ -546,6 +599,71 @@ describe('claim_first_admin()', () => {
     await queryAs(db, actors.outsider, 'select public.claim_first_admin()');
     expect(await check(actors.editor)).toBe(false);
     expect(await attempt(anon, 'select public.can_claim_first_admin()')).toMatchObject(denied);
+  });
+});
+
+// ---------------------------------------------------------------------
+// service_role
+// ---------------------------------------------------------------------
+
+// The secret key maps to service_role, which bypasses RLS on the platform.
+// It holds select, insert, update, and delete on the five tables, but not
+// truncate, and the last-admin trigger still applies to it.
+describe('service_role', () => {
+  it.each(Object.keys(contentTables))('has full row access to %s', async (table) => {
+    const spec = contentTables[table as keyof typeof contentTables];
+    const [insertSql, insertParams] = spec.insert;
+
+    expect(
+      await attempt(service, `select count(*)::int as n from public.${table}`, [], 'count'),
+    ).toEqual(ok(1));
+    expect(await attempt(service, insertSql, [...insertParams])).toEqual(ok(1));
+    expect(await attempt(service, spec.update)).toEqual(ok(2));
+    expect(await attempt(service, `delete from public.${table}`)).toEqual(ok(2));
+  });
+
+  it('can select, insert, update, and delete members', async () => {
+    expect(
+      await attempt(service, 'select count(*)::int as n from public.members', [], 'count'),
+    ).toEqual(ok(3));
+    expect(
+      await attempt(service, `insert into public.members (user_id, role) values ($1, 'editor')`, [
+        ids.outsider,
+      ]),
+    ).toEqual(ok(1));
+    expect(await attempt(service, `update public.members set display_name = 'Changed'`)).toEqual(
+      ok(4),
+    );
+    expect(
+      await attempt(service, 'delete from public.members where user_id = $1', [ids.outsider]),
+    ).toEqual(ok(1));
+  });
+
+  it('cannot delete the last admin', async () => {
+    const result = await attempt(service, 'delete from public.members where user_id = $1', [
+      ids.admin,
+    ]);
+    expect(result).toEqual({ status: 'error', code: RAISE_EXCEPTION, message: LAST_ADMIN });
+  });
+
+  it.each(['editor', 'groceries'])('cannot demote the last admin to %s', async (role) => {
+    const result = await attempt(
+      service,
+      'update public.members set role = $1 where user_id = $2',
+      [role, ids.admin],
+    );
+    expect(result).toEqual({ status: 'error', code: RAISE_EXCEPTION, message: LAST_ADMIN });
+  });
+
+  it('holds no privilege beyond select, insert, update, and delete', async () => {
+    const { rows } = await db.query<{ table_name: string }>(
+      `select c.relname as table_name
+       from pg_class c join pg_namespace n on n.oid = c.relnamespace
+       where n.nspname = 'public' and c.relkind = 'r'
+         and (has_table_privilege('service_role', c.oid, 'truncate, references, trigger')
+              or not has_table_privilege('service_role', c.oid, 'select, insert, update, delete'))`,
+    );
+    expect(rows).toEqual([]);
   });
 });
 

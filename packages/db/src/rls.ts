@@ -4,10 +4,14 @@ import type { PGlite, Results, Transaction } from '@electric-sql/pglite';
 /** Who runs a statement: a signed-out request or a signed-in user. */
 export type Actor =
   | { readonly kind: 'anon' }
+  | { readonly kind: 'service' }
   | { readonly kind: 'user'; readonly id: string; readonly isAnonymous?: boolean };
 
 /** A signed-out request, as made with only the publishable key. */
 export const anon: Actor = { kind: 'anon' };
+
+/** A server request made with the secret key. It maps to `service_role`. */
+export const service: Actor = { kind: 'service' };
 
 /** A signed-in user with the given auth user id. */
 export function user(id: string, options: { isAnonymous?: boolean } = {}): Actor {
@@ -17,6 +21,9 @@ export function user(id: string, options: { isAnonymous?: boolean } = {}): Actor
 function roleAndClaims(actor: Actor): { role: string; claims: string } {
   if (actor.kind === 'anon') {
     return { role: 'anon', claims: JSON.stringify({ role: 'anon' }) };
+  }
+  if (actor.kind === 'service') {
+    return { role: 'service_role', claims: JSON.stringify({ role: 'service_role' }) };
   }
   return {
     role: 'authenticated',
@@ -31,7 +38,7 @@ function roleAndClaims(actor: Actor): { role: string; claims: string } {
 
 /**
  * Run `fn` in a transaction as the actor, the way Supabase runs an API
- * request: switch to the `anon` or `authenticated` role and set
+ * request: switch to the `anon`, `authenticated`, or `service_role` role and set
  * `request.jwt.claims`. Both settings are local to the transaction. If
  * `fn` throws, the transaction rolls back and the error propagates.
  */
