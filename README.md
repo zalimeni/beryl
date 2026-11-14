@@ -19,8 +19,11 @@ You need Node.js 22.12 or newer and [pnpm](https://pnpm.io/installation).
 git clone <repository-url>
 cd beryl
 pnpm install
+cp apps/web/.env.example apps/web/.env.local   # then fill in the values
 pnpm --filter @beryl/web dev
 ```
+
+See [docs/configuration.md](docs/configuration.md) for each variable. Never commit real values.
 
 The dev server runs at http://localhost:3000.
 
