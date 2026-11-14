@@ -1,0 +1,13 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "strict": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "skipLibCheck": true,
+    "types": ["node"]
+  },
+  "include": ["test/mcp.test.ts", "supabase/functions/mcp/app.ts", "supabase/functions/mcp/auth.ts", "supabase/functions/mcp/config.ts", "supabase/functions/mcp/tools.ts"]
+}
