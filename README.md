@@ -1,2 +1,41 @@
-# beryl
-Personal meal planner and shopping assistant
+# Beryl
+
+Beryl is a family meal planner and grocery manager. It helps a household plan meals, keep a shopping list, and see what it eats over time. It is mobile-first and works on desktop too.
+
+## Architecture
+
+- **Web app:** Next.js (App Router) in `apps/web`, deployed on Vercel.
+- **Backend:** Supabase provides Postgres, Auth, Edge Functions, and cron. Migrations and functions live in `supabase/`.
+- **Shared logic:** `packages/core` holds pure domain code such as parsers and ranking.
+- **AI:** An AI agent reaches the app only through an MCP connector. The app makes no direct AI API calls.
+
+Everything is TypeScript, managed as a pnpm workspace.
+
+## Local setup
+
+You need Node.js 22.12 or newer and [pnpm](https://pnpm.io/installation).
+
+```bash
+git clone <repository-url>
+cd beryl
+pnpm install
+pnpm --filter @beryl/web dev
+```
+
+The dev server runs at http://localhost:3000.
+
+## Commands
+
+Run these from the repo root.
+
+| Command          | What it does                  |
+| ---------------- | ----------------------------- |
+| `pnpm lint`      | Run ESLint and check Prettier |
+| `pnpm typecheck` | Run the TypeScript compiler   |
+| `pnpm test`      | Run Vitest in every package   |
+| `pnpm build`     | Build every package           |
+| `pnpm format`    | Fix formatting with Prettier  |
+
+## Contributing
+
+Read `CLAUDE.md` for conventions, including commit and branch rules.
