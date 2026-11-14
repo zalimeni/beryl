@@ -72,16 +72,26 @@ All three are `security definer` functions with an empty `search_path`. They rea
 
 `claim_first_admin()` locks `members` while it checks and inserts. Two people who claim at the same moment cannot both become admin. Anonymous Supabase users cannot claim admin.
 
+## Before the pull request merges
+
+The migration applies when the pull request merges. From that moment `claim_first_admin()` works for any signed-in user, because `members` is empty. Whoever calls it first becomes admin. So, before you merge:
+
+1. **Turn off public sign-up.** In the Supabase dashboard, turn off "Allow new users to sign up".
+2. **Turn off anonymous sign-ins.**
+3. **Check `auth.users`.** In the dashboard, open Authentication, then Users. Confirm it holds only the users you expect. Delete any you do not recognise.
+
+Then merge, and claim admin right away (steps 4 to 6 below). Do not leave a gap between the merge and the claim.
+
 ## Set up a new deployment
 
-Do these steps in order. Do step 1 before anyone can reach the app.
+Do these steps in order. Do step 1 before anyone can reach the app, and before the pull request that adds the `members` table merges.
 
 1. **Turn off public sign-up.** In the Supabase dashboard, open the Authentication settings for sign-in and providers. Turn off "Allow new users to sign up". Keep the Email provider on. Keep anonymous sign-ins off. While sign-up is on, a stranger could create an account and claim admin before you do.
 2. **Set the URLs and email templates.** See [Supabase Auth settings](#supabase-auth-settings).
 3. **Set the environment variables.** See [configuration.md](configuration.md). Include `SUPABASE_SECRET_KEY` on the server if you want to invite people from the app.
 4. **Create the first user.** In the Supabase dashboard, open Authentication, then Users. Choose "Add user", then "Create new user" with your email. Or choose "Send invitation".
 5. **Sign in.** Open the app and sign in with that email and the code you receive.
-6. **Claim admin.** The app shows "No access yet" and a "Claim admin" button. Press it. You are now the admin. The button never appears again once anyone is a member.
+6. **Claim admin.** The app shows "No access yet" and a "Claim admin" button. Press it straight after the merge. You are now the admin. The button never appears again once anyone is a member.
 7. **Invite everyone else** from Settings, then Members.
 
 ## Supabase Auth settings
