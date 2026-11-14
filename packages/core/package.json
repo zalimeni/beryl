@@ -8,7 +8,8 @@
   "types": "./src/index.ts",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "eval": "tsx src/ingredients/eval/cli.ts"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
