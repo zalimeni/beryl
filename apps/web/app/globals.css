@@ -1,0 +1,38 @@
+:root {
+  color-scheme: light dark;
+  --page-padding: 1rem;
+  --content-width: 40rem;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+  line-height: 1.5;
+}
+
+/* Mobile first: base styles target small screens. */
+.page {
+  min-height: 100dvh;
+  padding: var(--page-padding);
+}
+
+/* Wider screens get more room and a centered column. */
+@media (min-width: 48rem) {
+  :root {
+    --page-padding: 2rem;
+  }
+
+  .page {
+    max-width: var(--content-width);
+    margin: 0 auto;
+  }
+}
