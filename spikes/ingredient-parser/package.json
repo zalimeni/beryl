@@ -1,0 +1,26 @@
+{
+  "name": "beryl-ingredient-parser-spike",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Spike: how accurate is a plain ingredient line parser? Not part of any workspace.",
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "eval": "tsx src/eval.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.0"
+  },
+  "dependencies": {
+    "@jclind/ingredient-parser": "^2.3.0",
+    "ingredient-parser-ts": "^1.0.0",
+    "parse-ingredient": "^3.2.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
