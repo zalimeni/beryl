@@ -10,8 +10,24 @@
  * - an `auth` schema with a minimal `auth.users` table;
  * - `auth.uid()` and `auth.jwt()`, which read the `request.jwt.claims`
  *   setting the same way Supabase's versions do;
- * - the default privileges Supabase gives the API roles on the `public`
- *   schema, so tests exercise RLS rather than missing grants.
+ * - the default execute privilege on new functions in `public`, as on the
+ *   platform.
+ *
+ * It deliberately sets NO default privileges on new tables or sequences.
+ * Supabase no longer grants those to the API roles for projects, so new
+ * tables are not exposed automatically. A migration must grant what it
+ * needs, and a migration that forgets fails in tests instead of passing
+ * here and failing in production.
+ *
+ * Known differences from the platform:
+ * - PGlite is a newer Postgres major version than production. Behaviour
+ *   that changed between majors can differ.
+ * - Security definer functions run as a superuser here (PGlite connects
+ *   as one), but as the migration role (`postgres`) on the platform, which
+ *   is not a superuser. A definer function that needs a privilege the
+ *   migration role lacks would pass here and fail there.
+ * - `auth.users` has only an `id` column, and `auth.uid()` and
+ *   `auth.jwt()` are simplified versions of Supabase's.
  */
 export const supabaseShimSql = `
 create role anon nologin noinherit;
@@ -45,9 +61,5 @@ $$;
 
 grant usage on schema public to anon, authenticated, service_role;
 alter default privileges in schema public
-  grant all on tables to anon, authenticated, service_role;
-alter default privileges in schema public
   grant all on functions to anon, authenticated, service_role;
-alter default privileges in schema public
-  grant all on sequences to anon, authenticated, service_role;
 `;
