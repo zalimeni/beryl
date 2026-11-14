@@ -78,6 +78,7 @@ describe('migrations', () => {
     expect(rows.map((r) => r.table_name)).toEqual([
       'canonical_ingredients',
       'ingredient_aliases',
+      'members',
       'recipe_ingredients',
       'recipes',
     ]);
@@ -105,6 +106,7 @@ describe('migrations', () => {
         'beverage',
         'other',
       ],
+      member_role: ['admin', 'editor', 'groceries'],
       recipe_role: ['prep', 'quick', 'either'],
       recipe_status: ['to_try', 'keep', 'retired'],
       shelf_life_class: ['staple', 'long_life', 'perishable'],
@@ -133,7 +135,7 @@ describe('migrations', () => {
        from pg_class c join pg_namespace n on n.oid = c.relnamespace
        where n.nspname = 'public' and c.relkind = 'r'`,
     );
-    expect(rows).toHaveLength(4);
+    expect(rows).toHaveLength(5);
     for (const row of rows) expect(row.description, row.relname).toBeTruthy();
   });
 });
