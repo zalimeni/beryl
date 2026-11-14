@@ -1,0 +1,102 @@
+import { parseIngredientLine } from '../parse';
+import type { ParsedIngredient, ReviewReason } from '../types';
+import { loadFixtures, type Fixture, type FixtureSet } from './fixtures';
+import { score, type FieldResult } from './score';
+
+export interface LineOutcome {
+  fixture: Fixture;
+  parsed: ParsedIngredient;
+  result: FieldResult;
+  reasons: ReviewReason[];
+  flagged: boolean;
+}
+
+export interface SetOutcome {
+  set: FixtureSet;
+  outcomes: LineOutcome[];
+}
+
+export function evaluateFixtures(fixtures: readonly Fixture[]): LineOutcome[] {
+  return fixtures.map((fixture) => {
+    const parsed = parseIngredientLine(fixture.raw);
+    return {
+      fixture,
+      parsed,
+      result: score(fixture, parsed),
+      reasons: parsed.reviewReasons,
+      flagged: parsed.needsReview,
+    };
+  });
+}
+
+export function evaluateSet(set: FixtureSet): SetOutcome {
+  return { set, outcomes: evaluateFixtures(loadFixtures(set.name)) };
+}
+
+const count = (outcomes: readonly LineOutcome[], pick: (o: LineOutcome) => boolean): number =>
+  outcomes.filter(pick).length;
+
+export interface Accuracy {
+  total: number;
+  quantity: number;
+  unit: number;
+  item: number;
+  packageSize: number;
+  note: number;
+  line: number;
+}
+
+export function accuracy(outcomes: readonly LineOutcome[]): Accuracy {
+  return {
+    total: outcomes.length,
+    quantity: count(outcomes, (o) => o.result.quantity),
+    unit: count(outcomes, (o) => o.result.unit),
+    item: count(outcomes, (o) => o.result.item),
+    packageSize: count(outcomes, (o) => o.result.packageSize),
+    note: count(outcomes, (o) => o.result.note),
+    line: count(outcomes, (o) => o.result.line),
+  };
+}
+
+export interface FlagStats {
+  total: number;
+  flagged: number;
+  /** Quantity, unit, or item is wrong. */
+  wrong: number;
+  /** Wrong and flagged. */
+  caught: number;
+  /** Wrong and not flagged. These reach the user unnoticed. */
+  slipped: number;
+  /** Right but flagged. They cost review time only. */
+  falseAlarms: number;
+  /** Lines that pass without review, and how many of them are right. */
+  autoAccepted: number;
+  autoAcceptedRight: number;
+}
+
+export function flagStats(outcomes: readonly LineOutcome[]): FlagStats {
+  const wrong = (o: LineOutcome): boolean => !o.result.line;
+  return {
+    total: outcomes.length,
+    flagged: count(outcomes, (o) => o.flagged),
+    wrong: count(outcomes, wrong),
+    caught: count(outcomes, (o) => wrong(o) && o.flagged),
+    slipped: count(outcomes, (o) => wrong(o) && !o.flagged),
+    falseAlarms: count(outcomes, (o) => !wrong(o) && o.flagged),
+    autoAccepted: count(outcomes, (o) => !o.flagged),
+    autoAcceptedRight: count(outcomes, (o) => !o.flagged && !wrong(o)),
+  };
+}
+
+export function byShape(
+  outcomes: readonly LineOutcome[],
+): Map<string, { total: number; right: number }> {
+  const map = new Map<string, { total: number; right: number }>();
+  for (const o of outcomes) {
+    const entry = map.get(o.fixture.shape) ?? { total: 0, right: 0 };
+    entry.total += 1;
+    if (o.result.line) entry.right += 1;
+    map.set(o.fixture.shape, entry);
+  }
+  return map;
+}

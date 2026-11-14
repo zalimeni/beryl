@@ -1,0 +1,33 @@
+export { cleanLine } from './normalize';
+export { parseIngredientBlock, parseIngredientLine } from './parse';
+export { flagReasons, needsReview, type FlagInput } from './flag';
+export { singularize, singularizePhrase } from './singular';
+export {
+  UNIT_TABLE,
+  UNSUPPORTED_MEASURE_WORDS,
+  buildUnitIndex,
+  getUnit,
+  impliesOne,
+  isContainerUnit,
+  normalizeUnit,
+  unitKind,
+  type UnitDefinition,
+  type UnitKind,
+} from './units';
+export {
+  buildCatalogIndex,
+  matchCanonical,
+  matchWithIndex,
+  type CanonicalMatch,
+  type CatalogEntry,
+  type CatalogIndex,
+  type MatchMethod,
+} from './match';
+export { reviewReasonsWithMatch, toRecipeIngredientRows, type RecipeIngredientRow } from './rows';
+export type {
+  FlagReason,
+  PackageSize,
+  ParsedIngredient,
+  PositionedIngredient,
+  ReviewReason,
+} from './types';
