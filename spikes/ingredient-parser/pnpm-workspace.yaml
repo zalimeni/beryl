@@ -1,0 +1,2 @@
+# Marks this spike as its own root so pnpm never treats it as part of a parent workspace.
+packages: []
