@@ -1,0 +1,22 @@
+# Spike-only Supabase CLI config. Not wired to any real project.
+# project_id is a local label only; the real project is chosen with
+# `supabase link --project-ref <your-project-ref>`.
+project_id = "beryl-mcp-spike"
+
+[functions.mcp]
+# Required. The function verifies OAuth tokens itself. With the gateway
+# check on, the public discovery request (no token) would be rejected
+# before the function could answer it.
+verify_jwt = false
+
+[auth]
+# Origin of the web app that hosts the OAuth consent page (Vercel).
+# Placeholder for local development only.
+site_url = "http://localhost:3000"
+
+[auth.oauth_server]
+# Supabase Auth OAuth 2.1 server (beta). Turn on the same settings in the
+# dashboard under Authentication > OAuth Server for the hosted project.
+enabled = true
+authorization_url_path = "/oauth/consent"
+allow_dynamic_registration = true
