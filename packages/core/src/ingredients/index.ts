@@ -14,6 +14,15 @@ export {
   type UnitDefinition,
   type UnitKind,
 } from './units';
+export {
+  buildCatalogIndex,
+  matchCanonical,
+  matchWithIndex,
+  type CanonicalMatch,
+  type CatalogEntry,
+  type CatalogIndex,
+  type MatchMethod,
+} from './match';
 export { reviewReasonsWithMatch, toRecipeIngredientRows, type RecipeIngredientRow } from './rows';
 export type {
   FlagReason,
