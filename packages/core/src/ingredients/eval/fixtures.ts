@@ -31,6 +31,7 @@ export const FIXTURE_SETS: readonly FixtureSet[] = [
   { name: 'dev', blind: false },
   { name: 'dev2', blind: false },
   { name: 'holdout', blind: true },
+  { name: 'holdout2', blind: true },
 ];
 
 export function loadFixtures(name: string): Fixture[] {
