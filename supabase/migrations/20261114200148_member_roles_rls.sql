@@ -224,15 +224,16 @@ grant execute on function public.can_claim_first_admin() to authenticated;
 
 -- Grant explicitly instead of relying on Supabase default privileges,
 -- which grant everything (including truncate, which RLS does not cover)
--- and which Supabase is phasing out. anon gets nothing. RLS policies then
--- decide which rows authenticated users reach.
+-- and which Supabase is phasing out. Revoking from service_role too means
+-- no API role keeps truncate, whatever the platform defaults were. anon gets
+-- nothing. RLS policies then decide which rows authenticated users reach.
 revoke all on table
   public.canonical_ingredients,
   public.ingredient_aliases,
   public.recipes,
   public.recipe_ingredients,
   public.members
-from anon, authenticated;
+from anon, authenticated, service_role;
 
 grant select, insert, update, delete on table
   public.canonical_ingredients,
