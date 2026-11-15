@@ -1,6 +1,6 @@
 // TEMPORARY HAND-WRITTEN ROW TYPES for the needs-attention tables.
 //
-// They mirror supabase/migrations/20261115050000_needs_attention.sql. Once
+// They mirror supabase/migrations/20261115070000_needs_attention.sql. Once
 // generated database types cover these objects, delete this file and import
 // the generated types instead.
 
