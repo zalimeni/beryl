@@ -55,6 +55,16 @@ export function readAppearance(get: (name: string) => string | undefined): Appea
   };
 }
 
+/**
+ * Read both settings from a submitted form, with any field lookup, such as
+ * `(name) => formData.get(name)`. The form fields are named `theme` and
+ * `density`. An unknown or missing value becomes the default, so a forged
+ * request cannot store anything else.
+ */
+export function readAppearanceForm(get: (name: string) => unknown): Appearance {
+  return { theme: parseTheme(get('theme')), density: parseDensity(get('density')) };
+}
+
 export const COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 365;
 
 export interface AppearanceCookieOptions {
