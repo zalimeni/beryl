@@ -16,7 +16,8 @@
  * - "Next week" is seven days after "this week".
  *
  * The code uses plain calendar dates. It does no time zone maths. Pass the
- * date as the person sees it where they are.
+ * household's date, which `localDate` works out from the household's time
+ * zone.
  */
 
 /** ISO weekday number: 1 is Monday, 7 is Sunday. */
