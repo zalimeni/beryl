@@ -6,7 +6,8 @@ import { GLYPH_PATH, glyphScale, glyphTransform } from './icons';
  * Draw a placeholder app icon: a heavy "B" in the accent colour with a
  * charcoal outline, on the aqua band colour. No mascot. It is drawn as SVG
  * shapes, so it needs no font and works at build time with no network. When
- * the owner supplies a logo, replace this.
+ * a logo file exists, the icon route builds the icons from it instead and
+ * does not call this (see `render-logo-icon.ts`).
  */
 export function renderIcon(size: number, maskable: boolean): ImageResponse {
   return new ImageResponse(

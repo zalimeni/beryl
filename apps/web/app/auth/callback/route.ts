@@ -1,7 +1,7 @@
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import type { NextRequest } from 'next/server';
-import { SIGN_IN_PATH, safeNextPath } from '../../../lib/auth/access';
+import { safeNextPath } from '../../../lib/auth/access';
 import {
   CALLBACK_PATH,
   exchangeNotice,
@@ -24,7 +24,7 @@ import { createClient } from '../../../lib/supabase/server';
 export async function GET(request: NextRequest): Promise<never> {
   // Google is the only user of this route. Exchange nothing when it is off.
   if (!isGoogleSignInEnabled()) {
-    redirect(SIGN_IN_PATH);
+    redirect(signInPath('disabled', '/'));
   }
 
   const cookieStore = await cookies();

@@ -36,7 +36,7 @@ describe('signInWithGoogle', () => {
       vi.spyOn(console, 'error').mockImplementation(() => {});
       if (value !== undefined) vi.stubEnv('NEXT_PUBLIC_AUTH_GOOGLE_ENABLED', value);
       await expect(signInWithGoogle(form('/recipes'))).rejects.toThrow(
-        'redirect:/sign-in?error=google&next=%2Frecipes',
+        'redirect:/sign-in?error=disabled&next=%2Frecipes',
       );
       expect(signInWithOAuth).not.toHaveBeenCalled();
     },

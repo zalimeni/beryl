@@ -132,3 +132,13 @@ export function filtersToQuery(
 export function escapeLikePattern(text: string): string {
   return text.replace(/[\\%_]/g, (char) => `\\${char}`);
 }
+
+/**
+ * A key for the results of a search: the filters without the page size. The
+ * results show their loading state when this changes, which is a new search.
+ * It does not change for "Load more", so the list stays on screen and in
+ * place while more recipes load.
+ */
+export function searchKey(filters: RecipeFilters): string {
+  return filtersToQuery(filters, { limit: PAGE_SIZE });
+}

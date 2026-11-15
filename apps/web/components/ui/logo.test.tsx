@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { LogoMark } from './logo';
+import { LogoBadge, LogoMark } from './logo';
 
 describe('LogoMark', () => {
   it.each([
@@ -39,5 +39,26 @@ describe('LogoMark', () => {
     expect(markup).toContain('class="logo-tile-glyph"');
     expect(markup).toContain('class="logo-tile-fill"');
     expect(markup).toMatch(/<path [^>]*d="M22 12H54/);
+  });
+});
+
+describe('LogoBadge', () => {
+  it.each([
+    ['an SVG logo file', '/logo.svg'],
+    ['a PNG logo file', '/logo.png'],
+  ])('with %s draws a decorative image at a comfortable size', (_label, src) => {
+    const markup = renderToStaticMarkup(<LogoBadge src={src} />);
+    expect(markup).toContain(`src="${src}"`);
+    expect(markup).toContain('alt=""');
+    expect(markup).toContain('width="112"');
+    expect(markup).toContain('height="112"');
+    expect(markup).not.toMatch(/Beryl/);
+  });
+
+  it.each([
+    ['no logo file', ''],
+    ['no setting at all', undefined],
+  ])('with %s draws nothing, because the bar shows the placeholder', (_label, src) => {
+    expect(renderToStaticMarkup(<LogoBadge src={src} />)).toBe('');
   });
 });

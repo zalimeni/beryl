@@ -16,7 +16,7 @@ const archive = (count: number, extra: Parameters<typeof buildZip>[0] = []) =>
 
 const okResponse = (request: BatchRequest): BatchResponse => ({
   ok: true,
-  result: { imported: request.items.length, skipped: 0, failed: 0, needCheck: 0 },
+  result: { imported: request.items.length, skipped: 0, failed: 0, needCheck: 0, withWarnings: 0 },
 });
 
 async function run(
@@ -61,12 +61,18 @@ describe('runPaprikaImport', () => {
       n += 1;
       return {
         ok: true,
-        result: { imported: 10, skipped: n === 1 ? 4 : 0, failed: n === 2 ? 1 : 0, needCheck: 2 },
+        result: {
+          imported: 10,
+          skipped: n === 1 ? 4 : 0,
+          failed: n === 2 ? 1 : 0,
+          needCheck: 2,
+          withWarnings: 3,
+        },
       };
     });
     expect(result).toMatchObject({
       outcome: 'done',
-      totals: { imported: 20, skipped: 4, failed: 1, needCheck: 4 },
+      totals: { imported: 20, skipped: 4, failed: 1, needCheck: 4, withWarnings: 6 },
     });
   });
 
