@@ -11,6 +11,20 @@ import { isIP } from 'node:net';
 
 export const MAX_URL_LENGTH = 2000;
 
+/**
+ * The address as typed in the form, ready to show again and to check. Line
+ * breaks become spaces and the ends are trimmed. One character past the limit
+ * is kept, so an address that is too long fails the check instead of being cut
+ * to a different address. A missing or non-text value is "".
+ */
+export function readTypedUrl(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  return raw
+    .replace(/\s*[\r\n]+\s*/g, ' ')
+    .trim()
+    .slice(0, MAX_URL_LENGTH + 1);
+}
+
 export type UrlRejection =
   'invalid-url' | 'bad-scheme' | 'credentials' | 'bad-port' | 'ip-literal' | 'blocked-host';
 

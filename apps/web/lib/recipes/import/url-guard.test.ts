@@ -5,6 +5,7 @@ import {
   MAX_URL_LENGTH,
   parseIPv4,
   parseIPv6,
+  readTypedUrl,
   validateImportUrl,
 } from './url-guard';
 
@@ -242,4 +243,20 @@ describe('isBlockedAddress: bad input', () => {
       expect(isBlockedAddress(address)).toBe(true);
     },
   );
+});
+
+describe('readTypedUrl', () => {
+  it('trims, joins lines, and ignores non-text values', () => {
+    expect(readTypedUrl('  https://recipes.example/a  ')).toBe('https://recipes.example/a');
+    expect(readTypedUrl('https://recipes.example/\n a')).toBe('https://recipes.example/ a');
+    expect(readTypedUrl(null)).toBe('');
+    expect(readTypedUrl(new File([], 'x'))).toBe('');
+    expect(readTypedUrl(undefined)).toBe('');
+  });
+
+  it('keeps one character past the limit so a long address fails the check', () => {
+    const typed = readTypedUrl(`https://recipes.example/${'a'.repeat(5000)}`);
+    expect(typed).toHaveLength(MAX_URL_LENGTH + 1);
+    expect(validateImportUrl(typed)).toEqual({ ok: false, reason: 'invalid-url' });
+  });
 });

@@ -12,7 +12,7 @@ function network(
   dns: Record<string, string[]> = {},
   options: Partial<FetchDeps> = {},
 ) {
-  const fetchMock = vi.fn(async (input: string | URL | Request, _init?: RequestInit) => {
+  const fetchMock = vi.fn<typeof fetch>(async (input) => {
     const url = String(input);
     const reply = replies[url];
     if (reply === undefined) throw new Error(`no reply for ${url}`);
