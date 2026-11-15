@@ -138,7 +138,7 @@ describe('parseIngredientLine', () => {
       ['butter or olive oil', ['alternative']],
       ['1 cup plus 2 tbsp flour', ['compound-amount']],
       ['2 ears corn, shucked', []],
-      ['2 racks baby back ribs', ['unknown-unit']],
+      ['2 jiggers whiskey', ['unknown-unit']],
       ['0 cups flour', ['bad-quantity']],
       ['1/0 cup salt', ['digit-in-item', 'quantity-missing']],
       ['', ['no-item']],
