@@ -1,7 +1,9 @@
+import { readLabel } from './label';
 import { cleanLine } from './normalize';
 import { singularize } from './singular';
 import type { FlagReason } from './types';
 import { UNSUPPORTED_MEASURE_WORDS, normalizeUnit, unitKind } from './units';
+import { AND_IN_NAME, SIZE_WORDS } from './words';
 
 /**
  * The "needs review" rule.
@@ -26,8 +28,14 @@ export interface FlagInput {
 const NUM = String.raw`(?:\d+\s+\d+\/\d+|\d+\/\d+|\d*\.?\d+)`;
 const APPROX_PREFIX = String.raw`(?:(?:about|approximately|roughly|scant|heaping|heaped|generous)\s+)?`;
 const LEADING_QUANTITY = new RegExp(`^${APPROX_PREFIX}${NUM}(?:\\s*(?:-|to|or)\\s*${NUM})?`, 'i');
+// A vague amount ("a few", "several") is not a missing quantity: the parser leaves it empty on purpose.
 const STARTS_WITH_NUMBER = new RegExp(
-  String.raw`^(?:\d|\.\d|(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|an?|half)\s|(?:a\s+)?few\b|several\b)`,
+  String.raw`^(?:\d|\.\d|(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|half)\s|an?\s+(?!few\b|couple\b|little\b|bit\b|lot\b))`,
+  'i',
+);
+// "(1/2 cup)", "(about 3)", "(3 large)": an amount that sits only inside parentheses.
+const PAREN_AMOUNT = new RegExp(
+  String.raw`\(\s*(?:(?:about|approximately|approx\.?|roughly|around)\s+)?(${NUM}(?:\s*(?:-|to)\s*${NUM})?)\s*([a-z.]*)`,
   'i',
 );
 
@@ -63,6 +71,33 @@ function startsWithPluralWord(item: string): boolean {
   return rest.length > 0 && first !== undefined && singularize(first) !== first;
 }
 
+/**
+ * True when the only amount on the line is inside parentheses: "Butter (1/2 cup)".
+ * The number must be followed by a unit, a size word, or nothing but a whole number.
+ */
+function hasAmountOnlyInParens(line: string): boolean {
+  const match = PAREN_AMOUNT.exec(line);
+  if (!match) return false;
+  const word = (match[2] ?? '').toLowerCase().replace(/\.$/, '');
+  if (word === '') return /^[\d.]+(?:\s*(?:-|to)\s*[\d.]+)?$/.test(match[1] ?? '');
+  return normalizeUnit(word) !== null || SIZE_WORDS.has(word);
+}
+
+/**
+ * The item holds more than one choice: "butter or oil", "salt and/or pepper",
+ * "lemon/lime". A choice that the parser moved to the note does not count.
+ */
+function itemHasAlternative(item: string): boolean {
+  return /\b(?:or|and\/or)\b/i.test(item) || /[a-z]\/[a-z]/i.test(item);
+}
+
+/** "salt and pepper" holds two ingredients. "half and half" is one. */
+function itemHasSeveral(item: string): boolean {
+  if (!/\b(?:and|&)\b/i.test(item)) return false;
+  const text = item.toLowerCase();
+  return !AND_IN_NAME.some((phrase) => text.includes(phrase));
+}
+
 /** A range that runs backwards, or an amount that is zero or less. */
 function hasImpossibleQuantity({ quantity, quantityMax }: FlagInput): boolean {
   if (quantity === null) return quantityMax !== null;
@@ -89,7 +124,9 @@ export function flagReasons(parsed: FlagInput): FlagReason[] {
   if (!parsed.item) reasons.push('no-item');
   if (parsed.item && /\d/.test(parsed.item)) reasons.push('digit-in-item');
   if (hasImpossibleQuantity(parsed)) reasons.push('bad-quantity');
-  if (parsed.quantity === null && STARTS_WITH_NUMBER.test(line)) reasons.push('quantity-missing');
+  if (parsed.quantity === null && (STARTS_WITH_NUMBER.test(line) || hasAmountOnlyInParens(line))) {
+    reasons.push('quantity-missing');
+  }
   if (parsed.unit === null && parsed.quantity !== null) {
     const token = tokenAfterQuantity(line);
     if (
@@ -99,14 +136,10 @@ export function flagReasons(parsed: FlagInput): FlagReason[] {
       reasons.push('unknown-unit');
     }
   }
-  const withoutNumberAlternatives = line.replace(
-    new RegExp(`${NUM}\\s+(?:or|to)\\s+${NUM}`, 'gi'),
-    ' ',
-  );
-  if (/\b(?:or|and\/or)\b/i.test(withoutNumberAlternatives) || /[a-z]\/[a-z]/i.test(line)) {
-    reasons.push('alternative');
+  if (parsed.item && itemHasAlternative(parsed.item)) reasons.push('alternative');
+  if ((parsed.item && itemHasSeveral(parsed.item)) || readLabel(line)?.list) {
+    reasons.push('multi-item');
   }
-  if (parsed.item && /\b(?:and|&)\b/i.test(parsed.item)) reasons.push('multi-item');
   const plusAmount = new RegExp(String.raw`\bplus\s+${NUM}|\+\s*${NUM}`, 'i');
   if (plusAmount.test(line) || hasStackedAmounts(line)) reasons.push('compound-amount');
   return reasons;

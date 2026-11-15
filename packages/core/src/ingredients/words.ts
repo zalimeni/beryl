@@ -1,0 +1,264 @@
+/**
+ * Word lists for the parser. They are plain data. To teach the parser a new
+ * word, add it to a list here. Words are lowercase.
+ */
+
+/** Words that say "about this much". They go to the note. */
+export const APPROX_WORDS: ReadonlySet<string> = new Set([
+  'about',
+  'approximately',
+  'approx',
+  'roughly',
+  'scant',
+  'heaping',
+  'heaped',
+  'generous',
+  'around',
+  '~',
+]);
+
+/** Size words. By decision they go to the note, not the item. */
+export const SIZE_WORDS: ReadonlySet<string> = new Set([
+  'small',
+  'medium',
+  'large',
+  'jumbo',
+  'big',
+  'extra-large',
+  'small-sized',
+  'medium-sized',
+  'large-sized',
+  'good-sized',
+  'thumb-sized',
+  'sized',
+]);
+
+/**
+ * Words that sit between an amount and a unit and describe the measure:
+ * "2 thick slices bacon", "1 level tablespoon sugar". The parser reads one
+ * as a note only when a unit follows it.
+ */
+export const UNIT_MODIFIERS: ReadonlySet<string> = new Set([
+  'thick',
+  'thin',
+  'level',
+  'rounded',
+  'good',
+  'full',
+  'long',
+]);
+
+/** Adverbs that sit in front of a preparation word ("finely chopped"). */
+export const ADVERBS: ReadonlySet<string> = new Set([
+  'finely',
+  'freshly',
+  'coarsely',
+  'thinly',
+  'thickly',
+  'roughly',
+  'lightly',
+  'loosely',
+  'firmly',
+  'well',
+  'very',
+  'evenly',
+]);
+
+/** Words that follow a preparation word: "chopped finely", "sliced thin". */
+export const AFTER_ADVERBS: ReadonlySet<string> = new Set([
+  'finely',
+  'fine',
+  'thinly',
+  'thin',
+  'coarsely',
+  'roughly',
+  'small',
+  'well',
+]);
+
+/**
+ * Preparation words and descriptors that go to the note when they lead the
+ * item ("2 cups chopped onion") or end it ("2 cloves garlic minced").
+ * Words that describe the product itself ("fresh", "frozen", "ground") are
+ * not here. They stay in the item.
+ */
+export const PREPARATION_WORDS: ReadonlySet<string> = new Set([
+  'chopped',
+  'minced',
+  'diced',
+  'sliced',
+  'grated',
+  'shredded',
+  'crushed',
+  'melted',
+  'softened',
+  'drained',
+  'rinsed',
+  'peeled',
+  'cubed',
+  'crumbled',
+  'beaten',
+  'whisked',
+  'divided',
+  'thawed',
+  'defrosted',
+  'toasted',
+  'trimmed',
+  'halved',
+  'quartered',
+  'mashed',
+  'smashed',
+  'pressed',
+  'torn',
+  'packed',
+  'sifted',
+  'chilled',
+  'cooked',
+  'cooled',
+  'warmed',
+  'lukewarm',
+  'ripe',
+  'juiced',
+  'squeezed',
+  'zested',
+  'seeded',
+  'pitted',
+  'cored',
+  'stemmed',
+  'deveined',
+  'blanched',
+  'julienned',
+  'shelled',
+  'husked',
+  'shucked',
+  'hulled',
+  'washed',
+  'scrubbed',
+  'boneless',
+  'skinless',
+  'bone-in',
+  'skin-on',
+]);
+
+/**
+ * Form words. A form word names the shape a product is sold in: "diced
+ * tomatoes", "minced garlic". When the line has a container (can, jar) or a
+ * package size, the form word stays in the item, so canned diced tomatoes
+ * and fresh tomatoes stay separate. Otherwise it is a preparation note.
+ * Every form word is also a preparation word.
+ */
+export const FORM_WORDS: ReadonlySet<string> = new Set([
+  'chopped',
+  'diced',
+  'crushed',
+  'sliced',
+  'shredded',
+  'minced',
+  'peeled',
+  'mashed',
+  'grated',
+  'pureed',
+  'puréed',
+]);
+
+/** Phrases that start with a preparation word but name a product. They stay in the item. */
+export const PRODUCT_PHRASES: readonly string[] = ['crushed red pepper'];
+
+/**
+ * Words for an amount with no number. They go to the note and the quantity
+ * stays empty. A trailing "of" is part of the phrase. Longest phrases first.
+ */
+export const VAGUE_PHRASES: readonly { words: readonly string[]; note: string }[] = [
+  { words: ['a', 'couple', 'of'], note: 'a couple' },
+  { words: ['a', 'couple'], note: 'a couple' },
+  { words: ['a', 'few'], note: 'a few' },
+  { words: ['a', 'little'], note: 'a little' },
+  { words: ['a', 'bit', 'of'], note: 'a bit' },
+  { words: ['a', 'lot', 'of'], note: 'a lot' },
+  { words: ['lots', 'of'], note: 'lots' },
+  { words: ['plenty', 'of'], note: 'plenty' },
+  { words: ['few'], note: 'few' },
+  { words: ['several'], note: 'several' },
+  { words: ['some'], note: 'some' },
+  { words: ['enough'], note: 'enough' },
+];
+
+/**
+ * Words that cannot be part of an item name when the amount comes after it.
+ * "Serves 4" and "Bake at 350" are not "item, then amount".
+ */
+export const NOT_AN_ITEM_WORD: ReadonlySet<string> = new Set([
+  'serves',
+  'serving',
+  'servings',
+  'makes',
+  'yields',
+  'yield',
+  'step',
+  'steps',
+  'no',
+  'number',
+  'size',
+  'grade',
+  'option',
+  'recipe',
+  'for',
+  'of',
+  'to',
+  'with',
+  'about',
+  'per',
+  'in',
+  'on',
+  'at',
+  'by',
+  'from',
+  'or',
+  'plus',
+  'x',
+  'oven',
+  'preheat',
+  'bake',
+  'cook',
+  'time',
+  'minutes',
+  'hours',
+  'degrees',
+  'part',
+  'day',
+  'days',
+  'week',
+  'weeks',
+  'year',
+  'years',
+]);
+
+/** Phrases where "and" is part of the name, so the item is one ingredient. */
+export const AND_IN_NAME: readonly string[] = [
+  'half and half',
+  'mac and cheese',
+  'macaroni and cheese',
+  'sweet and sour',
+  'sweet and spicy',
+  'hot and sour',
+  'salt and vinegar',
+  'bread and butter',
+];
+
+/**
+ * Phrases that end a line and belong to the note. Each is the source of a
+ * regular expression that must match to the end of the line.
+ */
+const TRAILING_NOTE_SOURCES: readonly string[] = [
+  String.raw`(?:or\s+)?(?:(?:more|extra)\s+)?to\s+(?:taste|serve|garnish|coat|finish|dust|drizzle|season|cover|top|grease|fry|brush)(?:\s+[a-z]+)*`,
+  String.raw`(?:or\s+)?as\s+(?:needed|required|desired|necessary)(?:\s+[a-z]+)*`,
+  String.raw`(?:or\s+)?if\s+(?:needed|desired|necessary|you\s+like)`,
+  String.raw`for\s+[a-z0-9][a-z0-9 ]*`,
+  String.raw`optional`,
+  String.raw`divided`,
+  String.raw`(?:plus|\+)\s+(?:more|extra)(?:\s+[a-z ]+)?`,
+  String.raw`(?:at\s+)?room\s+temperature`,
+  String.raw`(?:cut|sliced|chopped|torn|broken|diced|cubed)\s+(?:in|into)\s+[a-z0-9 ./-]+`,
+];
+
+export const TRAILING_NOTE = new RegExp(`\\s+(${TRAILING_NOTE_SOURCES.join('|')})$`, 'i');

@@ -22,6 +22,17 @@ describe('cleanLine', () => {
     ['salt & pepper', 'salt and pepper'],
     ['15-ounce can beans', '15-ounce can beans'],
     ['2\tcups rice', '2 cups rice'],
+    ['100g/3½oz plain flour', '100 g plain flour'],
+    ['250ml/8 fl oz/1 cup cream', '250 ml cream'],
+    ['2 tbsp butter ((melted))', '2 tbsp butter (melted)'],
+    ['1 cup flour (, sifted)', '1 cup flour (sifted)'],
+    ['2 cloves garlic (minced (or pressed))', '2 cloves garlic (minced or pressed)'],
+    ['1 tbsp dill ( chopped )', '1 tbsp dill (chopped)'],
+    ['1 tsp salt ()', '1 tsp salt'],
+    ['1 (14 oz', '1 (14 oz)'],
+    ['1 onion ,diced', '1 onion, diced'],
+    ['1 cup sugar; sifted', '1 cup sugar, sifted'],
+    [',1 cup flour,', '1 cup flour'],
   ])('cleans %j', (raw, clean) => {
     expect(cleanLine(raw)).toBe(clean);
   });

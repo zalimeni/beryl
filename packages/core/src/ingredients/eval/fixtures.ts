@@ -48,8 +48,11 @@ export interface FixtureSet {
 export const FIXTURE_SETS: readonly FixtureSet[] = [
   { name: 'dev', blind: false },
   { name: 'dev2', blind: false },
+  { name: 'dev3', blind: false },
   { name: 'holdout', blind: true },
   { name: 'holdout2', blind: true },
+  // Written after the round 2 parser and flag rule were frozen. Run once. Never tune on it.
+  { name: 'holdout3', blind: true },
   // Real lines from public recipe pages. Blind. Opt-in unblinding only: see FixtureSet.unblindable.
   { name: 'real', blind: true, unblindable: true },
 ];
