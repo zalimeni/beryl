@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { Nunito } from 'next/font/google';
 import type { ReactNode } from 'react';
+import { getAppearance } from '../lib/appearance/server';
 import './tokens.css';
 import './globals.css';
 import '../components/ui/ui.css';
@@ -26,9 +27,12 @@ export const viewport: Viewport = {
   viewportFit: 'cover',
 };
 
-export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
+export default async function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
+  // The server reads this device's cookies, so the first paint already has
+  // the right theme and density. CSS uses both attributes.
+  const { theme, density } = await getAppearance();
   return (
-    <html lang="en" className={nunito.variable}>
+    <html lang="en" className={nunito.variable} data-theme={theme} data-density={density}>
       <body>{children}</body>
     </html>
   );
