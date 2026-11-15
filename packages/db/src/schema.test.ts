@@ -80,9 +80,11 @@ describe('migrations', () => {
       'attention_items',
       'attention_summary',
       'canonical_ingredients',
+      'fixture_export_lines',
       'household_settings',
       'ingredient_aliases',
       'members',
+      'parse_corrections',
       'preference_notes',
       'preferences',
       'recipe_ingredients',
@@ -98,6 +100,14 @@ describe('migrations', () => {
     );
     expect(Object.fromEntries(rows.map((r) => [r.typname, r.labels]))).toEqual({
       attention_kind: ['import_failed', 'capture_incomplete', 'grocery_unmapped', 'other'],
+      correction_kind: [
+        'confirmed_right',
+        'fixed_reading',
+        'matched_ingredient',
+        'new_ingredient',
+        'reported_wrong',
+        'line_edited',
+      ],
       food_group: [
         'vegetable',
         'fruit',
@@ -143,7 +153,7 @@ describe('migrations', () => {
        from pg_class c join pg_namespace n on n.oid = c.relnamespace
        where n.nspname = 'public' and c.relkind = 'r'`,
     );
-    expect(rows).toHaveLength(9);
+    expect(rows).toHaveLength(10);
     for (const row of rows) expect(row.description, row.relname).toBeTruthy();
   });
 });

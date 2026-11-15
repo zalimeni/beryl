@@ -94,11 +94,16 @@ export const getRecipe = cache(async (id: string): Promise<RecipeWithIngredients
     supabase
       .from('recipe_ingredients')
       .select(
-        'id, recipe_id, position, section, original_text, quantity, quantity_max, unit, canonical_ingredient_id, note, needs_review',
+        'id, recipe_id, position, section, original_text, quantity, quantity_max, unit, canonical_ingredient_id, note, needs_review, canonical_ingredients(name)',
       )
       .eq('recipe_id', id)
       .order('position')
-      .overrideTypes<RecipeIngredientRow[], { merge: false }>(),
+      .overrideTypes<
+        (Omit<RecipeIngredientRow, 'canonical_name'> & {
+          canonical_ingredients: { name: string } | null;
+        })[],
+        { merge: false }
+      >(),
   ]);
   const { data: recipe, error } = recipeResult;
   if (error) throw new Error(`load recipe ${id}`, { cause: error });
@@ -106,7 +111,13 @@ export const getRecipe = cache(async (id: string): Promise<RecipeWithIngredients
   const { data: ingredients, error: linesError } = linesResult;
   if (linesError) throw new Error(`load ingredients of recipe ${id}`, { cause: linesError });
 
-  return { recipe, ingredients };
+  return {
+    recipe,
+    ingredients: ingredients.map(({ canonical_ingredients, ...line }) => ({
+      ...line,
+      canonical_name: canonical_ingredients?.name ?? null,
+    })),
+  };
 });
 
 // PostgREST returns at most 1000 rows per request by default.

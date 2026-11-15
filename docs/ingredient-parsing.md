@@ -125,8 +125,9 @@ The flag rule has no code for leftover words in the item (a stray bracket, a lef
 
 1. Add a fixture first. Write the line and the right answer in the current tuning set (`dev3.json`). Run `pnpm --filter @beryl/core eval --set dev3 --failures dev3` and see it fail.
 2. Change the parser or the flag rule. Keep the change general. Do not write a rule for one line. Put word lists in `words.ts` and units in `units.ts`.
-3. Run `pnpm --filter @beryl/core test`. Check that `dev`, `dev2`, and `dev3` do not get worse.
-4. Update the numbers on this page. The test `doc.test.ts` fails if the page and the script disagree.
+3. Raise `PARSER_VERSION` in `version.ts`. Any change that alters parse output or the flag rule needs a new version. See [Parsing corrections](corrections.md#the-parser-version).
+4. Run `pnpm --filter @beryl/core test`. Check that `dev`, `dev2`, and `dev3` do not get worse. If `version.test.ts` fails, copy the new version and hash into it.
+5. Update the numbers on this page. The test `doc.test.ts` fails if the page and the script disagree.
 
 Never use `holdout`, `holdout2`, `holdout3`, or `real` to write a rule. The eval script will not print their failures. A test checks that their files do not change.
 

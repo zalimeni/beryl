@@ -31,3 +31,5 @@ export type {
   PositionedIngredient,
   ReviewReason,
 } from './types';
+export { PARSER_VERSION } from './version';
+export { buildParserReading, type ParserReading } from './reading';

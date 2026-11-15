@@ -34,10 +34,14 @@ export const FIELD_NAMES = [
   'notes',
   'ingredients',
   'steps',
+  'excludeFromFixtures',
 ] as const;
 export type FieldName = (typeof FIELD_NAMES)[number];
 
-/** What a form posts: every field as text, so it can be shown again. */
+/**
+ * What a form posts: every field as text, so it can be shown again. The
+ * checkbox `excludeFromFixtures` is "on" when ticked and empty when not.
+ */
 export type RecipeFormValues = Record<FieldName, string>;
 
 export type FieldErrors = Partial<Record<FieldName, string>>;
@@ -58,6 +62,8 @@ export interface RecipeInput {
   ingredients: string;
   /** The steps textarea, as typed. */
   steps: string;
+  /** Keep this recipe's lines out of shared test data. */
+  excludeFromFixtures: boolean;
 }
 
 export const emptyValues: RecipeFormValues = {
@@ -73,6 +79,7 @@ export const emptyValues: RecipeFormValues = {
   notes: '',
   ingredients: '',
   steps: '',
+  excludeFromFixtures: '',
 };
 
 /** Read every field from a form as text. A missing or non-text field is "". */
@@ -175,6 +182,8 @@ const schema = z.object({
   steps: z
     .string()
     .max(LIMITS.stepsText, `The steps must be ${LIMITS.stepsText} characters or fewer.`),
+  // A ticked checkbox posts "on". Anything else, including no value, is off.
+  excludeFromFixtures: z.string().transform((value) => value === 'on'),
 });
 
 export type ParsedRecipeForm =

@@ -22,20 +22,21 @@ The home page `/` sends admins and editors to `/recipes`. The groceries role sta
 
 ## Fields
 
-| Field              | Notes                                                                             |
-| ------------------ | --------------------------------------------------------------------------------- |
-| Title              | Required. Up to 200 characters.                                                   |
-| Active minutes     | Hands-on time. A whole number from 0 to 10080. Optional.                          |
-| Unattended minutes | Time the recipe cooks, bakes, rests, or chills on its own. Same limits. Optional. |
-| Role               | `prep`, `quick`, or `either`. See below. The default is `either`.                 |
-| Status             | `to_try`, `keep`, or `retired`. See below. The default is `to_try`.               |
-| Servings           | A whole number from 1 to 1000. Optional.                                          |
-| Rating             | 1 to 5, or none.                                                                  |
-| Ingredients        | One ingredient per line. See [Typing ingredients](#typing-ingredients).           |
-| Steps              | One step per line. See [Typing steps](#typing-steps).                             |
-| Notes              | Free text. Optional.                                                              |
-| Source name        | Where the recipe came from, such as a book or site name. Optional.                |
-| Source web address | Must start with `http://` or `https://`. Optional.                                |
+| Field                 | Notes                                                                                                                                                   |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Title                 | Required. Up to 200 characters.                                                                                                                         |
+| Active minutes        | Hands-on time. A whole number from 0 to 10080. Optional.                                                                                                |
+| Unattended minutes    | Time the recipe cooks, bakes, rests, or chills on its own. Same limits. Optional.                                                                       |
+| Role                  | `prep`, `quick`, or `either`. See below. The default is `either`.                                                                                       |
+| Status                | `to_try`, `keep`, or `retired`. See below. The default is `to_try`.                                                                                     |
+| Servings              | A whole number from 1 to 1000. Optional.                                                                                                                |
+| Rating                | 1 to 5, or none.                                                                                                                                        |
+| Ingredients           | One ingredient per line. See [Typing ingredients](#typing-ingredients).                                                                                 |
+| Steps                 | One step per line. See [Typing steps](#typing-steps).                                                                                                   |
+| Notes                 | Free text. Optional.                                                                                                                                    |
+| Source name           | Where the recipe came from, such as a book or site name. Optional.                                                                                      |
+| Source web address    | Must start with `http://` or `https://`. Optional.                                                                                                      |
+| Keep out of test data | A checkbox. Off by default. When on, this recipe's line fixes are never shared as test data. See [corrections.md](corrections.md#the-privacy-checkbox). |
 
 Active time and unattended time are separate on purpose. A slow braise may need 20 active minutes and 3 unattended hours. The list shows both.
 
@@ -105,7 +106,16 @@ The reasons, in plain words:
 
 The database stores only a yes or no for each line (`needs_review`). The recipe page works out the reasons again from the original text when it shows them.
 
-To fix a flagged line, use the [needs-attention list](needs-attention.md), which is the "To fix" section of the Import tab. A flagged line on a recipe page links to it. Each line there has a quiet action to keep it, match it to a known ingredient, or add a new ingredient. You can also edit the line's text.
+To fix a flagged line, use the [needs-attention list](needs-attention.md), which is the "To fix" section of the Import tab. A flagged line on a recipe page links to it. Each line there has a quiet action to keep it, fix its reading, match it to a known ingredient, or add a new ingredient. You can also edit the line's text.
+
+### The Check control
+
+Every ingredient line on a recipe page has a small, muted "Check" control at its end. It opens a panel with two things:
+
+- **Fix reading.** A small form to correct the amount, upper amount, unit, ingredient, and note. It starts with the stored values.
+- **Report wrong reading.** Only on a line with no flag. It flags the line and records that the reading was wrong. It is inside its own disclosure, so a stray tap cannot report a line.
+
+Both record a correction for the parser. See [corrections.md](corrections.md).
 
 ## Typing steps
 
@@ -171,7 +181,8 @@ Saving a recipe replaces all of its ingredient lines. That must be all or nothin
 
 - It runs as the caller (`security invoker`), so row-level security applies. Only admins and editors can use it. Only `authenticated` can run it. Signed-out requests cannot.
 - If `recipe` has no `id`, it creates a recipe. If it has an `id`, it updates that recipe. If no row is updated, it raises `recipe not found`. This also covers a recipe that row-level security hides.
-- A missing field clears that field on update. The exceptions are `role`, `status`, and `steps`, which keep their current values.
+- A missing field clears that field on update. The exceptions are `role`, `status`, `steps`, and `exclude_from_fixtures`, which keep their current values.
+- `"exclude_from_fixtures": true` keeps the recipe's line fixes out of shared test data. A missing key means false on a new recipe. The editor always sends it.
 - `"reviewed": true` sets `reviewed_at` to now. The editor sends it on every save, because a person just looked at the recipe. Without it, `reviewed_at` does not change.
 - `ingredients` must be a JSON array. A `null` is refused, so a mistake cannot wipe a recipe's lines. Each element may have `position`, `section`, `original_text`, `quantity`, `quantity_max`, `unit`, `canonical_ingredient_id`, `note`, and `needs_review`. A missing `position` uses the place in the array. Other keys are ignored.
 - If any line breaks a rule, such as a repeated position or a blank `original_text`, the whole save is rolled back. The recipe and its old lines stay as they were.

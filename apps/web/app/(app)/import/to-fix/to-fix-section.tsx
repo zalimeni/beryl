@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { formatDate } from '../../../../lib/attention/dates';
 import { detailEntries } from '../../../../lib/attention/detail';
 import { kindLabel } from '../../../../lib/attention/kinds';
+import { valuesForLine } from '../../../../lib/corrections/fix-reading';
 import { describeLine } from '../../../../lib/attention/line-view';
 import { countPhrase, summarySentence } from '../../../../lib/attention/plural';
 import {
@@ -146,6 +147,7 @@ function RecipeLines({ recipe }: { recipe: FlaggedRecipe }) {
                 recipeId={recipe.id}
                 item={view.item}
                 listId={INGREDIENT_LIST_ID}
+                fixValues={valuesForLine(line)}
               />
             </li>
           );

@@ -53,7 +53,12 @@ export async function matchLineAction(_prev: FormState, formData: FormData): Pro
     return failure('Choose an ingredient from the list, or use “New ingredient”.');
   }
 
-  const resolved = await resolveLine(input.data.line, found.value, input.data.remember);
+  const resolved = await resolveLine(
+    input.data.line,
+    found.value,
+    input.data.remember,
+    'matched_ingredient',
+  );
   if (!resolved.ok) return failure(resolved.message);
   refresh();
   return success(matchedMessage(found.value, resolved.value.remembered));
@@ -87,7 +92,12 @@ export async function createIngredientAction(
     ingredient = created.value;
   }
 
-  const resolved = await resolveLine(input.data.line, ingredient, input.data.remember);
+  const resolved = await resolveLine(
+    input.data.line,
+    ingredient,
+    input.data.remember,
+    alreadyExisted ? 'matched_ingredient' : 'new_ingredient',
+  );
   if (!resolved.ok) return failure(resolved.message);
   refresh();
   return success(
