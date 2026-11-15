@@ -2,7 +2,7 @@
 
 This page explains the needs-attention list. It shows problems that a person should look at. It shows them quietly.
 
-Issues: #16, #12, #57, #82. The list is the "To fix" section of the Import page. The code is in `apps/web/app/(app)/import/to-fix/` and `apps/web/lib/attention/`.
+Issues: #16, #12, #57, #82, #84. The list is the "To fix" section of the Import page. The code is in `apps/web/app/(app)/import/to-fix/` and `apps/web/lib/attention/`.
 
 ## The rule: visible but quiet
 
@@ -56,9 +56,11 @@ When nothing needs attention, the section says "Nothing needs attention."
 
 ## What each action does
 
+Every action on a line records a correction, so the fix is kept as a test case for the parser. See [Parsing corrections](corrections.md). The first reading is made on the server from the line's stored text. It does not come from the browser.
+
 ### Looks right
 
-The line is fine as it is. This clears the flag. It keeps the current match. It is a plain update of `needs_review`.
+The line is fine as it is. This clears the flag. It keeps the current match. It records `confirmed_right`. The record and the flag change in one database call (`record_line_correction`).
 
 ### Match to ingredient
 
@@ -78,9 +80,21 @@ No alias is added when the item is the ingredient's own name, when the parser fo
 
 Use this when no known ingredient fits. Enter a name, a food group, and how long it keeps. The name is lowercase and singular. It starts as the item the parser read. The food group starts as "Other". How long it keeps starts as "Keeps for weeks". These are neutral choices. They claim nothing.
 
-The page creates the ingredient and then fixes the line, as for "Match to ingredient".
+The page creates the ingredient and then fixes the line, as for "Match to ingredient". The record is `new_ingredient`. If the name already existed, the record is `matched_ingredient`.
 
 If the name already exists as an ingredient or an alias, nothing new is created. The line is matched to the one that exists. So it is safe to try again.
+
+### Fix reading
+
+Use this when the amount, unit, ingredient, or note is wrong. The form starts with the stored values. You can change the amount, the upper amount for a range, the unit, the ingredient, and the note.
+
+It calls `fix_ingredient_line`. In one transaction it updates the line, clears the flag, and records `fixed_reading`. If a value is not allowed, nothing changes. A bad field shows a message next to it, and your input stays.
+
+The same form is on each line of a recipe page, behind the small "Check" control.
+
+### Report wrong reading
+
+A flag cannot catch every mistake. On a recipe page, open "Check" on a line with no flag, then open "Report wrong reading". It records `reported_wrong` and flags the line, so it shows up here. The page confirms and links to the fix.
 
 ### Edit line
 
@@ -124,13 +138,15 @@ It acts as the signed-in user. A server job with no user, such as a sync, should
 
 ## Database
 
-The migration is `20261115070000_needs_attention.sql`.
+The migration is `20261115070000_needs_attention.sql`. The correction functions are in `20261115080000_parse_corrections.sql`.
 
 | Object                      | What it is                                                                |
 | --------------------------- | ------------------------------------------------------------------------- |
 | `attention_kind`            | Enum: `import_failed`, `capture_incomplete`, `grocery_unmapped`, `other`. |
 | `attention_items`           | One row for each problem that is not a flagged line.                      |
 | `resolve_ingredient_line()` | Fixes a flagged line in one step. Runs as the caller.                     |
+| `fix_ingredient_line()`     | Corrects a line and records it in one step. See `corrections.md`.         |
+| `record_line_correction()`  | Records a correction. Also sets or clears the flag for two kinds.         |
 | `attention_summary`         | A view with one row of counts. Runs with the caller's rights.             |
 
 Access:
