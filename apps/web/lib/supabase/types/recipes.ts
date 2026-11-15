@@ -20,6 +20,8 @@ export interface RecipeRow {
   status: RecipeStatus;
   rating: number | null;
   reviewed_at: string | null;
+  /** When true, this recipe's lines never leave the database as shared test data. */
+  exclude_from_fixtures: boolean;
   created_at: string;
   updated_at: string;
 }

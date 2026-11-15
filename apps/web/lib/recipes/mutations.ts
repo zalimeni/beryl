@@ -34,6 +34,8 @@ export async function saveRecipe(
       status: input.status,
       rating: input.rating,
       reviewed: true,
+      // Always sent, so an unticked box turns the switch off.
+      exclude_from_fixtures: input.excludeFromFixtures,
     },
     ingredients: rows,
   });

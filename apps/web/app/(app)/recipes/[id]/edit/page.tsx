@@ -34,6 +34,7 @@ export default async function EditRecipePage({ params }: { params: Promise<{ id:
     notes: recipe.notes ?? '',
     ingredients: ingredientsToText(ingredients),
     steps: joinSteps(recipe.steps),
+    excludeFromFixtures: recipe.exclude_from_fixtures ? 'on' : '',
   };
 
   return (

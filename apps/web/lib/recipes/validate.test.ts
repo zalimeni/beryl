@@ -58,6 +58,7 @@ describe('parseRecipeForm', () => {
         notes: null,
         ingredients: '',
         steps: '',
+        excludeFromFixtures: false,
       },
     });
   });
@@ -90,6 +91,7 @@ describe('parseRecipeForm', () => {
         notes: 'Good on day two.',
         ingredients: '1 onion\n2 tbsp oil',
         steps: 'Chop.\nSimmer.',
+        excludeFromFixtures: false,
       },
     });
   });
@@ -169,6 +171,21 @@ describe('parseRecipeForm', () => {
       rating: marker,
     });
     expect(JSON.stringify(result)).not.toContain(marker);
+  });
+
+  it.each([
+    ['on', true],
+    ['', false],
+    ['off', false],
+    ['true', false],
+  ])('reads the privacy checkbox value %j as %s', (value, expected) => {
+    const result = parseRecipeForm({ ...valid, excludeFromFixtures: value });
+    expect(result.ok && result.data.excludeFromFixtures).toBe(expected);
+  });
+
+  it('reads a missing privacy checkbox from a form as off', () => {
+    expect(readFormValues(form({ title: 'Soup' })).excludeFromFixtures).toBe('');
+    expect(readFormValues(form({ excludeFromFixtures: 'on' })).excludeFromFixtures).toBe('on');
   });
 
   it('allows flagged-looking ingredients: no ingredient text is rejected', () => {
