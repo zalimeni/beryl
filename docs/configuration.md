@@ -15,19 +15,19 @@ If a real value is ever committed, treat it as leaked. Rotate it first. Then rem
 
 ## Variables
 
-| Variable                               | Client-safe | Required    |
-| -------------------------------------- | ----------- | ----------- |
-| `NEXT_PUBLIC_SUPABASE_URL`             | Yes         | Yes         |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Yes         | Yes         |
-| `SUPABASE_SECRET_KEY`                  | No          | For invites |
+| Variable                               | Client-safe | Required |
+| -------------------------------------- | ----------- | -------- |
+| `NEXT_PUBLIC_SUPABASE_URL`             | Yes         | Yes      |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Yes         | Yes      |
 
 - **`NEXT_PUBLIC_SUPABASE_URL`** is the base URL of the Supabase project.
 - **`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`** is the Supabase publishable key. Row Level Security protects data when this key is used.
-- **`SUPABASE_SECRET_KEY`** is the Supabase secret key. It bypasses Row Level Security. Use it only in server code. The app starts without it. Inviting members needs it: without it, the invite form shows an error and the server log names the missing variable. Only `apps/web/lib/supabase/admin.ts` uses it, through `requireSecretKey()`. That file imports `server-only`, so the build fails if browser code imports it.
+
+The web app does not use the Supabase secret key. Everything runs on the publishable key, as the signed-in user, so Row Level Security applies to every request. Earlier versions read `SUPABASE_SECRET_KEY` to send member invites. That code is gone. Remove the variable from Vercel and from `.env.local`. If a future feature needs a server-only secret, add it to `apps/web/lib/env/server.ts` and read it only in files that import `server-only`.
 
 Client-safe means the value may reach the browser. Next.js sends any variable that starts with `NEXT_PUBLIC_` to the browser. Never put a secret in a variable with that prefix.
 
-These names match the variables that the Vercel and Supabase integration adds to a Vercel project. The integration also adds other variables, such as `POSTGRES_URL`. The app does not read them.
+These names match the variables that the Vercel and Supabase integration adds to a Vercel project. The integration also adds other variables, such as `SUPABASE_SECRET_KEY` and `POSTGRES_URL`. The app does not read them. If the integration keeps adding the secret key, it does no harm, because no code reads it.
 
 ## Where to set each value
 
@@ -45,7 +45,7 @@ The Supabase secret store is separate from Vercel. An Edge Function does not see
 The web app validates variables in `apps/web/lib/env/`.
 
 - Use `getClientEnv()` in code that may run in the browser.
-- Use `getServerEnv()` in server-only code. It throws if called in the browser.
+- Use `getServerEnv()` in server-only code. It throws if called in the browser. Today it returns the same variables as `getClientEnv()`.
 
 Validation is lazy. It runs the first time code calls one of these functions. It does not run when a file is imported. This lets `pnpm build` and `pnpm lint` pass in CI, where no real values exist.
 

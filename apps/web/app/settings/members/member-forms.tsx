@@ -3,7 +3,7 @@
 import { useActionState } from 'react';
 import { MEMBER_ROLES, ROLE_LABELS, type MemberRole } from '../../../lib/auth/access';
 import { idle, type FormState } from '../../../lib/forms';
-import { changeRole, inviteMember, removeMember } from './actions';
+import { addMember, changeRole, removeMember } from './actions';
 
 function Message({ state, id }: { state: FormState; id: string }) {
   if (state.status === 'idle') return null;
@@ -59,28 +59,28 @@ export function MemberRow(props: { userId: string; name: string; role: MemberRol
   );
 }
 
-export function InviteForm() {
-  const [state, action, pending] = useActionState(inviteMember, idle);
+export function AddMemberForm() {
+  const [state, action, pending] = useActionState(addMember, idle);
   return (
     <form action={action} className="stack">
-      <label htmlFor="invite-email">Email</label>
+      <label htmlFor="add-email">Email of their account</label>
       <input
-        id="invite-email"
+        id="add-email"
         name="email"
         type="email"
         autoComplete="off"
         inputMode="email"
         required
       />
-      <label htmlFor="invite-name">Name</label>
-      <input id="invite-name" name="displayName" type="text" maxLength={80} required />
-      <label htmlFor="invite-role">Role</label>
-      <select id="invite-role" name="role" defaultValue="editor">
+      <label htmlFor="add-role">Role</label>
+      <select id="add-role" name="role" defaultValue="editor">
         <RoleOptions />
       </select>
-      <Message state={state} id="invite-message" />
+      <label htmlFor="add-name">Name (optional)</label>
+      <input id="add-name" name="displayName" type="text" maxLength={80} />
+      <Message state={state} id="add-message" />
       <button type="submit" disabled={pending}>
-        {pending ? 'Sending…' : 'Send invite'}
+        {pending ? 'Adding…' : 'Add member'}
       </button>
     </form>
   );

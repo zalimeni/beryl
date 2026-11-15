@@ -19,7 +19,7 @@ export default async function SettingsPage() {
           {member.role === 'admin' ? (
             <li>
               <Link href="/settings/members">Members</Link>
-              <span className="hint">Invite people and choose what each person can do.</span>
+              <span className="hint">Add people and choose what each person can do.</span>
             </li>
           ) : null}
           <li>

@@ -3,7 +3,7 @@ import { SiteHeader } from '../../../components/site-header';
 import { ROLE_LABELS } from '../../../lib/auth/access';
 import { requireRole } from '../../../lib/auth/session';
 import { createClient } from '../../../lib/supabase/server';
-import { InviteForm, MemberRow } from './member-forms';
+import { AddMemberForm, MemberRow } from './member-forms';
 
 export const metadata: Metadata = { title: 'Members · Beryl' };
 
@@ -42,9 +42,12 @@ export default async function MembersPage() {
             />
           ))}
         </ul>
-        <h2>Invite someone</h2>
-        <p>They get an email with a link. You choose their role here.</p>
-        <InviteForm />
+        <h2>Add a member</h2>
+        <p>
+          First create their account in the Supabase dashboard, with a confirmed email. Then enter
+          that email here and choose a role. They can sign in straight away.
+        </p>
+        <AddMemberForm />
       </main>
     </>
   );

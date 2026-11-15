@@ -1,15 +1,14 @@
-import { z } from 'zod';
 import { clientEnvSchema } from './client';
-import { EnvError, parseEnv, type EnvSource } from './parse';
+import { parseEnv, type EnvSource } from './parse';
 
-/** Server-only variables, plus everything the client also needs. */
-export const serverEnvSchema = clientEnvSchema.extend({
-  // Optional at startup so the app runs without it. Code that needs it
-  // calls requireSecretKey(), which throws a clear error when it is unset.
-  SUPABASE_SECRET_KEY: z.string().min(1).optional(),
-});
+/**
+ * Server-only variables, plus everything the client also needs. Today the
+ * server needs nothing extra: the app uses only the publishable key, and
+ * row-level security protects data. Add server-only variables here.
+ */
+export const serverEnvSchema = clientEnvSchema;
 
-export type ServerEnv = z.infer<typeof serverEnvSchema>;
+export type ServerEnv = ReturnType<typeof serverEnvSchema.parse>;
 
 /** Validate a source. */
 export function parseServerEnv(source: EnvSource): ServerEnv {
@@ -28,22 +27,4 @@ export function getServerEnv(): ServerEnv {
   }
   cached ??= parseServerEnv(process.env);
   return cached;
-}
-
-/**
- * Return the secret key, or throw an EnvError that names it. Call this only
- * where the key is used, so the rest of the app works without it.
- */
-export function requireSecretKey(env: ServerEnv): string {
-  if (env.SUPABASE_SECRET_KEY === undefined) {
-    throw new EnvError(
-      [
-        'SUPABASE_SECRET_KEY is missing. Inviting members needs it.',
-        'Set it as a server-only variable in .env.local or in the Vercel project settings.',
-        'See docs/configuration.md.',
-      ].join('\n'),
-      ['SUPABASE_SECRET_KEY'],
-    );
-  }
-  return env.SUPABASE_SECRET_KEY;
 }

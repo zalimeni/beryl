@@ -66,7 +66,9 @@ export function decideAccess(viewer: Viewer, allowed: readonly MemberRole[]): Ac
   }
 }
 
-const PUBLIC_PATHS = [SIGN_IN_PATH, '/auth/confirm'];
+// /auth/callback must be public: Google sign-in returns there before the
+// person has a session.
+const PUBLIC_PATHS = [SIGN_IN_PATH, '/auth/confirm', '/auth/callback'];
 
 /** True for pages a signed-out visitor may open. */
 export function isPublicPath(pathname: string): boolean {

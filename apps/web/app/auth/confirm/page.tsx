@@ -11,7 +11,7 @@ function first(value: string | string[] | undefined): string {
 }
 
 /**
- * Landing page for links in Supabase emails (invites and sign-in links).
+ * Landing page for sign-in links in Supabase emails.
  * The link carries a one-time token hash. This page does not use it on
  * load: the person must press Continue. Email security scanners open links
  * automatically, and a GET that spent the token would break the link before

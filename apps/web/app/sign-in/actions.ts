@@ -1,9 +1,79 @@
 'use server';
 
+import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { safeNextPath } from '../../lib/auth/access';
+import { describePasswordSignInError } from '../../lib/auth/messages';
+import { NEXT_COOKIE, nextCookieOptions, oauthCallbackUrl, signInPath } from '../../lib/auth/oauth';
 import { parseForm } from '../../lib/auth/validate';
+import { failure, type FormState } from '../../lib/forms';
 import { createClient } from '../../lib/supabase/server';
+
+// ---------------------------------------------------------------------
+// Google
+// ---------------------------------------------------------------------
+
+/**
+ * Start Google sign-in. Asks Supabase for the Google URL and sends the
+ * browser there. Google returns through Supabase to /auth/callback.
+ *
+ * Supabase stores the PKCE code verifier in a cookie on this response, and
+ * we store the safe `next` path beside it. The browser must finish the
+ * flow in this same browser, which suits phones.
+ */
+export async function signInWithGoogle(formData: FormData): Promise<void> {
+  const next = safeNextPath(formData.get('next'));
+  const requestHeaders = await headers();
+  const redirectTo = oauthCallbackUrl(
+    requestHeaders.get('origin'),
+    requestHeaders.get('x-forwarded-host') ?? requestHeaders.get('host'),
+  );
+  if (redirectTo === null) {
+    console.error('sign-in: google refused, origin does not match host');
+    redirect(signInPath('google', next));
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.signInWithOAuth({
+    provider: 'google',
+    options: { redirectTo },
+  });
+  if (error || !data.url) {
+    console.error('sign-in: google start failed', { code: error?.code, status: error?.status });
+    redirect(signInPath('google', next));
+  }
+
+  const cookieStore = await cookies();
+  cookieStore.set(NEXT_COOKIE, next, nextCookieOptions(redirectTo.startsWith('https:')));
+  redirect(data.url);
+}
+
+// ---------------------------------------------------------------------
+// Email and password
+// ---------------------------------------------------------------------
+
+/** Sign in with email and password. Never creates an account. */
+export async function signInWithPassword(_prev: FormState, formData: FormData): Promise<FormState> {
+  const parsed = parseForm('signInPassword', formData);
+  if (!parsed.ok) {
+    return failure('Enter your email and password.');
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.auth.signInWithPassword(parsed.data);
+  if (error) {
+    const described = describePasswordSignInError(error.code);
+    if (!described.expected) {
+      console.error('sign-in: password failed', { code: error.code, status: error.status });
+    }
+    return failure(described.message);
+  }
+  redirect(safeNextPath(formData.get('next')));
+}
+
+// ---------------------------------------------------------------------
+// Emailed one-time code
+// ---------------------------------------------------------------------
 
 export type SignInState =
   | { readonly step: 'email'; readonly error?: string }
@@ -40,7 +110,7 @@ async function sendCode(formData: FormData): Promise<SignInState> {
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithOtp({
     email,
-    // No sign-up from this form. Only invited or owner-created users exist.
+    // No sign-up from this form. Only owner-created users exist.
     options: { shouldCreateUser: false },
   });
 
