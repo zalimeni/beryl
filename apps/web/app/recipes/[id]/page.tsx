@@ -102,7 +102,14 @@ export default async function RecipePage({ params }: { params: Promise<{ id: str
                   return (
                     <li key={line.id}>
                       {line.original_text}
-                      {flag ? <small className="flag">Check: {flag}</small> : null}
+                      {flag ? (
+                        <small className="flag">
+                          Check: {flag}.{' '}
+                          <Link href={`/attention?recipe=${recipe.id}#recipe-${recipe.id}`}>
+                            Fix in needs attention
+                          </Link>
+                        </small>
+                      ) : null}
                     </li>
                   );
                 })}
