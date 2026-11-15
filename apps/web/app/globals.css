@@ -11,6 +11,24 @@
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+  /* The ground colour shows past the ends of the page, in an installed app too. */
+  background: var(--ground);
+  /* No rubber-band bounce that pulls the tab bar away from the screen edge, and
+     nothing relies on pull to refresh. */
+  overscroll-behavior-y: none;
+  /* A soft accent flash on tap, in place of the default grey box. */
+  -webkit-tap-highlight-color: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+/* Taps on controls act at once, with no double-tap zoom delay. */
+a,
+button,
+summary,
+label,
+input,
+select,
+textarea {
+  touch-action: manipulation;
 }
 
 body {
