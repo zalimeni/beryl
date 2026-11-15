@@ -95,6 +95,9 @@ export const FIXTURE_SETS: readonly FixtureSet[] = [
   { name: 'real2-tune', blind: false },
   // The other half. Blind and clean: nobody reads its lines or failures. Never tune on it.
   { name: 'real2-blind', blind: true, unblindable: true },
+  // Written by hand in round 4, under the current conventions, before the round 4 rules were
+  // finished. Never tune on it. With real2-blind it gives the headline numbers.
+  { name: 'holdout4', blind: true },
   // Lines that people corrected in the app, split 80/20 by a hash of each line (see split.ts).
   { name: 'corrections-tune', blind: false, generated: true },
   // The 20 percent share. Blind: the export never prints it. Never tune on it.
