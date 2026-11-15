@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { Notice } from '../../../components/ui/notice';
 import { TO_FIX_ID } from '../../../lib/nav/redirects';
+import { keepScreenAwake } from '../../../lib/paprika/wake-lock';
 import { runPaprikaImport, type Progress } from '../../../lib/paprika/run';
 import {
   headline,
@@ -46,6 +47,7 @@ export function PaprikaImport() {
     const abort = new AbortController();
     controller.current = abort;
     setView({ kind: 'running', progress: { phase: 'reading' }, stopping: false });
+    const stopAwake = keepScreenAwake();
 
     try {
       const result = await runPaprikaImport({
@@ -75,6 +77,7 @@ export function PaprikaImport() {
           'Something went wrong while reading the file. Nothing more was sent. You can run it again.',
       });
     } finally {
+      stopAwake();
       controller.current = null;
     }
   }
@@ -97,8 +100,8 @@ export function PaprikaImport() {
           <progress max={progress.total} value={progress.done} aria-hidden="true" />
         ) : null}
         <p className="hint">
-          Keep this page open. If the screen sleeps, run the import again. Recipes already saved are
-          skipped.
+          Keep this page open. We ask your device to keep the screen on. If it sleeps anyway, run
+          the import again. Recipes already saved are skipped.
         </p>
         <div className="form-actions">
           <button
@@ -157,13 +160,14 @@ export function PaprikaImport() {
       ) : null}
 
       <div className="field">
+        {/* No `accept`. iOS often does not know the .paprikarecipes type and can grey the file
+            out. The file is checked when it is read, and a wrong one gets a plain message. */}
         <label htmlFor="paprika-file">Paprika export file</label>
         <input
           ref={fileInput}
           id="paprika-file"
           name="file"
           type="file"
-          accept=".paprikarecipes,.paprikarecipe"
           disabled={!ready}
           aria-describedby={view.error !== null ? 'paprika-error' : undefined}
         />
