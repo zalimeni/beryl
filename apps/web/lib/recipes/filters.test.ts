@@ -19,6 +19,8 @@ const defaults: RecipeFilters = {
   status: 'active',
   role: null,
   maxActive: null,
+  reviewed: null,
+  select: false,
   limit: PAGE_SIZE,
 };
 
@@ -34,9 +36,19 @@ describe('parseFilters', () => {
         status: 'retired',
         role: 'quick',
         maxActive: '30',
+        reviewed: 'no',
+        select: '1',
         limit: '60',
       }),
-    ).toEqual({ q: 'tomato soup', status: 'retired', role: 'quick', maxActive: 30, limit: 60 });
+    ).toEqual({
+      q: 'tomato soup',
+      status: 'retired',
+      role: 'quick',
+      maxActive: 30,
+      reviewed: 'no',
+      select: true,
+      limit: 60,
+    });
   });
 
   it('uses the first value when a key repeats', () => {
@@ -56,6 +68,11 @@ describe('parseFilters', () => {
     [{ limit: String(MAX_LIMIT + 1) }, { limit: PAGE_SIZE }],
     [{ limit: String(MAX_LIMIT) }, { limit: MAX_LIMIT }],
     [{ limit: 'many' }, { limit: PAGE_SIZE }],
+    [{ reviewed: 'yes' }, { reviewed: 'yes' }],
+    [{ reviewed: 'maybe' }, { reviewed: null }],
+    [{ reviewed: '' }, { reviewed: null }],
+    [{ select: 'true' }, { select: false }],
+    [{ select: '' }, { select: false }],
   ])('handles %j', (params, expected) => {
     expect(parseFilters(params)).toMatchObject(expected);
   });
@@ -100,8 +117,16 @@ describe('filtersToQuery', () => {
 
   it('writes only what differs', () => {
     expect(
-      filtersToQuery({ q: 'soup & stew', status: 'all', role: 'prep', maxActive: 20, limit: 40 }),
-    ).toBe('?q=soup+%26+stew&status=all&role=prep&maxActive=20&limit=40');
+      filtersToQuery({
+        q: 'soup & stew',
+        status: 'all',
+        role: 'prep',
+        maxActive: 20,
+        reviewed: 'no',
+        select: true,
+        limit: 40,
+      }),
+    ).toBe('?q=soup+%26+stew&status=all&role=prep&maxActive=20&reviewed=no&select=1&limit=40');
   });
 
   it('applies overrides', () => {
@@ -114,6 +139,8 @@ describe('filtersToQuery', () => {
       status: 'keep',
       role: 'either',
       maxActive: 15,
+      reviewed: 'yes',
+      select: true,
       limit: 80,
     };
     const params = Object.fromEntries(new URLSearchParams(filtersToQuery(filters)));
@@ -125,14 +152,18 @@ describe('hasActiveFilters', () => {
   it('ignores the page size', () => {
     expect(hasActiveFilters(defaults)).toBe(false);
     expect(hasActiveFilters({ ...defaults, limit: 60 })).toBe(false);
+    expect(hasActiveFilters({ ...defaults, select: true })).toBe(false);
   });
 
-  it.each([{ q: 'x' }, { status: 'all' as const }, { role: 'quick' as const }, { maxActive: 0 }])(
-    'is true for %j',
-    (change) => {
-      expect(hasActiveFilters({ ...defaults, ...change })).toBe(true);
-    },
-  );
+  it.each([
+    { q: 'x' },
+    { status: 'all' as const },
+    { role: 'quick' as const },
+    { maxActive: 0 },
+    { reviewed: 'no' as const },
+  ])('is true for %j', (change) => {
+    expect(hasActiveFilters({ ...defaults, ...change })).toBe(true);
+  });
 });
 
 describe('escapeLikePattern', () => {
@@ -166,6 +197,12 @@ describe('searchKey', () => {
     );
   });
 
+  it('ignores select mode, so entering it keeps the list on screen', () => {
+    expect(searchKey({ ...defaults, q: 'soup', select: true })).toBe(
+      searchKey({ ...defaults, q: 'soup' }),
+    );
+  });
+
   it('changes when any filter changes', () => {
     const base = searchKey(defaults);
     for (const change of [
@@ -173,6 +210,7 @@ describe('searchKey', () => {
       { status: 'all' },
       { role: 'prep' },
       { maxActive: 0 },
+      { reviewed: 'no' },
     ] as const) {
       expect(searchKey({ ...defaults, ...change })).not.toBe(base);
     }

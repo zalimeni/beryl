@@ -19,17 +19,19 @@ export interface SearchFormValues {
   status: string;
   role: string;
   maxActive: string;
+  reviewed: string;
 }
 
-/** The field values that show `filters`. An unset role or limit is an empty string. */
+/** The field values that show `filters`. An unset filter is an empty string. */
 export function searchFormValues(
-  filters: Pick<RecipeFilters, 'q' | 'status' | 'role' | 'maxActive'>,
+  filters: Pick<RecipeFilters, 'q' | 'status' | 'role' | 'maxActive' | 'reviewed'>,
 ): SearchFormValues {
   return {
     q: filters.q,
     status: filters.status,
     role: filters.role ?? '',
     maxActive: filters.maxActive === null ? '' : String(filters.maxActive),
+    reviewed: filters.reviewed ?? '',
   };
 }
 

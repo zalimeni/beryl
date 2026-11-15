@@ -68,6 +68,29 @@ export function setRecipeStatus(id: string, status: RecipeStatus): Promise<Mutat
   return updateRecipe(id, { status }, 'set recipe status');
 }
 
+/**
+ * Set the status of many recipes in one database call
+ * (`set_recipes_status`). It also marks them reviewed. Row-level security
+ * skips any recipe the caller cannot change, so the result is the number
+ * that changed.
+ */
+export async function setRecipesStatus(
+  ids: readonly string[],
+  status: RecipeStatus,
+): Promise<MutationResult<number>> {
+  const supabase = await createRecipesClient();
+  const { data, error } = await supabase.rpc('set_recipes_status', {
+    recipe_ids: ids,
+    new_status: status,
+  });
+  if (error) return { ok: false, message: describeDbError(error, 'set_recipes_status') };
+  if (typeof data !== 'number') {
+    console.error('set_recipes_status returned no count');
+    return { ok: false, message: 'Something went wrong. Try again.' };
+  }
+  return { ok: true, value: data };
+}
+
 export function setRecipeRating(id: string, rating: number | null): Promise<MutationResult> {
   return updateRecipe(id, { rating }, 'set recipe rating');
 }

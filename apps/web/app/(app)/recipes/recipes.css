@@ -153,3 +153,79 @@
     bottom: 0;
   }
 }
+
+/* Select mode -------------------------------------------------------------- */
+
+.select-toggle {
+  display: flex;
+  justify-content: flex-end;
+  margin: 0 0 var(--space-3);
+}
+
+/* A ticked row has a heavier accent edge as well as its ticked box, so the
+   state is never shown by colour alone. */
+.select-row:has(input:checked) {
+  box-shadow: inset 4px 0 0 var(--accent);
+}
+
+.select-row:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: -4px;
+}
+
+.select-row label {
+  cursor: pointer;
+}
+
+/* The checkbox sits above the stretched label, so a tap on it still lands. */
+.select-row input {
+  position: relative;
+  z-index: 1;
+}
+
+/* Keep the actions within thumb reach while the list scrolls. On a phone the
+   bar sits above the tab bar, never under it. */
+.bulk-bar {
+  position: sticky;
+  bottom: calc(var(--tab-bar-height) + env(safe-area-inset-bottom));
+  z-index: 1;
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+  padding: var(--space-3) 0;
+  border-top: var(--outline-width) solid var(--hairline);
+  background: var(--ground);
+}
+
+.bulk-bar-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: var(--tap-min);
+}
+
+.bulk-bar p {
+  margin: 0;
+}
+
+.bulk-count {
+  font-weight: 800;
+}
+
+.bulk-bar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.bulk-bar-actions .btn-primary {
+  flex: 1 1 8rem;
+}
+
+@media (min-width: 45rem) {
+  .bulk-bar {
+    bottom: 0;
+  }
+}
