@@ -4,13 +4,13 @@ import { revalidatePath } from 'next/cache';
 import { requireRole } from '../../../../lib/auth/session';
 import { failure, success, type FormState } from '../../../../lib/forms';
 import { parseForm } from '../../../../lib/attention/form-input';
+import { withAliasSentence } from '../../../../lib/attention/alias';
 import {
-  createIngredient,
+  createIngredientForLine,
   findIngredient,
   keepLine,
   resolveItem,
-  resolveLine,
-  type IngredientRef,
+  matchLine,
 } from '../../../../lib/attention/mutations';
 import { RECIPE_EDITOR_ROLES } from '../../../../lib/recipes/access';
 
@@ -21,12 +21,6 @@ import { RECIPE_EDITOR_ROLES } from '../../../../lib/recipes/access';
 /** Refresh every page, so the header badge and the lists agree. */
 function refresh(): void {
   revalidatePath('/', 'layout');
-}
-
-function matchedMessage(ingredient: IngredientRef, remembered: string | null): string {
-  return remembered
-    ? `Matched to ${ingredient.name}. Remembered “${remembered}”.`
-    : `Matched to ${ingredient.name}.`;
 }
 
 /** "Looks right": clear the flag and keep the current match. */
@@ -53,21 +47,17 @@ export async function matchLineAction(_prev: FormState, formData: FormData): Pro
     return failure('Choose an ingredient from the list, or use “New ingredient”.');
   }
 
-  const resolved = await resolveLine(
-    input.data.line,
-    found.value,
-    input.data.remember,
-    'matched_ingredient',
-  );
-  if (!resolved.ok) return failure(resolved.message);
+  const matched = await matchLine(input.data.line, found.value, input.data.remember);
+  if (!matched.ok) return failure(matched.message);
   refresh();
-  return success(matchedMessage(found.value, resolved.value.remembered));
+  const { ingredient, alias, aliasResult } = matched.value;
+  return success(withAliasSentence(`Matched to ${ingredient.name}.`, aliasResult, alias));
 }
 
 /**
- * Create an ingredient and match the line to it. A name that already exists
- * (as a name or an alias) matches the existing ingredient instead, so
- * trying again after a partial failure is safe.
+ * Create an ingredient and match the line to it, in one database call. A name
+ * that already exists (as a name or an alias) matches the existing ingredient
+ * instead. Nothing is left half done, so trying again is safe.
  */
 export async function createIngredientAction(
   _prev: FormState,
@@ -77,34 +67,22 @@ export async function createIngredientAction(
   const input = parseForm('create', formData);
   if (!input.ok) return failure(input.message);
 
-  const existing = await findIngredient(input.data.name);
-  if (!existing.ok) return failure(existing.message);
-
-  let ingredient = existing.value;
-  const alreadyExisted = ingredient !== null;
-  if (ingredient === null) {
-    const created = await createIngredient({
+  const result = await createIngredientForLine(
+    input.data.line,
+    {
       name: input.data.name,
       foodGroup: input.data.foodGroup,
       shelfLife: input.data.shelfLife,
-    });
-    if (!created.ok) return failure(created.message);
-    ingredient = created.value;
-  }
-
-  const resolved = await resolveLine(
-    input.data.line,
-    ingredient,
+    },
     input.data.remember,
-    alreadyExisted ? 'matched_ingredient' : 'new_ingredient',
   );
-  if (!resolved.ok) return failure(resolved.message);
+  if (!result.ok) return failure(result.message);
   refresh();
-  return success(
-    alreadyExisted
-      ? `“${input.data.name}” already exists, so the line was matched to ${ingredient.name}.`
-      : `Added ${ingredient.name} and matched the line to it.`,
-  );
+  const { ingredient, created, alias, aliasResult } = result.value;
+  const message = created
+    ? `Added ${ingredient.name} and matched the line to it.`
+    : `“${input.data.name}” already exists, so the line was matched to ${ingredient.name}.`;
+  return success(withAliasSentence(message, aliasResult, alias));
 }
 
 /** Resolve an open item. It stays in "Recently resolved" for reference. */

@@ -18,6 +18,7 @@ import { getAttentionSummary } from '../../../../lib/attention/summary';
 import { showMoreHref } from '../../../../lib/nav/redirects';
 import { ResolveItemForm } from './item-actions';
 import { LineActions } from './line-actions';
+import { ToFixNotice } from './notice';
 import './to-fix.css';
 
 const INGREDIENT_LIST_ID = 'attention-ingredients';
@@ -48,7 +49,7 @@ export async function ToFixSection({ limit, pinnedRecipeId }: ToFixSectionProps)
   const sentence = summary ? summarySentence(summary) : null;
 
   return (
-    <>
+    <ToFixNotice>
       {sentence ? <p className="hint">{sentence}</p> : null}
       {nothing ? (
         <p className="empty">Nothing needs attention.</p>
@@ -115,7 +116,7 @@ export async function ToFixSection({ limit, pinnedRecipeId }: ToFixSectionProps)
           </details>
         </section>
       ) : null}
-    </>
+    </ToFixNotice>
   );
 }
 
