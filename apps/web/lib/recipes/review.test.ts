@@ -11,6 +11,7 @@ const ALL_REASONS: ReviewReason[] = [
   'alternative',
   'multi-item',
   'compound-amount',
+  'leftover-words',
   'unmatched-item',
 ];
 
@@ -33,6 +34,8 @@ describe('reasonsForLine', () => {
     // The first option is the item and the rest is the note, so no choice is flagged.
     ['2 tbsp butter or oil', id, []],
     ['2 tbsp butter or oil', null, ['unmatched-item']],
+    // A word like "wilted" is left in the item, so the name may be wrong.
+    ['1 cup spinach wilted', id, ['leftover-words']],
     // A lone first word may be a modifier of the second option, so a person checks it.
     ['1 tbsp honey or maple syrup', id, ['alternative']],
     ['1 tbsp honey or maple syrup', null, ['alternative', 'unmatched-item']],

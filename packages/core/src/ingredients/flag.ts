@@ -3,7 +3,17 @@ import { cleanLine } from './normalize';
 import { singularize } from './singular';
 import type { FlagReason } from './types';
 import { UNSUPPORTED_MEASURE_WORDS, normalizeUnit, unitKind } from './units';
-import { AND_IN_NAME, SHARED_HEAD_MODIFIERS, SIZE_WORDS } from './words';
+import {
+  ADVERBS,
+  AND_IN_NAME,
+  FORM_WORDS,
+  LEFTOVER_FUNCTION_WORDS,
+  OF_IN_NAME,
+  PREPARATION_WORDS,
+  PRODUCT_PARTICIPLES,
+  SHARED_HEAD_MODIFIERS,
+  SIZE_WORDS,
+} from './words';
 
 /**
  * The "needs review" rule.
@@ -134,6 +144,49 @@ function choiceMayShareNoun(item: string, note: string | null | undefined): bool
   return false;
 }
 
+const STRAY_SYMBOL = /[()[\]{}*+:;"!?#$@<>=|\\]/;
+/** A word that ends in "ed", with at least three letters before it and no "e" in front of "ed". */
+const PARTICIPLE = /^[a-z]{3,}[^e]ed$/;
+
+/**
+ * The words in the item that look like a note the parser did not move. A word
+ * counts when it is
+ *
+ * - a stray symbol such as a bracket or a star,
+ * - a preparation word from the data list (a form word such as "diced" does
+ *   not count, because a product form stays in the item),
+ * - an adverb such as "finely" ("freshly" does not count: "freshly ground"),
+ * - a word such as "to", "for", "with", or "of" (except "of" in "cream of
+ *   tartar" and similar names), or
+ * - a word that ends in "ed" and is not a product word from the data list:
+ *   "snipped", "wilted". The last part of a hyphenated word is the one tested.
+ */
+export function leftoverWords(item: string): string[] {
+  const found: string[] = [];
+  const words = item.toLowerCase().split(' ').filter(Boolean);
+  words.forEach((word, i) => {
+    const plain = word.replace(/^[^a-z]+|[^a-z]+$/g, '');
+    const part = plain.split('-').pop() ?? plain;
+    const isParticiple =
+      PARTICIPLE.test(part) &&
+      !FORM_WORDS.has(part) &&
+      !PREPARATION_WORDS.has(part) &&
+      !PRODUCT_PARTICIPLES.has(part);
+    const isFunction =
+      LEFTOVER_FUNCTION_WORDS.has(plain) || (plain === 'of' && !OF_IN_NAME.has(words[i - 1] ?? ''));
+    if (
+      STRAY_SYMBOL.test(word) ||
+      (PREPARATION_WORDS.has(plain) && !FORM_WORDS.has(plain)) ||
+      (ADVERBS.has(plain) && plain !== 'freshly') ||
+      isFunction ||
+      isParticiple
+    ) {
+      found.push(word);
+    }
+  });
+  return found;
+}
+
 /** "salt and pepper" holds two ingredients. "half and half" is one. */
 function itemHasSeveral(item: string): boolean {
   if (!/\b(?:and|&)\b/i.test(item)) return false;
@@ -190,6 +243,7 @@ export function flagReasons(parsed: FlagInput): FlagReason[] {
   }
   const plusAmount = new RegExp(String.raw`\bplus\s+${NUM}|\+\s*${NUM}`, 'i');
   if (plusAmount.test(line) || hasStackedAmounts(line)) reasons.push('compound-amount');
+  if (parsed.item && leftoverWords(parsed.item).length > 0) reasons.push('leftover-words');
   return reasons;
 }
 

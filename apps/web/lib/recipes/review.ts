@@ -15,6 +15,7 @@ export const REASON_PHRASES: Readonly<Record<ReviewReason, string>> = {
   alternative: 'Gives more than one choice',
   'multi-item': 'May be more than one ingredient',
   'compound-amount': 'Has more than one amount',
+  'leftover-words': 'Extra words may be left in the name',
   'unmatched-item': 'Not matched to a known ingredient',
 };
 

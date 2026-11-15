@@ -364,3 +364,111 @@ const TRAILING_NOTE_SOURCES: readonly string[] = [
 ];
 
 export const TRAILING_NOTE = new RegExp(`\\s+(${TRAILING_NOTE_SOURCES.join('|')})$`, 'i');
+
+/**
+ * Words that the flag rule reads as the start of a leftover note when they
+ * stay in the item: "butter softened to room temperature", "bunch of carrot".
+ */
+export const LEFTOVER_FUNCTION_WORDS: ReadonlySet<string> = new Set([
+  'to',
+  'for',
+  'with',
+  'into',
+  'until',
+  'if',
+  'about',
+  'plus',
+  'per',
+  'than',
+  'such',
+  'as',
+  'then',
+  'twice',
+  'once',
+  'overnight',
+]);
+
+/** "of" is part of an item name after these words: "cream of tartar", "leg of lamb". */
+export const OF_IN_NAME: ReadonlySet<string> = new Set([
+  'cream',
+  'hearts',
+  'heart',
+  'leg',
+  'shoulder',
+  'rack',
+  'loin',
+  'saddle',
+]);
+
+/**
+ * Words that end in "ed" and describe a product, so they are not a sign of a
+ * leftover preparation word: "canned tomatoes", "smoked paprika", "mixed
+ * herbs". The flag rule treats any other word that ends in "ed" and stays in
+ * the item as a possible preparation or state word.
+ */
+export const PRODUCT_PARTICIPLES: ReadonlySet<string> = new Set([
+  'aged',
+  'baked',
+  'bleached',
+  'blended',
+  'bottled',
+  'braised',
+  'candied',
+  'canned',
+  'caramelized',
+  'condensed',
+  'cracked',
+  'creamed',
+  'crystallized',
+  'cultured',
+  'cured',
+  'distilled',
+  'dried',
+  'enriched',
+  'evaporated',
+  'fermented',
+  'filtered',
+  'flavored',
+  'flavoured',
+  'fortified',
+  'fried',
+  'glazed',
+  'granulated',
+  'grilled',
+  'homogenized',
+  'jarred',
+  'malted',
+  'marinated',
+  'mixed',
+  'packaged',
+  'pasteurized',
+  'pearled',
+  'pickled',
+  'powdered',
+  'prepared',
+  'processed',
+  'reduced',
+  'refined',
+  'refried',
+  'rolled',
+  'roasted',
+  'salted',
+  'seasoned',
+  'skimmed',
+  'smoked',
+  'spiced',
+  'sprouted',
+  'stewed',
+  'stuffed',
+  'sweetened',
+  'tinned',
+  'unbleached',
+  'unfiltered',
+  'unflavored',
+  'unflavoured',
+  'unrefined',
+  'unsalted',
+  'unseasoned',
+  'unsweetened',
+  'whipped',
+]);

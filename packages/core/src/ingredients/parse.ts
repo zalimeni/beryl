@@ -286,7 +286,7 @@ function withReview(parsed: ParsedIngredient): ParsedIngredient {
 
 /** Clean the item text: strip stray punctuation, lowercase, singularize the last word. */
 function finishItem(text: string): string | null {
-  const stripped = collapseSpace(text.replace(/^[\s,;:-]+|[\s,;:.-]+$/g, ''));
+  const stripped = collapseSpace(text.replace(/^[\s,;:*-]+|[\s,;:.*-]+$/g, ''));
   return stripped ? singularizePhrase(stripped.toLowerCase()) : null;
 }
 
@@ -355,7 +355,7 @@ function readBody(text: string, result: ParsedIngredient, draft: Draft): void {
   const keepForms = isContainerUnit(result.unit) || draft.packageSize !== null;
   i = takeLeadingNotes(tokens, i, draft, keepForms);
   const itemText = takeTrailingUnit(readItemPart(tokens, i, draft), result, draft);
-  if (/[a-z0-9]/i.test(tail)) draft.notes.push(tail);
+  if (/[a-z0-9]/i.test(tail)) draft.notes.push(collapseSpace(tail.replace(/[()]/g, ' ')));
 
   result.item = finishItem(itemText);
   if (result.item === null) result.item = finishItem(unitWordAsItem(result, draft) ?? '');
