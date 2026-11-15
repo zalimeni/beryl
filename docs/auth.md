@@ -217,7 +217,7 @@ Admins use Settings, then Members.
 
 ## Changing a password
 
-Any signed-in person can open `/settings/account` and set a new password. They type it twice. It needs at least 8 characters and at most 72 bytes. There is no link to this page in the header yet.
+Any signed-in person can open `/settings/account` and set a new password. They type it twice. It needs at least 8 characters and at most 72 bytes. Find it under More, then Account.
 
 There is no "forgot password" email yet. A person who forgets their password can sign in with Google or an emailed code, then set a new one. The owner can also set a new password in the dashboard.
 

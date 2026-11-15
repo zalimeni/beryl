@@ -11,30 +11,34 @@ export function ChangePasswordForm({ email }: { email: string | null }) {
     <form action={action} className="stack">
       {/* Lets password managers save the new password with the right account. */}
       {email ? <input type="hidden" name="username" value={email} autoComplete="username" /> : null}
-      <label htmlFor="new-password">New password</label>
-      <input
-        id="new-password"
-        name="password"
-        type="password"
-        autoComplete="new-password"
-        minLength={PASSWORD_MIN_LENGTH}
-        required
-      />
-      <label htmlFor="confirm-password">New password again</label>
-      <input
-        id="confirm-password"
-        name="confirm"
-        type="password"
-        autoComplete="new-password"
-        minLength={PASSWORD_MIN_LENGTH}
-        required
-      />
+      <div className="field">
+        <label htmlFor="new-password">New password</label>
+        <input
+          id="new-password"
+          name="password"
+          type="password"
+          autoComplete="new-password"
+          minLength={PASSWORD_MIN_LENGTH}
+          required
+        />
+      </div>
+      <div className="field">
+        <label htmlFor="confirm-password">New password again</label>
+        <input
+          id="confirm-password"
+          name="confirm"
+          type="password"
+          autoComplete="new-password"
+          minLength={PASSWORD_MIN_LENGTH}
+          required
+        />
+      </div>
       {state.status === 'idle' ? null : (
         <p className={state.status} role={state.status === 'error' ? 'alert' : 'status'}>
           {state.message}
         </p>
       )}
-      <button type="submit" disabled={pending}>
+      <button type="submit" className="btn btn-primary" disabled={pending}>
         {pending ? 'Saving…' : 'Change password'}
       </button>
     </form>

@@ -28,7 +28,7 @@ export function MemberRow(props: { userId: string; name: string; role: MemberRol
   const roleId = `role-${props.userId}`;
 
   return (
-    <li className="member">
+    <li className="member card">
       <h3>{props.name}</h3>
       <form action={roleAction} className="inline">
         <input type="hidden" name="userId" value={props.userId} />
@@ -36,7 +36,7 @@ export function MemberRow(props: { userId: string; name: string; role: MemberRol
         <select id={roleId} name="role" defaultValue={props.role}>
           <RoleOptions />
         </select>
-        <button type="submit" disabled={rolePending}>
+        <button type="submit" className="btn btn-secondary" disabled={rolePending}>
           Save
         </button>
       </form>
@@ -50,7 +50,7 @@ export function MemberRow(props: { userId: string; name: string; role: MemberRol
         }}
       >
         <input type="hidden" name="userId" value={props.userId} />
-        <button type="submit" className="danger" disabled={removePending}>
+        <button type="submit" className="btn btn-danger" disabled={removePending}>
           Remove
         </button>
       </form>
@@ -63,23 +63,29 @@ export function AddMemberForm() {
   const [state, action, pending] = useActionState(addMember, idle);
   return (
     <form action={action} className="stack">
-      <label htmlFor="add-email">Email of their account</label>
-      <input
-        id="add-email"
-        name="email"
-        type="email"
-        autoComplete="off"
-        inputMode="email"
-        required
-      />
-      <label htmlFor="add-role">Role</label>
-      <select id="add-role" name="role" defaultValue="editor">
-        <RoleOptions />
-      </select>
-      <label htmlFor="add-name">Name (optional)</label>
-      <input id="add-name" name="displayName" type="text" maxLength={80} />
+      <div className="field">
+        <label htmlFor="add-email">Email of their account</label>
+        <input
+          id="add-email"
+          name="email"
+          type="email"
+          autoComplete="off"
+          inputMode="email"
+          required
+        />
+      </div>
+      <div className="field">
+        <label htmlFor="add-role">Role</label>
+        <select id="add-role" name="role" defaultValue="editor">
+          <RoleOptions />
+        </select>
+      </div>
+      <div className="field">
+        <label htmlFor="add-name">Name (optional)</label>
+        <input id="add-name" name="displayName" type="text" maxLength={80} />
+      </div>
       <Message state={state} id="add-message" />
-      <button type="submit" disabled={pending}>
+      <button type="submit" className="btn btn-primary" disabled={pending}>
         {pending ? 'Adding…' : 'Add member'}
       </button>
     </form>

@@ -1,9 +1,9 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { SiteHeader } from '../../../components/site-header';
+import { Page } from '../../../components/ui/page';
 import { requireRole } from '../../../lib/auth/session';
 import { createPreferencesClient } from '../../../lib/preferences/client';
-import '../settings.css';
 import { supportedTimeZones } from '@beryl/core';
 import { HouseholdForm, TIME_ZONE_LIST_ID, type HouseholdFormValues } from './household-form';
 
@@ -41,11 +41,12 @@ export default async function HouseholdPage() {
   return (
     <>
       <SiteHeader role={member.role} />
-      <main className="page">
+      <Page title="Household">
         <p>
-          <Link href="/settings">Settings</Link>
+          <Link href="/settings" className="link-block">
+            Settings
+          </Link>
         </p>
-        <h1>Household</h1>
         <p>
           These settings guide which recipes are suggested. Leave a field empty to leave it unset.
         </p>
@@ -64,7 +65,7 @@ export default async function HouseholdPage() {
             applied.
           </p>
         )}
-      </main>
+      </Page>
     </>
   );
 }

@@ -1,46 +1,28 @@
-/* Styles for the needs-attention page. Mobile first. Everything is scoped to
-   .attention-page, so nothing leaks into other routes. */
-
-.page.attention-page {
-  --muted: color-mix(in srgb, currentColor 65%, transparent);
-  --line: color-mix(in srgb, currentColor 20%, transparent);
-  max-width: 100%;
-}
-
-.attention-page h1 {
-  margin: 0.5rem 0;
-  font-size: 1.5rem;
-  line-height: 1.25;
-}
-
-.attention-page h2 {
-  font-size: 1.15rem;
-  margin: 1.5rem 0 0.5rem;
-}
+/* Layout that belongs to the needs-attention page. The shared look (cards,
+   buttons, fields, disclosures) is in components/ui/ui.css. Spacing between
+   and inside the lists follows --list-pad, which the density setting changes
+   (roomy by default, compact when chosen). */
 
 .attention-page h3 {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 0.25rem 0.75rem;
-  margin: 1.25rem 0 0.25rem;
-  font-size: 1.05rem;
-  overflow-wrap: anywhere;
+  gap: var(--space-1) var(--space-3);
+  margin: 0 0 var(--space-1);
 }
 
-.attention-page .count,
-.attention-page .hint {
+.attention-page .count {
   color: var(--muted);
-  font-size: 0.875rem;
-  font-weight: 400;
+  font-size: var(--text-small);
+  font-weight: 700;
 }
 
 .attention-page .hint {
-  margin: 0.25rem 0;
+  margin: var(--space-1) 0;
 }
 
 .attention-page .empty {
-  padding: 1rem 0;
+  padding: var(--space-4) 0;
 }
 
 .attention-page .inline-heading {
@@ -50,53 +32,57 @@
 
 /* Lists --------------------------------------------------------------- */
 
-.attention-page .lines,
-.attention-page .items {
-  list-style: none;
+.recipe-group {
+  margin-bottom: var(--list-pad);
+}
+
+.lines,
+.items {
   margin: 0;
   padding: 0;
+  list-style: none;
 }
 
-.attention-page .line,
-.attention-page .item {
-  padding: 0.75rem 0;
-  border-bottom: 1px solid var(--line);
+.items {
+  display: grid;
+  gap: var(--list-pad);
 }
 
-.attention-page .original {
+.line {
+  padding: var(--list-pad) 0;
+  border-top: var(--outline-width) solid var(--hairline);
+}
+
+.line:first-child {
+  border-top: 0;
+}
+
+.original {
   margin: 0;
-  font-weight: 600;
+  font-weight: 800;
   overflow-wrap: anywhere;
 }
 
-/* A quiet note, as on the recipe page. */
-.attention-page .flag {
-  margin: 0.125rem 0 0.25rem;
-  color: var(--muted);
-  font-size: 0.85rem;
-  font-style: italic;
-}
-
 .attention-page dl {
-  margin: 0.25rem 0;
+  margin: var(--space-1) 0;
 }
 
-.attention-page .read,
-.attention-page .detail {
+.read,
+.detail {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.25rem 1rem;
-  font-size: 0.9rem;
+  gap: var(--space-1) var(--space-4);
 }
 
-.attention-page .detail {
+.detail {
   flex-direction: column;
-  gap: 0.125rem;
+  gap: var(--space-1);
 }
 
 .attention-page dt {
   color: var(--muted);
-  font-size: 0.8rem;
+  font-size: var(--text-small);
+  font-weight: 700;
 }
 
 .attention-page dd {
@@ -104,117 +90,48 @@
   overflow-wrap: anywhere;
 }
 
-.attention-page .item-kind {
+.item-kind {
   margin: 0;
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: var(--text-small);
+  font-weight: 700;
 }
 
-.attention-page .item-summary {
-  margin: 0.125rem 0 0.25rem;
-  font-weight: 600;
+.item-summary {
+  margin: var(--space-1) 0;
+  font-weight: 800;
   overflow-wrap: anywhere;
 }
 
 /* Actions ------------------------------------------------------------- */
 
-/* Links and buttons share a 44px minimum tap target. */
-.attention-page a.button,
-.attention-page button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 2.75rem;
-  padding: 0 1rem;
-  border: 1px solid var(--line);
-  border-radius: 0.5rem;
-  background: color-mix(in srgb, currentColor 6%, transparent);
-  color: inherit;
-  text-decoration: none;
-  font: inherit;
-}
-
-.attention-page button:disabled {
-  opacity: 0.6;
-}
-
-.attention-page .line-actions {
+.line-actions {
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
-  margin-top: 0.5rem;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
 }
 
-.attention-page .action-row {
+.action-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 
-.attention-page summary {
-  display: flex;
-  align-items: center;
-  min-height: 2.75rem;
-  cursor: pointer;
-}
-
-.attention-page details > .line-form {
+.line-form {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 0.5rem;
-  padding: 0.25rem 0 0.5rem 0.75rem;
-  border-left: 2px solid var(--line);
+  gap: var(--space-3);
+  padding: var(--space-1) 0 var(--space-2) var(--space-3);
+  border-left: 0.1875rem solid var(--hairline);
 }
 
-.attention-page .field {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
+.line-form .field {
   width: 100%;
   max-width: 24rem;
 }
 
-.attention-page label {
-  font-weight: 600;
-}
-
-.attention-page .remember {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-height: 2.75rem;
-  font-weight: 400;
-}
-
-.attention-page .remember input {
-  width: 1.25rem;
-  height: 1.25rem;
-  min-height: 0;
-}
-
-.attention-page input:not([type='checkbox']),
-.attention-page select {
-  width: 100%;
-  min-height: 2.75rem;
-  padding: 0.5rem;
-  font: inherit;
-  border: 1px solid color-mix(in srgb, currentColor 40%, transparent);
-  border-radius: 0.5rem;
-  background: Field;
-  color: FieldText;
-}
-
-.attention-page .show-more {
-  margin: 1rem 0;
-}
-
-@media (min-width: 48rem) {
-  .page.attention-page {
-    max-width: 44rem;
-  }
-
-  .attention-page h1 {
-    font-size: 1.75rem;
-  }
+.show-more {
+  margin: var(--space-4) 0;
 }

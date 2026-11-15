@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useActionState } from 'react';
+import { Notice } from '../../../components/ui/notice';
 import { TIMES_REMINDER } from '../../../lib/recipes/import/messages';
 import { idleImportForm } from '../../../lib/recipes/import/state';
 import { RecipeForm } from '../recipe-form';
@@ -13,7 +14,7 @@ export function ImportForm() {
 
   return (
     <>
-      <form action={action} className="import-form" noValidate>
+      <form action={action} className="import-form form" noValidate>
         {state.status === 'error' ? (
           <p id="url-error" role="alert" className="error">
             {state.message}
@@ -44,17 +45,19 @@ export function ImportForm() {
         </div>
 
         <div className="form-actions">
-          <button type="submit" className="primary" disabled={pending}>
+          <button type="submit" className="btn btn-primary" disabled={pending}>
             {pending ? 'Reading…' : 'Read recipe'}
           </button>
-          <Link href="/recipes" className="button">
+          <Link href="/recipes" className="btn btn-secondary">
             Cancel
           </Link>
         </div>
 
         {state.status === 'error' && state.noRecipe ? (
           <p>
-            <Link href="/recipes/new">Add the recipe by hand</Link>
+            <Link href="/recipes/new" className="link-block">
+              Add the recipe by hand
+            </Link>
           </p>
         ) : null}
       </form>
@@ -63,7 +66,7 @@ export function ImportForm() {
         <section aria-labelledby="review-heading" className="import-review">
           <h2 id="review-heading">Review the recipe</h2>
 
-          <div role="status" className="notice">
+          <Notice role="status">
             <p>
               Read from {state.host}. <strong>Nothing is saved yet.</strong> Check every field, then
               save.
@@ -76,10 +79,10 @@ export function ImportForm() {
                 ))}
               </ul>
             ) : null}
-          </div>
+          </Notice>
 
           {state.duplicates.length > 0 ? (
-            <div role="status" className="notice">
+            <Notice role="status">
               <p>
                 {state.duplicates.length === 1
                   ? 'A recipe with this source address is already saved:'
@@ -93,7 +96,7 @@ export function ImportForm() {
                 ))}
               </ul>
               <p>You can still save this one.</p>
-            </div>
+            </Notice>
           ) : null}
 
           <RecipeForm

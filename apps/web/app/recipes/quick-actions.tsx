@@ -27,7 +27,7 @@ export function QuickActions({ recipeId, status, rating }: QuickActionsProps) {
   const [ratingState, ratingAction, ratingPending] = useActionState(setRatingAction, idle);
 
   return (
-    <section aria-label="Quick actions" className="quick-actions">
+    <section aria-label="Quick actions" className="quick-actions card">
       <form action={statusAction}>
         <fieldset disabled={statusPending}>
           <legend>Status</legend>
@@ -40,7 +40,7 @@ export function QuickActions({ recipeId, status, rating }: QuickActionsProps) {
                 name="status"
                 value={choice}
                 aria-pressed={choice === status}
-                className={choice === status ? 'choice selected' : 'choice'}
+                className="btn choice-btn"
               >
                 {choice === 'retired' && status !== 'retired' ? 'Retire' : STATUS_LABELS[choice]}
               </button>
@@ -63,13 +63,13 @@ export function QuickActions({ recipeId, status, rating }: QuickActionsProps) {
                 value={choice}
                 aria-pressed={choice === rating}
                 aria-label={`${choice} out of 5`}
-                className={choice === rating ? 'choice selected' : 'choice'}
+                className="btn choice-btn"
               >
                 {choice}
               </button>
             ))}
             {rating !== null ? (
-              <button type="submit" name="rating" value="" className="choice">
+              <button type="submit" name="rating" value="" className="btn choice-btn">
                 Clear
               </button>
             ) : null}
