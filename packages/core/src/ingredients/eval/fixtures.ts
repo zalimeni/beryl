@@ -75,6 +75,13 @@ export interface FixtureSet {
    * floor until they reach MIN_LINES_FOR_FLOOR confident lines.
    */
   generated?: boolean;
+  /**
+   * The labels use a convention that has since changed (round 3 changed the
+   * reading of alternatives), so the set's score is not comparable any more.
+   * It is still run, as a regression check, but headline numbers never come
+   * from it.
+   */
+  historical?: boolean;
 }
 
 /** A generated set may get a regression floor once it has this many confident lines. */
@@ -85,16 +92,20 @@ export const FIXTURE_SETS: readonly FixtureSet[] = [
   { name: 'dev', blind: false },
   { name: 'dev2', blind: false },
   { name: 'dev3', blind: false },
-  { name: 'holdout', blind: true },
-  { name: 'holdout2', blind: true },
+  // The first four blind sets use the labels from before round 3. Historical: see FixtureSet.
+  { name: 'holdout', blind: true, historical: true },
+  { name: 'holdout2', blind: true, historical: true },
   // Written after the round 2 parser and flag rule were frozen. Run once. Never tune on it.
-  { name: 'holdout3', blind: true },
+  { name: 'holdout3', blind: true, historical: true },
   // Real lines from public recipe pages. Blind. Opt-in unblinding only: see FixtureSet.unblindable.
-  { name: 'real', blind: true, unblindable: true },
+  { name: 'real', blind: true, unblindable: true, historical: true },
   // The second real capture, split by a hash of each line (see split.ts). Tune on this half.
   { name: 'real2-tune', blind: false },
   // The other half. Blind and clean: nobody reads its lines or failures. Never tune on it.
   { name: 'real2-blind', blind: true, unblindable: true },
+  // Written by hand in round 4, under the current conventions, before the round 4 rules were
+  // finished. Never tune on it. With real2-blind it gives the headline numbers.
+  { name: 'holdout4', blind: true },
   // Lines that people corrected in the app, split 80/20 by a hash of each line (see split.ts).
   { name: 'corrections-tune', blind: false, generated: true },
   // The 20 percent share. Blind: the export never prints it. Never tune on it.

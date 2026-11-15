@@ -38,7 +38,10 @@ const FLOORS = {
     item: 0.99,
     line: 0.99,
     autoAcceptedRight: 0.99,
-    maxFlagRate: 0.035,
+    // Round 4 added 39 lines. Five of them are flagged on purpose (a second
+    // amount, "honey or maple syrup", "salt + pepper"), so the rate rose from
+    // 2.8% to 4.0%. The 290 older lines are flagged exactly as before.
+    maxFlagRate: 0.04,
   },
   // The tuning half of the second real capture. The blind half has no floor.
   'real2-tune': {

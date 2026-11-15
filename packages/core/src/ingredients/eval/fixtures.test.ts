@@ -17,6 +17,7 @@ const BLIND_HASHES: Record<string, string> = {
   real: '2dcc1ed5a3d12611d4b039d494e0d18d242e9a30b560aad71872c68f40793fd0',
   'real2-blind': '036b608e9741af20b759c6b493d93e03c82659a5c36ea9a144eb24878dab49b7',
   holdout: '92fb1705aafbf3d5b60dea6e76db371b50afcece5ac247a7a4a8ea6e43209305',
+  holdout4: 'c654cc17e9ed83c43f52de82169fff7743a45b39b28dd4212c56161513acb714',
 };
 
 /**
@@ -137,6 +138,10 @@ describe('fixture sets together', () => {
     expect(loadFixtures('holdout3').length).toBeGreaterThanOrEqual(80);
   });
 
+  it('has the minimum number of hand-written lines in holdout4', () => {
+    expect(loadFixtures('holdout4').length).toBeGreaterThanOrEqual(120);
+  });
+
   it('has the minimum number of hand-written lines in dev3', () => {
     expect(loadFixtures('dev3').length).toBeGreaterThanOrEqual(150);
   });
@@ -148,6 +153,16 @@ describe('fixture sets together', () => {
   it('has at least 200 lines in each half of the second real capture', () => {
     expect(loadFixtures('real2-tune').length).toBeGreaterThanOrEqual(200);
     expect(loadFixtures('real2-blind').length).toBeGreaterThanOrEqual(200);
+  });
+});
+
+describe('historical sets', () => {
+  it('are blind hand-labelled sets, so a new set is never born historical', () => {
+    const historical = FIXTURE_SETS.filter((s) => s.historical).map((s) => s.name);
+    expect(historical.sort()).toEqual(['holdout', 'holdout2', 'holdout3', 'real']);
+    for (const set of FIXTURE_SETS.filter((s) => s.historical)) {
+      expect(set.blind && !set.generated, set.name).toBe(true);
+    }
   });
 });
 

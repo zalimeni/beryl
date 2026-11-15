@@ -37,6 +37,13 @@ describe('normalizeUnit', () => {
     ['containers', 'container'],
     ['leaves', 'leaf'],
     ['bundle', 'bunch'],
+    ['tblsp', 'tbsp'],
+    ['tbspn', 'tbsp'],
+    ['teaspoonful', 'tsp'],
+    ['cupful', 'cup'],
+    ['gr', 'g'],
+    ['nubs', 'nub'],
+    ['dab', 'dab'],
   ])('maps %j to %j', (token, key) => {
     expect(normalizeUnit(token)).toBe(key);
   });
