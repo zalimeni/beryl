@@ -81,7 +81,7 @@ function TimeZoneField({ defaultValue, error }: { defaultValue: string; error?: 
       />
       {hydrated ? (
         <p>
-          <button type="button" onClick={fillFromDevice}>
+          <button type="button" className="btn btn-secondary" onClick={fillFromDevice}>
             Use this device&apos;s time zone
           </button>
         </p>
@@ -167,7 +167,7 @@ export function HouseholdForm({ saved }: { saved: HouseholdFormValues }) {
         <legend>Cooking days</legend>
         <div className="choices">
           {WEEKDAYS.map((day) => (
-            <label key={day.value} className="choice">
+            <label key={day.value} className="check">
               <input
                 type="checkbox"
                 name="cookingDays"
@@ -241,7 +241,7 @@ export function HouseholdForm({ saved }: { saved: HouseholdFormValues }) {
       )}
 
       <FormMessage state={state} id="household-message" />
-      <button type="submit" disabled={pending}>
+      <button type="submit" className="btn btn-primary" disabled={pending}>
         {pending ? 'Saving…' : 'Save'}
       </button>
     </form>
