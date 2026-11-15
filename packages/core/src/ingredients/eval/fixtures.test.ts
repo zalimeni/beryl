@@ -108,6 +108,10 @@ describe('fixture sets together', () => {
     expect(loadFixtures('holdout2').length).toBeGreaterThanOrEqual(60);
   });
 
+  it('has the minimum number of hand-written lines in dev3', () => {
+    expect(loadFixtures('dev3').length).toBeGreaterThanOrEqual(150);
+  });
+
   it('has at least 300 real-world lines in the real set', () => {
     expect(loadFixtures('real').length).toBeGreaterThanOrEqual(300);
   });
