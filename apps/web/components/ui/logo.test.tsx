@@ -4,7 +4,8 @@ import { LogoMark } from './logo';
 
 describe('LogoMark', () => {
   it.each([
-    ['a logo file', '/logo.svg', { images: 1, svgs: 0 }],
+    ['an SVG logo file', '/logo.svg', { images: 1, svgs: 0 }],
+    ['a PNG logo file', '/logo.png', { images: 1, svgs: 0 }],
     ['no logo file', '', { images: 0, svgs: 1 }],
     ['no setting at all', undefined, { images: 0, svgs: 1 }],
   ])('with %s draws the right mark', (_label, src, expected) => {
@@ -16,7 +17,8 @@ describe('LogoMark', () => {
   });
 
   it.each([
-    ['a logo file', '/logo.svg'],
+    ['an SVG logo file', '/logo.svg'],
+    ['a PNG logo file', '/logo.png'],
     ['no logo file', ''],
   ])('with %s shows no name as text and hides the mark from screen readers', (_label, src) => {
     const markup = renderToStaticMarkup(<LogoMark src={src} />);
@@ -29,6 +31,7 @@ describe('LogoMark', () => {
     const markup = renderToStaticMarkup(<LogoMark src="/logo.svg" />);
     expect(markup).toContain('src="/logo.svg"');
     expect(markup).toContain('height="32"');
+    expect(renderToStaticMarkup(<LogoMark src="/logo.png" />)).toContain('src="/logo.png"');
   });
 
   it('draws the placeholder B as a path in token-coloured shapes', () => {

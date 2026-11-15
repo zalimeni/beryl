@@ -5,7 +5,7 @@ import { cx } from '../../lib/ui/cx';
  * The Beryl logo mark: a small picture, with no name beside it. The app bar
  * puts it at the left of every page.
  *
- * When `public/logo.svg` exists, the mark is that image. When it does not, it
+ * When `public/logo.svg` or `public/logo.png` exists (SVG first), the mark is that image. When it does not, it
  * is a placeholder: the heavy "B" of the install icons on a small tile, drawn
  * inline as SVG with the colour tokens, so it follows the theme. It is not a
  * text wordmark. To change the logo, add the file. No code change is needed.

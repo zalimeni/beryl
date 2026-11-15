@@ -153,7 +153,7 @@ All buttons are at least 44px tall, weight 800. Use a real `button` for an actio
 
 **Loading skeleton.** `<PageSkeleton>` and the blocks in `components/ui/skeleton.tsx` draw a page's frame while its data loads: a placeholder for the back link and for a title that comes from data (`titlePlaceholder`), and flat token-coloured blocks for cards, rows, and fields. A fixed title is in the bar, so the frame has no heading for it and no duplicate placeholder. The frame never includes the app bar, which stays in place. The bar draws the new page's fixed title from the path, and its action slot is empty while the page loads. Each route has a `loading.tsx` built from them. The blocks pulse slowly only when the device allows motion, and the frame carries a "Loading" status for screen readers.
 
-**Logo mark.** `<LogoMark />` is a small picture with no name beside it. It is at the left of the app bar. When `public/logo.svg` exists, the mark is that image. When it does not, the mark is a placeholder: the heavy B of the install icons on a small surface tile with an outline. It is drawn inline as SVG with the colour tokens, so it follows the theme, and it is not a text wordmark. The mark has no alt text, because it sits in a link that carries the name "Beryl, home". To change the logo, add the file. `next.config.ts` checks for it at build time.
+**Logo mark.** `<LogoMark />` is a small picture with no name beside it. It is at the left of the app bar. When `public/logo.svg` or `public/logo.png` exists, the mark is that image. If both exist, the SVG is used. A PNG should be square, with a transparent background. When neither exists, the mark is a placeholder: the heavy B of the install icons on a small surface tile with an outline. It is drawn inline as SVG with the colour tokens, so it follows the theme, and it is not a text wordmark. The mark has no alt text, because it sits in a link that carries the name "Beryl, home". To change the logo, add the file. `next.config.ts` checks for it at build time, through `lib/brand/logo-file.ts`.
 
 ## Navigation
 
@@ -203,7 +203,7 @@ Open them at `/settings/appearance`. They are stored per device, in cookies. The
 Beryl can be added to a phone's Home Screen. It then opens with no browser bars. See [Install](install.md).
 
 - The web app manifest is `apps/web/app/manifest.ts`. Its colours are the light `--ground` and `--band` tokens, and a test checks them against `tokens.css`. `lib/brand/colors.ts` repeats those values for code that cannot read CSS.
-- The icons are a neutral placeholder drawn in code: a heavy B in the accent colour with a charcoal outline on the band colour, with no mascot. They are made by `app/icon.tsx`, `app/apple-icon.tsx`, and `app/pwa-icons/`. The B is a path, so no font file is needed. When a logo is supplied, replace them. A rasterized `public/logo.svg` is a later step.
+- The icons are a neutral placeholder drawn in code: a heavy B in the accent colour with a charcoal outline on the band colour, with no mascot. They are made by `app/icon.tsx`, `app/apple-icon.tsx`, and `app/pwa-icons/`. The B is a path, so no font file is needed. When a logo is supplied, replace them. Making the install icons from the logo file is a later step.
 - The browser theme colour is the band colour, for the device's light and dark setting.
 - The shell pads for the safe area, stops the page bouncing at its ends (`overscroll-behavior`), and uses a soft accent flash for taps.
 - There is no service worker and no offline mode.
