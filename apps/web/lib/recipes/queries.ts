@@ -7,7 +7,7 @@ import type {
   RecipeRow,
 } from '../supabase/types/recipes';
 import { createRecipesClient } from './db';
-import { escapeLikePattern, statusesFor, type RecipeFilters } from './filters';
+import { escapeLikePattern, rolesFor, statusesFor, type RecipeFilters } from './filters';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -39,7 +39,7 @@ export async function listRecipes(filters: RecipeFilters): Promise<RecipeList> {
 
   const statuses = statusesFor(filters.status);
   if (statuses !== null) query = query.in('status', statuses);
-  if (filters.role !== null) query = query.eq('role', filters.role);
+  if (filters.role !== null) query = query.in('role', rolesFor(filters.role));
   if (filters.maxActive !== null) query = query.lte('active_minutes', filters.maxActive);
   if (filters.q !== '') query = query.ilike('title', `%${escapeLikePattern(filters.q)}%`);
 

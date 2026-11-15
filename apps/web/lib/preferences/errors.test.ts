@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeDbError } from './errors';
+import { describeDbError, isUnknownTimeZoneError } from './errors';
 import { weekdayName, WEEKDAYS } from './weekdays';
 
 describe('describeDbError', () => {
@@ -19,6 +19,17 @@ describe('describeDbError', () => {
     expect(describeDbError({ code: '23514', message: 'secret-detail' })).not.toContain(
       'secret-detail',
     );
+  });
+});
+
+describe('isUnknownTimeZoneError', () => {
+  it.each([
+    [{ code: '22023', message: 'unknown time zone name: Nope/Nope' }, true],
+    [{ code: '23514', message: 'violates check constraint' }, false],
+    [{ code: '42501', message: 'permission denied' }, false],
+    [{ message: 'no code' }, false],
+  ])('classifies %j', (error, expected) => {
+    expect(isUnknownTimeZoneError(error)).toBe(expected);
   });
 });
 

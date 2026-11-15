@@ -1,0 +1,166 @@
+# Needs attention
+
+This page explains the needs-attention list. It shows problems that a person should look at. It shows them quietly.
+
+Issues: #16, #12, #57. The code is in `apps/web/app/attention/` and `apps/web/lib/attention/`.
+
+## The rule: visible but quiet
+
+A problem must never be hidden. A problem must also never shout. So:
+
+- Every problem shows up in the list.
+- The only sign elsewhere is a small count in the header. It is a number, not an alert.
+- Nothing blocks you. Nothing pops up. Nothing is urgent.
+- A flagged item still works. A flagged ingredient line is saved and used as it is.
+- Each entry keeps its source details, so you can see what went wrong.
+
+## Who can use it
+
+Admins and editors can see and change the list. The groceries role cannot. The database enforces this with row-level security. See [auth.md](auth.md). The pages only decide what to show.
+
+## What appears in the list
+
+The page is `/attention`. It has two sections.
+
+### Ingredient lines to check
+
+These are recipe ingredient lines where the parser or the matcher was unsure. See [recipes.md](recipes.md#flagged-lines) for the reasons.
+
+The list reads them straight from `recipe_ingredients` (the `needs_review` column). It never copies them. When a line is fixed, it leaves the list at once.
+
+Lines are grouped by recipe. The recipe title links to the recipe. For each line you see:
+
+- the original text, as it was typed
+- what was read: amount, unit, item, and note
+- what the line is matched to, if anything
+- the reason, in plain words
+
+The page shows 10 recipes at first. "Show more recipes" adds 10, up to 100.
+
+### Other items
+
+These are problems that are not flagged lines. For example:
+
+| Kind                         | Meaning                                   |
+| ---------------------------- | ----------------------------------------- |
+| Import did not finish        | A recipe import failed.                   |
+| Capture is missing something | A capture came in without a needed piece. |
+| Grocery item not matched     | A grocery item could not be mapped.       |
+| Needs a look                 | Anything else.                            |
+
+Each item shows its summary, its source details, and the date it was added. The details come from the `detail` column. They are shown as a small list. A value is a link only if it is a web address that starts with `http://` or `https://`. Everything else is shown as plain text.
+
+Open items show newest first, up to 50. "Recently resolved" is a closed list of the last 20 resolved items. It is for reference.
+
+When nothing needs attention, the page says "Nothing needs attention."
+
+## What each action does
+
+### Looks right
+
+The line is fine as it is. This clears the flag. It keeps the current match. It is a plain update of `needs_review`.
+
+### Match to ingredient
+
+Pick a known ingredient. Type to search the list. A name or an alias both work.
+
+This calls the database function `resolve_ingredient_line`. In one step it:
+
+1. points the line at the ingredient
+2. clears the flag
+3. adds an alias, if "Remember this wording" is on
+
+"Remember this wording" is on by default. The alias is the item the parser read from the line, such as `scallion`. Next time a recipe uses that word, it matches by itself.
+
+No alias is added when the item is the ingredient's own name, when the parser found no item, or when the item is longer than 100 characters. If the wording is already an alias, it is left alone. Even then, the line is fixed.
+
+### New ingredient
+
+Use this when no known ingredient fits. Enter a name, a food group, and how long it keeps. The name is lowercase and singular. It starts as the item the parser read. The food group starts as "Other". How long it keeps starts as "Keeps for weeks". These are neutral choices. They claim nothing.
+
+The page creates the ingredient and then fixes the line, as for "Match to ingredient".
+
+If the name already exists as an ingredient or an alias, nothing new is created. The line is matched to the one that exists. So it is safe to try again.
+
+### Edit line
+
+This opens the recipe editor. Use it when the text itself is wrong.
+
+### Resolve (other items)
+
+This marks the item as resolved. It records who and when. The item leaves the open list and the header count drops. It stays in "Recently resolved".
+
+## The header
+
+The header has two links that come from this work:
+
+- **Needs attention** is for admins and editors. It shows a small count: recipes with flagged lines, plus open items. There is no count when it is zero. The count has hidden text for screen readers, such as "3 items". It is not shown by colour alone.
+- **Account** is for everyone who is signed in. It opens `/settings/account`.
+
+The link for the current page has `aria-current="page"`. On a narrow phone the links wrap to a second row. No menu or JavaScript is needed.
+
+The header asks the database for the count once per request. If that query fails, the header shows no count and the page still loads.
+
+## How other features add items
+
+Call `recordAttentionItem` from `apps/web/lib/attention`. It runs on the server.
+
+```ts
+import { recordAttentionItem } from '../../lib/attention';
+
+const result = await recordAttentionItem({
+  kind: 'import_failed',
+  summary: 'The page had no recipe on it.',
+  detail: { link: 'https://example.com/recipe', batch: 'b-12' },
+  recipeId: null,
+});
+```
+
+- `kind` is one of `import_failed`, `capture_incomplete`, `grocery_unmapped`, or `other`.
+- `summary` is one short sentence in plain words. Up to 300 characters. Longer text is shortened, not refused.
+- `detail` is an object with the source details. Put in what a person needs to understand the problem. Never put in secrets or tokens. Every admin and editor can read it.
+- `recipeId` is optional. The item is deleted when the recipe is deleted.
+
+It returns `{ ok: true, id }` or `{ ok: false, message }`. It never throws. Still show your own error when something fails. Do not rely on the list alone.
+
+It acts as the signed-in user. A server job with no user, such as a sync, should insert with the secret key instead. The table allows that.
+
+`getAttentionSummary()` from the same place returns the counts. It returns `null` if the query fails.
+
+## Database
+
+The migration is `20261115070000_needs_attention.sql`.
+
+| Object                      | What it is                                                                |
+| --------------------------- | ------------------------------------------------------------------------- |
+| `attention_kind`            | Enum: `import_failed`, `capture_incomplete`, `grocery_unmapped`, `other`. |
+| `attention_items`           | One row for each problem that is not a flagged line.                      |
+| `resolve_ingredient_line()` | Fixes a flagged line in one step. Runs as the caller.                     |
+| `attention_summary`         | A view with one row of counts. Runs with the caller's rights.             |
+
+Access:
+
+| Object                    | admin  | editor | groceries | Signed in, no row | anon   |
+| ------------------------- | ------ | ------ | --------- | ----------------- | ------ |
+| `attention_items`         | All    | All    | None      | None              | Denied |
+| `attention_summary`       | Counts | Counts | Zeros     | Zeros             | Denied |
+| `resolve_ingredient_line` | Yes    | Yes    | Refused   | Refused           | Denied |
+
+"None" and "Zeros" mean row-level security hides the data. "Refused" means the function raises `ingredient line not found`, the same as for a line that does not exist. "Denied" means the role has no privilege at all.
+
+Notes on `attention_items`:
+
+- Signed-in users cannot write `id`, `created_by`, `kind` after the insert, or the timestamps. `created_by` is always the caller.
+- A new item starts open. Insert cannot set `resolved_at` or `resolved_by`.
+- `resolved_by` can only be set together with `resolved_at`.
+- `detail` must be a JSON object. `summary` must not be blank and has at most 300 characters.
+- The secret key (`service_role`) can read, insert, update, and delete. No API role can truncate.
+
+## Not done yet
+
+- Calling `recordAttentionItem` from the import and sync code.
+- A short summary in the Shortcut endpoints, such as "saved, 2 lines need review".
+- The count in the agent's planning context.
+- Fixing many lines at once.
+- Reopening a resolved item.
+- Dates are shown in UTC, not the household time zone.

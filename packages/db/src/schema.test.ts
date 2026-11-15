@@ -77,6 +77,8 @@ describe('migrations', () => {
     );
     expect(rows.map((r) => r.table_name)).toEqual([
       'active_preference_notes',
+      'attention_items',
+      'attention_summary',
       'canonical_ingredients',
       'household_settings',
       'ingredient_aliases',
@@ -95,6 +97,7 @@ describe('migrations', () => {
        group by t.typname order by t.typname`,
     );
     expect(Object.fromEntries(rows.map((r) => [r.typname, r.labels]))).toEqual({
+      attention_kind: ['import_failed', 'capture_incomplete', 'grocery_unmapped', 'other'],
       food_group: [
         'vegetable',
         'fruit',
@@ -140,7 +143,7 @@ describe('migrations', () => {
        from pg_class c join pg_namespace n on n.oid = c.relnamespace
        where n.nspname = 'public' and c.relkind = 'r'`,
     );
-    expect(rows).toHaveLength(8);
+    expect(rows).toHaveLength(9);
     for (const row of rows) expect(row.description, row.relname).toBeTruthy();
   });
 });
