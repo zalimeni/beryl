@@ -76,9 +76,13 @@ describe('migrations', () => {
        where table_schema = 'public' order by table_name`,
     );
     expect(rows.map((r) => r.table_name)).toEqual([
+      'active_preference_notes',
       'canonical_ingredients',
+      'household_settings',
       'ingredient_aliases',
       'members',
+      'preference_notes',
+      'preferences',
       'recipe_ingredients',
       'recipes',
     ]);
@@ -107,6 +111,7 @@ describe('migrations', () => {
         'other',
       ],
       member_role: ['admin', 'editor', 'groceries'],
+      preference_rule_type: ['reduce', 'avoid_as_main'],
       recipe_role: ['prep', 'quick', 'either'],
       recipe_status: ['to_try', 'keep', 'retired'],
       shelf_life_class: ['staple', 'long_life', 'perishable'],
@@ -135,7 +140,7 @@ describe('migrations', () => {
        from pg_class c join pg_namespace n on n.oid = c.relnamespace
        where n.nspname = 'public' and c.relkind = 'r'`,
     );
-    expect(rows).toHaveLength(5);
+    expect(rows).toHaveLength(8);
     for (const row of rows) expect(row.description, row.relname).toBeTruthy();
   });
 });
