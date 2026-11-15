@@ -4,7 +4,7 @@ This page explains how Beryl records the fixes people make to ingredient lines. 
 
 Issue: #84. The code is in `apps/web/app/(app)/corrections/`, `apps/web/lib/corrections/`, and `packages/core/src/ingredients/` (`version.ts`, `reading.ts`). The migration is `20261115080000_parse_corrections.sql`.
 
-Nothing leaves the database yet. A later step will export the records as test files. Until that step is set up, the records only sit in the database.
+A weekly workflow exports the shareable records as test fixtures and opens a pull request. See [Corrections export](corrections-export.md). Until the owner sets up its login, the records only sit in the database.
 
 ## Who can use it
 
@@ -92,16 +92,18 @@ The recipe editor has a checkbox: "Keep this recipe's lines out of shared test d
 
 It has no ids, no person, no recipe, and no title. It shows only rows where `exportable` is true.
 
-No API role may read the view yet. A later issue adds a dedicated export login. Admins and editors read the base table, `parse_corrections`.
+`created_on` comes from a generated column of the same name on `parse_corrections` (migration `20261115090000_fixture_export_login.sql`). So the export login never needs the full `created_at` time. A partial index on it serves "rows since a date".
+
+No API role may read the view. Only the export login, `fixture_export`, can. See [Corrections export](corrections-export.md#the-export-login). Admins and editors read the base table, `parse_corrections`.
 
 ## Access
 
-| Object                   | admin     | editor    | groceries | Signed in, no row | anon   | secret key        |
-| ------------------------ | --------- | --------- | --------- | ----------------- | ------ | ----------------- |
-| `parse_corrections`      | Read, add | Read, add | None      | None              | Denied | Read, add, delete |
-| `fix_ingredient_line`    | Yes       | Yes       | Refused   | Refused           | Denied | Denied            |
-| `record_line_correction` | Yes       | Yes       | Refused   | Refused           | Denied | Denied            |
-| `fixture_export_lines`   | Denied    | Denied    | Denied    | Denied            | Denied | Denied            |
+| Object                   | admin     | editor    | groceries | Signed in, no row | anon   | secret key        | `fixture_export`              |
+| ------------------------ | --------- | --------- | --------- | ----------------- | ------ | ----------------- | ----------------------------- |
+| `parse_corrections`      | Read, add | Read, add | None      | None              | Denied | Read, add, delete | Some columns, exportable rows |
+| `fix_ingredient_line`    | Yes       | Yes       | Refused   | Refused           | Denied | Denied            | Denied                        |
+| `record_line_correction` | Yes       | Yes       | Refused   | Refused           | Denied | Denied            | Denied                        |
+| `fixture_export_lines`   | Denied    | Denied    | Denied    | Denied            | Denied | Denied            | Read                          |
 
 "None" means row-level security hides the rows. "Refused" means the function raises `ingredient line not found`. "Denied" means the role has no privilege.
 
@@ -122,7 +124,6 @@ A test (`version.test.ts`) enforces the rule. It parses a small frozen sample an
 
 ## Not done yet
 
-- The export workflow and its database login.
 - Recording `line_edited` when the recipe editor rewrites a line. Saving replaces every line, so the editor would need to compare old and new lines first. The kind exists in the database.
 - Making "Match to ingredient" and "New ingredient" one transaction with their record.
 - Generated database types. The new tables use hand-written types for now.

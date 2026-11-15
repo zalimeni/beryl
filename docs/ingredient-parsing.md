@@ -159,7 +159,7 @@ Over all nine sets it flagged 15 lines. 11 of them were wrong lines and 4 were r
 4. Run `pnpm --filter @beryl/core test`. Check that `dev`, `dev2`, `dev3`, and `real2-tune` do not get worse. Their floors are in `accuracy.test.ts`. If `version.test.ts` fails, copy the new version and hash into it.
 5. Update the numbers on this page. The test `doc.test.ts` fails if the page and the script disagree.
 
-Never use `holdout`, `holdout2`, `holdout3`, `real`, or `real2-blind` to write a rule. The eval script will not print their failures. A test checks that their files do not change.
+Never use `holdout`, `holdout2`, `holdout3`, `real`, `real2-blind`, or `corrections-blind` to write a rule. The eval script will not print their failures. A test checks that their files do not change.
 
 ## Results
 
@@ -169,6 +169,8 @@ Run `pnpm --filter @beryl/core eval` to print these tables.
 - `holdout`, `holdout2`, and `holdout3` are blind sets, written by hand. Read "Which numbers are clean" before you trust them.
 - `real` is a set of lines from real recipe pages. See "Real-line results". It was blind in round 1. **It is partly spent now.**
 - `real2-tune` and `real2-blind` are the two halves of a second capture of real lines. See "The second capture". `real2-tune` was used to tune the parser, so its scores are **optimistic**. `real2-blind` was never read. It is the clean measure of round 3.
+- `corrections-tune` and `corrections-blind` hold lines that people corrected in the app. The export workflow writes them; never edit them by hand. A hash of each line puts 80 percent in `corrections-tune` and 20 percent in `corrections-blind` (`shareOf` in `eval/split.ts`). `corrections-blind` is blind and hash-checked; its hash is in `generated-blind-hashes.json`, which the export rewrites. They are **not in the tables below**, so an export never changes this page. They have no regression floor until `corrections-tune` has 200 confident lines. Run them with `--set corrections-tune,corrections-blind`. See [corrections-export.md](corrections-export.md).
+- Some lines from app corrections list the fields they assert in `assert`. The eval scores only those fields. For such a line, **right** means every asserted field among quantity, unit, and item is right.
 - A line is **right** when quantity, unit, and item are all right. This is the same rule as the spike.
 - **Wrong** is a line that is not right. **Caught** is wrong and flagged. **Slipped** is wrong and not flagged. **False alarms** are right lines that were flagged.
 
