@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { SiteHeader } from '../../components/site-header';
+import { Page } from '../../components/ui/page';
 import { requireRole } from '../../lib/auth/session';
 import { formatDate } from '../../lib/attention/dates';
 import { detailEntries } from '../../lib/attention/detail';
@@ -53,8 +54,7 @@ export default async function AttentionPage({ searchParams }: { searchParams: Se
   return (
     <>
       <SiteHeader role={member.role} />
-      <main className="page attention-page">
-        <h1>Needs attention</h1>
+      <Page title="Needs attention" className="attention-page">
         {sentence ? <p className="hint">{sentence}</p> : null}
         {nothing ? (
           <p className="empty">Nothing needs attention.</p>
@@ -82,7 +82,7 @@ export default async function AttentionPage({ searchParams }: { searchParams: Se
                     limit: String(nextRecipeLimit(limit)),
                     ...(pinnedId ? { recipe: pinnedId } : {}),
                   })}`}
-                  className="button"
+                  className="btn btn-secondary"
                   scroll={false}
                 >
                   Show more recipes
@@ -110,7 +110,7 @@ export default async function AttentionPage({ searchParams }: { searchParams: Se
 
         {resolved.length > 0 ? (
           <section aria-labelledby="resolved-heading">
-            <details>
+            <details className="disclosure">
               <summary>
                 <h2 id="resolved-heading" className="inline-heading">
                   Recently resolved ({resolved.length})
@@ -124,7 +124,7 @@ export default async function AttentionPage({ searchParams }: { searchParams: Se
             </details>
           </section>
         ) : null}
-      </main>
+      </Page>
     </>
   );
 }
@@ -132,7 +132,7 @@ export default async function AttentionPage({ searchParams }: { searchParams: Se
 function RecipeLines({ recipe }: { recipe: FlaggedRecipe }) {
   const headingId = `recipe-heading-${recipe.id}`;
   return (
-    <section id={`recipe-${recipe.id}`} aria-labelledby={headingId} className="recipe-group">
+    <section id={`recipe-${recipe.id}`} aria-labelledby={headingId} className="recipe-group card">
       <h3 id={headingId}>
         <Link href={`/recipes/${recipe.id}`}>{recipe.title}</Link>
         <span className="count">{countPhrase(recipe.lines.length, 'line')}</span>
@@ -169,7 +169,7 @@ function RecipeLines({ recipe }: { recipe: FlaggedRecipe }) {
 function ItemCard({ item, open }: { item: AttentionListItem; open: boolean }) {
   const entries = detailEntries(item.detail);
   return (
-    <li className="item">
+    <li className="item card">
       <p className="item-kind">{kindLabel(item.kind)}</p>
       <p className="item-summary">{item.summary}</p>
       {item.recipe_id && item.recipe_title ? (
