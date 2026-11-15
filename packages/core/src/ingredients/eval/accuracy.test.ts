@@ -17,15 +17,23 @@ const FLOORS = {
     item: 0.99,
     line: 0.99,
     autoAcceptedRight: 0.99,
-    maxFlagRate: 0.09,
+    maxFlagRate: 0.08,
   },
   dev2: {
     quantity: 0.99,
-    unit: 0.96,
-    item: 0.96,
-    line: 0.96,
+    unit: 0.99,
+    item: 0.99,
+    line: 0.99,
     autoAcceptedRight: 0.99,
-    maxFlagRate: 0.13,
+    maxFlagRate: 0.1,
+  },
+  dev3: {
+    quantity: 0.99,
+    unit: 0.99,
+    item: 0.99,
+    line: 0.99,
+    autoAcceptedRight: 0.99,
+    maxFlagRate: 0.06,
   },
 } as const;
 

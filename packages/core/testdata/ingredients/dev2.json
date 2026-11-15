@@ -849,8 +849,8 @@
     "raw": "1 can (14 oz) diced tomatoes, undrained",
     "quantity": 1,
     "unit": "can",
-    "item": "tomatoes",
-    "note": "diced, undrained",
+    "item": "diced tomatoes",
+    "note": "undrained",
     "packageSize": {
       "quantity": 14,
       "unit": "oz"
