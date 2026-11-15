@@ -46,6 +46,8 @@ const count = (outcomes: readonly LineOutcome[], pick: (o: LineOutcome) => boole
 
 export interface Accuracy {
   total: number;
+  /** Lines that assert each field. The same as `total` for a set with no `assert` lists. */
+  totals: Record<'quantity' | 'unit' | 'item' | 'packageSize' | 'note', number>;
   quantity: number;
   unit: number;
   item: number;
@@ -55,13 +57,24 @@ export interface Accuracy {
 }
 
 export function accuracy(outcomes: readonly LineOutcome[]): Accuracy {
+  const right = (field: keyof Accuracy['totals']): number =>
+    count(outcomes, (o) => o.result.checked[field] && o.result[field]);
+  const checked = (field: keyof Accuracy['totals']): number =>
+    count(outcomes, (o) => o.result.checked[field]);
   return {
     total: outcomes.length,
-    quantity: count(outcomes, (o) => o.result.quantity),
-    unit: count(outcomes, (o) => o.result.unit),
-    item: count(outcomes, (o) => o.result.item),
-    packageSize: count(outcomes, (o) => o.result.packageSize),
-    note: count(outcomes, (o) => o.result.note),
+    totals: {
+      quantity: checked('quantity'),
+      unit: checked('unit'),
+      item: checked('item'),
+      packageSize: checked('packageSize'),
+      note: checked('note'),
+    },
+    quantity: right('quantity'),
+    unit: right('unit'),
+    item: right('item'),
+    packageSize: right('packageSize'),
+    note: right('note'),
     line: count(outcomes, (o) => o.result.line),
   };
 }
