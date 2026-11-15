@@ -660,6 +660,9 @@ describe('service_role', () => {
       `select c.relname as table_name
        from pg_class c join pg_namespace n on n.oid = c.relnamespace
        where n.nspname = 'public' and c.relkind = 'r'
+         -- The grocery tables give service_role nothing at all; the sync
+         -- functions do its work. grocery-sync.test.ts checks them.
+         and c.relname not like 'grocery\\_%'
          and (has_table_privilege('service_role', c.oid, 'truncate, references, trigger')
               or not has_table_privilege('service_role', c.oid, 'select, insert, update, delete'))`,
     );

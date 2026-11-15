@@ -14,6 +14,7 @@
     "@electric-sql/pglite": "^0.5.16"
   },
   "devDependencies": {
+    "@beryl/core": "workspace:*",
     "@types/node": "^22.0.0",
     "typescript": "~6.0.3",
     "vitest": "^5.1.0"

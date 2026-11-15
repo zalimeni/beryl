@@ -94,6 +94,9 @@ importers:
         specifier: ^0.5.16
         version: 0.5.16
     devDependencies:
+      '@beryl/core':
+        specifier: workspace:*
+        version: link:../core
       '@types/node':
         specifier: ^22.0.0
         version: 22.20.5
