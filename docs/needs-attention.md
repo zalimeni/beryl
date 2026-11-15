@@ -9,7 +9,7 @@ Issues: #16, #12, #57. The code is in `apps/web/app/attention/` and `apps/web/li
 A problem must never be hidden. A problem must also never shout. So:
 
 - Every problem shows up in the list.
-- The only sign elsewhere is a small count in the header. It is a number, not an alert.
+- The only sign elsewhere is a small count on the Needs attention tab. It is a number, not an alert.
 - Nothing blocks you. Nothing pops up. Nothing is urgent.
 - A flagged item still works. A flagged ingredient line is saved and used as it is.
 - Each entry keeps its source details, so you can see what went wrong.
@@ -88,18 +88,13 @@ This opens the recipe editor. Use it when the text itself is wrong.
 
 ### Resolve (other items)
 
-This marks the item as resolved. It records who and when. The item leaves the open list and the header count drops. It stays in "Recently resolved".
+This marks the item as resolved. It records who and when. The item leaves the open list and the count on the tab drops. It stays in "Recently resolved".
 
-## The header
+## The tab and its count
 
-The header has two links that come from this work:
+Needs attention is one of the main tabs. See [Design](design.md) for how the tabs work. It is for admins and editors. It shows a small count: recipes with flagged lines, plus open items. There is no count when it is zero. The count has hidden text for screen readers, such as "3 items". It is not shown by colour alone.
 
-- **Needs attention** is for admins and editors. It shows a small count: recipes with flagged lines, plus open items. There is no count when it is zero. The count has hidden text for screen readers, such as "3 items". It is not shown by colour alone.
-- **Account** is for everyone who is signed in. It opens `/settings/account`.
-
-The link for the current page has `aria-current="page"`. On a narrow phone the links wrap to a second row. No menu or JavaScript is needed.
-
-The header asks the database for the count once per request. If that query fails, the header shows no count and the page still loads.
+The tab asks the database for the count once per request. If that query fails, the tab shows no count and the page still loads.
 
 ## How other features add items
 
