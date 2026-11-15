@@ -15,11 +15,17 @@ import { INGREDIENT_NAME_MAX } from '../../../../lib/attention/form-input';
 import type { FixFormValues } from '../../../../lib/corrections/fix-reading';
 import { FixReadingForm } from '../../corrections/fix-reading-form';
 import { createIngredientAction, keepLineAction, matchLineAction } from './actions';
+import { useSuccessNotice } from './notice';
 
+/**
+ * An error stays next to its form, because the line stays in the list. A
+ * success goes to the notice above the list, because the fixed line leaves it.
+ */
 function Message({ state }: { state: FormState }) {
-  if (state.status === 'idle') return null;
+  useSuccessNotice(state);
+  if (state.status !== 'error') return null;
   return (
-    <p className={state.status} role={state.status === 'error' ? 'alert' : 'status'}>
+    <p className="error" role="alert">
       {state.message}
     </p>
   );

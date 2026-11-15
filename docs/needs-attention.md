@@ -2,7 +2,7 @@
 
 This page explains the needs-attention list. It shows problems that a person should look at. It shows them quietly.
 
-Issues: #16, #12, #57, #82, #84. The list is the "To fix" section of the Import page. The code is in `apps/web/app/(app)/import/to-fix/` and `apps/web/lib/attention/`.
+Issues: #16, #12, #57, #69, #82, #84, #95. The list is the "To fix" section of the Import page. The code is in `apps/web/app/(app)/import/to-fix/` and `apps/web/lib/attention/`.
 
 ## The rule: visible but quiet
 
@@ -48,7 +48,7 @@ These are problems that are not flagged lines. For example:
 | Grocery item not matched     | A grocery item could not be mapped.       |
 | Needs a look                 | Anything else.                            |
 
-Each item shows its summary, its source details, and the date it was added. The details come from the `detail` column. They are shown as a small list. A value is a link only if it is a web address that starts with `http://` or `https://`. Everything else is shown as plain text.
+Each item shows its summary, its source details, and the date it was added. Dates are in the household time zone, set under Settings, then Household. With no zone set, they are in UTC. The details come from the `detail` column. They are shown as a small list. A value is a link only if it is a web address that starts with `http://` or `https://`. Everything else is shown as plain text.
 
 Open items show newest first, up to 50. "Recently resolved" is a closed list of the last 20 resolved items. It is for reference.
 
@@ -66,21 +66,33 @@ The line is fine as it is. This clears the flag. It keeps the current match. It 
 
 Pick a known ingredient. Type to search the list. A name or an alias both work.
 
-This calls the database function `resolve_ingredient_line`. In one step it:
+This calls the database function `match_ingredient_line`. In one transaction it:
 
 1. points the line at the ingredient
 2. clears the flag
-3. adds an alias, if "Remember this wording" is on
+3. records `matched_ingredient`
+4. adds an alias, if "Remember this wording" is on
+
+If any step fails, nothing changes.
 
 "Remember this wording" is on by default. The alias is the item the parser read from the line, such as `scallion`. Next time a recipe uses that word, it matches by itself.
 
-No alias is added when the item is the ingredient's own name, when the parser found no item, or when the item is longer than 100 characters. If the wording is already an alias, it is left alone. Even then, the line is fixed.
+No alias is added when the item is the ingredient's own name, when the parser found no item, or when the item is longer than 100 characters. If the wording is already an alias, it is left alone. Even then, the line is fixed. The message says which case it was:
+
+| What happened                           | The message adds                                                                |
+| --------------------------------------- | ------------------------------------------------------------------------------- |
+| The wording was added                   | Remembered “scallion”.                                                          |
+| It was already on this ingredient       | “scallion” was already remembered.                                              |
+| It already points to another ingredient | “scallion” was not remembered, because it already points to another ingredient. |
+| Nothing to remember                     | Nothing.                                                                        |
+
+A fixed line leaves the list at once, and its form goes with it. So a success message shows above the list, and stays until the next action. An error stays next to its form.
 
 ### New ingredient
 
 Use this when no known ingredient fits. Enter a name, a food group, and how long it keeps. The name is lowercase and singular. It starts as the item the parser read. The food group starts as "Other". How long it keeps starts as "Keeps for weeks". These are neutral choices. They claim nothing.
 
-The page creates the ingredient and then fixes the line, as for "Match to ingredient". The record is `new_ingredient`. If the name already existed, the record is `matched_ingredient`.
+This calls `create_ingredient_for_line`. In one transaction it creates the ingredient and fixes the line, as for "Match to ingredient". The record is `new_ingredient`. If the name already existed, the record is `matched_ingredient`. If any step fails, no ingredient is left behind.
 
 If the name already exists as an ingredient or an alias, nothing new is created. The line is matched to the one that exists. So it is safe to try again.
 
@@ -98,11 +110,15 @@ A flag cannot catch every mistake. On a recipe page, open "Check" on a line with
 
 ### Edit line
 
-This opens the recipe editor. Use it when the text itself is wrong.
+This opens the recipe editor. Use it when the text itself is wrong. Saving records the rewritten line as `line_edited`. See [Edited lines](corrections.md#edited-lines).
 
 ### Resolve (other items)
 
 This marks the item as resolved. It records who and when. The item leaves the open list and the count on the tab drops. It stays in "Recently resolved".
+
+### Reopen (resolved items)
+
+Each item in "Recently resolved" has a "Reopen" button. It clears who resolved it and when. The item goes back to the open list, and the count on the tab goes up.
 
 ## The tab and its count
 
@@ -138,16 +154,18 @@ It acts as the signed-in user. A server job with no user, such as a sync, should
 
 ## Database
 
-The migration is `20261115070000_needs_attention.sql`. The correction functions are in `20261115080000_parse_corrections.sql`.
+The migration is `20261115070000_needs_attention.sql`. The correction functions are in `20261115080000_parse_corrections.sql` and `20261115120000_corrections_gaps.sql`.
 
-| Object                      | What it is                                                                |
-| --------------------------- | ------------------------------------------------------------------------- |
-| `attention_kind`            | Enum: `import_failed`, `capture_incomplete`, `grocery_unmapped`, `other`. |
-| `attention_items`           | One row for each problem that is not a flagged line.                      |
-| `resolve_ingredient_line()` | Fixes a flagged line in one step. Runs as the caller.                     |
-| `fix_ingredient_line()`     | Corrects a line and records it in one step. See `corrections.md`.         |
-| `record_line_correction()`  | Records a correction. Also sets or clears the flag for two kinds.         |
-| `attention_summary`         | A view with one row of counts. Runs with the caller's rights.             |
+| Object                         | What it is                                                                |
+| ------------------------------ | ------------------------------------------------------------------------- |
+| `attention_kind`               | Enum: `import_failed`, `capture_incomplete`, `grocery_unmapped`, `other`. |
+| `attention_items`              | One row for each problem that is not a flagged line.                      |
+| `resolve_ingredient_line()`    | Points a line at an ingredient. Runs as the caller.                       |
+| `match_ingredient_line()`      | "Match to ingredient" and its record in one step. See `corrections.md`.   |
+| `create_ingredient_for_line()` | "New ingredient" and its record in one step. See `corrections.md`.        |
+| `fix_ingredient_line()`        | Corrects a line and records it in one step. See `corrections.md`.         |
+| `record_line_correction()`     | Records a correction. Also sets or clears the flag for two kinds.         |
+| `attention_summary`            | A view with one row of counts. Runs with the caller's rights.             |
 
 Access:
 
@@ -177,5 +195,3 @@ A recipe page links to that recipe's flagged lines with `/import?recipe=<id>#rec
 - A short summary in the Shortcut endpoints, such as "saved, 2 lines need review".
 - The count in the agent's planning context.
 - Fixing many lines at once.
-- Reopening a resolved item.
-- Dates are shown in UTC, not the household time zone.
