@@ -4,15 +4,36 @@ This page explains how people sign in, what each role may do, and how to set up 
 
 ## How sign-in works
 
-People sign in with their email and a one-time code. There are no passwords.
+The sign-in page at `/sign-in` offers three ways in, in this order:
 
-1. The person enters their email on `/sign-in`.
-2. Supabase emails them a code.
-3. They type the code into the same page. They are now signed in.
+1. **Continue with Google.** The person picks a Google account. Its email must match an account that already exists.
+2. **Email and password.** This works once the account has a password. The owner can set one in the dashboard, and each person can change theirs at `/settings/account`.
+3. **Email me a code instead.** The person enters their email. Supabase emails them a one-time code, and they type it into the same page.
 
-We chose a code over a magic link because it suits phones better. On a phone, a link in an email often opens in the mail app's own browser. The session then lands in that browser, not the one the person started in. A code keeps everything in one browser. Some email scanners also open links to check them, which can use up a one-time link before the person clicks it. The same email can still carry a link as a fallback (see [Email templates](#email-templates)).
+None of the three creates an account. There is no sign-up form, and public sign-up stays off in Supabase. The owner creates every account in the Supabase dashboard (see [Create an account](#create-an-account)).
 
-The sign-in form never creates an account. Only people the owner creates or an admin invites can sign in.
+Errors do not reveal whether an account exists. A wrong email and a wrong password get the same message. The code form always says a code was sent "if it has access". The one exception is Google: if the Google account's email has no account, the page says so. That person has just proved to Google that they own the email, so this tells no one else anything.
+
+After signing in, every method returns the person to the page they first asked for. The app checks that path with `safeNextPath()`, so it never leaves the site.
+
+### Google sign-in
+
+Google sign-in uses OAuth with PKCE:
+
+1. The person presses "Continue with Google". A server action asks Supabase for the Google sign-in URL. It sets `redirectTo` to the app's own `/auth/callback`, built from the request's `Origin` header. It refuses an origin that does not match the host the request was sent to.
+2. The action stores the safe return path in a short-lived cookie. The cookie is `httpOnly`, lasts ten minutes, and only `/auth/callback` can read it. Supabase stores its PKCE code verifier in a cookie too.
+3. Google sends the person back through Supabase to `/auth/callback` with a one-time code.
+4. The callback exchanges the code for a session. It then redirects to the stored path. On any error, it redirects to `/sign-in` with a fixed notice.
+
+The callback redirects only to relative paths, so it cannot send anyone to another site. Supabase also checks `redirectTo` against its Redirect URLs list.
+
+The person must finish in the same browser they started in, because the cookies live there.
+
+Supabase links a Google sign-in to an existing account with the same email. Confirm that account's email first (see [Create an account](#create-an-account)). Otherwise Supabase may treat the Google sign-in as a new sign-up, which is off.
+
+### Why a code and not a magic link
+
+We offer a code rather than a magic link because it suits phones better. On a phone, a link in an email often opens in the mail app's own browser. The session then lands in that browser, not the one the person started in. A code keeps everything in one browser. Some email scanners also open links to check them, which can use up a one-time link before the person clicks it. The same email can still carry a link as a fallback (see [Email templates](#email-templates)).
 
 ## Roles
 
@@ -33,7 +54,7 @@ The database enforces access with row-level security (RLS). Every table has RLS 
 
 The web app also checks roles, but only to decide what to show. If the app shows a button by mistake, the database still refuses the request.
 
-The one exception is sending an invite. That step uses the secret key, which bypasses RLS. So the server checks that the caller is an admin before it sends the invite. The new `members` row is then written with the admin's own session, so RLS checks it too.
+The web app uses only the publishable key. It never uses the secret key, so every request runs as the signed-in user and RLS applies to all of them. Earlier versions used the secret key to send email invites. That code is gone.
 
 ## Policy table
 
@@ -67,14 +88,30 @@ No API role can truncate a table.
 | `current_member_role()`   | `authenticated` | Returns the caller's role, or null. The policies use it.                                 |
 | `claim_first_admin()`     | `authenticated` | Makes the caller an admin, but only while `members` is empty. Raises an error otherwise. |
 | `can_claim_first_admin()` | `authenticated` | Returns true while `members` is empty. The "No access" page uses it.                     |
+| `add_member_by_email()`   | `authenticated` | Admins only. Adds an existing account as a member. See below.                            |
 
-All three are `security definer` functions with an empty `search_path`. They read `members` as its owner, so the `members` policies can call them without looping. They return nothing about other people, except that `can_claim_first_admin()` tells a signed-in user whether the household has any members.
+All four are `security definer` functions with an empty `search_path`. They read `members` as its owner, so the `members` policies can call them without looping. They return nothing about other people, except that `can_claim_first_admin()` tells a signed-in user whether the household has any members.
 
 `claim_first_admin()` locks `members` while it checks and inserts. Two people who claim at the same moment cannot both become admin. Anonymous Supabase users cannot claim admin.
 
-## Before the pull request merges
+### `add_member_by_email(member_email, member_role, member_display_name)`
 
-The migration applies when the pull request merges. From that moment `claim_first_admin()` works for any signed-in user, because `members` is empty. Whoever calls it first becomes admin. So, before you merge:
+This function adds an existing account as a member and returns its user id. It is the only way the app reads `auth.users`.
+
+- It checks first that the caller is an admin. Anyone else gets "only admins can add members", whatever the email. It does this before it looks at any account, so a non-admin cannot use it to find out which emails have accounts.
+- It trims the email and ignores case.
+- It needs exactly one matching account. That account must have a confirmed email, must not be anonymous, and must not be deleted.
+- It raises a different error for each problem: "no account has that email", "that account has not confirmed its email", "anonymous accounts cannot be members", "more than one account has that email", and "that account is already a member". The members screen turns each into a plain message.
+- It never changes an existing member. Adding someone who is already a member fails, and their role stays the same. So it cannot demote the last admin.
+- Only `authenticated` can run it. `anon` and `service_role` cannot. The SQL editor in the dashboard runs it with no user, so it fails there with the admin error.
+
+## Before a migration pull request merges
+
+Each migration applies to production when its pull request merges.
+
+### The `members` table
+
+This note is for the migration that adds `members`. From the moment it applies, `claim_first_admin()` works for any signed-in user, because `members` is empty. Whoever calls it first becomes admin. So, before you merge:
 
 1. **Turn off public sign-up.** In the Supabase dashboard, turn off "Allow new users to sign up".
 2. **Turn off anonymous sign-ins.**
@@ -82,17 +119,36 @@ The migration applies when the pull request merges. From that moment `claim_firs
 
 Then merge, and claim admin right away (steps 4 to 6 below). Do not leave a gap between the merge and the claim.
 
+### Password and Google sign-in
+
+The migration that adds `add_member_by_email()` grants nothing to anyone who is not an admin, so it is safe to apply at any time. The web app in the same pull request needs the Supabase settings first. Before you merge, set the Redirect URLs and the Google provider (see [Supabase Auth settings](#supabase-auth-settings)). After the merge, remove `SUPABASE_SECRET_KEY` from Vercel.
+
 ## Set up a new deployment
 
 Do these steps in order. Do step 1 before anyone can reach the app, and before the pull request that adds the `members` table merges.
 
 1. **Turn off public sign-up.** In the Supabase dashboard, open the Authentication settings for sign-in and providers. Turn off "Allow new users to sign up". Keep the Email provider on. Keep anonymous sign-ins off. While sign-up is on, a stranger could create an account and claim admin before you do.
-2. **Set the URLs and email templates.** See [Supabase Auth settings](#supabase-auth-settings).
-3. **Set the environment variables.** See [configuration.md](configuration.md). Include `SUPABASE_SECRET_KEY` on the server if you want to invite people from the app.
-4. **Create the first user.** In the Supabase dashboard, open Authentication, then Users. Choose "Add user", then "Create new user" with your email. Or choose "Send invitation".
-5. **Sign in.** Open the app and sign in with that email and the code you receive.
+2. **Set the URLs, the Google provider, and the email template.** See [Supabase Auth settings](#supabase-auth-settings).
+3. **Set the environment variables.** See [configuration.md](configuration.md). The app needs only the project URL and the publishable key.
+4. **Create your account.** See [Create an account](#create-an-account).
+5. **Sign in.** Open the app and sign in with Google, your password, or an emailed code.
 6. **Claim admin.** The app shows "No access yet" and a "Claim admin" button. Press it straight after the merge. You are now the admin. The button never appears again once anyone is a member.
-7. **Invite everyone else** from Settings, then Members.
+7. **Add everyone else.** Create each person's account in the dashboard, then add them from Settings, then Members.
+
+## Create an account
+
+Only the owner creates accounts, in the Supabase dashboard.
+
+1. Open Authentication, then Users.
+2. Choose "Add user", then "Create new user".
+3. Enter the person's email.
+4. Optionally enter a password. Without one, the person signs in with Google or an emailed code. They can set a password later at `/settings/account`.
+5. Turn on "Auto Confirm User". The app cannot add an account whose email is not confirmed, and Google sign-in links only to a confirmed email.
+6. Choose "Create user".
+
+Do not use "Send invitation". The app no longer handles invite links.
+
+The account can now sign in, but it has no access until an admin adds it as a member.
 
 ## Supabase Auth settings
 
@@ -103,11 +159,33 @@ Set these in the Supabase dashboard. Replace each placeholder with your own valu
 Open Authentication, then URL Configuration.
 
 - **Site URL:** `<your-production-url>`, for example the app's Vercel domain.
-- **Redirect URLs:** add `<your-production-url>/**`. For Vercel preview deployments, add `<your-preview-url-pattern>/**`. For local development, add `http://localhost:3000/**`.
+- **Redirect URLs:** add these. Supabase uses the Site URL instead when a `redirectTo` is not on the list, and Google sign-in then fails.
+  - `<your-production-url>/auth/callback` for Google sign-in.
+  - `<your-preview-url-pattern>/auth/callback` for Vercel preview deployments, if you use Google sign-in there.
+  - `http://localhost:3000/auth/callback` for local development.
+
+Use exact paths. Do not add a bare `*` or `**` that matches every site.
+
+### Google provider
+
+The Google provider must be on, with a client ID and secret from Google Cloud. Set these in Supabase and Google Cloud, never in the repo.
+
+1. In Google Cloud, create an OAuth client of type "Web application".
+2. Under "Authorized JavaScript origins", add `<your-production-url>`.
+3. Under "Authorized redirect URIs", add your Supabase project's callback, `<your-supabase-url>/auth/v1/callback`. This is Supabase's own callback, not the app's.
+4. In Supabase, open Authentication, then Sign In / Providers, then Google. Turn it on. Paste the client ID and secret.
+5. Keep "Allow new users to sign up" off. A Google account with no matching account then sees the "no account" notice.
+
+### Email provider and passwords
+
+Keep the Email provider on. It covers both passwords and emailed codes.
+
+- Set a minimum password length of at least 8, under the password settings. The app asks for 8 too.
+- "Secure password change" is optional. When it is on, a person who signed in more than a day ago must sign in again before they change their password. The app tells them so.
 
 ### Email templates
 
-Open the email templates under Authentication. Supabase uses the "Magic link" template for sign-in codes and the "Invite user" template for invites.
+Open the email templates under Authentication. Supabase uses the "Magic link" template for sign-in codes. The app no longer sends invites, so the "Invite user" template does not matter.
 
 **Magic link** (sign-in). Show the code. You may also add a link as a fallback:
 
@@ -122,17 +200,6 @@ Open the email templates under Authentication. Supabase uses the "Magic link" te
 </p>
 ```
 
-**Invite user.** Point the link at the app's confirm page:
-
-```html
-<h2>You are invited to Beryl</h2>
-<p>
-  <a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=invite"
-    >Accept the invite</a
-  >
-</p>
-```
-
 The confirm page does not sign the person in on load. They must press Continue. This stops email scanners from using up the link.
 
 Keep the default code length (6 digits) and a short expiry. Supabase allows 6 to 10 digits, and the app accepts any length in that range.
@@ -141,32 +208,52 @@ Keep the default code length (6 digits) and a short expiry. Supabase allows 6 to
 
 Admins use Settings, then Members.
 
-- **Invite:** enter an email, a name, and a role. The app sends a Supabase invite and adds the `members` row.
+- **Add:** first create the account in the dashboard (see [Create an account](#create-an-account)). Then enter its email, choose a role, and optionally a name. Press "Add member". The person can sign in and use the app straight away.
 - **Change role:** pick a role and press Save.
-- **Remove:** press Remove. This deletes the `members` row only. The person can still sign in, but sees "No access".
+- **Remove:** press Remove. This deletes the `members` row only. The person can still sign in, but sees "No access". To bring them back, add their email again.
 
-You cannot invite an email that already has a Supabase account. This happens when you remove someone and want them back. Delete the user in the Supabase dashboard (Authentication, then Users), then invite them again.
+## Changing a password
+
+Any signed-in person can open `/settings/account` and set a new password. They type it twice. It needs at least 8 characters and at most 72 bytes. There is no link to this page in the header yet.
+
+There is no "forgot password" email yet. A person who forgets their password can sign in with Google or an emailed code, then set a new one. The owner can also set a new password in the dashboard.
 
 ## Manual verification checklist
 
-Automated tests run the policies against a local database. They cannot test a live Supabase project. After the migration is applied, the owner should check these by hand.
+Automated tests run the policies and functions against a local database. They cannot test a live Supabase project or Google. After the migration is applied, the owner should check these by hand.
+
+Setup:
 
 1. In the Supabase dashboard, confirm "Allow new users to sign up" is off and anonymous sign-ins are off.
-2. Run the Security Advisor (under Advisors in the dashboard). Confirm the `set_updated_at` search path warning is gone. Expect possible notices that `authenticated` can run the three `security definer` functions above; that access is intended.
-3. Set the URL configuration and the two email templates.
-4. Open the app while signed out. Confirm it sends you to `/sign-in`.
-5. Enter an email that has no account. Confirm the page says a code was sent "if it has access", and that no email arrives.
-6. Create your user in the dashboard. Sign in with the code. Confirm you see "No access yet" with a "Claim admin" button.
-7. Press "Claim admin". Confirm you reach the home page and your role shows as Admin.
-8. In the dashboard SQL editor, run `select public.claim_first_admin();`. Confirm it fails. (The editor runs as `postgres` with no user, so it fails with "sign in before claiming admin".)
-9. Open Settings, then Members. Invite a second email as Editor. Confirm the email arrives and that its link opens `/auth/confirm`. Press Continue and confirm the new person reaches the home page as Editor.
-10. As the editor, open `/settings/members`. Confirm the app sends you to the home page.
-11. Invite a third email as Groceries. As that person, confirm the home page shows the Groceries role.
-12. In the dashboard SQL editor, use the role selector to run as the groceries person (role `authenticated`, that user). Run `select * from recipes;`. Confirm it returns no rows. Run `insert into recipes (title) values ('test');`. Confirm it fails with a row-level security error.
-13. In the SQL editor, run as `anon`. Run `select * from recipes;`. Confirm it fails with "permission denied".
-14. As the admin, change the editor to Groceries. Reload as that person. Confirm the new role shows without signing in again.
-15. As the only admin, try to change your own role. Confirm the app refuses with "You cannot remove or demote the last admin".
-16. Remove the groceries person. Confirm they now see "No access yet" with no "Claim admin" button.
-17. Sign out. Confirm you return to `/sign-in`, and that other devices stay signed in.
-18. Remove `SUPABASE_SECRET_KEY` from a preview deployment. Confirm the invite form shows "Inviting is not set up on this server" and the rest of the app works.
-19. Build the app and search the files under `.next/static` for `SUPABASE_SECRET_KEY` and for the secret key's value. Confirm neither appears.
+2. Run the Security Advisor (under Advisors in the dashboard). Expect possible notices that `authenticated` can run the four `security definer` functions above; that access is intended.
+3. Set the URL configuration, the Google provider, the password settings, and the email template.
+4. Remove `SUPABASE_SECRET_KEY` from every Vercel environment. The app no longer reads it. Consider rotating the secret key in Supabase if nothing else uses it.
+
+Sign-in:
+
+5. Open the app while signed out. Confirm it sends you to `/sign-in`, and that the page shows Google first, then email and password, then "Email me a code instead". Confirm there is no sign-up link.
+6. Open `/settings/members` while signed out. After you sign in with each method below, confirm you land on `/settings/members` (or "No access" if you are not a member yet).
+7. **Code:** enter an email that has no account. Confirm the page says a code was sent "if it has access", and that no email arrives. Then sign in with your own email and code.
+8. **Password:** create a second account in the dashboard with a password and "Auto Confirm User" on. Sign in with a wrong password, then with an email that has no account. Confirm both show the same message. Then sign in with the right password.
+9. **Google, existing account:** sign out. Press "Continue with Google" and pick the Google account whose email matches your account. Confirm you are signed in as the same user (not a new one) in Authentication, then Users.
+10. **Google, no account:** sign out. Press "Continue with Google" with a Google account whose email has no account. Confirm the page shows the "no account" notice, and that no new user appears in the dashboard.
+11. Open `/auth/callback?next=https://example.com` and `/auth/callback?code=bad`. Confirm both end on `/sign-in` with the Google notice, never on another site.
+
+Members:
+
+12. As the first user, press "Claim admin". Confirm you reach the home page as Admin.
+13. In the dashboard SQL editor, run `select public.add_member_by_email('someone@example.com', 'editor');`. Confirm it fails with "only admins can add members".
+14. Open Settings, then Members. Add an email that has no account. Confirm the "No account has that email" message.
+15. Create an account in the dashboard with "Auto Confirm User" off. Add its email. Confirm the "not confirmed" message.
+16. Add the second account's email as Editor. Confirm it appears in the list. As that person, confirm the home page shows Editor.
+17. Add the same email again, as Admin. Confirm the "already a member" message, and that the role stays Editor.
+18. As the editor, open `/settings/members`. Confirm the app sends you to the home page. In the SQL editor, run as that user (role `authenticated`) `select public.add_member_by_email('<any email>', 'admin');`. Confirm it fails with "only admins can add members" for an email with an account and for one without.
+19. Add a third account as Groceries. In the SQL editor, run as that user `select * from recipes;`. Confirm it returns no rows.
+20. As the only admin, try to change your own role. Confirm the app refuses with "You cannot remove or demote the last admin".
+21. Remove the groceries person. Confirm they now see "No access yet" with no "Claim admin" button.
+
+Account:
+
+22. Open `/settings/account`. Enter two different passwords. Confirm the "do not match" message. Then set a new password, sign out, and sign in with it.
+23. Sign out. Confirm you return to `/sign-in`, and that other devices stay signed in.
+24. Build the app and search the files under `.next/static` for `SUPABASE_SECRET_KEY`. Confirm it does not appear. (Server source maps can mention it, because a supabase-js code comment does.)
