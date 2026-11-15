@@ -1,7 +1,7 @@
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import type { NextRequest } from 'next/server';
-import { safeNextPath } from '../../../lib/auth/access';
+import { SIGN_IN_PATH, safeNextPath } from '../../../lib/auth/access';
 import {
   CALLBACK_PATH,
   exchangeNotice,
@@ -9,6 +9,7 @@ import {
   readCallback,
   signInPath,
 } from '../../../lib/auth/oauth';
+import { isGoogleSignInEnabled } from '../../../lib/env';
 import { createClient } from '../../../lib/supabase/server';
 
 /**
@@ -21,6 +22,11 @@ import { createClient } from '../../../lib/supabase/server';
  * cannot send anyone to another site.
  */
 export async function GET(request: NextRequest): Promise<never> {
+  // Google is the only user of this route. Exchange nothing when it is off.
+  if (!isGoogleSignInEnabled()) {
+    redirect(SIGN_IN_PATH);
+  }
+
   const cookieStore = await cookies();
   const next = safeNextPath(cookieStore.get(NEXT_COOKIE)?.value);
   cookieStore.delete({ name: NEXT_COOKIE, path: CALLBACK_PATH });

@@ -4,21 +4,38 @@ This page explains how people sign in, what each role may do, and how to set up 
 
 ## How sign-in works
 
-The sign-in page at `/sign-in` offers three ways in, in this order:
+The sign-in page at `/sign-in` offers two ways in by default, in this order. Google sign-in is a third way, and it is off by default (see [Google sign-in](#google-sign-in)).
 
-1. **Continue with Google.** The person picks a Google account. Its email must match an account that already exists.
-2. **Email and password.** This works once the account has a password. The owner can set one in the dashboard, and each person can change theirs at `/settings/account`.
-3. **Email me a code instead.** The person enters their email. Supabase emails them a one-time code, and they type it into the same page.
+1. **Email and password.** This works once the account has a password. The owner can set one in the dashboard, and each person can change theirs at `/settings/account`.
+2. **Email me a code instead.** The person enters their email. Supabase emails them a one-time code, and they type it into the same page.
 
-None of the three creates an account. There is no sign-up form, and public sign-up stays off in Supabase. The owner creates every account in the Supabase dashboard (see [Create an account](#create-an-account)).
+When Google sign-in is on, the page shows "Continue with Google" above both. The person picks a Google account. Its email must match an account that already exists.
 
-Errors do not reveal whether an account exists. A wrong email and a wrong password get the same message. The code form always says a code was sent "if it has access". The one exception is Google: if the Google account's email has no account, the page says so. That person has just proved to Google that they own the email, so this tells no one else anything.
+None of the methods creates an account. There is no sign-up form, and public sign-up stays off in Supabase. The owner creates every account in the Supabase dashboard (see [Create an account](#create-an-account)).
+
+Errors do not reveal whether an account exists. A wrong email and a wrong password get the same message. The code form always says a code was sent "if it has access". The one exception is Google, when it is on: if the Google account's email has no account, the page says so. That person has just proved to Google that they own the email, so this tells no one else anything.
 
 After signing in, every method returns the person to the page they first asked for. The app checks that path with `safeNextPath()`, so it never leaves the site.
 
 ### Google sign-in
 
-Google sign-in uses OAuth with PKCE:
+Google sign-in is off by default. The owner must set it up by hand first, so the page hides it until then.
+
+To turn it on:
+
+1. Set `NEXT_PUBLIC_AUTH_GOOGLE_ENABLED=true`. Any other value, or no value, leaves it off. See [configuration.md](configuration.md).
+2. Redeploy. Next.js reads the value at build time.
+3. Complete the provider setup and the redirect URL. See [When Google sign-in is turned on](#when-google-sign-in-is-turned-on).
+
+While it is off:
+
+- The page shows no Google button, and no text that mentions Google.
+- The server action that starts Google sign-in refuses. It sends the person back to `/sign-in` with the "Google sign-in did not finish" notice.
+- `/auth/callback` sends the person to `/sign-in`. It exchanges no code.
+
+The code stays in the repo, so turning it on needs no code change.
+
+When it is on, Google sign-in uses OAuth with PKCE:
 
 1. The person presses "Continue with Google". A server action asks Supabase for the Google sign-in URL. It sets `redirectTo` to the app's own `/auth/callback`, built from the request's `Origin` header. It refuses an origin that does not match the host the request was sent to.
 2. The action stores the safe return path in a short-lived cookie. The cookie is `httpOnly`, lasts ten minutes, and only `/auth/callback` can read it. Supabase stores its PKCE code verifier in a cookie too.
@@ -120,19 +137,19 @@ This note is for the migration that adds `members`. From the moment it applies, 
 
 Then merge, and claim admin right away (steps 4 to 6 below). Do not leave a gap between the merge and the claim.
 
-### Password and Google sign-in
+### Password sign-in
 
-The migration that adds `add_member_by_email()` grants nothing to anyone who is not an admin, so it is safe to apply at any time. The web app in the same pull request needs the Supabase settings first. Before you merge, set the Redirect URLs and the Google provider (see [Supabase Auth settings](#supabase-auth-settings)). After the merge, remove `SUPABASE_SECRET_KEY` from Vercel.
+The migration that adds `add_member_by_email()` grants nothing to anyone who is not an admin, so it is safe to apply at any time. The web app in the same pull request needs the Supabase settings first. Before you merge, set the password settings (see [Supabase Auth settings](#supabase-auth-settings)). After the merge, remove `SUPABASE_SECRET_KEY` from Vercel.
 
 ## Set up a new deployment
 
 Do these steps in order. Do step 1 before anyone can reach the app, and before the pull request that adds the `members` table merges.
 
 1. **Turn off public sign-up.** In the Supabase dashboard, open the Authentication settings for sign-in and providers. Turn off "Allow new users to sign up". Keep the Email provider on. Keep anonymous sign-ins off. While sign-up is on, a stranger could create an account and claim admin before you do.
-2. **Set the URLs, the Google provider, and the email template.** See [Supabase Auth settings](#supabase-auth-settings).
+2. **Set the URLs and the email template.** See [Supabase Auth settings](#supabase-auth-settings).
 3. **Set the environment variables.** See [configuration.md](configuration.md). The app needs only the project URL and the publishable key.
 4. **Create your account.** See [Create an account](#create-an-account).
-5. **Sign in.** Open the app and sign in with Google, your password, or an emailed code.
+5. **Sign in.** Open the app and sign in with your password or an emailed code.
 6. **Claim admin.** The app shows "No access yet" and a "Claim admin" button. Press it straight after the merge. You are now the admin. The button never appears again once anyone is a member.
 7. **Add everyone else.** Create each person's account in the dashboard, then add them from Settings, then Members.
 
@@ -143,8 +160,8 @@ Only the owner creates accounts, in the Supabase dashboard.
 1. Open Authentication, then Users.
 2. Choose "Add user", then "Create new user".
 3. Enter the person's email.
-4. Optionally enter a password. Without one, the person signs in with Google or an emailed code. They can set a password later at `/settings/account`.
-5. Turn on "Auto Confirm User". The app cannot add an account whose email is not confirmed, and Google sign-in links only to a confirmed email.
+4. Optionally enter a password. Without one, the person signs in with an emailed code. They can set a password later at `/settings/account`.
+5. Turn on "Auto Confirm User". The app cannot add an account whose email is not confirmed.
 6. Choose "Create user".
 
 Do not use "Send invitation". The app no longer handles invite links.
@@ -160,22 +177,7 @@ Set these in the Supabase dashboard. Replace each placeholder with your own valu
 Open Authentication, then URL Configuration.
 
 - **Site URL:** `<your-production-url>`, for example the app's Vercel domain.
-- **Redirect URLs:** add these. Supabase uses the Site URL instead when a `redirectTo` is not on the list, and Google sign-in then fails.
-  - `<your-production-url>/auth/callback` for Google sign-in.
-  - `<your-preview-url-pattern>/auth/callback` for Vercel preview deployments, if you use Google sign-in there.
-  - `http://localhost:3000/auth/callback` for local development.
-
-Use exact paths. Do not add a bare `*` or `**` that matches every site.
-
-### Google provider
-
-The Google provider must be on, with a client ID and secret from Google Cloud. Set these in Supabase and Google Cloud, never in the repo.
-
-1. In Google Cloud, create an OAuth client of type "Web application".
-2. Under "Authorized JavaScript origins", add `<your-production-url>`.
-3. Under "Authorized redirect URIs", add your Supabase project's callback, `<your-supabase-url>/auth/v1/callback`. This is Supabase's own callback, not the app's.
-4. In Supabase, open Authentication, then Sign In / Providers, then Google. Turn it on. Paste the client ID and secret.
-5. Keep "Allow new users to sign up" off. A Google account with no matching account then sees the "no account" notice.
+- **Redirect URLs:** the default setup needs none. Google sign-in needs some (see [When Google sign-in is turned on](#when-google-sign-in-is-turned-on)).
 
 ### Email provider and passwords
 
@@ -227,34 +229,69 @@ Setup:
 
 1. In the Supabase dashboard, confirm "Allow new users to sign up" is off and anonymous sign-ins are off.
 2. Run the Security Advisor (under Advisors in the dashboard). Expect possible notices that `authenticated` can run the four `security definer` functions above; that access is intended.
-3. Set the URL configuration, the Google provider, the password settings, and the email template.
+3. Set the URL configuration, the password settings, and the email template.
 4. Remove `SUPABASE_SECRET_KEY` from every Vercel environment. The app no longer reads it. Consider rotating the secret key in Supabase if nothing else uses it.
 
 Sign-in:
 
-5. Open the app while signed out. Confirm it sends you to `/sign-in`, and that the page shows Google first, then email and password, then "Email me a code instead". Confirm there is no sign-up link.
+5. Open the app while signed out. Confirm it sends you to `/sign-in`, and that the page shows email and password, then "Email me a code instead". Confirm there is no Google button and no sign-up link.
 6. Open `/settings/members` while signed out. After you sign in with each method below, confirm you land on `/settings/members` (or "No access" if you are not a member yet).
 7. **Code:** enter an email that has no account. Confirm the page says a code was sent "if it has access", and that no email arrives. Then sign in with your own email and code.
 8. **Password:** create a second account in the dashboard with a password and "Auto Confirm User" on. Sign in with a wrong password, then with an email that has no account. Confirm both show the same message. Then sign in with the right password.
-9. **Google, existing account:** sign out. Press "Continue with Google" and pick the Google account whose email matches your account. Confirm you are signed in as the same user (not a new one) in Authentication, then Users.
-10. **Google, no account:** sign out. Press "Continue with Google" with a Google account whose email has no account. Confirm the page shows the "no account" notice, and that no new user appears in the dashboard.
-11. Open `/auth/callback?next=https://example.com` and `/auth/callback?code=bad`. Confirm both end on `/sign-in` with the Google notice, never on another site.
+9. Open `/auth/callback?code=bad`. Confirm it ends on `/sign-in` with no notice, because Google is off.
 
 Members:
 
-12. As the first user, press "Claim admin". Confirm you reach the home page as Admin.
-13. In the dashboard SQL editor, run `select public.add_member_by_email('someone@example.com', 'editor');`. Confirm it fails with "only admins can add members".
-14. Open Settings, then Members. Add an email that has no account. Confirm the "No account has that email" message.
-15. Create an account in the dashboard with "Auto Confirm User" off. Add its email. Confirm the "not confirmed" message.
-16. Add the second account's email as Editor. Confirm it appears in the list. As that person, confirm the home page shows Editor.
-17. Add the same email again, as Admin. Confirm the "already a member" message, and that the role stays Editor.
-18. As the editor, open `/settings/members`. Confirm the app sends you to the home page. In the SQL editor, run as that user (role `authenticated`) `select public.add_member_by_email('<any email>', 'admin');`. Confirm it fails with "only admins can add members" for an email with an account and for one without.
-19. Add a third account as Groceries. In the SQL editor, run as that user `select * from recipes;`. Confirm it returns no rows.
-20. As the only admin, try to change your own role. Confirm the app refuses with "You cannot remove or demote the last admin".
-21. Remove the groceries person. Confirm they now see "No access yet" with no "Claim admin" button.
+10. As the first user, press "Claim admin". Confirm you reach the home page as Admin.
+11. In the dashboard SQL editor, run `select public.add_member_by_email('someone@example.com', 'editor');`. Confirm it fails with "only admins can add members".
+12. Open Settings, then Members. Add an email that has no account. Confirm the "No account has that email" message.
+13. Create an account in the dashboard with "Auto Confirm User" off. Add its email. Confirm the "not confirmed" message.
+14. Add the second account's email as Editor. Confirm it appears in the list. As that person, confirm the home page shows Editor.
+15. Add the same email again, as Admin. Confirm the "already a member" message, and that the role stays Editor.
+16. As the editor, open `/settings/members`. Confirm the app sends you to the home page. In the SQL editor, run as that user (role `authenticated`) `select public.add_member_by_email('<any email>', 'admin');`. Confirm it fails with "only admins can add members" for an email with an account and for one without.
+17. Add a third account as Groceries. In the SQL editor, run as that user `select * from recipes;`. Confirm it returns no rows.
+18. As the only admin, try to change your own role. Confirm the app refuses with "You cannot remove or demote the last admin".
+19. Remove the groceries person. Confirm they now see "No access yet" with no "Claim admin" button.
 
 Account:
 
-22. Open `/settings/account`. Enter two different passwords. Confirm the "do not match" message. Then set a new password, sign out, and sign in with it.
-23. Sign out. Confirm you return to `/sign-in`, and that other devices stay signed in.
-24. Build the app and search the files under `.next/static` for `SUPABASE_SECRET_KEY`. Confirm it does not appear. (Server source maps can mention it, because a supabase-js code comment does.)
+20. Open `/settings/account`. Enter two different passwords. Confirm the "do not match" message. Then set a new password, sign out, and sign in with it.
+21. Sign out. Confirm you return to `/sign-in`, and that other devices stay signed in.
+22. Build the app and search the files under `.next/static` for `SUPABASE_SECRET_KEY`. Confirm it does not appear. (Server source maps can mention it, because a supabase-js code comment does.)
+
+## When Google sign-in is turned on
+
+Skip this section while Google sign-in is off. Do it before you set `NEXT_PUBLIC_AUTH_GOOGLE_ENABLED=true`.
+
+### Redirect URLs
+
+Open Authentication, then URL Configuration. Add these Redirect URLs. Supabase uses the Site URL instead when a `redirectTo` is not on the list, and Google sign-in then fails.
+
+- `<your-production-url>/auth/callback`
+- `<your-preview-url-pattern>/auth/callback` for Vercel preview deployments, if you use Google sign-in there.
+- `http://localhost:3000/auth/callback` for local development.
+
+Use exact paths. Do not add a bare `*` or `**` that matches every site.
+
+### Google provider
+
+The Google provider must be on, with a client ID and secret from Google Cloud. Set these in Supabase and Google Cloud, never in the repo.
+
+1. In Google Cloud, create an OAuth client of type "Web application".
+2. Under "Authorized JavaScript origins", add `<your-production-url>`.
+3. Under "Authorized redirect URIs", add your Supabase project's callback, `<your-supabase-url>/auth/v1/callback`. This is Supabase's own callback, not the app's.
+4. In Supabase, open Authentication, then Sign In / Providers, then Google. Turn it on. Paste the client ID and secret.
+5. Keep "Allow new users to sign up" off. A Google account with no matching account then sees the "no account" notice.
+
+An account's email must be confirmed before Google sign-in can link to it. Use "Auto Confirm User" when you create the account.
+
+### Turn it on
+
+Set `NEXT_PUBLIC_AUTH_GOOGLE_ENABLED=true` in Vercel and in `apps/web/.env.local`. Redeploy.
+
+### Manual checks
+
+1. Open `/sign-in`. Confirm the page shows "Continue with Google" first, then email and password, then "Email me a code instead".
+2. **Existing account:** sign out. Press "Continue with Google" and pick the Google account whose email matches your account. Confirm you are signed in as the same user (not a new one) in Authentication, then Users.
+3. **No account:** sign out. Press "Continue with Google" with a Google account whose email has no account. Confirm the page shows the "no account" notice, and that no new user appears in the dashboard.
+4. Open `/auth/callback?next=https://example.com` and `/auth/callback?code=bad`. Confirm both end on `/sign-in` with the Google notice, never on another site.

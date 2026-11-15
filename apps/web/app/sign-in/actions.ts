@@ -7,6 +7,7 @@ import { describePasswordSignInError } from '../../lib/auth/messages';
 import { NEXT_COOKIE, nextCookieOptions, oauthCallbackUrl, signInPath } from '../../lib/auth/oauth';
 import { parseForm } from '../../lib/auth/validate';
 import { failure, type FormState } from '../../lib/forms';
+import { isGoogleSignInEnabled } from '../../lib/env';
 import { createClient } from '../../lib/supabase/server';
 
 // ---------------------------------------------------------------------
@@ -23,6 +24,11 @@ import { createClient } from '../../lib/supabase/server';
  */
 export async function signInWithGoogle(formData: FormData): Promise<void> {
   const next = safeNextPath(formData.get('next'));
+  // Refuse when the flag is off, whatever the page showed.
+  if (!isGoogleSignInEnabled()) {
+    console.error('sign-in: google refused, it is turned off');
+    redirect(signInPath('google', next));
+  }
   const requestHeaders = await headers();
   const redirectTo = oauthCallbackUrl(
     requestHeaders.get('origin'),

@@ -19,9 +19,12 @@ If a real value is ever committed, treat it as leaked. Rotate it first. Then rem
 | -------------------------------------- | ----------- | -------- |
 | `NEXT_PUBLIC_SUPABASE_URL`             | Yes         | Yes      |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Yes         | Yes      |
+| `NEXT_PUBLIC_AUTH_GOOGLE_ENABLED`      | Yes         | No       |
 
 - **`NEXT_PUBLIC_SUPABASE_URL`** is the base URL of the Supabase project.
 - **`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`** is the Supabase publishable key. Row Level Security protects data when this key is used.
+
+- **`NEXT_PUBLIC_AUTH_GOOGLE_ENABLED`** turns Google sign-in on. It is on only when the value is exactly `true`. If it is unset, or has any other value, Google sign-in is off. The default is off. See [Sign-in and roles](auth.md#google-sign-in). Next.js inlines this value at build time, so redeploy after you change it.
 
 The web app does not use the Supabase secret key. Everything runs on the publishable key, as the signed-in user, so Row Level Security applies to every request. Earlier versions read `SUPABASE_SECRET_KEY` to send member invites. That code is gone. Remove the variable from Vercel and from `.env.local`. If a future feature needs a server-only secret, add it to `apps/web/lib/env/server.ts` and read it only in files that import `server-only`.
 
