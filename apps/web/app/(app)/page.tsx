@@ -10,7 +10,7 @@ export default async function HomePage() {
   // role has no recipe access, so it stays here. Redirecting it would loop.
   if (canManageRecipes(member.role)) redirect('/recipes');
   return (
-    <Page title="Beryl">
+    <Page>
       <p>Meal planning and grocery management for the family.</p>
       <p>
         {member.displayName ? `Signed in as ${member.displayName}. ` : ''}

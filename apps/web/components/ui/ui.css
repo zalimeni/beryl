@@ -7,9 +7,7 @@
 
 .page {
   /* A short page still fills the screen below the app bar. */
-  min-height: calc(
-    100dvh - var(--app-bar-height) - env(safe-area-inset-top) - var(--outline-width)
-  );
+  min-height: calc(100dvh - var(--app-bar-offset));
   padding-bottom: var(--space-7);
 }
 
@@ -32,6 +30,13 @@
   margin-bottom: var(--space-4);
 }
 
+/* A page with no heading of its own starts with a section title. The page
+   padding already gives it room, so it needs no top margin of its own. */
+.page-body > :first-child > h2:first-child,
+.page-body > h2:first-child {
+  margin-top: 0;
+}
+
 /* The link up to the parent page, above the heading. It is the way back in an
    app with no browser back button. The chevron is drawn with borders, so there
    is no icon file and no emoji. */
@@ -51,21 +56,6 @@
   border-left: 2px solid currentColor;
   border-bottom: 2px solid currentColor;
   transform: rotate(45deg);
-}
-
-/* The logo slot --------------------------------------------------------- */
-
-.logo {
-  color: var(--accent);
-  font-size: var(--text-section);
-  font-weight: 900;
-  line-height: 1;
-}
-
-.logo-image {
-  display: block;
-  width: auto;
-  height: 2rem;
 }
 
 /* Card ------------------------------------------------------------------- */

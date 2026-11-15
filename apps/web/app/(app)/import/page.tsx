@@ -28,7 +28,7 @@ export default async function ImportPage({
   const { prefillUrl, pinnedRecipeId, limit } = readImportParams(params);
 
   return (
-    <Page title="Import">
+    <Page>
       <section aria-labelledby="link-heading">
         <h2 id="link-heading">Add from a link</h2>
         {/* The key makes a new `?url=` start a fresh field, not keep the old one. */}

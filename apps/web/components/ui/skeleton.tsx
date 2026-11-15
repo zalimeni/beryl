@@ -2,40 +2,43 @@ import type { ReactNode } from 'react';
 import { Card } from './card';
 
 // Loading skeletons. Each route's `loading.tsx` builds its frame from these,
-// so a tap shows the destination at once, with its real heading and plain
-// blocks where the cards, rows, and fields will be. The app bar is not part of
-// a skeleton: it persists in the layout, and its top-right slot is empty while
-// a page loads. They draw nothing from data, and they read no cookies, so Next
+// so a tap shows the destination at once, with plain blocks where the cards,
+// rows, and fields will be. The app bar is not part of a skeleton: it persists
+// in the layout. A fixed page title is in the bar, so the frame has no heading
+// for it, and its top-right slot is empty while a page loads. They draw nothing from data, and they read no cookies, so Next
 // can prefetch them with the tab links.
 
 interface PageSkeletonProps {
   /**
-   * The page title, when it is the same for everyone, such as "Recipes". Leave
-   * it out where the title comes from data, such as one recipe's name.
+   * Show a placeholder for the page's own `h1`. Use it only where the title
+   * comes from data, such as one recipe's name. A fixed title, such as
+   * "Recipes", is in the app bar, so the frame draws no heading for it.
    */
-  title?: string;
+  titlePlaceholder?: boolean;
   /** Show a placeholder for the link up to the parent page. */
   back?: boolean;
   children?: ReactNode;
 }
 
 /**
- * The frame of a page while it loads: the heading, then the body. It is a
- * `main`, like the real page, and it is marked busy. A polite status tells
- * screen readers that the page is loading.
+ * The frame of a page while it loads: the back link and title placeholders if
+ * the page has them, then the body. It is a `main`, like the real page, and it
+ * is marked busy. A polite status tells screen readers that the page is
+ * loading. It never has an `h1`: the app bar holds a fixed title, and a data
+ * title has only a placeholder until it arrives.
  */
-export function PageSkeleton({ title, back, children }: PageSkeletonProps) {
+export function PageSkeleton({ titlePlaceholder, back, children }: PageSkeletonProps) {
   return (
     <main className="page" aria-busy="true">
       <div className="page-body">
-        <div className="page-heading">
-          {back ? <span className="skeleton-block skeleton-back" aria-hidden="true" /> : null}
-          {title ? (
-            <h1>{title}</h1>
-          ) : (
-            <span className="skeleton-block skeleton-title" aria-hidden="true" />
-          )}
-        </div>
+        {back || titlePlaceholder ? (
+          <div className="page-heading">
+            {back ? <span className="skeleton-block skeleton-back" aria-hidden="true" /> : null}
+            {titlePlaceholder ? (
+              <span className="skeleton-block skeleton-title" aria-hidden="true" />
+            ) : null}
+          </div>
+        ) : null}
         <p role="status" className="visually-hidden">
           Loading
         </p>

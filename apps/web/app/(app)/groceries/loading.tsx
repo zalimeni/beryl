@@ -2,7 +2,7 @@ import { PageSkeleton, SkeletonCard } from '../../../components/ui/skeleton';
 
 export default function Loading() {
   return (
-    <PageSkeleton title="Groceries">
+    <PageSkeleton>
       <SkeletonCard />
     </PageSkeleton>
   );

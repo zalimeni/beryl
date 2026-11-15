@@ -42,7 +42,7 @@ export default async function PreferencesPage() {
   const ingredientNames = new Map(ingredients.data.map((row) => [row.id, row.name]));
 
   return (
-    <Page title="Preferences" back={{ href: '/settings', label: 'Settings' }}>
+    <Page back={{ href: '/settings', label: 'Settings' }}>
       <datalist id={INGREDIENT_LIST_ID}>
         {ingredients.data.map((row) => (
           <option key={row.id} value={row.name} />

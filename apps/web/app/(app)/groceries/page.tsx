@@ -10,7 +10,7 @@ export default async function GroceriesPage() {
   // Convenience check. It uses the same roles that decide who sees the tab.
   await requireRole(TAB_ROLES.groceries);
   return (
-    <Page title="Groceries">
+    <Page>
       <Card>
         <p>The grocery list is coming. It is not built yet.</p>
         <p className="hint">Nothing here needs your attention in the meantime.</p>

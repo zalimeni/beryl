@@ -30,7 +30,7 @@ export default async function ConfirmPage({
 
   return (
     <>
-      <AppBar />
+      <AppBar showName />
       <Page title="Welcome to Beryl">
         {tokenHash && type ? (
           <>

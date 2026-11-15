@@ -4,7 +4,7 @@ import { PageSkeleton, SkeletonCard, SkeletonLine } from '../../../../components
 // ingredients card, and the steps.
 export default function Loading() {
   return (
-    <PageSkeleton back>
+    <PageSkeleton titlePlaceholder back>
       <SkeletonLine short />
       <SkeletonCard lines={3} />
       <SkeletonCard lines={5} />

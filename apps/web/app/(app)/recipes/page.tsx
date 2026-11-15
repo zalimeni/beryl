@@ -53,7 +53,7 @@ export default async function RecipesPage({
   const filtered = hasActiveFilters(filters);
 
   return (
-    <Page title="Recipes">
+    <Page>
       <p>
         <Link href="/import" className="btn btn-secondary">
           Import from web

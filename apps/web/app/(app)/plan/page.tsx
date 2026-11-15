@@ -10,7 +10,7 @@ export default async function PlanPage() {
   // Convenience check. It uses the same roles that decide who sees the tab.
   await requireRole(TAB_ROLES.plan);
   return (
-    <Page title="Plan">
+    <Page>
       <Card>
         <p>Meal planning is coming. It is not built yet.</p>
         <p className="hint">Nothing here needs your attention in the meantime.</p>
