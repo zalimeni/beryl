@@ -9,6 +9,7 @@ import {
   createIngredientForLine,
   findIngredient,
   keepLine,
+  reopenItem,
   resolveItem,
   matchLine,
 } from '../../../../lib/attention/mutations';
@@ -95,4 +96,16 @@ export async function resolveItemAction(_prev: FormState, formData: FormData): P
   if (!result.ok) return failure(result.message);
   refresh();
   return success('Resolved.');
+}
+
+/** Reopen a resolved item. It goes back to the open list. */
+export async function reopenItemAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  await requireRole(RECIPE_EDITOR_ROLES);
+  const input = parseForm('item', formData);
+  if (!input.ok) return failure(input.message);
+
+  const result = await reopenItem(input.data.id);
+  if (!result.ok) return failure(result.message);
+  refresh();
+  return success('Reopened.');
 }

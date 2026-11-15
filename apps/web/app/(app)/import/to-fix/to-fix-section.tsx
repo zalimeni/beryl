@@ -17,7 +17,7 @@ import {
 } from '../../../../lib/attention/queries';
 import { getAttentionSummary } from '../../../../lib/attention/summary';
 import { showMoreHref } from '../../../../lib/nav/redirects';
-import { ResolveItemForm } from './item-actions';
+import { ReopenItemForm, ResolveItemForm } from './item-actions';
 import { LineActions } from './line-actions';
 import { ToFixNotice } from './notice';
 import './to-fix.css';
@@ -207,7 +207,7 @@ function ItemCard({
           </>
         ) : null}
       </p>
-      {open ? <ResolveItemForm itemId={item.id} /> : null}
+      {open ? <ResolveItemForm itemId={item.id} /> : <ReopenItemForm itemId={item.id} />}
     </li>
   );
 }

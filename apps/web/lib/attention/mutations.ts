@@ -199,3 +199,19 @@ export async function resolveItem(itemId: string, userId: string): Promise<Outco
   }
   return { ok: true, value: undefined };
 }
+
+/** Reopen a resolved item. It goes back to the open list. */
+export async function reopenItem(itemId: string): Promise<Outcome> {
+  const supabase = await createRecipesClient();
+  const { data, error } = await supabase
+    .from('attention_items')
+    .update({ resolved_at: null, resolved_by: null })
+    .eq('id', itemId)
+    .not('resolved_at', 'is', null)
+    .select('id');
+  if (error) return { ok: false, message: describe(error, 'reopen item') };
+  if (!data || data.length === 0) {
+    return { ok: false, message: 'That item is already open, or you cannot change it.' };
+  }
+  return { ok: true, value: undefined };
+}
