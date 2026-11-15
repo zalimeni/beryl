@@ -4,9 +4,12 @@ import Form from 'next/form';
 import Link from 'next/link';
 import { useEffect, useRef } from 'react';
 import {
+  REVIEW_FILTER_LABELS,
+  REVIEW_FILTERS,
   ROLE_FILTER_LABELS,
   STATUS_FILTER_LABELS,
   STATUS_FILTERS,
+  type ReviewFilter,
   type StatusFilter,
 } from '../lib/recipes/filters';
 import { RECIPE_ROLES } from '../lib/recipes/options';
@@ -24,6 +27,9 @@ interface RecipeSearchFormProps {
   status: StatusFilter;
   role: RecipeRole | null;
   maxActive: number | null;
+  reviewed: ReviewFilter | null;
+  /** True in select mode. A new search stays in it. */
+  select: boolean;
   /** True when a filter differs from the default, so "Clear filters" shows. */
   filtered: boolean;
 }
@@ -39,9 +45,17 @@ interface RecipeSearchFormProps {
  * either way. Choosing from a menu sends the form at once. Typing does not:
  * Enter or the Search button sends the text.
  */
-export function RecipeSearchForm({ q, status, role, maxActive, filtered }: RecipeSearchFormProps) {
+export function RecipeSearchForm({
+  q,
+  status,
+  role,
+  maxActive,
+  reviewed,
+  select,
+  filtered,
+}: RecipeSearchFormProps) {
   const formRef = useRef<HTMLFormElement>(null);
-  const values: SearchFormValues = searchFormValues({ q, status, role, maxActive });
+  const values: SearchFormValues = searchFormValues({ q, status, role, maxActive, reviewed });
 
   // The fields are not controlled, so a client navigation that changes the
   // address (the "Clear filters" link, or the back button) must be copied into
@@ -55,9 +69,9 @@ export function RecipeSearchForm({ q, status, role, maxActive, filtered }: Recip
         ? control
         : null;
     }, values);
-    // `values` is built from the four props below.
+    // `values` is built from the five props below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q, status, role, maxActive]);
+  }, [q, status, role, maxActive, reviewed]);
 
   return (
     <Form
@@ -73,6 +87,7 @@ export function RecipeSearchForm({ q, status, role, maxActive, filtered }: Recip
         <label htmlFor="q">Search titles</label>
         <input id="q" name="q" type="search" defaultValue={values.q} autoComplete="off" />
       </div>
+      {select ? <input type="hidden" name="select" value="1" /> : null}
       <div className="field-row">
         <div className="field">
           <label htmlFor="status">Status</label>
@@ -91,6 +106,17 @@ export function RecipeSearchForm({ q, status, role, maxActive, filtered }: Recip
             {RECIPE_ROLES.map((choice) => (
               <option key={choice} value={choice}>
                 {ROLE_FILTER_LABELS[choice]}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="field">
+          <label htmlFor="reviewed">Review</label>
+          <select id="reviewed" name="reviewed" defaultValue={values.reviewed}>
+            <option value="">Any</option>
+            {REVIEW_FILTERS.map((choice) => (
+              <option key={choice} value={choice}>
+                {REVIEW_FILTER_LABELS[choice]}
               </option>
             ))}
           </select>

@@ -79,7 +79,8 @@ The household has one time zone. It decides what "today" means. A day starts and
 
 - Set it on the Household page. Type a name in the form `Area/City`, or pick one from the list. The button "Use this device's time zone" fills in the zone your browser reports. It needs JavaScript. The form works without it.
 - Leave it empty to use UTC.
-- The database accepts only real time zone names. The page also checks the name against the list the browser knows. If either one refuses the name, nothing is saved and you see a message under the field.
+- The page accepts a name in any letter case, and well-known aliases such as `Asia/Kolkata` or `US/Pacific`. It saves the canonical name that the runtime reports, so `Asia/Kolkata` is saved as `Asia/Calcutta`. A UTC offset such as `+05:00` is not a name and is refused.
+- The database accepts only real time zone names. If the page or the database refuses the name, nothing is saved and you see a message under the field.
 - Only admins and editors can read or change it.
 
 Today, the time zone affects temporary notes:
@@ -126,7 +127,7 @@ The code for this rule is `noteExpiry` and `weekEndsOnFor` in `packages/core/src
 - A check constraint cannot read the list of time zones, because that list is system data and not immutable. So a trigger checks the name against `pg_catalog.pg_timezone_names`. Two plain check constraints also keep the value non-blank and at most 64 characters.
 - The trigger does not re-check a value that did not change. A time zone that a later database version drops cannot block edits to other settings.
 - PGlite cannot set the clock. The tests pin the time by installing a copy of the real `household_today()` body with `now()` replaced by a fixed time.
-- `localDate` uses `Intl`. It accepts any name `Intl` knows. The form checks names against `Intl.supportedValuesOf('timeZone')` plus `UTC`. That list holds canonical names only, so it has `Asia/Calcutta` and not `Asia/Kolkata`. The database accepts both.
+- `localDate` uses `Intl`. It accepts any name `Intl` knows. The form offers names from `Intl.supportedValuesOf('timeZone')` plus `UTC`. That list holds canonical names only, so it has `Asia/Calcutta` and not `Asia/Kolkata`. `canonicalTimeZone` asks `Intl` for the canonical name of whatever was typed, so aliases and case differences are accepted and no alias table is kept. The database accepts both the alias and the canonical name.
 - `household_settings` has no insert or delete policy and no insert or delete grant. A boolean key with a check keeps it to one row.
 - `created_by` is not writable through the API. It always records the caller.
 - The row types in `apps/web/lib/supabase/types/preferences.ts` are temporary. Delete them once the generated database types include these tables.

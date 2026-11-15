@@ -1,5 +1,6 @@
 import { splitAlternative } from './alternatives';
 import { moveAmountFirst } from './amount-last';
+import { joinDescriptorCommas } from './commas';
 import { flagReasons } from './flag';
 import { readLabel } from './label';
 import {
@@ -15,13 +16,7 @@ import {
 } from './measure';
 import { cleanLine, collapseSpace } from './normalize';
 import { readAmount, type Amount, type Read } from './numbers';
-import {
-  isLeadingNote,
-  takeLeadingNotes,
-  takeParens,
-  takeTrailingNotes,
-  type Draft,
-} from './notes';
+import { takeLeadingNotes, takeParens, takeTrailingNotes, type Draft } from './notes';
 import { singularizePhrase } from './singular';
 import type { ParsedIngredient, PositionedIngredient } from './types';
 import { getUnit, impliesOne, isContainerUnit, normalizeUnit, unitKind } from './units';
@@ -38,10 +33,18 @@ import {
 const PART_OF_PHRASE =
   /^(?:the\s+)?(zest and juice|juice and zest|zest|juice)\s+(?:of|from)\s+(.+)$/i;
 
-/** "butter or 3/4 cup oil": a second option with its own amount. It goes to the note. */
-const ALTERNATIVE_WITH_AMOUNT = /\s+or\s+(\d.*)$/i;
+/**
+ * "butter or 3/4 cup oil" and "butter + 1 tbsp oil": a second option or a
+ * second ingredient with its own amount. It goes to the note.
+ */
+const ALTERNATIVE_WITH_AMOUNT = /\s+(or|plus|\+)\s+(\d.*)$/i;
 
 const HEADER_FOR = /^for (?:the )?[a-z ]+:?$/i;
+
+const DASHES: ReadonlySet<string> = new Set(['-', '–', '—']);
+
+/** "1/2 of a lemon": the article after "of" belongs to neither the amount nor the item. */
+const ARTICLES: ReadonlySet<string> = new Set(['a', 'an']);
 
 // Section headers ------------------------------------------------------------
 
@@ -62,37 +65,19 @@ function readHeader(raw: string): string | null {
 
 /**
  * Split at the first comma that is not inside parentheses. A comma between
- * two leading descriptors ("boneless, skinless chicken") is not a split point,
- * because an item name follows it.
+ * two describing words ("boneless, skinless chicken") is not a split point,
+ * because an item name follows it. See `commas.ts`.
  */
 function splitAtComma(text: string): [head: string, tail: string] {
+  const joined = joinDescriptorCommas(text);
   let depth = 0;
-  const joined: number[] = [];
-  for (let at = 0; at < text.length; at += 1) {
-    const char = text[at];
+  for (let at = 0; at < joined.length; at += 1) {
+    const char = joined[at];
     if (char === '(') depth += 1;
     else if (char === ')') depth = Math.max(0, depth - 1);
-    else if (char === ',' && depth === 0) {
-      if (joinsDescriptors(text, at)) {
-        joined.push(at);
-        continue;
-      }
-      const head = [...text.slice(0, at)].map((c, i) => (joined.includes(i) ? ' ' : c)).join('');
-      return [head, text.slice(at + 1).trim()];
-    }
+    else if (char === ',' && depth === 0) return [joined.slice(0, at), joined.slice(at + 1).trim()];
   }
-  return [[...text].map((c, i) => (joined.includes(i) ? ' ' : c)).join(''), ''];
-}
-
-function joinsDescriptors(text: string, commaAt: number): boolean {
-  const before = text.slice(0, commaAt).trim().split(' ').pop() ?? '';
-  const after = text
-    .slice(commaAt + 1)
-    .trim()
-    .split(' ');
-  const [first, ...rest] = after;
-  if (!isLeadingNote(before) || !isLeadingNote(lower(first).replace(/,$/, ''))) return false;
-  return rest.some((word) => word !== '' && !isLeadingNote(word));
+  return [joined, ''];
 }
 
 // The amount ----------------------------------------------------------------
@@ -199,6 +184,11 @@ function readLead(
   while (isParen(tokens[i]) && !/\d/.test(tokens[i] as string)) {
     i = takeParens(tokens, i, draft, 'item');
   }
+  // "optional - chili flakes" and "Optional 1 tsp honey": the word is a note, not the item.
+  if (lower(tokens[i]) === 'optional' && tokens[i + 1] !== undefined) {
+    draft.notes.push('optional');
+    i += DASHES.has(tokens[i + 1] as string) ? 2 : 1;
+  }
 
   const vague = takeVague(tokens, i, draft);
   if (vague !== null) return { next: vague, unitMayFollow: true, vague: true };
@@ -254,6 +244,10 @@ function readUnitPart(
   i = unit.next;
   if (result.quantity === null && !vague) result.quantity = 1;
   if (lower(tokens[i]) === 'each') draft.notes.push(tokens[i++] as string);
+  // "1 tsp heaped cumin": a word that qualifies the measure, written after it.
+  while (APPROX_WORDS.has(lower(tokens[i])) && tokens[i + 1] !== undefined) {
+    draft.notes.push(lower(tokens[i++]));
+  }
   // "1 cup or (240 ml) milk": "or" joins an equal amount, which the parentheses hold.
   if (lower(tokens[i]) === 'or' && isParen(tokens[i + 1])) i += 1;
   const container = getUnit(unit.value)?.container === true;
@@ -286,12 +280,15 @@ function withReview(parsed: ParsedIngredient): ParsedIngredient {
 
 /** Clean the item text: strip stray punctuation, lowercase, singularize the last word. */
 function finishItem(text: string): string | null {
-  const stripped = collapseSpace(text.replace(/^[\s,;:*-]+|[\s,;:.*-]+$/g, ''));
+  // "salt + pepper": a plus between two words is "and". A plus before a number is a second amount.
+  const joined = text.replace(/\s\+\s+(?=[a-z])/gi, ' and ');
+  const stripped = collapseSpace(joined.replace(/^[\s,;:*-]+|[\s,;:.*-]+$/g, ''));
   return stripped ? singularizePhrase(stripped.toLowerCase()) : null;
 }
 
 /** Read the item and the notes from the words that are left. Returns the item text. */
 function readItemPart(tokens: readonly string[], start: number, draft: Draft): string {
+  const atLineStart = start === 0;
   const words: string[] = [];
   for (const token of tokens.slice(start)) {
     if (isParen(token)) takeParens([token], 0, draft, 'item');
@@ -301,12 +298,12 @@ function readItemPart(tokens: readonly string[], start: number, draft: Draft): s
   const alternative = ALTERNATIVE_WITH_AMOUNT.exec(itemText);
   if (alternative) itemText = itemText.slice(0, alternative.index);
   itemText = takeTrailingNotes(itemText, draft);
-  const choice = splitAlternative(itemText);
+  const choice = splitAlternative(itemText, { atLineStart });
   if (choice) {
     itemText = choice.item;
     draft.notes.push(choice.note);
   }
-  if (alternative) draft.notes.push(`or ${alternative[1] as string}`);
+  if (alternative) draft.notes.push(`${lower(alternative[1])} ${alternative[2] as string}`);
   return itemText;
 }
 
@@ -349,6 +346,10 @@ function readBody(text: string, result: ParsedIngredient, draft: Draft): void {
   const tokens = tokenize(head);
   const lead = readLead(tokens, 0, result, draft);
   let i = lead.next;
+  // "1/2 of a red onion" and "1/2 of a 15-ounce can beans": a part of one thing.
+  const partOfOne =
+    result.quantity !== null && lower(tokens[i]) === 'of' && ARTICLES.has(lower(tokens[i + 1]));
+  if (partOfOne && tokens[i + 2] !== undefined) i += 2;
   if (lead.unitMayFollow) i = readUnitPart(tokens, i, result, draft, lead.vague);
   if (lower(tokens[i]) === 'of') i += 1;
 

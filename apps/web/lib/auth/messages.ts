@@ -15,6 +15,7 @@ export type Described = { readonly message: string; readonly expected: boolean }
 const SIGN_IN_NOTICES = {
   'no-account':
     'That Google account has no Beryl account. Ask the person who runs Beryl to create one for its email, then try again.',
+  disabled: 'That way of signing in is turned off. Sign in another way.',
   google: 'Google sign-in did not finish. Try again, or sign in another way.',
 } as const;
 

@@ -991,5 +991,68 @@
     "item": "ice",
     "note": "for serving",
     "shape": "recipe-phrase"
+  },
+  {
+    "id": "e110",
+    "raw": "1 tblsp brown sugar",
+    "quantity": 1,
+    "unit": "tbsp",
+    "item": "brown sugar",
+    "note": null,
+    "shape": "unit-gap"
+  },
+  {
+    "id": "e111",
+    "raw": "2 tbspn soy sauce",
+    "quantity": 2,
+    "unit": "tbsp",
+    "item": "soy sauce",
+    "note": null,
+    "shape": "unit-gap"
+  },
+  {
+    "id": "e112",
+    "raw": "500 gr chicken thighs",
+    "quantity": 500,
+    "unit": "g",
+    "item": "chicken thighs",
+    "note": null,
+    "shape": "unit-gap"
+  },
+  {
+    "id": "e113",
+    "raw": "250gr butter",
+    "quantity": 250,
+    "unit": "g",
+    "item": "butter",
+    "note": null,
+    "shape": "unit-gap"
+  },
+  {
+    "id": "e114",
+    "raw": "1 nub of butter",
+    "quantity": 1,
+    "unit": "nub",
+    "item": "butter",
+    "note": null,
+    "shape": "unit-gap"
+  },
+  {
+    "id": "e115",
+    "raw": "1 dab of mayonnaise",
+    "quantity": 1,
+    "unit": "dab",
+    "item": "mayonnaise",
+    "note": null,
+    "shape": "unit-gap"
+  },
+  {
+    "id": "e116",
+    "raw": "1 cupful of rice",
+    "quantity": 1,
+    "unit": "cup",
+    "item": "rice",
+    "note": null,
+    "shape": "unit-gap"
   }
 ]

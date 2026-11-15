@@ -39,6 +39,8 @@ export default async function RecipesPage({
           status={filters.status}
           role={filters.role}
           maxActive={filters.maxActive}
+          reviewed={filters.reviewed}
+          select={filters.select}
           filtered={hasActiveFilters(filters)}
         />
       </Card>

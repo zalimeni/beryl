@@ -8,7 +8,7 @@ import {
 } from './messages';
 
 describe('signInNoticeText', () => {
-  it.each(['no-account', 'google', ['google', 'x']])('has text for %j', (flag) => {
+  it.each(['no-account', 'google', 'disabled', ['disabled', 'x']])('has text for %j', (flag) => {
     expect(signInNoticeText(flag)).toEqual(expect.any(String));
   });
 

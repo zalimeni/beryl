@@ -10,6 +10,8 @@
  * understands, including aliases the list leaves out (the list holds the
  * canonical name only, such as "Asia/Calcutta" for "Asia/Kolkata"). The
  * database accepts those aliases, so `localDate` must not ignore them.
+ * `canonicalTimeZone` turns a typed name, alias or not, into the canonical
+ * name that the form stores.
  *
  * This is the only place that does time zone maths. It uses `Intl`, so it
  * needs no library and follows daylight saving.
@@ -36,6 +38,26 @@ function zoneSet(): ReadonlySet<string> {
 /** True when `value` is exactly a name in `supportedTimeZones()`. Used to check the form. */
 export function isSupportedTimeZone(value: unknown): value is string {
   return typeof value === 'string' && zoneSet().has(value);
+}
+
+/**
+ * The canonical name for a time zone the household typed, or null when the
+ * runtime does not know it. It ignores case and accepts aliases, so
+ * "asia/kolkata" gives "Asia/Calcutta" and "US/Pacific" gives
+ * "America/Los_Angeles". `Intl` does the work, so there is no alias table to
+ * keep. A fixed UTC offset such as "+05:00" is not a zone name and gives null.
+ */
+export function canonicalTimeZone(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const name = value.trim();
+  if (name === '' || /^[+-]/.test(name)) return null;
+  try {
+    return new Intl.DateTimeFormat('en-US', { timeZone: name }).resolvedOptions().timeZone;
+  } catch (error) {
+    // Intl throws a RangeError for a name it does not know.
+    if (error instanceof RangeError) return null;
+    throw error;
+  }
 }
 
 /**

@@ -32,7 +32,7 @@ describe('GET /auth/callback', () => {
     async (value) => {
       if (value !== undefined) vi.stubEnv('NEXT_PUBLIC_AUTH_GOOGLE_ENABLED', value);
       await expect(GET(request('code=abc&next=https://example.com'))).rejects.toThrow(
-        'redirect:/sign-in',
+        'redirect:/sign-in?error=disabled',
       );
       expect(exchangeCodeForSession).not.toHaveBeenCalled();
     },

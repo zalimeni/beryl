@@ -32,7 +32,10 @@ export function formatTable(headers: string[], rows: string[][]): string {
   return [format(headers), divider, ...rows.map(format)].join('\n');
 }
 
-const label = (set: FixtureSet): string => (set.blind ? `${set.name} (blind)` : set.name);
+function label(set: FixtureSet): string {
+  const tags = [set.blind ? 'blind' : null, set.historical ? 'historical' : null].filter(Boolean);
+  return tags.length ? `${set.name} (${tags.join(', ')})` : set.name;
+}
 
 export interface Report {
   /** Every markdown table in the output, in order. The document must hold each one verbatim. */

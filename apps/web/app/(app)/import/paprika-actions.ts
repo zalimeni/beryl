@@ -37,8 +37,8 @@ export async function importPaprikaBatchAction(input: unknown): Promise<BatchRes
     // Saved recipes and failed items change the count on the Import tab,
     // which sits in the shared layout.
     if (result.imported > 0 || result.failed > 0) revalidatePath('/', 'layout');
-    const { imported, skipped, failed, needCheck } = result;
-    return { ok: true, result: { imported, skipped, failed, needCheck } };
+    const { imported, skipped, failed, needCheck, withWarnings } = result;
+    return { ok: true, result: { imported, skipped, failed, needCheck, withWarnings } };
   } catch {
     // Nothing was saved before the failing step, or what was saved is kept.
     console.error('paprika batch failed');
