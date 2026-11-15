@@ -1,0 +1,180 @@
+name: Export corrections
+
+# Turns new parsing corrections from this deployment's database into
+# ingredient fixtures and opens a draft pull request. See
+# docs/corrections-export.md.
+#
+# It reads the database only with the login in the secret
+# FIXTURE_EXPORT_DATABASE_URL. Without that secret (a fork, or a copy of the
+# repo) the first job prints one notice and the run ends successfully. Nothing
+# is read and nothing is written.
+on:
+  schedule:
+    # Mondays at 06:17 UTC.
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: export-corrections
+  cancel-in-progress: false
+
+env:
+  # Where the pull request goes. Set the repository variables to send exports
+  # elsewhere. A different repository needs its own token (see the docs); this
+  # workflow only uses its own GITHUB_TOKEN.
+  TARGET_REPO: ${{ vars.CORRECTIONS_EXPORT_REPO || github.repository }}
+  BASE_BRANCH: ${{ vars.CORRECTIONS_EXPORT_BASE || 'main' }}
+  FIXTURES: packages/core/testdata/ingredients
+
+jobs:
+  check:
+    name: Check for the export secret
+    runs-on: ubuntu-latest
+    permissions: {}
+    outputs:
+      enabled: ${{ steps.secret.outputs.enabled }}
+    steps:
+      # Secrets cannot be read in an `if:`, so this step tests a boolean made
+      # from the secret. The secret itself is never printed.
+      - name: Check for the export secret
+        id: secret
+        env:
+          HAS_SECRET: ${{ secrets.FIXTURE_EXPORT_DATABASE_URL != '' }}
+        run: |
+          if [ "$HAS_SECRET" = "true" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::FIXTURE_EXPORT_DATABASE_URL is not set. Nothing to export."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  export:
+    name: Export corrections as fixtures
+    needs: check
+    if: needs.check.outputs.enabled == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the target
+        id: target
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          if ! printf '%s' "$TARGET_REPO" | grep -Eq '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$'; then
+            echo "::error::CORRECTIONS_EXPORT_REPO is not owner/name"
+            exit 1
+          fi
+          if ! printf '%s' "$BASE_BRANCH" | grep -Eq '^[A-Za-z0-9._/-]+$'; then
+            echo "::error::CORRECTIONS_EXPORT_BASE is not a branch name"
+            exit 1
+          fi
+          if [ "$TARGET_REPO" != "$GITHUB_REPOSITORY" ]; then
+            echo "::error::Exporting to another repository needs a token for it. That is not set up yet. See docs/corrections-export.md."
+            exit 1
+          fi
+          # One export pull request at a time. A second one would repeat the
+          # first one's lines, because the state on the base branch is older.
+          open=$(gh api "repos/${TARGET_REPO}/pulls?state=open&base=${BASE_BRANCH}&per_page=100" \
+            --jq '[.[] | select(.head.ref | test("^zalimeni/corrections-[0-9]+$"))] | length')
+          if [ "$open" != "0" ]; then
+            echo "::notice::An export pull request is still open. Merge or close it first."
+            echo "go=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.target.outputs.go == 'true'
+        with:
+          ref: ${{ env.BASE_BRANCH }}
+
+      - uses: pnpm/action-setup@v4
+        if: steps.target.outputs.go == 'true'
+
+      - uses: actions/setup-node@v4
+        if: steps.target.outputs.go == 'true'
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        if: steps.target.outputs.go == 'true'
+        run: pnpm install --frozen-lockfile
+
+      # The only step that sees the database login. The tool prints counts
+      # and error codes only, never the login, a row, or a line.
+      - name: Export
+        if: steps.target.outputs.go == 'true'
+        run: pnpm --filter @beryl/corrections-export export
+        env:
+          FIXTURE_EXPORT_DATABASE_URL: ${{ secrets.FIXTURE_EXPORT_DATABASE_URL }}
+          FIXTURE_EXPORT_DATABASE_CA: ${{ secrets.FIXTURE_EXPORT_DATABASE_CA }}
+
+      # The tool writes only these files. Anything else changed fails the run.
+      - name: Find changes
+        id: changes
+        if: steps.target.outputs.go == 'true'
+        run: |
+          set -eu
+          allowed="^($FIXTURES/corrections-(tune|blind|unlabelled|synonyms|state)\.json|$FIXTURES/generated-blind-hashes\.json|$FIXTURES/corrections-report\.md)$"
+          changed=$(git status --porcelain --untracked-files=all | cut -c4-)
+          if [ -z "$changed" ]; then
+            echo "::notice::No new corrections. Nothing to open."
+            echo "any=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if printf '%s\n' "$changed" | grep -Evq "$allowed"; then
+            echo "::error::The export changed files outside its own list."
+            exit 1
+          fi
+          echo "any=true" >> "$GITHUB_OUTPUT"
+
+      # A broken export never opens a pull request.
+      - name: Lint
+        if: steps.changes.outputs.any == 'true'
+        run: pnpm lint
+
+      - name: Typecheck core
+        if: steps.changes.outputs.any == 'true'
+        run: pnpm --filter @beryl/core typecheck
+
+      - name: Test core
+        if: steps.changes.outputs.any == 'true'
+        run: pnpm --filter @beryl/core test
+
+      - name: Open a draft pull request
+        if: steps.changes.outputs.any == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          branch="zalimeni/corrections-${GITHUB_RUN_NUMBER}"
+          title="test(core): add corrections from run ${GITHUB_RUN_NUMBER}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git add -- \
+            "$FIXTURES/corrections-tune.json" \
+            "$FIXTURES/corrections-blind.json" \
+            "$FIXTURES/corrections-unlabelled.json" \
+            "$FIXTURES/corrections-synonyms.json" \
+            "$FIXTURES/corrections-state.json" \
+            "$FIXTURES/generated-blind-hashes.json" \
+            "$FIXTURES/corrections-report.md"
+          git commit -m "$title"
+          git push origin "$branch"
+          body="$RUNNER_TEMP/body.md"
+          {
+            cat "$FIXTURES/corrections-report.md"
+            echo
+            echo "---"
+            echo "Opened by the Export corrections workflow, run ${GITHUB_RUN_NUMBER}."
+            echo "Checks on this pull request wait for approval, because the workflow token opened it."
+          } > "$body"
+          gh api -X POST "repos/${TARGET_REPO}/pulls" \
+            -f title="$title" -f head="$branch" -f base="$BASE_BRANCH" \
+            -F draft=true -F body=@"$body" --jq '.html_url'
