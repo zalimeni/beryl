@@ -2704,5 +2704,333 @@
     "item": "cilantro",
     "note": "small",
     "shape": "size"
+  },
+  {
+    "id": "f291",
+    "raw": "2 Roma or plum tomatoes, diced",
+    "quantity": 2,
+    "unit": null,
+    "item": "roma tomatoes",
+    "note": "or plum tomatoes, diced",
+    "shape": "alternative"
+  },
+  {
+    "id": "f292",
+    "raw": "1 cup Monterey Jack or cheddar cheese, shredded",
+    "quantity": 1,
+    "unit": "cup",
+    "item": "monterey jack cheese",
+    "note": "or cheddar cheese, shredded",
+    "shape": "alternative"
+  },
+  {
+    "id": "f293",
+    "raw": "1 tsp Dijon or whole grain mustard",
+    "quantity": 1,
+    "unit": "tsp",
+    "item": "dijon mustard",
+    "note": "or whole grain mustard",
+    "shape": "alternative"
+  },
+  {
+    "id": "f294",
+    "raw": "3 Granny Smith or Braeburn apples",
+    "quantity": 3,
+    "unit": null,
+    "item": "granny smith apples",
+    "note": "or braeburn apples",
+    "shape": "alternative"
+  },
+  {
+    "id": "f295",
+    "raw": "2 tbsp Honey Or Maple Syrup",
+    "quantity": 2,
+    "unit": "tbsp",
+    "item": "honey",
+    "note": "or maple syrup",
+    "shape": "alternative"
+  },
+  {
+    "id": "f296",
+    "raw": "Honey or maple syrup, for drizzling",
+    "quantity": null,
+    "unit": null,
+    "item": "honey",
+    "note": "or maple syrup, for drizzling",
+    "shape": "alternative"
+  },
+  {
+    "id": "f297",
+    "raw": "1 tablespoon toasted sesame oil, divided",
+    "quantity": 1,
+    "unit": "tbsp",
+    "item": "toasted sesame oil",
+    "note": "divided",
+    "shape": "prep-leading"
+  },
+  {
+    "id": "f298",
+    "raw": "1 tbsp toasted pumpkin seed oil",
+    "quantity": 1,
+    "unit": "tbsp",
+    "item": "toasted pumpkin seed oil",
+    "note": null,
+    "shape": "prep-leading"
+  },
+  {
+    "id": "f299",
+    "raw": "2 tbsp melted coconut oil",
+    "quantity": 2,
+    "unit": "tbsp",
+    "item": "coconut oil",
+    "note": "melted",
+    "shape": "prep-leading"
+  },
+  {
+    "id": "f300",
+    "raw": "1/4 cup toasted hazelnuts, chopped",
+    "quantity": 0.25,
+    "unit": "cup",
+    "item": "hazelnuts",
+    "note": "toasted, chopped",
+    "shape": "prep-leading"
+  },
+  {
+    "id": "f301",
+    "raw": "1/2 of a red onion, sliced",
+    "quantity": 0.5,
+    "unit": null,
+    "item": "red onion",
+    "note": "sliced",
+    "shape": "no-qty"
+  },
+  {
+    "id": "f302",
+    "raw": "1/4 of an English cucumber",
+    "quantity": 0.25,
+    "unit": null,
+    "item": "english cucumber",
+    "note": null,
+    "shape": "no-qty"
+  },
+  {
+    "id": "f303",
+    "raw": "1/2 of a 15-ounce can black beans",
+    "quantity": 0.5,
+    "unit": "can",
+    "item": "black beans",
+    "note": null,
+    "packageSize": {
+      "quantity": 15,
+      "unit": "oz"
+    },
+    "shape": "package"
+  },
+  {
+    "id": "f304",
+    "raw": "1 T. olive oil",
+    "quantity": 1,
+    "unit": "tbsp",
+    "item": "olive oil",
+    "note": null,
+    "shape": "unit-gap"
+  },
+  {
+    "id": "f305",
+    "raw": "2 t baking powder",
+    "quantity": 2,
+    "unit": "tsp",
+    "item": "baking powder",
+    "note": null,
+    "shape": "unit-gap"
+  },
+  {
+    "id": "f306",
+    "raw": "1 T butter, melted",
+    "quantity": 1,
+    "unit": "tbsp",
+    "item": "butter",
+    "note": "melted",
+    "shape": "unit-gap"
+  },
+  {
+    "id": "f307",
+    "raw": "1/2 t. ground ginger",
+    "quantity": 0.5,
+    "unit": "tsp",
+    "item": "ground ginger",
+    "note": null,
+    "shape": "unit-gap"
+  },
+  {
+    "id": "f308",
+    "raw": "1 lg onion, chopped",
+    "quantity": 1,
+    "unit": null,
+    "item": "onion",
+    "note": "lg, chopped",
+    "shape": "size"
+  },
+  {
+    "id": "f309",
+    "raw": "2 med carrots",
+    "quantity": 2,
+    "unit": null,
+    "item": "carrots",
+    "note": "med",
+    "shape": "size"
+  },
+  {
+    "id": "f310",
+    "raw": "1 sm shallot, minced",
+    "quantity": 1,
+    "unit": null,
+    "item": "shallot",
+    "note": "sm, minced",
+    "shape": "size"
+  },
+  {
+    "id": "f311",
+    "raw": "4 bacon slices, chopped",
+    "quantity": 4,
+    "unit": "slice",
+    "item": "bacon",
+    "note": "chopped",
+    "shape": "unit-in-item"
+  },
+  {
+    "id": "f312",
+    "raw": "6 streaky bacon rashers",
+    "quantity": 6,
+    "unit": "rasher",
+    "item": "streaky bacon",
+    "note": null,
+    "shape": "unit-in-item"
+  },
+  {
+    "id": "f313",
+    "raw": "2 garlic heads, halved",
+    "quantity": 2,
+    "unit": "head",
+    "item": "garlic",
+    "note": "halved",
+    "shape": "unit-in-item"
+  },
+  {
+    "id": "f314",
+    "raw": "1 fennel bulb, thinly sliced",
+    "quantity": 1,
+    "unit": "bulb",
+    "item": "fennel",
+    "note": "thinly sliced",
+    "shape": "unit-in-item"
+  },
+  {
+    "id": "f315",
+    "raw": "More parsley, to serve",
+    "quantity": null,
+    "unit": null,
+    "item": "parsley",
+    "note": "more, to serve",
+    "shape": "no-qty"
+  },
+  {
+    "id": "f316",
+    "raw": "Additional flour for dusting",
+    "quantity": null,
+    "unit": null,
+    "item": "flour",
+    "note": "additional, for dusting",
+    "shape": "no-qty"
+  },
+  {
+    "id": "f317",
+    "raw": "optional - chili flakes",
+    "quantity": null,
+    "unit": null,
+    "item": "chili flakes",
+    "note": "optional",
+    "shape": "no-qty"
+  },
+  {
+    "id": "f318",
+    "raw": "Optional 1 tsp honey",
+    "quantity": 1,
+    "unit": "tsp",
+    "item": "honey",
+    "note": "optional",
+    "shape": "no-qty"
+  },
+  {
+    "id": "f319",
+    "raw": "salt + pepper, to taste",
+    "quantity": null,
+    "unit": null,
+    "item": "salt and pepper",
+    "note": "to taste",
+    "shape": "no-qty"
+  },
+  {
+    "id": "f320",
+    "raw": "1 cup dry, fruity red wine",
+    "quantity": 1,
+    "unit": "cup",
+    "item": "dry fruity red wine",
+    "note": null,
+    "shape": "comma-in-item"
+  },
+  {
+    "id": "f321",
+    "raw": "1 lb small, waxy potatoes",
+    "quantity": 1,
+    "unit": "lb",
+    "item": "waxy potatoes",
+    "note": "small",
+    "shape": "comma-in-item"
+  },
+  {
+    "id": "f322",
+    "raw": "1 tsp heaped ground cumin",
+    "quantity": 1,
+    "unit": "tsp",
+    "item": "ground cumin",
+    "note": "heaped",
+    "shape": "prep-leading"
+  },
+  {
+    "id": "f323",
+    "raw": "2 cups steamed broccoli florets",
+    "quantity": 2,
+    "unit": "cup",
+    "item": "broccoli florets",
+    "note": "steamed",
+    "shape": "prep-leading"
+  },
+  {
+    "id": "f324",
+    "raw": "4 poached eggs",
+    "quantity": 4,
+    "unit": null,
+    "item": "eggs",
+    "note": "poached",
+    "shape": "prep-leading"
+  },
+  {
+    "id": "f325",
+    "raw": "1/2 cup shaved Parmesan",
+    "quantity": 0.5,
+    "unit": "cup",
+    "item": "parmesan",
+    "note": "shaved",
+    "shape": "prep-leading"
+  },
+  {
+    "id": "f326",
+    "raw": "2 tbsp snipped chives",
+    "quantity": 2,
+    "unit": "tbsp",
+    "item": "chives",
+    "note": "snipped",
+    "shape": "prep-leading"
   }
 ]
