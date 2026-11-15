@@ -2,3 +2,4 @@ export { normalizeText } from './text';
 export * from './ingredients';
 export * from './preferences';
 export * from './recipe-import';
+export * from './paprika';
