@@ -9,14 +9,13 @@ import { AddMemberForm, MemberRow } from './member-forms';
 export const metadata: Metadata = { title: 'Members · Beryl' };
 
 export default async function MembersPage() {
-  // Convenience check. RLS returns only the admin's own row to anyone else.
-  const me = await requireRole(['admin']);
-
   const supabase = await createClient();
-  const { data: members, error } = await supabase
-    .from('members')
-    .select('user_id, role, display_name')
-    .order('created_at');
+  // The role check is a convenience: RLS returns only the admin's own row to
+  // anyone else. It runs together with the query, and a redirect drops the result.
+  const [me, { data: members, error }] = await Promise.all([
+    requireRole(['admin']),
+    supabase.from('members').select('user_id, role, display_name').order('created_at'),
+  ]);
   if (error) {
     throw new Error('load members', { cause: error });
   }

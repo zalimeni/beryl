@@ -31,9 +31,9 @@ export async function generateMetadata({
 }
 
 export default async function RecipePage({ params }: { params: Promise<{ id: string }> }) {
-  await requireRole(RECIPE_EDITOR_ROLES);
   const { id } = await params;
-  const found = await getRecipe(id);
+  // The role check and the recipe load run together. A redirect drops the load.
+  const [, found] = await Promise.all([requireRole(RECIPE_EDITOR_ROLES), getRecipe(id)]);
   if (!found) notFound();
   const { recipe, ingredients } = found;
 

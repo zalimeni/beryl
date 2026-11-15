@@ -14,11 +14,11 @@ import {
 export const metadata: Metadata = { title: 'Preferences · Beryl' };
 
 export default async function PreferencesPage() {
-  // Convenience check. RLS returns no rows to any other role.
-  await requireRole(['admin', 'editor']);
-
   const supabase = await createPreferencesClient();
-  const [preferences, ingredients, notes] = await Promise.all([
+  // The role check is a convenience: RLS returns no rows to any other role. It
+  // runs together with the queries, and a redirect drops their results.
+  const [, preferences, ingredients, notes] = await Promise.all([
+    requireRole(['admin', 'editor']),
     supabase
       .from('preferences')
       .select('*')

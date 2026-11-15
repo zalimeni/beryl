@@ -60,7 +60,9 @@ export async function saveRecipeAction(
     return { status: 'error', message: saved.message, fieldErrors: {}, values };
   }
 
-  revalidatePath('/recipes');
+  // A save can add or clear flagged lines, which changes the count on the Import
+  // tab. That tab sits in the shared layout, so refresh the layout too.
+  revalidatePath('/', 'layout');
   // redirect() throws, so it must stay outside any try block.
   redirect(`/recipes/${saved.value}`);
 }
@@ -111,6 +113,7 @@ export async function deleteRecipeAction(
 
   const result = await deleteRecipe(input.data.id);
   if (!result.ok) return failure(result.message);
-  revalidatePath('/recipes');
+  // The recipe's flagged lines go with it, so the tab count changes. Refresh the layout.
+  revalidatePath('/', 'layout');
   redirect('/recipes');
 }

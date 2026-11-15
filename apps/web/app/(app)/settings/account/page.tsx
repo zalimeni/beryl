@@ -1,8 +1,7 @@
 import type { Metadata } from 'next';
 import { Page } from '../../../../components/ui/page';
-import { requireSignedIn } from '../../../../lib/auth/session';
+import { getSessionClaims, requireSignedIn } from '../../../../lib/auth/session';
 import { PASSWORD_MIN_LENGTH } from '../../../../lib/auth/validate';
-import { createClient } from '../../../../lib/supabase/server';
 import { ChangePasswordForm } from './change-password-form';
 
 export const metadata: Metadata = { title: 'Account · Beryl' };
@@ -11,11 +10,10 @@ export default async function AccountPage() {
   // Any signed-in user may change their own password, member or not.
   const viewer = await requireSignedIn();
 
-  const supabase = await createClient();
-  // getClaims validates the JWT. The email is only a hint for password
-  // managers, so a missing one is fine.
-  const { data } = await supabase.auth.getClaims();
-  const email = typeof data?.claims?.email === 'string' ? data.claims.email : null;
+  // The claims are verified once per request and shared with the layout. The
+  // email is only a hint for password managers, so a missing one is fine.
+  const claims = await getSessionClaims();
+  const email = typeof claims?.email === 'string' ? claims.email : null;
 
   return (
     <Page

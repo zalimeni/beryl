@@ -1,5 +1,6 @@
 'use server';
 
+import { revalidatePath } from 'next/cache';
 import { recordAttentionItem } from '../../../../lib/attention';
 import { requireRole } from '../../../../lib/auth/session';
 import { RECIPE_EDITOR_ROLES } from '../../../../lib/recipes/access';
@@ -29,6 +30,8 @@ export async function importRecipeAction(
     // The item holds the address and a reason code, never page text.
     try {
       await recordAttentionItem(importFailedItem(url, outcome.reason, outcome.noRecipe));
+      // The new item changes the count on the Import tab, which sits in the layout.
+      revalidatePath('/', 'layout');
     } catch {
       console.error('record import failure failed');
     }

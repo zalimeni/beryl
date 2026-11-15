@@ -41,11 +41,15 @@ export default async function RecipesPage({
 }: {
   searchParams: Promise<SearchParamsInput>;
 }) {
-  // Convenience check. RLS returns no recipe rows to other roles anyway.
-  await requireRole(RECIPE_EDITOR_ROLES);
   const filters = parseFilters(await searchParams);
-  const { density } = await getAppearance();
-  const { items, hasMore } = await listRecipes(filters);
+  // The role check and the data do not depend on each other, so they run
+  // together. The check is a convenience: RLS returns no recipe rows to other
+  // roles anyway, and a redirect drops the result.
+  const [, { density }, { items, hasMore }] = await Promise.all([
+    requireRole(RECIPE_EDITOR_ROLES),
+    getAppearance(),
+    listRecipes(filters),
+  ]);
   const filtered = hasActiveFilters(filters);
 
   return (

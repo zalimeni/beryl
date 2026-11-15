@@ -12,19 +12,33 @@ import { decideAccess, isMemberRole, MEMBER_ROLES, type MemberRole, type Viewer 
 // so every query runs as the signed-in user.
 
 /**
- * Load the viewer for this request: signed out, signed in without a member
- * row, or a member with a role. Cached for the length of one request.
+ * The verified claims of this request's session token, or null when there is
+ * no valid session. Cached for the length of one request, so the app layout,
+ * the page, and any helper that needs a claim share one check.
  */
-export const getViewer = cache(async (): Promise<Viewer> => {
+export const getSessionClaims = cache(async (): Promise<Record<string, unknown> | null> => {
   const supabase = await createClient();
-
   // getClaims validates the JWT signature. Never use getSession() here.
   const { data, error } = await supabase.auth.getClaims();
-  const userId = data?.claims?.sub;
-  if (error || !userId) {
+  if (error || !data?.claims?.sub) return null;
+  return data.claims;
+});
+
+/**
+ * Load the viewer for this request: signed out, signed in without a member
+ * row, or a member with a role. Cached for the length of one request. This
+ * is the one auth and role lookup per request: the app layout and the page
+ * both call it and share the result, at the cost of one token check and one
+ * query. Call it, or `requireRole`, and do not ask Supabase again.
+ */
+export const getViewer = cache(async (): Promise<Viewer> => {
+  const claims = await getSessionClaims();
+  const userId = claims?.sub;
+  if (typeof userId !== 'string' || userId === '') {
     return { kind: 'signed-out' };
   }
 
+  const supabase = await createClient();
   // RLS lets a user read their own members row and no one else's.
   const { data: row, error: rowError } = await supabase
     .from('members')

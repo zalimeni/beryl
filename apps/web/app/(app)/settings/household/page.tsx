@@ -10,14 +10,13 @@ export const metadata: Metadata = { title: 'Household · Beryl' };
 const text = (value: number | null) => (value === null ? '' : String(value));
 
 export default async function HouseholdPage() {
-  // Convenience check. RLS returns no row to any other role.
-  await requireRole(['admin', 'editor']);
-
   const supabase = await createPreferencesClient();
-  const { data: settings, error } = await supabase
-    .from('household_settings')
-    .select('*')
-    .maybeSingle();
+  // The role check is a convenience: RLS returns no row to any other role. It
+  // runs together with the query, and a redirect drops the result.
+  const [, { data: settings, error }] = await Promise.all([
+    requireRole(['admin', 'editor']),
+    supabase.from('household_settings').select('*').maybeSingle(),
+  ]);
   if (error) {
     throw new Error('load household settings', { cause: error });
   }
