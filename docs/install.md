@@ -11,7 +11,9 @@ Issue: #82.
 3. Scroll down and tap **Add to Home Screen**.
 4. Check the name says "Beryl". Tap **Add**.
 
-The Beryl icon appears on your Home Screen. For now it is a plain letter B. A real logo will replace it later.
+The Beryl icon appears on your Home Screen. It is the Beryl logo mark.
+
+An installed app keeps the icon it had when you added it. If the logo changes, the old icon stays. To see the new one, remove the app from the Home Screen and add it again with the steps above. Reloading the page is not enough.
 
 ## Sign in again in the Home Screen app
 
@@ -42,6 +44,17 @@ If Safari asks you to sign in, sign in. You will land on the Import page with th
 ## See new recipes in the Home Screen app
 
 You may add a recipe in Safari while the Home Screen app is open in the background. When you come back to the Home Screen app, it shows the new recipe. It checks for changes when you return, at most once every 30 seconds. It does not check while you are editing a recipe or a setting, so it never loses what you typed. If something looks old, close the app and open it again.
+
+## Change the icon
+
+The icons are built from the logo files in `apps/web/public/` when the site is built. You do not edit the icons by hand.
+
+- `logo-mark.png` or `logo-mark.svg`: the small mark. It is the Home Screen icon, the maskable icon, and the browser tab icon. Make it square, with the picture filling the square, such as a head in a circle. It must read at 24px. Use a transparent background.
+- `logo.png` or `logo.svg`: the full badge, for the sign-in pages. Make it square, 512px or more, with a transparent background.
+
+If there is no `logo-mark.*`, the icons use `logo.*`. If there is no logo file at all, the icons are a plain letter B. The icons sit on the cream colour of the page, except the maskable one, which sits on the aqua colour with a margin so a phone can crop it. The iPhone icon has no transparency, because iOS would fill it with black. A PNG mark of 256px is enlarged for the 512px icon and looks a little soft. Use an SVG, or a 512px mark, for a sharper one.
+
+After you change a logo file and deploy, add Beryl to the Home Screen again to see it.
 
 ## What is not included
 

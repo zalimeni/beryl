@@ -1,0 +1,122 @@
+'use client';
+
+import Form from 'next/form';
+import Link from 'next/link';
+import { useEffect, useRef } from 'react';
+import {
+  ROLE_FILTER_LABELS,
+  STATUS_FILTER_LABELS,
+  STATUS_FILTERS,
+  type StatusFilter,
+} from '../lib/recipes/filters';
+import { RECIPE_ROLES } from '../lib/recipes/options';
+import {
+  searchFormValues,
+  submitsOnChange,
+  syncFields,
+  type SearchFormValues,
+} from '../lib/recipes/search-form';
+import type { RecipeRole } from '../lib/supabase/types/recipes';
+
+interface RecipeSearchFormProps {
+  /** What the address holds now, from the server. The fields show it. */
+  q: string;
+  status: StatusFilter;
+  role: RecipeRole | null;
+  maxActive: number | null;
+  /** True when a filter differs from the default, so "Clear filters" shows. */
+  filtered: boolean;
+}
+
+/**
+ * The recipe list's search and filters.
+ *
+ * It is a `next/form` GET form to `/recipes`. Without JavaScript it is an
+ * ordinary form that loads the page with the query string. With JavaScript,
+ * sending it is a client navigation: the app bar and tab bar stay, the page
+ * is prefetched, and the results show a loading state while they arrive (see
+ * the Suspense boundary on the page). The query parameter names are the same
+ * either way. Choosing from a menu sends the form at once. Typing does not:
+ * Enter or the Search button sends the text.
+ */
+export function RecipeSearchForm({ q, status, role, maxActive, filtered }: RecipeSearchFormProps) {
+  const formRef = useRef<HTMLFormElement>(null);
+  const values: SearchFormValues = searchFormValues({ q, status, role, maxActive });
+
+  // The fields are not controlled, so a client navigation that changes the
+  // address (the "Clear filters" link, or the back button) must be copied into
+  // them. A field that already matches is left alone, so typing is not disturbed.
+  useEffect(() => {
+    const form = formRef.current;
+    if (!form) return;
+    syncFields((name) => {
+      const control = form.elements.namedItem(name);
+      return control instanceof HTMLInputElement || control instanceof HTMLSelectElement
+        ? control
+        : null;
+    }, values);
+    // `values` is built from the four props below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q, status, role, maxActive]);
+
+  return (
+    <Form
+      ref={formRef}
+      action="/recipes"
+      className="form"
+      role="search"
+      onChange={(event) => {
+        if (submitsOnChange(event.target as HTMLElement)) event.currentTarget.requestSubmit();
+      }}
+    >
+      <div className="field">
+        <label htmlFor="q">Search titles</label>
+        <input id="q" name="q" type="search" defaultValue={values.q} autoComplete="off" />
+      </div>
+      <div className="field-row">
+        <div className="field">
+          <label htmlFor="status">Status</label>
+          <select id="status" name="status" defaultValue={values.status}>
+            {STATUS_FILTERS.map((choice) => (
+              <option key={choice} value={choice}>
+                {STATUS_FILTER_LABELS[choice]}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="field">
+          <label htmlFor="role">Role</label>
+          <select id="role" name="role" defaultValue={values.role}>
+            <option value="">Any</option>
+            {RECIPE_ROLES.map((choice) => (
+              <option key={choice} value={choice}>
+                {ROLE_FILTER_LABELS[choice]}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="field">
+          <label htmlFor="maxActive">Max active minutes</label>
+          <input
+            id="maxActive"
+            name="maxActive"
+            type="text"
+            inputMode="numeric"
+            defaultValue={values.maxActive}
+            autoComplete="off"
+          />
+        </div>
+      </div>
+      <div className="form-actions">
+        <button type="submit" className="btn btn-primary">
+          Search
+        </button>
+        {filtered ? (
+          <Link href="/recipes" className="link-block">
+            Clear filters
+          </Link>
+        ) : null}
+      </div>
+    </Form>
+  );
+}
