@@ -1,40 +1,55 @@
-import { ROLE_LABELS, type MemberRole } from '../lib/auth/access';
+import Link from 'next/link';
+import type { MemberRole } from '../lib/auth/access';
 import { getAttentionSummary } from '../lib/attention/summary';
+import { tabsForRole } from '../lib/nav/tabs';
 import { canManageRecipes } from '../lib/recipes/access';
-import { HeaderNav, type NavItem } from './header-nav';
+import { MainNav, type NavItem } from './main-nav';
 import { SignOutButton } from './sign-out-button';
+import { Logo } from './ui/logo';
 import './site-header.css';
 
 /**
- * Top bar for signed-in pages. Links shown here are a convenience only: the
- * pages and row-level security decide who may see what.
+ * The navigation for signed-in pages: a tab bar on a phone and a top bar on
+ * a wide screen. The tabs shown are a convenience only: the pages and
+ * row-level security decide who may see what.
  *
  * The needs-attention count comes from one query per request, shared with the
- * page itself. If it fails, the link shows no badge and the page still loads.
+ * page itself. If it fails, the tab shows no badge and the page still loads.
+ *
+ * A signed-in visitor who is not a member has no tabs. Pass no role and they
+ * get a plain header with the logo, an account link, and sign out.
  */
 export async function SiteHeader({ role }: { role?: MemberRole }) {
-  const managesRecipes = role !== undefined && canManageRecipes(role);
-  const summary = managesRecipes ? await getAttentionSummary() : null;
-
-  const items: NavItem[] = [{ href: '/', label: 'Beryl' }];
-  if (managesRecipes) {
-    items.push({ href: '/recipes', label: 'Recipes' });
-    items.push({
-      href: '/attention',
-      label: 'Needs attention',
-      badgeCount: summary?.badgeCount ?? 0,
-    });
+  if (role === undefined) {
+    return (
+      <header className="site-header site-header-minimal">
+        <div className="site-header-inner">
+          <Link href="/" className="site-logo">
+            <Logo />
+          </Link>
+          <div className="site-header-end">
+            <Link href="/settings/account" className="link-block">
+              Account
+            </Link>
+            <SignOutButton />
+          </div>
+        </div>
+      </header>
+    );
   }
-  items.push({ href: '/settings', label: 'Settings' });
-  if (role === 'admin') items.push({ href: '/settings/members', label: 'Members' });
-  items.push({ href: '/settings/account', label: 'Account' });
+
+  const summary = canManageRecipes(role) ? await getAttentionSummary() : null;
+  const items: NavItem[] = tabsForRole(role).map((tab) =>
+    tab.id === 'attention' ? { ...tab, badgeCount: summary?.badgeCount ?? 0 } : tab,
+  );
 
   return (
-    <header className="site-header">
-      <HeaderNav items={items} />
-      <div className="site-header-end">
-        {role ? <span className="role-badge">{ROLE_LABELS[role]}</span> : null}
-        <SignOutButton />
+    <header className="site-header has-tab-bar">
+      <div className="site-header-inner">
+        <Link href="/" className="site-logo">
+          <Logo />
+        </Link>
+        <MainNav items={items} />
       </div>
     </header>
   );
