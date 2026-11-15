@@ -1,0 +1,220 @@
+/* Styles for the needs-attention page. Mobile first. Everything is scoped to
+   .attention-page, so nothing leaks into other routes. */
+
+.page.attention-page {
+  --muted: color-mix(in srgb, currentColor 65%, transparent);
+  --line: color-mix(in srgb, currentColor 20%, transparent);
+  max-width: 100%;
+}
+
+.attention-page h1 {
+  margin: 0.5rem 0;
+  font-size: 1.5rem;
+  line-height: 1.25;
+}
+
+.attention-page h2 {
+  font-size: 1.15rem;
+  margin: 1.5rem 0 0.5rem;
+}
+
+.attention-page h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+  margin: 1.25rem 0 0.25rem;
+  font-size: 1.05rem;
+  overflow-wrap: anywhere;
+}
+
+.attention-page .count,
+.attention-page .hint {
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.attention-page .hint {
+  margin: 0.25rem 0;
+}
+
+.attention-page .empty {
+  padding: 1rem 0;
+}
+
+.attention-page .inline-heading {
+  display: inline;
+  margin: 0;
+}
+
+/* Lists --------------------------------------------------------------- */
+
+.attention-page .lines,
+.attention-page .items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.attention-page .line,
+.attention-page .item {
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.attention-page .original {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* A quiet note, as on the recipe page. */
+.attention-page .flag {
+  margin: 0.125rem 0 0.25rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-style: italic;
+}
+
+.attention-page dl {
+  margin: 0.25rem 0;
+}
+
+.attention-page .read,
+.attention-page .detail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  font-size: 0.9rem;
+}
+
+.attention-page .detail {
+  flex-direction: column;
+  gap: 0.125rem;
+}
+
+.attention-page dt {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.attention-page dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.attention-page .item-kind {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.attention-page .item-summary {
+  margin: 0.125rem 0 0.25rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* Actions ------------------------------------------------------------- */
+
+/* Links and buttons share a 44px minimum tap target. */
+.attention-page a.button,
+.attention-page button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: color-mix(in srgb, currentColor 6%, transparent);
+  color: inherit;
+  text-decoration: none;
+  font: inherit;
+}
+
+.attention-page button:disabled {
+  opacity: 0.6;
+}
+
+.attention-page .line-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin-top: 0.5rem;
+}
+
+.attention-page .action-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.attention-page summary {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  cursor: pointer;
+}
+
+.attention-page details > .line-form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.25rem 0 0.5rem 0.75rem;
+  border-left: 2px solid var(--line);
+}
+
+.attention-page .field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  width: 100%;
+  max-width: 24rem;
+}
+
+.attention-page label {
+  font-weight: 600;
+}
+
+.attention-page .remember {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  font-weight: 400;
+}
+
+.attention-page .remember input {
+  width: 1.25rem;
+  height: 1.25rem;
+  min-height: 0;
+}
+
+.attention-page input:not([type='checkbox']),
+.attention-page select {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem;
+  font: inherit;
+  border: 1px solid color-mix(in srgb, currentColor 40%, transparent);
+  border-radius: 0.5rem;
+  background: Field;
+  color: FieldText;
+}
+
+.attention-page .show-more {
+  margin: 1rem 0;
+}
+
+@media (min-width: 48rem) {
+  .page.attention-page {
+    max-width: 44rem;
+  }
+
+  .attention-page h1 {
+    font-size: 1.75rem;
+  }
+}
