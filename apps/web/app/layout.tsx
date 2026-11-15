@@ -3,6 +3,7 @@ import { Nunito } from 'next/font/google';
 import type { ReactNode } from 'react';
 import './tokens.css';
 import './globals.css';
+import '../components/ui/ui.css';
 
 // Self-hosted at build time, so pages make no request to Google.
 const nunito = Nunito({
