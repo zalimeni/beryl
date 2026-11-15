@@ -1,0 +1,28 @@
+/* Styles for the recipe import page. They build on recipes.css. */
+
+.import-form {
+  margin: 0.5rem 0 1rem;
+}
+
+.import-review h2 {
+  margin-top: 1.5rem;
+}
+
+.recipes-page .notice {
+  margin: 0.75rem 0;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--line);
+  border-left-width: 0.25rem;
+  border-radius: 0.5rem;
+  background: color-mix(in srgb, currentColor 5%, transparent);
+  overflow-wrap: anywhere;
+}
+
+.recipes-page .notice p {
+  margin: 0.25rem 0;
+}
+
+.recipes-page .notice ul {
+  margin: 0.25rem 0;
+  padding-left: 1.25rem;
+}

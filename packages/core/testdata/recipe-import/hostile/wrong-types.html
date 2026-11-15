@@ -1,0 +1,36 @@
+<!doctype html>
+<html>
+  <head>
+    <title>Wrong value types</title>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          { "@type": "Recipe", "name": null, "recipeIngredient": ["1 skipped"] },
+          { "@type": "Recipe", "name": ["Array title"], "recipeIngredient": ["1 skipped"] },
+          { "@type": "Recipe", "name": 12345, "recipeIngredient": ["1 skipped"] },
+          {
+            "@type": "Recipe",
+            "name": { "text": "Object title" },
+            "recipeIngredient": ["1 skipped"]
+          },
+          {
+            "@type": "Recipe",
+            "name": "Typed Wrong",
+            "recipeIngredient": [1, null, { "a": 1 }, ["nested"], true, "2 eggs", false, 0],
+            "recipeInstructions": { "text": 5, "name": null },
+            "recipeYield": { "value": { "x": 1 } },
+            "prepTime": 15,
+            "cookTime": ["PT10M"],
+            "totalTime": { "value": "PT5M" },
+            "author": [null, 5, { "name": ["x"] }],
+            "publisher": 7,
+            "url": 42,
+            "mainEntityOfPage": [1, 2]
+          }
+        ]
+      }
+    </script>
+  </head>
+  <body></body>
+</html>

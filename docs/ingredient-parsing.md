@@ -163,4 +163,4 @@ For comparison, the spike's hand-rolled parser scored 84.6% on its blind set. It
 
 ## Not done yet
 
-Database access. A page to fix flagged lines. The needs-attention list. Creating canonical ingredients. Recipe import.
+Recipe import. The screens for flagged lines and new ingredients are described in [needs-attention.md](needs-attention.md).

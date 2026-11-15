@@ -39,3 +39,20 @@ export function sourceLabel(name: string | null, url: string | null): string | n
     return url;
   }
 }
+
+/**
+ * True when a stored address is safe to use as a link: it parses as a web
+ * address and its scheme is http or https. A `javascript:` or `data:`
+ * address that reached the database some other way is shown as text, never
+ * linked. It uses the same parser as the browser, so tricks such as a line
+ * break inside the scheme do not get through.
+ */
+export function isWebAddress(value: string): boolean {
+  if (value !== value.trim()) return false;
+  try {
+    const { protocol } = new URL(value);
+    return protocol === 'http:' || protocol === 'https:';
+  } catch {
+    return false;
+  }
+}

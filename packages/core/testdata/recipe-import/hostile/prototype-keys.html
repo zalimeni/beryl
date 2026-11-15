@@ -1,0 +1,30 @@
+<!doctype html>
+<html>
+  <head>
+    <title>Prototype keys</title>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "Recipe",
+            "__proto__": { "name": "Inherited Title", "recipeIngredient": ["1 inherited"] },
+            "constructor": { "prototype": { "polluted": "yes" } }
+          },
+          {
+            "@type": "Recipe",
+            "name": "Real Title",
+            "recipeIngredient": ["1 real"],
+            "recipeInstructions": ["Do it."],
+            "__proto__": { "polluted": "yes", "name": "Overridden", "recipeIngredient": ["x"] },
+            "constructor": { "prototype": { "polluted": "yes" } },
+            "prototype": { "polluted": "yes" },
+            "toString": "no",
+            "hasOwnProperty": "no"
+          }
+        ]
+      }
+    </script>
+  </head>
+  <body></body>
+</html>

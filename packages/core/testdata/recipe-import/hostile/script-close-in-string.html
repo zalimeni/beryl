@@ -1,0 +1,27 @@
+<!doctype html>
+<html>
+  <head>
+    <title>Closing tags in values</title>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "Recipe",
+        "name": "Escaped Close <\/script><script>alert(1)<\/script> Stew",
+        "recipeIngredient": ["1 cup water <\/script>"],
+        "recipeInstructions": ["Heat <\/script><img src=x onerror=alert(2)> gently."]
+      }
+    </script>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "Recipe",
+        "name": "Literal Close
+    </script>
+    <script>
+      alert(3)",
+          "recipeIngredient": ["1 cup lost"]
+        }
+    </script>
+  </head>
+  <body></body>
+</html>

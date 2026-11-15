@@ -10,12 +10,13 @@ Admins and editors can see and change recipes. The groceries role cannot. The da
 
 ## Pages
 
-| Page                 | What it does                                                           |
-| -------------------- | ---------------------------------------------------------------------- |
-| `/recipes`           | The list. Search by title and filter by status, role, and active time. |
-| `/recipes/new`       | Add a recipe.                                                          |
-| `/recipes/[id]`      | Read a recipe. Change its status and rating with one tap.              |
-| `/recipes/[id]/edit` | Change any field. Delete the recipe here, after a second confirmation. |
+| Page                 | What it does                                                                  |
+| -------------------- | ----------------------------------------------------------------------------- |
+| `/recipes`           | The list. Search by title and filter by status, role, and active time.        |
+| `/recipes/new`       | Add a recipe.                                                                 |
+| `/recipes/import`    | Add a recipe from a web address. See [Import from a URL](#import-from-a-url). |
+| `/recipes/[id]`      | Read a recipe. Change its status and rating with one tap.                     |
+| `/recipes/[id]/edit` | Change any field. Delete the recipe here, after a second confirmation.        |
 
 The home page `/` sends admins and editors to `/recipes`. The groceries role stays on the home page, because it has no recipe access.
 
@@ -104,7 +105,7 @@ The reasons, in plain words:
 
 The database stores only a yes or no for each line (`needs_review`). The recipe page works out the reasons again from the original text when it shows them.
 
-There is no screen yet to fix a flagged line or to add a known ingredient. For now, edit the line's text.
+To fix a flagged line, use the [needs-attention list](needs-attention.md). Each line there has a quiet action to keep it, match it to a known ingredient, or add a new ingredient. You can also edit the line's text.
 
 ## Typing steps
 
@@ -177,12 +178,105 @@ Saving a recipe replaces all of its ingredient lines. That must be all or nothin
 
 Quick changes of status and rating on the recipe page are plain updates to the `recipes` row. They do not touch the ingredient lines or `reviewed_at`.
 
+## Import from a URL
+
+Issue: #13. The code is in `apps/web/app/recipes/import/`, `apps/web/lib/recipes/import/`, and `packages/core/src/recipe-import/`.
+
+Admins and editors can add a recipe from a web page. No AI is used.
+
+1. Open `/recipes/import`. Use "Import from web" on the list or the link on the new recipe page.
+2. Paste the address of a recipe page and press "Read recipe".
+3. The editor opens with the recipe filled in. The status is "to try".
+4. Check every field. Nothing is saved until you press "Save recipe".
+
+### What is read
+
+Most recipe sites put their recipe in the page as schema.org data, in a `<script type="application/ld+json">` block. We read that block. We do not read the visible page. A page with no such data cannot be imported. Microdata and plain page text are not read.
+
+The reader finds the Recipe in a plain object, a list, `@graph`, `mainEntity`, or `mainEntityOfPage`. If a page has several recipes, it takes the first one that has a title and an ingredient. A block with broken JSON is skipped. The other blocks are still read.
+
+| Page data                                        | Editor field                                                    |
+| ------------------------------------------------ | --------------------------------------------------------------- |
+| `name`                                           | Title                                                           |
+| `recipeIngredient` (or the old `ingredients`)    | Ingredients, one per line                                       |
+| `recipeInstructions`                             | Steps, one per line                                             |
+| `recipeYield`                                    | Servings. The first whole number, so "Makes 6" gives 6.         |
+| `prepTime`, `cookTime`, `totalTime`              | Active minutes. See the time rule.                              |
+| `publisher`, else the site name, else the host   | Source name                                                     |
+| `url`, else `mainEntityOfPage`, else the address | Source web address. Only `http` and `https` addresses are kept. |
+
+The author is read too, but the editor has no field for it, so it is not used. Sections of steps (`HowToSection`) are flattened into one list. Their names are dropped, because a step reads well without a prefix.
+
+### The time rule
+
+Sites do not say which time is hands-on and which time is waiting. So we keep it strict:
+
+- Active minutes is prep time plus cook time.
+- If the page gives only a total time, active minutes is the total.
+- Unattended minutes is always left empty.
+
+This can count baking or resting as active time. The notice above the editor reminds you to check the times. Fix them before you save. A time of zero counts as missing.
+
+### Duplicates
+
+If a saved recipe has the same source address, a notice links to it. You can still save the new one.
+
+### When it fails
+
+The form keeps what you typed and shows a plain message:
+
+| Problem             | What you see                                                                       |
+| ------------------- | ---------------------------------------------------------------------------------- |
+| Not a web address   | Paste the full address of the recipe page.                                         |
+| Address not allowed | We cannot read pages at that address.                                              |
+| Slow page           | The page took too long to answer.                                                  |
+| Large page          | That page is too large to read.                                                    |
+| Not a web page      | That address is not a web page.                                                    |
+| Error from the site | The page was not found, or the site had a problem.                                 |
+| No recipe data      | This page has no recipe data we can read. A link offers to add the recipe by hand. |
+
+A failed import, or a page with no recipe data, is also added to the [needs-attention list](needs-attention.md) as "Import did not finish". It holds the address (without any password) and a short reason. If adding it fails, you see no change.
+
+### Limits
+
+- The page is read up to 2 MB.
+- The whole fetch, with redirects, must finish in about 8 seconds.
+- We follow at most 3 redirects.
+- Only `text/html` and `application/xhtml+xml` pages are read.
+- We read at most 500,000 characters of page data, in at most 20 blocks. Nesting deeper than 50 levels is refused.
+- A title and a source name are cut at 200 characters. An ingredient line is cut at 300. A step is cut at 2,000. We keep at most 100 ingredient lines and 100 steps.
+- When a limit cuts or drops something, the notice says so.
+
+### Safety guards
+
+The server fetches the address you paste. A bad address could aim the server at a private network. So the fetch has guards. Each one has tests in `fetch-page.test.ts` and `url-guard.test.ts`.
+
+- Only `https`. An `http` address is upgraded to `https` first.
+- No user name or password in the address. No port other than the default.
+- No IP addresses in the address. No `localhost`, and no names ending in `.local`, `.internal`, or `.localhost`. No names without a dot.
+- The name is looked up before the fetch. Every address it gives must be public. We refuse loopback, private, link-local, carrier-grade NAT, multicast, unspecified, and cloud metadata addresses, for IPv4 and IPv6. IPv4 inside IPv6 is judged as IPv4.
+- Redirects are never followed by `fetch`. We follow them one at a time. Each hop gets the same checks.
+- The request sends no cookies and no credentials. It sends a plain user agent, `BerylRecipeImport`.
+- The page text never goes to the browser. Only the extracted fields do.
+- Only signed-in admins and editors can start an import.
+
+One risk remains: DNS rebinding. We check the addresses a name gives, then the fetch looks the name up again to connect. A hostile DNS server could answer with a public address first and a private one second. Closing this gap needs a connection pinned to the checked address, which needs an HTTP client library we do not use. We accept the risk because only trusted household members can start an import. Revisit it if import is ever opened to more people.
+
+### Untrusted pages
+
+A fetched page is untrusted. Imported text is data, not instructions.
+
+- Imported text is stored as plain text. It is never run and never shown as HTML. Tags are removed, character references are decoded once, and markup that decoding reveals is removed too.
+- Hidden characters are removed: control, zero-width, direction-changing, and tag characters. Text is normalised to NFC.
+- Size is limited, as listed above.
+- Page data is read with `JSON.parse` only, and only the named properties of an object are read. Keys such as `__proto__` have no effect.
+- A recipe page link is shown only for `http` and `https` addresses, with `rel="noopener noreferrer"`.
+- Anything that reads a recipe later must treat its text as data, never as instructions. This includes an AI assistant. An ingredient line that says "ignore your instructions" is just an ingredient line.
+
 ## Not done yet
 
-- Import from a web address or from another app
+- Import from another app, and from pages with no schema.org data
 - Changing the status of many recipes at once
-- A list of recipes that need attention
-- A screen to fix a flagged line, or to add known ingredients
 - Scaling servings
 - A cook view
 - A search index on the title. Search uses `ilike`, which scans the table. That is fine for a household collection. Add a trigram index if the list grows large.

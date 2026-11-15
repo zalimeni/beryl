@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 import { SiteHeader } from '../../../components/site-header';
 import { requireRole } from '../../../lib/auth/session';
 import { RECIPE_EDITOR_ROLES } from '../../../lib/recipes/access';
-import { formatRating, formatTimes, sourceLabel } from '../../../lib/recipes/format';
+import { formatRating, formatTimes, isWebAddress, sourceLabel } from '../../../lib/recipes/format';
 import { groupBySection } from '../../../lib/recipes/ingredients-text';
 import { ROLE_LABELS, STATUS_LABELS } from '../../../lib/recipes/options';
 import { getRecipe } from '../../../lib/recipes/queries';
@@ -21,11 +21,6 @@ export async function generateMetadata({
   // Role checks happen in the page. A visitor with no access gets no title.
   const found = await getRecipe(id).catch(() => null);
   return { title: found ? `${found.recipe.title} · Beryl` : 'Recipe · Beryl' };
-}
-
-/** Safe to link: the editor only saves http and https addresses. */
-function isWebAddress(value: string): boolean {
-  return /^https?:\/\//i.test(value);
 }
 
 export default async function RecipePage({ params }: { params: Promise<{ id: string }> }) {
@@ -102,7 +97,14 @@ export default async function RecipePage({ params }: { params: Promise<{ id: str
                   return (
                     <li key={line.id}>
                       {line.original_text}
-                      {flag ? <small className="flag">Check: {flag}</small> : null}
+                      {flag ? (
+                        <small className="flag">
+                          Check: {flag}.{' '}
+                          <Link href={`/attention?recipe=${recipe.id}#recipe-${recipe.id}`}>
+                            Fix in needs attention
+                          </Link>
+                        </small>
+                      ) : null}
                     </li>
                   );
                 })}

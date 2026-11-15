@@ -1,0 +1,35 @@
+<!doctype html>
+<html>
+  <head>
+    <title>Duplicates</title>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "Recipe",
+            "name": "Same Name",
+            "recipeIngredient": [],
+            "recipeInstructions": ["Empty one."]
+          },
+          {
+            "@type": "Recipe",
+            "name": "Same Name",
+            "recipeIngredient": ["1 real ingredient"],
+            "recipeInstructions": ["Second node wins."]
+          },
+          {
+            "@type": "Recipe",
+            "name": "Same Name",
+            "recipeIngredient": ["1 other ingredient"],
+            "recipeInstructions": ["Third node."]
+          }
+        ]
+      }
+    </script>
+    <script type="application/ld+json">
+      { "@type": "Recipe", "name": "Same Name", "recipeIngredient": ["1 later block ingredient"] }
+    </script>
+  </head>
+  <body></body>
+</html>

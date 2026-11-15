@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import { safeNextPath } from '../../lib/auth/access';
 import { signInNoticeText } from '../../lib/auth/messages';
+import { signInLayout } from '../../lib/auth/methods';
+import { isGoogleSignInEnabled } from '../../lib/env';
 import { GoogleForm } from './google-form';
 import { PasswordForm } from './password-form';
 import { SignInForm } from './sign-in-form';
@@ -8,8 +10,9 @@ import { SignInForm } from './sign-in-form';
 export const metadata: Metadata = { title: 'Sign in · Beryl' };
 
 /**
- * Three ways to sign in, in this order: Google, email and password, and an
- * emailed one-time code. None of them creates an account. There is no
+ * Up to three ways to sign in, in this order: Google, email and password,
+ * and an emailed one-time code. Google shows only when the
+ * NEXT_PUBLIC_AUTH_GOOGLE_ENABLED flag is on. None of them creates an account. There is no
  * sign-up: the owner creates each account in the Supabase dashboard.
  */
 export default async function SignInPage({
@@ -21,6 +24,7 @@ export default async function SignInPage({
   const next = safeNextPath(Array.isArray(rawNext) ? rawNext[0] : rawNext);
   // A fixed message for a known flag. The flag's value is never shown.
   const notice = signInNoticeText(error);
+  const layout = signInLayout(isGoogleSignInEnabled());
 
   return (
     <main className="page">
@@ -30,8 +34,8 @@ export default async function SignInPage({
           {notice}
         </p>
       ) : null}
-      <GoogleForm next={next} />
-      <h2>Or use your email and password</h2>
+      {layout.showGoogle ? <GoogleForm next={next} /> : null}
+      <h2>{layout.passwordHeading}</h2>
       <PasswordForm next={next} />
       <details>
         <summary>Email me a code instead</summary>
