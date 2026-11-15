@@ -16,6 +16,7 @@ import {
 import { groupBySection } from '../../../../lib/recipes/ingredients-text';
 import { getRecipe } from '../../../../lib/recipes/queries';
 import { describeFlag } from '../../../../lib/recipes/review';
+import { recipeFixHref } from '../../../../lib/nav/redirects';
 import { QuickActions } from '../quick-actions';
 
 export async function generateMetadata({
@@ -109,9 +110,7 @@ export default async function RecipePage({ params }: { params: Promise<{ id: str
                         {flag ? (
                           <p className="flag">
                             Check: {flag}.{' '}
-                            <Link href={`/attention?recipe=${recipe.id}#recipe-${recipe.id}`}>
-                              Fix in needs attention
-                            </Link>
+                            <Link href={recipeFixHref(recipe.id)}>Fix in the Import tab</Link>
                           </p>
                         ) : null}
                       </li>

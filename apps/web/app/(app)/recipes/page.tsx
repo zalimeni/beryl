@@ -62,7 +62,7 @@ export default async function RecipesPage({
       }
     >
       <p>
-        <Link href="/recipes/import" className="btn btn-secondary">
+        <Link href="/import" className="btn btn-secondary">
           Import from web
         </Link>
       </p>

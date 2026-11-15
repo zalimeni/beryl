@@ -15,7 +15,7 @@ import './site-header.css';
  * pages change. The tabs shown are a convenience only: the pages and
  * row-level security decide who may see what.
  *
- * The count on the attention tab loads behind `Suspense`. It never delays the
+ * The count on the Import tab loads behind `Suspense`. It never delays the
  * page. If its query fails, the tab shows no count.
  *
  * A signed-in visitor who is not a member has no tabs. Pass no role and they
@@ -42,7 +42,7 @@ export function SiteHeader({ role }: { role?: MemberRole }) {
 
   const badges: TabBadges = canManageRecipes(role)
     ? {
-        attention: (
+        import: (
           <Suspense fallback={null}>
             <AttentionBadge />
           </Suspense>

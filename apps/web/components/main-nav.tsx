@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation';
 import { useState, type ComponentType, type ReactNode } from 'react';
 import { startsNavigation } from '../lib/nav/press';
 import { activeTab, type Tab, type TabId } from '../lib/nav/tabs';
-import { AttentionIcon, GroceriesIcon, MoreIcon, PlanIcon, RecipesIcon } from './ui/icons';
+import { GroceriesIcon, ImportIcon, MoreIcon, PlanIcon, RecipesIcon } from './ui/icons';
 
 /** Extra content inside a tab, such as the count. Each is a server-rendered node. */
 export type TabBadges = Partial<Record<TabId, ReactNode>>;
@@ -14,7 +14,7 @@ const ICONS: Readonly<Record<TabId, ComponentType>> = {
   plan: PlanIcon,
   recipes: RecipesIcon,
   groceries: GroceriesIcon,
-  attention: AttentionIcon,
+  import: ImportIcon,
   more: MoreIcon,
 };
 

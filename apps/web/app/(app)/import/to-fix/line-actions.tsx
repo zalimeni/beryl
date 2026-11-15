@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useActionState, useState } from 'react';
-import { idle, type FormState } from '../../../lib/forms';
+import { idle, type FormState } from '../../../../lib/forms';
 import {
   DEFAULT_FOOD_GROUP,
   DEFAULT_SHELF_LIFE,
@@ -10,8 +10,8 @@ import {
   FOOD_GROUP_LABELS,
   SHELF_LIFE_CLASSES,
   SHELF_LIFE_LABELS,
-} from '../../../lib/attention/ingredient-options';
-import { INGREDIENT_NAME_MAX } from '../../../lib/attention/form-input';
+} from '../../../../lib/attention/ingredient-options';
+import { INGREDIENT_NAME_MAX } from '../../../../lib/attention/form-input';
 import { createIngredientAction, keepLineAction, matchLineAction } from './actions';
 
 function Message({ state }: { state: FormState }) {

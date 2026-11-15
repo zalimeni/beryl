@@ -1,7 +1,7 @@
 'use client';
 
 import { useActionState } from 'react';
-import { idle } from '../../../lib/forms';
+import { idle } from '../../../../lib/forms';
 import { resolveItemAction } from './actions';
 
 /** The "Resolve" button for one open item. */

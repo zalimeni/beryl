@@ -2,7 +2,7 @@ import { badgeLabel } from '../lib/attention/plural';
 import { getAttentionSummary } from '../lib/attention/summary';
 
 /**
- * The count on the attention tab. It is a server component that waits for the
+ * The count on the Import tab. It is a server component that waits for the
  * attention query, so the navigation puts it behind `Suspense` and the page
  * never waits for it. It shows nothing at zero, and nothing if the query
  * fails (`getAttentionSummary` returns null then and logs by code only).

@@ -1,9 +1,9 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { requireRole } from '../../../lib/auth/session';
-import { failure, success, type FormState } from '../../../lib/forms';
-import { parseForm } from '../../../lib/attention/form-input';
+import { requireRole } from '../../../../lib/auth/session';
+import { failure, success, type FormState } from '../../../../lib/forms';
+import { parseForm } from '../../../../lib/attention/form-input';
 import {
   createIngredient,
   findIngredient,
@@ -11,8 +11,8 @@ import {
   resolveItem,
   resolveLine,
   type IngredientRef,
-} from '../../../lib/attention/mutations';
-import { RECIPE_EDITOR_ROLES } from '../../../lib/recipes/access';
+} from '../../../../lib/attention/mutations';
+import { RECIPE_EDITOR_ROLES } from '../../../../lib/recipes/access';
 
 // Every action starts with requireRole, which is a convenience: it decides
 // where to redirect. Row-level security is what refuses a request from the

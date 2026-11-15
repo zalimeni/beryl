@@ -1,0 +1,92 @@
+import { describe, expect, it } from 'vitest';
+import {
+  attentionTarget,
+  recipeFixHref,
+  recipesImportTarget,
+  showMoreHref,
+  toFixHref,
+  TO_FIX_ID,
+} from './redirects';
+
+const ID = '0b9e6b70-8d3f-4a43-9a53-2a8f0b6f3c11';
+
+describe('attentionTarget', () => {
+  it('goes to the To fix section of Import', () => {
+    expect(attentionTarget({})).toBe('/import#to-fix');
+    expect(TO_FIX_ID).toBe('to-fix');
+  });
+
+  it('keeps the recipe pin', () => {
+    expect(attentionTarget({ recipe: ID })).toBe(`/import?recipe=${ID}#to-fix`);
+  });
+
+  it('keeps the limit', () => {
+    expect(attentionTarget({ limit: '30' })).toBe('/import?limit=30#to-fix');
+  });
+
+  it('keeps both, in a fixed order', () => {
+    expect(attentionTarget({ limit: '20', recipe: ID })).toBe(
+      `/import?recipe=${ID}&limit=20#to-fix`,
+    );
+  });
+
+  it('uses the first value of a repeated parameter', () => {
+    expect(attentionTarget({ recipe: [ID, 'other'] })).toBe(`/import?recipe=${ID}#to-fix`);
+  });
+
+  it('drops empty values and parameters it does not know', () => {
+    expect(attentionTarget({ recipe: '', limit: '', url: 'https://example.com/', x: '1' })).toBe(
+      '/import#to-fix',
+    );
+  });
+
+  it('encodes a value, so it cannot add parameters or leave the page', () => {
+    const target = attentionTarget({ recipe: 'a&url=https://evil.example/#x' });
+    expect(target.startsWith('/import?recipe=')).toBe(true);
+    expect(new URL(target, 'https://app.invalid').searchParams.get('url')).toBeNull();
+    expect(new URL(target, 'https://app.invalid').host).toBe('app.invalid');
+  });
+});
+
+describe('recipesImportTarget', () => {
+  it('goes to Import', () => {
+    expect(recipesImportTarget({})).toBe('/import');
+  });
+
+  it('keeps the url value, encoded', () => {
+    expect(recipesImportTarget({ url: 'https://example.com/a b?x=1&y=2' })).toBe(
+      `/import?url=${encodeURIComponent('https://example.com/a b?x=1&y=2').replace(/%20/g, '+')}`,
+    );
+  });
+
+  it('round-trips the url value exactly', () => {
+    const url = 'https://example.com/recipes/soup?utm=a&b=c';
+    const target = recipesImportTarget({ url });
+    expect(new URL(target, 'https://app.invalid').searchParams.get('url')).toBe(url);
+  });
+
+  it('uses the first value and ignores empty and unknown ones', () => {
+    expect(recipesImportTarget({ url: ['https://example.com/', 'x'] })).toContain('url=https');
+    expect(recipesImportTarget({ url: '', recipe: ID })).toBe('/import');
+  });
+});
+
+describe('links inside the app', () => {
+  it('toFixHref points at the section', () => {
+    expect(toFixHref()).toBe('/import#to-fix');
+    expect(toFixHref({ recipe: ID, limit: 20 })).toBe(`/import?recipe=${ID}&limit=20#to-fix`);
+  });
+
+  it('recipeFixHref pins the recipe and lands on it', () => {
+    expect(recipeFixHref(ID)).toBe(`/import?recipe=${ID}#recipe-${ID}`);
+  });
+
+  it('showMoreHref asks for the next page and keeps the pin', () => {
+    expect(showMoreHref(10, null)).toBe('/import?limit=20#to-fix');
+    expect(showMoreHref(10, ID)).toBe(`/import?recipe=${ID}&limit=20#to-fix`);
+  });
+
+  it('showMoreHref stops at the largest limit', () => {
+    expect(showMoreHref(100, null)).toBe('/import?limit=100#to-fix');
+  });
+});

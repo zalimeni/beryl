@@ -13,7 +13,7 @@ export default async function NewRecipePage() {
   return (
     <Page title="Add recipe" back={{ href: '/recipes', label: 'All recipes' }}>
       <p>
-        <Link href="/recipes/import">Import from a web address</Link> instead of typing it in.
+        <Link href="/import">Import from a web address</Link> instead of typing it in.
       </p>
       <RecipeForm recipeId={null} initialValues={emptyValues} cancelHref="/recipes" />
     </Page>

@@ -1,31 +1,34 @@
-/* Layout that belongs to the needs-attention page. The shared look (cards,
+/* Layout that belongs to the "To fix" section of the Import page. The shared look (cards,
    buttons, fields, disclosures) is in components/ui/ui.css. Spacing between
    and inside the lists follows --list-pad, which the density setting changes
    (roomy by default, compact when chosen). */
 
-.attention-page h3 {
+.to-fix h4 {
   display: flex;
+  font-size: var(--text-card-title);
+  font-weight: 800;
+  line-height: 1.15;
   flex-wrap: wrap;
   align-items: baseline;
   gap: var(--space-1) var(--space-3);
   margin: 0 0 var(--space-1);
 }
 
-.attention-page .count {
+.to-fix .count {
   color: var(--muted);
   font-size: var(--text-small);
   font-weight: 700;
 }
 
-.attention-page .hint {
+.to-fix .hint {
   margin: var(--space-1) 0;
 }
 
-.attention-page .empty {
+.to-fix .empty {
   padding: var(--space-4) 0;
 }
 
-.attention-page .inline-heading {
+.to-fix .inline-heading {
   display: inline;
   margin: 0;
 }
@@ -63,7 +66,7 @@
   overflow-wrap: anywhere;
 }
 
-.attention-page dl {
+.to-fix dl {
   margin: var(--space-1) 0;
 }
 
@@ -79,13 +82,13 @@
   gap: var(--space-1);
 }
 
-.attention-page dt {
+.to-fix dt {
   color: var(--muted);
   font-size: var(--text-small);
   font-weight: 700;
 }
 
-.attention-page dd {
+.to-fix dd {
   margin: 0;
   overflow-wrap: anywhere;
 }
