@@ -24,6 +24,48 @@ const UNICODE_FRACTION_CHARS = Object.keys(UNICODE_FRACTIONS).join('');
 export const collapseSpace = (text: string): string => text.replace(/\s+/g, ' ').trim();
 
 /**
+ * Tidy parentheses. Nested groups become one flat group, so `((optional))`
+ * is `(optional)`. A missing closing parenthesis is added, and a stray
+ * closing one is dropped. Stray punctuation inside a group goes, so
+ * `(, minced)` is `(minced)`. An empty group goes.
+ */
+function tidyParens(text: string): string {
+  let depth = 0;
+  let out = '';
+  for (const char of text) {
+    if (char === '(') {
+      depth += 1;
+      if (depth === 1) out += char;
+    } else if (char === ')') {
+      if (depth === 0) continue;
+      depth -= 1;
+      if (depth === 0) out += char;
+    } else {
+      out += char;
+    }
+  }
+  if (depth > 0) out += ')';
+  return out
+    .replace(/\(\s*[,;:.-]+\s*/g, '(')
+    .replace(/\s*[,;:]+\s*\)/g, ')')
+    .replace(/\(\s+/g, '(')
+    .replace(/\s+\)/g, ')')
+    .replace(/\(\)/g, ' ');
+}
+
+/** Drop alternative measures after a slash: "25 g/1 oz" and "250 ml/8 fl oz/1 cup" become the first measure. */
+function dropSlashMeasures(text: string): string {
+  const pattern = /([a-z])\.?\s*\/\s*\d[\d.]*(?:\s+\d+\/\d+)?\s*(?:fl\.?\s*oz|[a-z]+)\b\.?/gi;
+  let previous = text;
+  for (let pass = 0; pass < 4; pass += 1) {
+    const next = previous.replace(pattern, '$1');
+    if (next === previous) break;
+    previous = next;
+  }
+  return previous;
+}
+
+/**
  * Put one ingredient line into a plain, predictable form.
  *
  * - Collapses white space and strips a leading bullet.
@@ -31,6 +73,8 @@ export const collapseSpace = (text: string): string => text.replace(/\s+/g, ' ')
  * - Reads "1-1/2" and "1 and 1/2" as the mixed number "1 1/2".
  * - Removes thousands commas in "1,000".
  * - Drops an alternative measure after a slash: "25 g/1 oz" becomes "25 g".
+ * - Flattens nested parentheses and removes stray punctuation inside them.
+ * - Reads a semicolon as a comma, and drops commas that stand alone.
  * - Puts a space between a number and a unit ("250g") and around range dashes ("2-3").
  * - Drops trailing dots, colons, semicolons, and stars.
  *
@@ -45,15 +89,21 @@ export function cleanLine(raw: string): string {
   const fractions = new RegExp(`(\\d)?\\s*([${UNICODE_FRACTION_CHARS}])`, 'g');
   text = text.replace(
     fractions,
-    (_match, whole: string | undefined, fraction: string) =>
-      `${whole ? `${whole} ` : ''}${UNICODE_FRACTIONS[fraction]}`,
+    (match: string, whole: string | undefined, fraction: string) =>
+      `${whole ? `${whole} ` : /^\s/.test(match) ? ' ' : ''}${UNICODE_FRACTIONS[fraction]}`,
   );
-  text = text.replace(/(\d+)-(\d+\/\d+)/g, '$1 $2');
+  text = text.replace(/(?<![\d/])(\d+)-(\d+\/\d+)/g, '$1 $2');
   text = text.replace(/(\d+) and (\d+\/\d+)/g, '$1 $2');
   text = text.replace(/(\d),(\d{3})\b/g, '$1$2');
-  text = text.replace(/([a-z])\s*\/\s*\d[\d.]*\s*[a-z]+\b/gi, '$1');
   text = text.replace(/(\d)([a-z])/gi, '$1 $2');
+  text = dropSlashMeasures(text);
   text = text.replace(/(\d)\s*-\s*(?=[\d.])/g, '$1 - ');
+  text = tidyParens(text.replace(/\s*;\s*/g, ', '));
+  text = text
+    .replace(/\s+,/g, ',')
+    .replace(/,(?:\s*,)+/g, ',')
+    .replace(/,(?=[a-z(])/gi, ', ');
+  text = text.replace(/^[\s,]+|[\s,]+$/g, '');
   text = text.replace(/[.;:*]+$/, '');
   return collapseSpace(text);
 }
