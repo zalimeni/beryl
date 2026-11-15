@@ -6,3 +6,4 @@ Project documentation. Put investigation notes in `spikes/`.
 - [Sign-in and roles](auth.md): how people sign in, what each role may do, and how to set up a new deployment.
 - [Ingredient parsing](ingredient-parsing.md): what the parser returns, the flag reasons, how to extend it, and the measured accuracy.
 - [Settings, preferences, and notes](preferences.md): the household data the planner reads, who can edit it, and when notes expire.
+- [Recipes](recipes.md): the recipe pages and fields, how ingredient lines are typed and read, flagged lines, and how saving works.

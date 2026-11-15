@@ -1,0 +1,80 @@
+import 'server-only';
+import type { RecipeIngredientRow } from '@beryl/core';
+import type { RecipeStatus } from '../supabase/types/recipes';
+import { createRecipesClient, describeDbError } from './db';
+import type { RecipeInput } from './validate';
+import { splitSteps } from './steps';
+
+export type MutationResult<T = undefined> =
+  { readonly ok: true; readonly value: T } | { readonly ok: false; readonly message: string };
+
+/**
+ * Save a recipe and replace its ingredient lines in one database call
+ * (`save_recipe`). With `id` it updates that recipe, otherwise it creates one.
+ * Saving counts as a review, so `reviewed_at` is set.
+ */
+export async function saveRecipe(
+  id: string | null,
+  input: RecipeInput,
+  rows: readonly RecipeIngredientRow[],
+): Promise<MutationResult<string>> {
+  const supabase = await createRecipesClient();
+  const { data, error } = await supabase.rpc('save_recipe', {
+    recipe: {
+      id,
+      title: input.title,
+      source_name: input.sourceName,
+      source_url: input.sourceUrl,
+      servings: input.servings,
+      steps: splitSteps(input.steps),
+      notes: input.notes,
+      active_minutes: input.activeMinutes,
+      unattended_minutes: input.unattendedMinutes,
+      role: input.role,
+      status: input.status,
+      rating: input.rating,
+      reviewed: true,
+    },
+    ingredients: rows,
+  });
+  if (error) return { ok: false, message: describeDbError(error, 'save_recipe') };
+  if (typeof data !== 'string') {
+    console.error('save_recipe returned no id');
+    return { ok: false, message: 'Something went wrong. Try again.' };
+  }
+  return { ok: true, value: data };
+}
+
+/** Change one or more columns of a recipe. A missing or hidden row is an error. */
+async function updateRecipe(
+  id: string,
+  changes: { status: RecipeStatus } | { rating: number | null },
+  action: string,
+): Promise<MutationResult> {
+  const supabase = await createRecipesClient();
+  const { data, error } = await supabase.from('recipes').update(changes).eq('id', id).select('id');
+  if (error) return { ok: false, message: describeDbError(error, action) };
+  if (!data || data.length === 0) {
+    return { ok: false, message: 'That recipe was not found, or you cannot change it.' };
+  }
+  return { ok: true, value: undefined };
+}
+
+export function setRecipeStatus(id: string, status: RecipeStatus): Promise<MutationResult> {
+  return updateRecipe(id, { status }, 'set recipe status');
+}
+
+export function setRecipeRating(id: string, rating: number | null): Promise<MutationResult> {
+  return updateRecipe(id, { rating }, 'set recipe rating');
+}
+
+/** Delete a recipe. Its ingredient lines go with it (cascade). */
+export async function deleteRecipe(id: string): Promise<MutationResult> {
+  const supabase = await createRecipesClient();
+  const { data, error } = await supabase.from('recipes').delete().eq('id', id).select('id');
+  if (error) return { ok: false, message: describeDbError(error, 'delete recipe') };
+  if (!data || data.length === 0) {
+    return { ok: false, message: 'That recipe was not found, or you cannot delete it.' };
+  }
+  return { ok: true, value: undefined };
+}
