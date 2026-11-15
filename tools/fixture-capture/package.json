@@ -1,0 +1,21 @@
+{
+  "name": "@beryl/fixture-capture",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Captures anonymized recipe-page structures and ingredient lines for test fixtures",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "capture": "tsx src/cli.ts"
+  },
+  "dependencies": {
+    "@beryl/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "tsx": "^4.23.15",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.0"
+  }
+}
