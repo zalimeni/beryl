@@ -1,0 +1,157 @@
+/* Design tokens. The specification is docs/design.md: keep both in step.
+   lib/theme/tokens.test.ts reads this file and checks every text pair for
+   contrast in both themes, so edit values here, not in other files. */
+
+:root {
+  color-scheme: light;
+
+  /* Light theme colours. */
+  --ground: #fbf6ec;
+  --surface: #fffdf8;
+  --band: #cdede6;
+  --text: #1f2a2e;
+  --muted: #4f5b5e;
+  --outline: #3a4649;
+  --hairline: #d9cfbd;
+  --accent: #0e6f67;
+  --on-accent: #ffffff;
+  --accent-tint: #bfe8e0;
+  --accent-tint-text: #0b4f49;
+  --shadow-color: #cfc4af;
+  --keep-bg: #bfe8e0;
+  --keep-text: #0b4f49;
+  --to-try-bg: #f6e3c4;
+  --to-try-text: #7a4a0a;
+  --retired-bg: #e9e4d8;
+  --retired-text: #4f5b5e;
+  --caution: #8a4b08;
+  --danger: #b42318;
+  --on-danger: #ffffff;
+  --badge-bg: #b42318;
+  --badge-text: #ffffff;
+  --swatch-1: #ebd9b8;
+  --swatch-2: #e8c9b0;
+  --swatch-3: #d5cba6;
+  --swatch-4: #d9c2a0;
+  --swatch-letter: #6a4a2a;
+
+  /* A flat offset with no blur. */
+  --shadow: 2px 2px 0 var(--shadow-color);
+
+  /* Type. Nunito comes from next/font in the root layout. */
+  --font-body: var(--font-nunito), system-ui, sans-serif;
+  --text-title: 2.25rem;
+  --text-section: 1.5rem;
+  --text-card-title: 1.125rem;
+  --text-body: 1rem;
+  --text-small: 0.8125rem;
+  --text-min: 0.75rem;
+
+  /* Spacing scale: 4, 8, 12, 16, 20, 24, 32. */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-7: 2rem;
+
+  /* Shape. */
+  --outline-width: 1.5px;
+  --radius-card: 18px;
+  --radius-button: 16px;
+  --radius-input: 14px;
+  --radius-pill: 999px;
+  --tap-min: 2.75rem;
+  --row-min: 3.5rem;
+
+  /* Layout. */
+  --page-padding: var(--space-4);
+  --content-width: 45rem;
+  --tab-bar-height: 4.25rem;
+
+  /* List density. Roomy is the default. */
+  --list-pad: var(--space-4);
+}
+
+:root[data-density='compact'] {
+  --list-pad: var(--space-2);
+}
+
+/* "Follow device" (and no setting at all) uses the device's choice. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+
+    --ground: #14201f;
+    --surface: #1d2b2a;
+    --band: #1b302d;
+    --text: #f2ede2;
+    --muted: #a9b8b4;
+    --outline: #5e7672;
+    --hairline: #2c3f3c;
+    --accent: #5fd4c4;
+    --on-accent: #0b2622;
+    --accent-tint: #1f4f49;
+    --accent-tint-text: #bff0e8;
+    --shadow-color: #0a1211;
+    --keep-bg: #1f4f49;
+    --keep-text: #bff0e8;
+    --to-try-bg: #4a3a17;
+    --to-try-text: #f6dfa8;
+    --retired-bg: #2a3533;
+    --retired-text: #a9b8b4;
+    --caution: #f6c46a;
+    --danger: #ff8a7a;
+    --on-danger: #2b0a05;
+    --badge-bg: #ff8a7a;
+    --badge-text: #2b0a05;
+    --swatch-1: #5a4a33;
+    --swatch-2: #5c4435;
+    --swatch-3: #4f4a32;
+    --swatch-4: #55452f;
+    --swatch-letter: #f2e3c8;
+  }
+}
+
+/* The same dark values again, for a person who chose Dark by hand. CSS has
+   no way to share one block between a media query and an attribute. The
+   token test fails if the two copies drift apart. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --ground: #14201f;
+  --surface: #1d2b2a;
+  --band: #1b302d;
+  --text: #f2ede2;
+  --muted: #a9b8b4;
+  --outline: #5e7672;
+  --hairline: #2c3f3c;
+  --accent: #5fd4c4;
+  --on-accent: #0b2622;
+  --accent-tint: #1f4f49;
+  --accent-tint-text: #bff0e8;
+  --shadow-color: #0a1211;
+  --keep-bg: #1f4f49;
+  --keep-text: #bff0e8;
+  --to-try-bg: #4a3a17;
+  --to-try-text: #f6dfa8;
+  --retired-bg: #2a3533;
+  --retired-text: #a9b8b4;
+  --caution: #f6c46a;
+  --danger: #ff8a7a;
+  --on-danger: #2b0a05;
+  --badge-bg: #ff8a7a;
+  --badge-text: #2b0a05;
+  --swatch-1: #5a4a33;
+  --swatch-2: #5c4435;
+  --swatch-3: #4f4a32;
+  --swatch-4: #55452f;
+  --swatch-letter: #f2e3c8;
+}
+
+@media (min-width: 45rem) {
+  :root {
+    --page-padding: var(--space-7);
+  }
+}
