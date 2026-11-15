@@ -9,6 +9,7 @@ import {
   parseFilters,
   ROLE_FILTER_LABELS,
   rolesFor,
+  searchKey,
   statusesFor,
   type RecipeFilters,
 } from './filters';
@@ -143,5 +144,37 @@ describe('escapeLikePattern', () => {
     ['%_\\', '\\%\\_\\\\'],
   ])('escapes %j', (text, expected) => {
     expect(escapeLikePattern(text)).toBe(expected);
+  });
+});
+
+describe('searchKey', () => {
+  it.each([
+    ['no filters', {}, ''],
+    ['a search', { q: 'soup' }, '?q=soup'],
+    [
+      'every filter',
+      { q: 'soup', status: 'keep', role: 'quick', maxActive: 30 },
+      '?q=soup&status=keep&role=quick&maxActive=30',
+    ],
+  ] as const)('for %s is %j', (_label, overrides, expected) => {
+    expect(searchKey({ ...defaults, ...overrides })).toBe(expected);
+  });
+
+  it('ignores the page size, so "Load more" is not a new search', () => {
+    expect(searchKey({ ...defaults, q: 'soup', limit: PAGE_SIZE * 3 })).toBe(
+      searchKey({ ...defaults, q: 'soup' }),
+    );
+  });
+
+  it('changes when any filter changes', () => {
+    const base = searchKey(defaults);
+    for (const change of [
+      { q: 'a' },
+      { status: 'all' },
+      { role: 'prep' },
+      { maxActive: 0 },
+    ] as const) {
+      expect(searchKey({ ...defaults, ...change })).not.toBe(base);
+    }
   });
 });

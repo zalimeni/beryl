@@ -165,6 +165,8 @@ The list is sorted by last change, newest first. The filters live in the web add
 | Max active minutes | `maxActive`  | Shows recipes with at most this many active minutes. Recipes with no active time set are left out. |
 | Page size          | `limit`      | Starts at 20. "Load more" adds 20, up to 200.                                                      |
 
+The search form is a `next/form` GET form to `/recipes`. Without JavaScript it is a plain form that reloads the page. With JavaScript, pressing Enter or **Search**, or choosing a status or role, is a client navigation: the app bar and tab bar stay, and the list shows a loading skeleton (marked `aria-busy`, with a "Loading recipes" status) until the new results arrive. Typing alone does not search. The parameter names above are the same either way. A new search is a new `Suspense` boundary keyed by the filters without `limit` (`searchKey`), so "Load more" keeps the list on screen.
+
 ## How saving works
 
 Saving a recipe replaces all of its ingredient lines. That must be all or nothing. A failed save must not leave a recipe with half its lines.
