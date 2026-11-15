@@ -1,0 +1,129 @@
+import { describe, expect, it } from 'vitest';
+import {
+  escapeLikePattern,
+  filtersToQuery,
+  hasActiveFilters,
+  MAX_LIMIT,
+  MAX_QUERY_LENGTH,
+  PAGE_SIZE,
+  parseFilters,
+  statusesFor,
+  type RecipeFilters,
+} from './filters';
+
+const defaults: RecipeFilters = {
+  q: '',
+  status: 'active',
+  role: null,
+  maxActive: null,
+  limit: PAGE_SIZE,
+};
+
+describe('parseFilters', () => {
+  it('uses defaults for an empty query string', () => {
+    expect(parseFilters({})).toEqual(defaults);
+  });
+
+  it('reads every filter', () => {
+    expect(
+      parseFilters({
+        q: '  tomato   soup ',
+        status: 'retired',
+        role: 'quick',
+        maxActive: '30',
+        limit: '60',
+      }),
+    ).toEqual({ q: 'tomato soup', status: 'retired', role: 'quick', maxActive: 30, limit: 60 });
+  });
+
+  it('uses the first value when a key repeats', () => {
+    expect(parseFilters({ role: ['prep', 'quick'] }).role).toBe('prep');
+  });
+
+  it.each([
+    [{ status: 'deleted' }, { status: 'active' }],
+    [{ status: '' }, { status: 'active' }],
+    [{ role: 'sometimes' }, { role: null }],
+    [{ maxActive: '-5' }, { maxActive: null }],
+    [{ maxActive: 'abc' }, { maxActive: null }],
+    [{ maxActive: '1.5' }, { maxActive: null }],
+    [{ maxActive: '99999' }, { maxActive: null }],
+    [{ maxActive: '0' }, { maxActive: 0 }],
+    [{ limit: '5' }, { limit: PAGE_SIZE }],
+    [{ limit: String(MAX_LIMIT + 1) }, { limit: PAGE_SIZE }],
+    [{ limit: String(MAX_LIMIT) }, { limit: MAX_LIMIT }],
+    [{ limit: 'many' }, { limit: PAGE_SIZE }],
+  ])('handles %j', (params, expected) => {
+    expect(parseFilters(params)).toMatchObject(expected);
+  });
+
+  it('cuts a very long search', () => {
+    expect(parseFilters({ q: 'a'.repeat(500) }).q).toHaveLength(MAX_QUERY_LENGTH);
+  });
+});
+
+describe('statusesFor', () => {
+  it.each([
+    ['active', ['to_try', 'keep']],
+    ['to_try', ['to_try']],
+    ['keep', ['keep']],
+    ['retired', ['retired']],
+    ['all', null],
+  ] as const)('maps %s', (filter, expected) => {
+    expect(statusesFor(filter)).toEqual(expected);
+  });
+});
+
+describe('filtersToQuery', () => {
+  it('writes nothing for the defaults', () => {
+    expect(filtersToQuery(defaults)).toBe('');
+  });
+
+  it('writes only what differs', () => {
+    expect(
+      filtersToQuery({ q: 'soup & stew', status: 'all', role: 'prep', maxActive: 20, limit: 40 }),
+    ).toBe('?q=soup+%26+stew&status=all&role=prep&maxActive=20&limit=40');
+  });
+
+  it('applies overrides', () => {
+    expect(filtersToQuery(defaults, { limit: 40 })).toBe('?limit=40');
+  });
+
+  it('round-trips through parseFilters', () => {
+    const filters: RecipeFilters = {
+      q: 'a b',
+      status: 'keep',
+      role: 'either',
+      maxActive: 15,
+      limit: 80,
+    };
+    const params = Object.fromEntries(new URLSearchParams(filtersToQuery(filters)));
+    expect(parseFilters(params)).toEqual(filters);
+  });
+});
+
+describe('hasActiveFilters', () => {
+  it('ignores the page size', () => {
+    expect(hasActiveFilters(defaults)).toBe(false);
+    expect(hasActiveFilters({ ...defaults, limit: 60 })).toBe(false);
+  });
+
+  it.each([{ q: 'x' }, { status: 'all' as const }, { role: 'quick' as const }, { maxActive: 0 }])(
+    'is true for %j',
+    (change) => {
+      expect(hasActiveFilters({ ...defaults, ...change })).toBe(true);
+    },
+  );
+});
+
+describe('escapeLikePattern', () => {
+  it.each([
+    ['plain', 'plain'],
+    ['100%', '100\\%'],
+    ['a_b', 'a\\_b'],
+    ['back\\slash', 'back\\\\slash'],
+    ['%_\\', '\\%\\_\\\\'],
+  ])('escapes %j', (text, expected) => {
+    expect(escapeLikePattern(text)).toBe(expected);
+  });
+});
