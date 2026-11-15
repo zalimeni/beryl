@@ -88,7 +88,10 @@ describe('parseIngredientLine', () => {
         { quantity: 750, unit: 'ml' },
       ],
       ['2 (6-ounce) salmon fillets', 2, null, 'salmon fillet', { quantity: 6, unit: 'oz' }],
-      ['1 (14.5 oz) can diced tomatoes', 1, 'can', 'tomato', { quantity: 14.5, unit: 'oz' }],
+      ['1 (14.5 oz) can diced tomatoes', 1, 'can', 'diced tomato', { quantity: 14.5, unit: 'oz' }],
+      ['15 oz can black beans', 1, 'can', 'black bean', { quantity: 15, unit: 'oz' }],
+      ['400g tin chickpeas', 1, 'can', 'chickpea', { quantity: 400, unit: 'g' }],
+      ['1 can (14 to 16 oz) black beans', 1, 'can', 'black bean', { quantity: 14, unit: 'oz' }],
     ] as const)('reads the size in %j', (raw, quantity, unit, item, packageSize) => {
       expect(parseIngredientLine(raw)).toMatchObject({ quantity, unit, item, packageSize });
     });
@@ -132,6 +135,72 @@ describe('parseIngredientLine', () => {
     );
   });
 
+  describe('round 2 shapes', () => {
+    const rows2: Row[] = [
+      // The amount comes after the item.
+      ['Butter ½ cup', 0.5, null, 'cup', 'butter', null],
+      ['Onion 2, chopped', 2, null, null, 'onion', 'chopped'],
+      ['Sugar - 1 tbsp', 1, null, 'tbsp', 'sugar', null],
+      ['Salt: 1 tsp', 1, null, 'tsp', 'salt', null],
+      ['Tomatoes, 3 large', 3, null, null, 'tomato', 'large'],
+      ['Garlic 4 cloves minced', 4, null, 'clove', 'garlic', 'minced'],
+      ['Green chillies 2-3', 2, 3, null, 'green chilly', null],
+      // A line that only ends in a number is not read as item, then amount.
+      ['Serves 4', null, null, null, 'serves 4', null],
+      ['Ground beef, 80/20', null, null, null, 'ground beef', '80/20'],
+      ['Cheese slices, 2 per sandwich', null, null, null, 'cheese slice', '2 per sandwich'],
+      // Notes in parentheses.
+      ['2 tbsp butter ((melted))', 2, null, 'tbsp', 'butter', 'melted'],
+      ['1 cup flour (, sifted)', 1, null, 'cup', 'flour', 'sifted'],
+      ['1 lb ground beef (85% lean)', 1, null, 'lb', 'ground beef', '85% lean'],
+      ['Butter (1/2 cup)', null, null, null, 'butter', '1/2 cup'],
+      // No quantity.
+      ['Water, as needed', null, null, null, 'water', 'as needed'],
+      ['a few drops of vanilla', null, null, 'drop', 'vanilla', 'a few'],
+      ['A little olive oil', null, null, null, 'olive oil', 'a little'],
+      ['a drizzle of honey', 1, null, 'drizzle', 'honey', null],
+      // Unit-like words.
+      ['4 fillets salmon', 4, null, 'fillet', 'salmon', null],
+      ['2 thick slices bread', 2, null, 'slice', 'bread', 'thick'],
+      ['3 big handfuls spinach', 3, null, 'handful', 'spinach', 'big'],
+      // A preparation word at the end, with no comma.
+      ['2 cloves garlic minced', 2, null, 'clove', 'garlic', 'minced'],
+      ['3 carrots peeled and sliced', 3, null, null, 'carrot', 'peeled and sliced'],
+      ['1 egg lightly beaten', 1, null, null, 'egg', 'lightly beaten'],
+      ['2 chicken breasts cut into cubes', 2, null, null, 'chicken breast', 'cut into cubes'],
+      // Ranges.
+      ['one to two tablespoons honey', 1, 2, 'tbsp', 'honey', null],
+      ['two or three cloves garlic', 2, 3, 'clove', 'garlic', null],
+      ['1-2 cm piece fresh ginger', 1, null, 'piece', 'fresh ginger', '1-2 cm'],
+      // Product form: it stays in the item with a container, and is a note without one.
+      ['1 can diced tomatoes', 1, null, 'can', 'diced tomato', null],
+      ['2 cups diced tomatoes', 2, null, 'cup', 'tomato', 'diced'],
+      ['1 jar minced garlic', 1, null, 'jar', 'minced garlic', null],
+      ['1 tsp crushed red pepper flakes', 1, null, 'tsp', 'crushed red pepper flake', null],
+      // Word numbers and lengths.
+      ['one and a half cups flour', 1.5, null, 'cup', 'flour', null],
+      ['a quarter cup honey', 0.25, null, 'cup', 'honey', null],
+      ['1.5 inch ginger', 1, null, 'piece', 'ginger', '1.5 inch'],
+      // Alternatives with their own amount, and labels.
+      ['1 cup butter or 3/4 cup oil', 1, null, 'cup', 'butter', 'or 3/4 cup oil'],
+      ['Sauce: 2 tbsp soy sauce', 2, null, 'tbsp', 'soy sauce', 'sauce'],
+    ];
+
+    it.each(rows2)('parses %j', (raw, quantity, quantityMax, unit, item, note) => {
+      expect(parseIngredientLine(raw)).toMatchObject({ quantity, quantityMax, unit, item, note });
+    });
+
+    it('keeps a package size next to its range as a note', () => {
+      expect(parseIngredientLine('1 (14- to 16-ounce) package firm tofu')).toMatchObject({
+        quantity: 1,
+        unit: 'package',
+        item: 'firm tofu',
+        packageSize: { quantity: 14, unit: 'oz' },
+        note: '14- to 16-ounce',
+      });
+    });
+  });
+
   describe('review flags', () => {
     it.each([
       ['1 cup flour', []],
@@ -142,7 +211,9 @@ describe('parseIngredientLine', () => {
       ['0 cups flour', ['bad-quantity']],
       ['1/0 cup salt', ['digit-in-item', 'quantity-missing']],
       ['', ['no-item']],
-      ['a few leaves basil', ['quantity-missing']],
+      ['a few leaves basil', []],
+      ['Butter (1/2 cup)', ['quantity-missing']],
+      ['Spices: cumin, paprika, salt', ['multi-item']],
     ])('reviews %j with %j', (raw, reasons) => {
       const parsed = parseIngredientLine(raw);
       expect(parsed.reviewReasons).toEqual(reasons);
