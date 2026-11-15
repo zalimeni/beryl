@@ -9,7 +9,7 @@ import { MEMBER_ROLES, type MemberRole } from '../auth/access';
 import { RECIPE_EDITOR_ROLES } from '../recipes/access';
 import { currentLink } from './current';
 
-export type TabId = 'plan' | 'recipes' | 'groceries' | 'attention' | 'more';
+export type TabId = 'plan' | 'recipes' | 'groceries' | 'import' | 'more';
 
 export interface Tab {
   id: TabId;
@@ -22,7 +22,7 @@ export const TABS: readonly Tab[] = [
   { id: 'plan', href: '/plan', label: 'Plan' },
   { id: 'recipes', href: '/recipes', label: 'Recipes' },
   { id: 'groceries', href: '/groceries', label: 'Groceries' },
-  { id: 'attention', href: '/attention', label: 'Needs attention' },
+  { id: 'import', href: '/import', label: 'Import' },
   { id: 'more', href: '/settings', label: 'More' },
 ];
 
@@ -35,7 +35,7 @@ export const TAB_ROLES: Readonly<Record<TabId, readonly MemberRole[]>> = {
   plan: RECIPE_EDITOR_ROLES,
   recipes: RECIPE_EDITOR_ROLES,
   groceries: MEMBER_ROLES,
-  attention: RECIPE_EDITOR_ROLES,
+  import: RECIPE_EDITOR_ROLES,
   more: MEMBER_ROLES,
 };
 

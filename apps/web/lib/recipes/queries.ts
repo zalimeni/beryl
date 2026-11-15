@@ -86,22 +86,24 @@ export const getRecipe = cache(async (id: string): Promise<RecipeWithIngredients
   if (!isUuid(id)) return null;
   const supabase = await createRecipesClient();
 
-  const { data: recipe, error } = await supabase
-    .from('recipes')
-    .select('*')
-    .eq('id', id)
-    .maybeSingle<RecipeRow>();
+  // The recipe and its lines depend only on the id, so load both together.
+  // A recipe that does not exist (or that RLS hides) has no lines to show
+  // either, so the second result is dropped in that case.
+  const [recipeResult, linesResult] = await Promise.all([
+    supabase.from('recipes').select('*').eq('id', id).maybeSingle<RecipeRow>(),
+    supabase
+      .from('recipe_ingredients')
+      .select(
+        'id, recipe_id, position, section, original_text, quantity, quantity_max, unit, canonical_ingredient_id, note, needs_review',
+      )
+      .eq('recipe_id', id)
+      .order('position')
+      .overrideTypes<RecipeIngredientRow[], { merge: false }>(),
+  ]);
+  const { data: recipe, error } = recipeResult;
   if (error) throw new Error(`load recipe ${id}`, { cause: error });
   if (!recipe) return null;
-
-  const { data: ingredients, error: linesError } = await supabase
-    .from('recipe_ingredients')
-    .select(
-      'id, recipe_id, position, section, original_text, quantity, quantity_max, unit, canonical_ingredient_id, note, needs_review',
-    )
-    .eq('recipe_id', id)
-    .order('position')
-    .overrideTypes<RecipeIngredientRow[], { merge: false }>();
+  const { data: ingredients, error: linesError } = linesResult;
   if (linesError) throw new Error(`load ingredients of recipe ${id}`, { cause: linesError });
 
   return { recipe, ingredients };

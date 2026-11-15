@@ -7,8 +7,8 @@ const ids = (role: MemberRole | undefined) => tabsForRole(role).map((tab) => tab
 
 describe('tabsForRole', () => {
   it.each([
-    ['admin', ['plan', 'recipes', 'groceries', 'attention', 'more']],
-    ['editor', ['plan', 'recipes', 'groceries', 'attention', 'more']],
+    ['admin', ['plan', 'recipes', 'groceries', 'import', 'more']],
+    ['editor', ['plan', 'recipes', 'groceries', 'import', 'more']],
     ['groceries', ['groceries', 'more']],
     [undefined, []],
   ] as const)('%s sees %j', (role, expected) => {
@@ -23,10 +23,10 @@ describe('tabsForRole', () => {
     }
   });
 
-  it('shows the recipe and attention tabs to exactly the roles that manage recipes', () => {
+  it('shows the recipe and import tabs to exactly the roles that manage recipes', () => {
     for (const role of MEMBER_ROLES) {
       expect(ids(role).includes('recipes')).toBe(canManageRecipes(role));
-      expect(ids(role).includes('attention')).toBe(canManageRecipes(role));
+      expect(ids(role).includes('import')).toBe(canManageRecipes(role));
     }
   });
 
@@ -36,6 +36,23 @@ describe('tabsForRole', () => {
 
   it('lists a role for every tab', () => {
     for (const tab of TABS) expect(TAB_ROLES[tab.id].length).toBeGreaterThan(0);
+  });
+
+  it('puts Import where Needs attention was, and keeps the other four', () => {
+    expect(TABS.map((tab) => tab.label)).toEqual([
+      'Plan',
+      'Recipes',
+      'Groceries',
+      'Import',
+      'More',
+    ]);
+    expect(TABS.find((tab) => tab.id === 'import')?.href).toBe('/import');
+  });
+
+  it('shows Import to admin and editor, and not to the groceries role', () => {
+    expect(ids('admin')).toContain('import');
+    expect(ids('editor')).toContain('import');
+    expect(ids('groceries')).not.toContain('import');
   });
 
   it('has five tabs with unique paths', () => {
@@ -52,7 +69,7 @@ describe('activeTab', () => {
     ['/plan', 'plan'],
     ['/recipes', 'recipes'],
     ['/groceries', 'groceries'],
-    ['/attention', 'attention'],
+    ['/import', 'import'],
     ['/settings', 'more'],
     ['/recipes/', 'recipes'],
   ] as const)('%s marks %s', (path, id) => {
@@ -62,9 +79,9 @@ describe('activeTab', () => {
   it.each([
     ['/recipes/abc', 'recipes'],
     ['/recipes/abc/edit', 'recipes'],
-    ['/recipes/import', 'recipes'],
+    ['/import/to-fix', 'import'],
     ['/recipes/new', 'recipes'],
-    ['/attention/anything', 'attention'],
+    ['/import/anything', 'import'],
     ['/settings/account', 'more'],
     ['/settings/members', 'more'],
     ['/settings/household', 'more'],
@@ -77,12 +94,19 @@ describe('activeTab', () => {
     },
   );
 
-  it.each([['/'], ['/sign-in'], ['/no-access'], ['/planning'], ['/recipesx'], ['']])(
-    '%j marks no tab',
-    (path) => {
-      expect(idOf(path)).toBeNull();
-    },
-  );
+  it.each([
+    ['/'],
+    ['/sign-in'],
+    ['/no-access'],
+    ['/planning'],
+    ['/recipesx'],
+    ['/importer'],
+    ['/attention'],
+
+    [''],
+  ])('%j marks no tab', (path) => {
+    expect(idOf(path)).toBeNull();
+  });
 
   it('marks nothing when the role has no tab for the page', () => {
     expect(activeTab('/recipes', tabsForRole('groceries'))).toBeNull();

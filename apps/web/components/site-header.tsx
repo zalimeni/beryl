@@ -1,25 +1,27 @@
 import Link from 'next/link';
+import { Suspense } from 'react';
 import type { MemberRole } from '../lib/auth/access';
-import { getAttentionSummary } from '../lib/attention/summary';
 import { tabsForRole } from '../lib/nav/tabs';
 import { canManageRecipes } from '../lib/recipes/access';
-import { MainNav, type NavItem } from './main-nav';
+import { AttentionBadge } from './attention-badge';
+import { MainNav, type TabBadges } from './main-nav';
 import { SignOutButton } from './sign-out-button';
 import { Logo } from './ui/logo';
 import './site-header.css';
 
 /**
  * The navigation for signed-in pages: a tab bar on a phone and a top bar on
- * a wide screen. The tabs shown are a convenience only: the pages and
+ * a wide screen. The app layout renders it once, so it stays in place while
+ * pages change. The tabs shown are a convenience only: the pages and
  * row-level security decide who may see what.
  *
- * The needs-attention count comes from one query per request, shared with the
- * page itself. If it fails, the tab shows no badge and the page still loads.
+ * The count on the Import tab loads behind `Suspense`. It never delays the
+ * page. If its query fails, the tab shows no count.
  *
  * A signed-in visitor who is not a member has no tabs. Pass no role and they
  * get a plain header with the logo, an account link, and sign out.
  */
-export async function SiteHeader({ role }: { role?: MemberRole }) {
+export function SiteHeader({ role }: { role?: MemberRole }) {
   if (role === undefined) {
     return (
       <header className="site-header site-header-minimal">
@@ -38,10 +40,15 @@ export async function SiteHeader({ role }: { role?: MemberRole }) {
     );
   }
 
-  const summary = canManageRecipes(role) ? await getAttentionSummary() : null;
-  const items: NavItem[] = tabsForRole(role).map((tab) =>
-    tab.id === 'attention' ? { ...tab, badgeCount: summary?.badgeCount ?? 0 } : tab,
-  );
+  const badges: TabBadges = canManageRecipes(role)
+    ? {
+        import: (
+          <Suspense fallback={null}>
+            <AttentionBadge />
+          </Suspense>
+        ),
+      }
+    : {};
 
   return (
     <header className="site-header has-tab-bar">
@@ -49,7 +56,25 @@ export async function SiteHeader({ role }: { role?: MemberRole }) {
         <Link href="/" className="site-logo">
           <Logo />
         </Link>
-        <MainNav items={items} />
+        <MainNav items={tabsForRole(role)} badges={badges} />
+      </div>
+    </header>
+  );
+}
+
+/**
+ * What shows for the first moments of a full page load, while the app shell
+ * finds out who is signed in. It takes the same space as the real header, so
+ * nothing jumps when the tabs arrive.
+ */
+export function SiteHeaderFallback() {
+  return (
+    <header className="site-header has-tab-bar" aria-hidden="true">
+      <div className="site-header-inner">
+        <span className="site-logo">
+          <Logo />
+        </span>
+        <div className="main-nav" />
       </div>
     </header>
   );

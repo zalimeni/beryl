@@ -1,11 +1,12 @@
 import { signOut } from '../app/auth/actions';
+import { SubmitButton } from './submit-button';
 
 export function SignOutButton() {
   return (
     <form action={signOut}>
-      <button type="submit" className="btn btn-secondary">
+      <SubmitButton className="btn btn-secondary" pendingLabel="Signing out…">
         Sign out
-      </button>
+      </SubmitButton>
     </form>
   );
 }

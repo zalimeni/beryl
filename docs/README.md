@@ -3,6 +3,8 @@
 Project documentation. Put investigation notes in `spikes/`.
 
 - [Design](design.md): the visual design system: tokens for both themes, shared components, navigation, appearance settings, and accessibility rules. Build new screens to this.
+- [Navigation](navigation.md): how pages load and move: the shared layout, loading states, one auth lookup, streaming, refresh on return, and the proxy.
+- [Install](install.md): add Beryl to an iPhone Home Screen, and the share-sheet Shortcut that sends it a recipe link.
 - [Configuration](configuration.md): environment variables, where to set them, and the no-values-in-the-repo rule.
 - [Sign-in and roles](auth.md): how people sign in, what each role may do, and how to set up a new deployment.
 - [Ingredient parsing](ingredient-parsing.md): what the parser returns, the flag reasons, how to extend it, and the measured accuracy.

@@ -14,6 +14,8 @@
 }
 
 .page-header {
+  /* The band reaches under a notch or status bar when the app is installed. */
+  padding-top: env(safe-area-inset-top);
   background: var(--band);
   border-bottom: var(--outline-width) solid var(--outline);
 }
@@ -23,7 +25,9 @@
   width: 100%;
   max-width: var(--content-width);
   margin: 0 auto;
-  padding-inline: var(--page-padding);
+  /* Never closer to the edge than the notch side of a landscape phone. */
+  padding-left: max(var(--page-padding), env(safe-area-inset-left));
+  padding-right: max(var(--page-padding), env(safe-area-inset-right));
 }
 
 .page-header-inner {
@@ -36,6 +40,28 @@
 
 .page-eyebrow {
   margin-bottom: var(--space-2);
+}
+
+/* The link up to the parent page, in the band. It is the way back in an app
+   with no browser back button. The chevron is drawn with borders, so there is
+   no icon file and no emoji. */
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap-min);
+  margin-top: calc(var(--space-2) * -1);
+  font-weight: 800;
+}
+
+.back-link::before {
+  content: '';
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-left: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg);
 }
 
 .page-header-row {
@@ -521,4 +547,124 @@ button.btn-danger:enabled:active {
 
 .disclosure-body {
   padding-bottom: var(--space-4);
+}
+
+/* Loading skeletons -------------------------------------------------------- *
+   Each route's loading.tsx draws the page frame while the data loads: the
+   band, then plain blocks where cards and rows will be. The blocks are flat
+   tokens, with no gradient. A slow pulse runs only when the device allows
+   motion. The words "Loading" are for screen readers. */
+
+.skeleton-block {
+  display: block;
+  border-radius: var(--radius-input);
+  background: var(--hairline);
+}
+
+.page-header .skeleton-block {
+  background: var(--accent-tint);
+}
+
+.skeleton-title {
+  width: min(14rem, 70%);
+  height: 2.25rem;
+}
+
+.skeleton-line {
+  height: 1rem;
+  margin-block: var(--space-2);
+}
+
+.skeleton-line-short {
+  width: 60%;
+}
+
+.skeleton-action {
+  width: 7rem;
+  height: var(--tap-min);
+  border-radius: var(--radius-button);
+}
+
+.skeleton-back {
+  width: 6rem;
+  height: 1rem;
+  margin-block: var(--space-3);
+}
+
+.skeleton-stack {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.skeleton-card {
+  min-height: 5.5rem;
+}
+
+.skeleton-field {
+  height: var(--tap-min);
+  margin-top: var(--space-2);
+}
+
+.skeleton-field-tall {
+  height: 7.5rem;
+}
+
+.skeleton-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--row-min);
+  padding: var(--space-3) var(--space-4);
+  border-top: var(--outline-width) solid var(--hairline);
+}
+
+.skeleton-row:first-child {
+  border-top: 0;
+}
+
+.skeleton-row .skeleton-block {
+  flex: 1 1 auto;
+}
+
+/* A card row holds a tile and two lines, so it has no divider or padding. */
+.skeleton-recipe {
+  min-height: 0;
+  padding: 0;
+  border-top: 0;
+}
+
+.skeleton-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* Show the list that matches the density setting. Roomy is the default. */
+.skeleton-compact {
+  display: none;
+}
+
+:root[data-density='compact'] .skeleton-roomy {
+  display: none;
+}
+
+:root[data-density='compact'] .skeleton-compact {
+  display: block;
+}
+
+.skeleton-row .skeleton-swatch {
+  flex: none;
+  width: 4rem;
+  height: 4rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton-block {
+    animation: skeleton-pulse 1.6s ease-in-out infinite;
+  }
+}
+
+@keyframes skeleton-pulse {
+  50% {
+    opacity: 0.55;
+  }
 }

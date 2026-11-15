@@ -8,6 +8,7 @@ import {
   parseDensity,
   parseTheme,
   readAppearance,
+  readAppearanceForm,
   THEME_COOKIE,
 } from './settings';
 
@@ -62,9 +63,9 @@ describe('parseDensity', () => {
   );
 });
 
-describe('readAppearance', () => {
-  const from = (cookies: Record<string, string>) => (name: string) => cookies[name];
+const from = (cookies: Record<string, string>) => (name: string) => cookies[name];
 
+describe('readAppearance', () => {
   it('reads both cookies', () => {
     expect(readAppearance(from({ [THEME_COOKIE]: 'dark', [DENSITY_COOKIE]: 'compact' }))).toEqual({
       theme: 'dark',
@@ -85,6 +86,35 @@ describe('readAppearance', () => {
       theme: 'light',
       density: 'roomy',
     });
+  });
+});
+
+describe('readAppearanceForm', () => {
+  const form = (fields: Record<string, unknown>) => (name: string) => fields[name];
+
+  it('reads the theme and density fields', () => {
+    expect(readAppearanceForm(form({ theme: 'light', density: 'compact' }))).toEqual({
+      theme: 'light',
+      density: 'compact',
+    });
+  });
+
+  it('uses the defaults for missing fields', () => {
+    expect(readAppearanceForm(form({}))).toEqual({ theme: 'system', density: 'roomy' });
+  });
+
+  it('uses the default for each forged or non-text value', () => {
+    expect(readAppearanceForm(form({ theme: '<script>', density: new Blob([]) }))).toEqual({
+      theme: 'system',
+      density: 'roomy',
+    });
+  });
+
+  it('agrees with the cookie reader, so a saved choice reads back the same', () => {
+    const saved = readAppearanceForm(form({ theme: 'dark', density: 'compact' }));
+    expect(
+      readAppearance(from({ [THEME_COOKIE]: saved.theme, [DENSITY_COOKIE]: saved.density })),
+    ).toEqual(saved);
   });
 });
 

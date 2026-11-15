@@ -50,11 +50,13 @@ export function GroceriesIcon() {
   );
 }
 
-export function AttentionIcon() {
+/** A tray with an arrow going in: bring a recipe into the app. */
+export function ImportIcon() {
   return (
     <Icon>
-      <path d="M5 21V4" />
-      <path d="M5 4h12l-2 4 2 4H5" />
+      <path d="M12 3v11" />
+      <path d="M8 10l4 4 4-4" />
+      <path d="M4 15v3a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-3" />
     </Icon>
   );
 }

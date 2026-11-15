@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { Nunito } from 'next/font/google';
 import type { ReactNode } from 'react';
 import { getAppearance } from '../lib/appearance/server';
+import { BRAND_COLORS } from '../lib/brand/colors';
 import './tokens.css';
 import './globals.css';
 import '../components/ui/ui.css';
@@ -18,6 +19,8 @@ const nunito = Nunito({
 export const metadata: Metadata = {
   title: 'Beryl',
   description: 'Family meal planner and grocery manager',
+  // Lets the app open from the iPhone Home Screen with no browser bars.
+  appleWebApp: { capable: true, title: 'Beryl', statusBarStyle: 'default' },
 };
 
 export const viewport: Viewport = {
@@ -25,6 +28,12 @@ export const viewport: Viewport = {
   initialScale: 1,
   // Lets the tab bar pad itself for the home indicator on a phone.
   viewportFit: 'cover',
+  // The browser bar takes the colour of the header band. It follows the
+  // device's light or dark setting, so it is not changed by the Appearance choice.
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: BRAND_COLORS.lightBand },
+    { media: '(prefers-color-scheme: dark)', color: BRAND_COLORS.darkBand },
+  ],
 };
 
 export default async function RootLayout({ children }: Readonly<{ children: ReactNode }>) {

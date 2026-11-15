@@ -16,6 +16,9 @@
   z-index: 20;
   height: calc(var(--tab-bar-height) + env(safe-area-inset-bottom));
   padding-bottom: env(safe-area-inset-bottom);
+  /* Keep the tabs off the rounded corners of a landscape phone. */
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
   border-top: var(--outline-width) solid var(--outline);
   background: var(--surface);
 }
@@ -60,6 +63,16 @@
   color: var(--accent);
 }
 
+/* A press that has not arrived yet: the tab is already marked current, and
+   this softens it. It is a still change, so it needs no motion setting. */
+.tab[data-pending] {
+  cursor: progress;
+}
+
+.tab[data-pending] > :where(.icon, .tab-label) {
+  opacity: 0.7;
+}
+
 .tab:focus-visible {
   outline-offset: -2px;
   border-radius: var(--radius-button);
@@ -88,6 +101,7 @@
 
 /* Header without tabs, for a signed-in visitor who is not a member. */
 .site-header-minimal {
+  padding-top: env(safe-area-inset-top);
   border-bottom: var(--outline-width) solid var(--outline);
   background: var(--surface);
 }
@@ -120,8 +134,14 @@
 /* Wide screens: a top bar with the logo and the same destinations. */
 @media (min-width: 45rem) {
   .site-header.has-tab-bar {
+    padding-top: env(safe-area-inset-top);
     border-bottom: var(--outline-width) solid var(--outline);
     background: var(--surface);
+  }
+
+  /* The top bar already clears the status bar, so the band does not. */
+  .site-header.has-tab-bar ~ .page .page-header {
+    padding-top: 0;
   }
 
   .has-tab-bar .site-header-inner {
@@ -142,7 +162,7 @@
   .main-nav {
     position: static;
     height: auto;
-    padding-bottom: 0;
+    padding: 0;
     border-top: 0;
     background: transparent;
   }
