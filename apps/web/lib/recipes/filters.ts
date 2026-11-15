@@ -15,6 +15,16 @@ export const STATUS_FILTER_LABELS: Readonly<Record<StatusFilter, string>> = {
   all: 'All',
 };
 
+/**
+ * Role choices in the list's filter. A recipe marked "either" suits both
+ * uses, so it also shows under "quick" and "prep". The labels say so.
+ */
+export const ROLE_FILTER_LABELS: Readonly<Record<RecipeRole, string>> = {
+  quick: 'Quick, or either',
+  prep: 'Prep, or either',
+  either: 'Either only',
+};
+
 export const PAGE_SIZE = 20;
 export const MAX_LIMIT = 200;
 export const MAX_QUERY_LENGTH = 100;
@@ -52,6 +62,21 @@ export function statusesFor(filter: StatusFilter): RecipeStatus[] | null {
       return null;
     default:
       return [filter];
+  }
+}
+
+/**
+ * The recipe roles a role filter stands for. "quick" and "prep" also match
+ * recipes marked "either". "either" matches only those.
+ */
+export function rolesFor(role: RecipeRole): RecipeRole[] {
+  switch (role) {
+    case 'quick':
+      return ['quick', 'either'];
+    case 'prep':
+      return ['prep', 'either'];
+    case 'either':
+      return ['either'];
   }
 }
 

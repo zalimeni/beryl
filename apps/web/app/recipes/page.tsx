@@ -8,6 +8,7 @@ import {
   hasActiveFilters,
   PAGE_SIZE,
   parseFilters,
+  ROLE_FILTER_LABELS,
   STATUS_FILTER_LABELS,
   STATUS_FILTERS,
   type SearchParamsInput,
@@ -62,7 +63,7 @@ export default async function RecipesPage({
                 <option value="">Any</option>
                 {RECIPE_ROLES.map((role) => (
                   <option key={role} value={role}>
-                    {ROLE_LABELS[role]}
+                    {ROLE_FILTER_LABELS[role]}
                   </option>
                 ))}
               </select>
