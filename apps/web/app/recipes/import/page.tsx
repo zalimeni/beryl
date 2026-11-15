@@ -1,9 +1,9 @@
 import type { Metadata } from 'next';
 import { SiteHeader } from '../../../components/site-header';
+import { Page } from '../../../components/ui/page';
 import { requireRole } from '../../../lib/auth/session';
 import { RECIPE_EDITOR_ROLES } from '../../../lib/recipes/access';
 import { ImportForm } from './import-form';
-import './import.css';
 
 export const metadata: Metadata = { title: 'Import recipe · Beryl' };
 
@@ -14,10 +14,9 @@ export default async function ImportRecipePage() {
   return (
     <>
       <SiteHeader role={member.role} />
-      <main className="page recipes-page">
-        <h1>Import a recipe</h1>
+      <Page title="Import a recipe">
         <ImportForm />
-      </main>
+      </Page>
     </>
   );
 }

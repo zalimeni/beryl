@@ -1,209 +1,37 @@
-/* Styles for the recipe pages. Mobile first; wider screens add room below. */
-
-.page.recipes-page {
-  --muted: color-mix(in srgb, currentColor 65%, transparent);
-  --line: color-mix(in srgb, currentColor 20%, transparent);
-  max-width: 100%;
-}
-
-.recipes-page h1 {
-  margin: 0.5rem 0;
-  font-size: 1.5rem;
-  line-height: 1.25;
-  overflow-wrap: anywhere;
-}
-
-.recipes-page h2 {
-  font-size: 1.15rem;
-  margin: 1.5rem 0 0.5rem;
-}
-
-/* Links and buttons share a 44px minimum tap target. */
-.recipes-page a.button,
-.recipes-page button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 2.75rem;
-  padding: 0 1rem;
-  border: 1px solid var(--line);
-  border-radius: 0.5rem;
-  background: color-mix(in srgb, currentColor 6%, transparent);
-  color: inherit;
-  text-decoration: none;
-  font: inherit;
-}
-
-.recipes-page .primary {
-  background: color-mix(in srgb, LinkText 85%, Canvas);
-  border-color: transparent;
-  color: Canvas;
-  font-weight: 600;
-}
-
-.recipes-page button:disabled {
-  opacity: 0.6;
-}
-
-.page-heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem 1rem;
-}
-
-.page-heading h1 {
-  flex: 1 1 12rem;
-}
-
-/* Forms ------------------------------------------------------------------ */
-
-.recipes-page .field {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  min-width: 0;
-  flex: 1 1 8rem;
-  margin-bottom: 0.75rem;
-}
-
-.recipes-page .field-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 0.75rem;
-}
-
-.recipes-page label {
-  font-weight: 600;
-}
-
-.recipes-page input,
-.recipes-page select,
-.recipes-page textarea {
-  width: 100%;
-  min-height: 2.75rem;
-  padding: 0.5rem;
-  font: inherit;
-  border: 1px solid color-mix(in srgb, currentColor 40%, transparent);
-  border-radius: 0.5rem;
-  background: Field;
-  color: FieldText;
-}
-
-.recipes-page textarea {
-  line-height: 1.4;
-  resize: vertical;
-}
-
-.recipes-page [aria-invalid='true'] {
-  border-color: #b00020;
-  outline: 1px solid #b00020;
-}
-
-.recipes-page .hint,
-.recipes-page .field-error {
-  margin: 0;
-  font-size: 0.875rem;
-}
-
-.recipes-page .hint {
-  color: var(--muted);
-}
-
-.form-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-/* Keep Save within thumb reach on a phone while the form scrolls. */
-.recipe-form .form-actions {
-  position: sticky;
-  bottom: 0;
-  padding: 0.75rem 0;
-  background: Canvas;
-  border-top: 1px solid var(--line);
-}
-
-.recipe-form .form-actions .primary {
-  flex: 1 1 10rem;
-}
+/* Layout that belongs to the recipe pages. The shared look (cards, pills,
+   buttons, fields, notices) is in components/ui/ui.css. */
 
 .filters {
-  margin: 0.5rem 0 1rem;
-  padding-bottom: 0.5rem;
-  border-bottom: 1px solid var(--line);
-}
-
-/* Recipe list --------------------------------------------------------- */
-
-.recipe-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.recipe-row {
-  position: relative;
-  padding: 0.75rem 0;
-  border-bottom: 1px solid var(--line);
-}
-
-.recipe-row h2 {
-  margin: 0 0 0.25rem;
-  font-size: 1.05rem;
-  overflow-wrap: anywhere;
-}
-
-/* Stretch the title link over the whole row so the row is the tap target. */
-.recipe-row h2 a::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-}
-
-.meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 0.75rem;
-  margin: 0.25rem 0;
-  color: var(--muted);
-  font-size: 0.9rem;
-}
-
-.badge {
-  padding: 0 0.5rem;
-  border: 1px solid var(--line);
-  border-radius: 1rem;
-  color: inherit;
-}
-
-/* A quiet marker for anything that needs a check. */
-.flag {
-  display: block;
-  margin: 0.125rem 0 0;
-  color: var(--muted);
-  font-size: 0.85rem;
-  font-style: italic;
+  margin-bottom: var(--space-5);
 }
 
 .empty {
-  padding: 1.5rem 0;
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+  padding: var(--space-4) 0;
+}
+
+.empty p {
+  margin: 0;
 }
 
 .load-more {
-  margin: 1rem 0;
+  margin: var(--space-5) 0 0;
 }
 
-/* Detail ------------------------------------------------------------- */
+/* Detail page ------------------------------------------------------------ */
+
+.detail-pills {
+  align-items: center;
+  margin-bottom: var(--space-4);
+}
 
 .facts {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem 1.5rem;
-  margin: 0.5rem 0 1rem;
+  gap: var(--space-2) var(--space-6);
+  margin: 0 0 var(--space-4);
 }
 
 .facts div {
@@ -212,65 +40,80 @@
 
 .facts dt {
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: var(--text-small);
+  font-weight: 700;
 }
 
 .facts dd {
   margin: 0;
+  font-weight: 700;
   overflow-wrap: anywhere;
 }
 
 .quick-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  margin: 1rem 0;
-}
-
-.quick-actions fieldset {
-  margin: 0;
-  padding: 0;
-  border: 0;
+  display: grid;
+  gap: var(--space-4);
+  margin: 0 0 var(--space-4);
 }
 
 .quick-actions legend {
-  padding: 0;
-  margin-bottom: 0.25rem;
-  font-weight: 600;
-}
-
-.choice-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
-.recipes-page .choice {
-  flex: 1 1 4rem;
-}
-
-.recipes-page .choice.selected {
-  border-color: currentColor;
-  background: color-mix(in srgb, currentColor 18%, transparent);
-  font-weight: 700;
+  margin-bottom: var(--space-2);
 }
 
 .section-name {
-  margin: 1rem 0 0.25rem;
-  font-size: 1rem;
+  margin: var(--space-3) 0 var(--space-1);
   text-transform: capitalize;
 }
 
-.ingredients,
-.steps {
-  margin: 0.25rem 0;
-  padding-left: 1.25rem;
+.section-name:first-child {
+  margin-top: 0;
 }
 
-.ingredients li,
-.steps li {
-  margin: 0.5rem 0;
+.ingredients {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ingredients li {
+  padding: var(--space-2) 0;
+  border-top: var(--outline-width) solid var(--hairline);
   overflow-wrap: anywhere;
+}
+
+.ingredients li:first-child {
+  border-top: 0;
+}
+
+/* Numbered step markers. The number is drawn from a counter. */
+.steps {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+.steps > li {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr);
+  gap: var(--space-3);
+  counter-increment: step;
+  overflow-wrap: anywhere;
+}
+
+.steps > li::before {
+  content: counter(step);
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: var(--text-small);
+  font-weight: 800;
 }
 
 .notes {
@@ -278,36 +121,35 @@
   overflow-wrap: anywhere;
 }
 
-/* Delete ------------------------------------------------------------ */
+/* Delete -------------------------------------------------------------------- */
 
 .danger-zone {
-  margin: 2rem 0 1rem;
-  padding: 0.5rem 0.75rem;
-  border: 1px solid var(--line);
-  border-radius: 0.5rem;
+  margin-top: var(--space-7);
 }
 
-.danger-zone summary {
-  display: flex;
-  align-items: center;
-  min-height: 2.75rem;
-  cursor: pointer;
+/* Editor ----------------------------------------------------------------- */
+
+/* Keep Save within thumb reach while the form scrolls. On a phone the bar
+   sits above the tab bar, never under it. */
+.recipe-form .form-actions {
+  position: sticky;
+  bottom: calc(var(--tab-bar-height) + env(safe-area-inset-bottom));
+  z-index: 1;
+  padding: var(--space-3) 0;
+  border-top: var(--outline-width) solid var(--hairline);
+  background: var(--ground);
 }
 
-.recipes-page button.danger {
-  border-color: #b00020;
-  background: #b00020;
-  color: #fff;
+.recipe-form .form-actions .btn-primary {
+  flex: 1 1 10rem;
 }
 
-/* Wider screens: more room, two columns for the facts. -------------- */
+.import-review h2 {
+  margin-top: var(--space-6);
+}
 
-@media (min-width: 48rem) {
-  .page.recipes-page {
-    max-width: 44rem;
-  }
-
-  .recipes-page h1 {
-    font-size: 1.75rem;
+@media (min-width: 45rem) {
+  .recipe-form .form-actions {
+    bottom: 0;
   }
 }
