@@ -9,6 +9,7 @@ import {
   THEME_LABELS,
   type Appearance,
 } from '../../../../lib/appearance/settings';
+import { applyThemeColor, documentThemeColorHost } from '../../../../lib/appearance/theme-color';
 import { saveAppearance, saveAppearanceInPlace } from './actions';
 
 const DENSITY_HINTS = {
@@ -31,7 +32,7 @@ interface AppearanceFormProps {
  * Without JavaScript this is a plain form that posts to `saveAppearance`,
  * with a Save button inside `noscript`. With JavaScript, each change shows
  * on the page at once, by setting `data-theme` and `data-density` on the
- * `html` element, and saves in the background. There is no Save step. If the
+ * `html` element and updating the browser bar colour, and saves in the background. There is no Save step. If the
  * save fails, the page goes back to the last saved choice and says so.
  */
 export function AppearanceForm({ initial, justSaved }: AppearanceFormProps) {
@@ -43,10 +44,16 @@ export function AppearanceForm({ initial, justSaved }: AppearanceFormProps) {
   const confirmed = useRef<Appearance>(initial);
   const latest = useRef(0);
 
+  /** Show a choice on the page at once: the theme, the density, and the browser bar colour. */
+  function show(appearance: Appearance) {
+    applyAppearance(document.documentElement, appearance);
+    applyThemeColor(documentThemeColorHost(document), appearance.theme);
+  }
+
   function change(next: Appearance) {
     setChoice(next);
     setStatus('idle');
-    applyAppearance(document.documentElement, next);
+    show(next);
 
     const request = ++latest.current;
     const body = new FormData();
@@ -67,7 +74,7 @@ export function AppearanceForm({ initial, justSaved }: AppearanceFormProps) {
       } else {
         // Put the page back to what is really saved.
         setChoice(confirmed.current);
-        applyAppearance(document.documentElement, confirmed.current);
+        show(confirmed.current);
         setStatus('error');
       }
     });

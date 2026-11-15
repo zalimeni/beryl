@@ -20,7 +20,7 @@ Where this page and the code disagree, fix the code, or change this page on purp
 | Bar title rules                | `apps/web/lib/nav/bar-title.ts`                     |
 | Loading skeletons              | `apps/web/components/ui/skeleton.tsx`               |
 | Tab list and role rules        | `apps/web/lib/nav/tabs.ts`                          |
-| Appearance cookies             | `apps/web/lib/appearance/`                          |
+| Appearance cookies, bar colour | `apps/web/lib/appearance/`                          |
 | Feature-only layout            | A small CSS file next to the feature                |
 
 Use a token, never a raw colour. Keep feature CSS for layout that belongs to one feature only.
@@ -221,8 +221,9 @@ Open them at `/settings/appearance`. They are stored per device, in cookies. The
 - The server reads the cookies and sets `data-theme` and `data-density` on the `html` element, so the first paint is right and nothing flashes.
 - The server checks every value. An unknown value becomes the default.
 - Follow device uses `prefers-color-scheme` in CSS. Light and Dark set the theme by hand.
+- The colour of the browser bar and the phone's status bar follows the saved theme. The root layout's `generateViewport` reads the cookie and writes the `theme-color` tags from `lib/appearance/theme-color.ts`. A saved Light or Dark gives one tag with that theme's band colour, so the bar matches the page even when the device is set the other way. Follow device gives two tags, one for each of the device's colour schemes.
 - The form is a plain POST to a server action. It works without JavaScript, with a Save button that only shows then.
-- With JavaScript, a choice shows on the page at once: a small client component sets `data-theme` and `data-density` on the `html` element. It then saves in the background through a second action that stays on the page, so there is no Save step. A quiet "Saved" appears in a polite live region. If the save fails, the page goes back to the last saved choice and shows the error.
+- With JavaScript, a choice shows on the page at once: a small client component sets `data-theme` and `data-density` on the `html` element and updates the `theme-color` tags, so the bar changes too. It then saves in the background through a second action that stays on the page, so there is no Save step. A quiet "Saved" appears in a polite live region. If the save fails, the page, including the bar colour, goes back to the last saved choice and shows the error.
 - Density changes the recipe list (cards when roomy, rows when compact) and the spacing in the needs-attention list (`--list-pad`).
 
 ## Installed app
@@ -231,7 +232,7 @@ Beryl can be added to a phone's Home Screen. It then opens with no browser bars.
 
 - The web app manifest is `apps/web/app/manifest.ts`. Its colours are the light `--ground` and `--band` tokens, and a test checks them against `tokens.css`. `lib/brand/colors.ts` repeats those values for code that cannot read CSS.
 - The icons are built from the logo mark at build time (see "Logo files"), by `app/pwa-icons/`. The page head links them: the tab icons and the Apple touch icon come from `metadata.icons` in the root layout. With no logo file they are a neutral placeholder drawn in code: a heavy B in the accent colour with a charcoal outline on the band colour. The B is a path, so no font file is needed.
-- The browser theme colour is the band colour, for the device's light and dark setting.
+- The browser theme colour is the band colour of the active theme, and it follows the saved Appearance theme (see "Appearance settings"). The manifest's own `theme_color` is the light band, because a manifest is the same for every device.
 - The shell pads for the safe area, stops the page bouncing at its ends (`overscroll-behavior`), and uses a soft accent flash for taps.
 - There is no service worker and no offline mode.
 
