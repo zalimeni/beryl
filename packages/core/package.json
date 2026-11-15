@@ -9,7 +9,8 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "eval": "tsx src/ingredients/eval/cli.ts"
+    "eval": "tsx src/ingredients/eval/cli.ts",
+    "vendor:functions": "tsx src/groceries/vendor/cli.ts"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
