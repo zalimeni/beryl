@@ -207,6 +207,22 @@ export function RecipeForm({ recipeId, initialValues, cancelHref }: RecipeFormPr
         {fieldError('sourceUrl')}
       </div>
 
+      <div className="field">
+        <label className="check" htmlFor="excludeFromFixtures">
+          <input
+            {...fieldProps('excludeFromFixtures', true)}
+            type="checkbox"
+            defaultChecked={values.excludeFromFixtures === 'on'}
+          />
+          <span>Keep this recipe&rsquo;s lines out of shared test data</span>
+        </label>
+        <p id="excludeFromFixtures-hint" className="hint">
+          When we fix how a line is read, the fix may be shared as a test for the reader. Tick this
+          to keep this recipe&rsquo;s lines out.
+        </p>
+        {fieldError('excludeFromFixtures')}
+      </div>
+
       <div className="form-actions">
         <button type="submit" className="btn btn-primary" disabled={pending}>
           {pending ? 'Saving…' : 'Save recipe'}

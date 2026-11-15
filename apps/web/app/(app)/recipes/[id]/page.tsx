@@ -1,10 +1,12 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { Suspense } from 'react';
 import { Card } from '../../../../components/ui/card';
 import { Tile, Tiles } from '../../../../components/ui/definition-tile';
 import { Page } from '../../../../components/ui/page';
 import { RolePill, StatusPill } from '../../../../components/ui/pill';
+import { valuesForLine } from '../../../../lib/corrections/fix-reading';
 import { requireRole } from '../../../../lib/auth/session';
 import { RECIPE_EDITOR_ROLES } from '../../../../lib/recipes/access';
 import {
@@ -18,6 +20,10 @@ import { getRecipe } from '../../../../lib/recipes/queries';
 import { describeFlag } from '../../../../lib/recipes/review';
 import { recipeFixHref } from '../../../../lib/nav/redirects';
 import { QuickActions } from '../quick-actions';
+import { IngredientDatalist } from '../../corrections/ingredient-datalist';
+import { LineCheck } from '../../corrections/line-check';
+
+const INGREDIENT_LIST_ID = 'line-check-ingredients';
 
 export async function generateMetadata({
   params,
@@ -97,6 +103,11 @@ export default async function RecipePage({ params }: { params: Promise<{ id: str
         <h2 id="ingredients-heading">Ingredients</h2>
         {groups.length === 0 ? <p className="hint">No ingredients yet.</p> : null}
         {groups.length > 0 ? (
+          <Suspense fallback={null}>
+            <IngredientDatalist id={INGREDIENT_LIST_ID} />
+          </Suspense>
+        ) : null}
+        {groups.length > 0 ? (
           <Card>
             {groups.map((group, index) => (
               <div key={`${group.section ?? 'none'}-${index}`}>
@@ -106,7 +117,17 @@ export default async function RecipePage({ params }: { params: Promise<{ id: str
                     const flag = describeFlag(line);
                     return (
                       <li key={line.id}>
-                        {line.original_text}
+                        <div className="line-row">
+                          <span className="line-text">{line.original_text}</span>
+                          <LineCheck
+                            lineId={line.id}
+                            recipeId={recipe.id}
+                            text={line.original_text}
+                            initial={valuesForLine(line)}
+                            listId={INGREDIENT_LIST_ID}
+                            flagged={line.needs_review}
+                          />
+                        </div>
                         {flag ? (
                           <p className="flag">
                             Check: {flag}.{' '}

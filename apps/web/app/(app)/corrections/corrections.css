@@ -1,0 +1,75 @@
+/* Layout for the line correction controls: the "Fix reading" form, the
+   "Report wrong reading" panel, and the quiet "Check" control on a recipe line.
+   The shared look (fields, buttons, disclosures) is in components/ui/ui.css. */
+
+.fix-form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-1) 0 var(--space-2) var(--space-3);
+  border-left: 0.1875rem solid var(--hairline);
+}
+
+.fix-form .field {
+  width: 100%;
+  max-width: 24rem;
+}
+
+.fix-form .field-row {
+  width: 100%;
+  max-width: 24rem;
+}
+
+.fix-form .error,
+.fix-form .success {
+  margin: 0;
+}
+
+/* One recipe line with its quiet control. The control sits at the end of the
+   line. Opened, it takes the full width below the text. */
+.line-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--space-3);
+}
+
+.line-text {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.line-check {
+  margin-left: auto;
+}
+
+.line-check[open] {
+  flex: 1 0 100%;
+}
+
+/* Quiet: small, muted text. The negative margin keeps the 44px target
+   without making the row taller than a plain line. */
+.line-check > summary {
+  justify-content: flex-end;
+  margin-block: calc(var(--space-2) * -1);
+  color: var(--muted);
+  font-size: var(--text-small);
+  font-weight: 700;
+}
+
+.line-check-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-bottom: var(--space-2);
+}
+
+.line-check-body details > summary {
+  justify-content: flex-start;
+}
+
+.line-check-body p {
+  margin: 0;
+}
