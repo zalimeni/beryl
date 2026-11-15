@@ -1176,8 +1176,8 @@
     "raw": "2 tbsp butter or olive oil",
     "quantity": 2,
     "unit": "tbsp",
-    "item": "butter or olive oil",
-    "note": null,
+    "item": "butter",
+    "note": "or olive oil",
     "shape": "alternative"
   },
   {
@@ -1185,8 +1185,8 @@
     "raw": "1 cup milk or cream",
     "quantity": 1,
     "unit": "cup",
-    "item": "milk or cream",
-    "note": null,
+    "item": "milk",
+    "note": "or cream",
     "shape": "alternative"
   },
   {
@@ -1194,8 +1194,8 @@
     "raw": "1/2 cup sour cream or plain yogurt",
     "quantity": 0.5,
     "unit": "cup",
-    "item": "sour cream or plain yogurt",
-    "note": null,
+    "item": "sour cream",
+    "note": "or plain yogurt",
     "shape": "alternative"
   },
   {
@@ -1203,8 +1203,8 @@
     "raw": "1 tsp dried oregano or thyme",
     "quantity": 1,
     "unit": "tsp",
-    "item": "dried oregano or thyme",
-    "note": null,
+    "item": "dried oregano",
+    "note": "or thyme",
     "shape": "alternative"
   },
   {
@@ -1212,8 +1212,8 @@
     "raw": "2 tbsp lime juice or lemon juice",
     "quantity": 2,
     "unit": "tbsp",
-    "item": "lime juice or lemon juice",
-    "note": null,
+    "item": "lime juice",
+    "note": "or lemon juice",
     "shape": "alternative"
   },
   {
@@ -1221,8 +1221,8 @@
     "raw": "1 cup white or brown rice",
     "quantity": 1,
     "unit": "cup",
-    "item": "white or brown rice",
-    "note": null,
+    "item": "white rice",
+    "note": "or brown rice",
     "shape": "alternative"
   },
   {
@@ -1230,8 +1230,8 @@
     "raw": "butter or oil, for the pan",
     "quantity": null,
     "unit": null,
-    "item": "butter or oil",
-    "note": "for the pan",
+    "item": "butter",
+    "note": "or oil, for the pan",
     "shape": "alternative"
   },
   {

@@ -138,6 +138,35 @@ export const PREPARATION_WORDS: ReadonlySet<string> = new Set([
   'skinless',
   'bone-in',
   'skin-on',
+  'deseeded',
+  'warm',
+  'good-quality',
+  'high-quality',
+]);
+
+/**
+ * "hot" before an item is a note ("hot water") unless the next word makes it
+ * part of a product name ("hot sauce", "hot dogs", "hot paprika").
+ */
+export const HOT_PRODUCT_WORDS: ReadonlySet<string> = new Set([
+  'sauce',
+  'sauces',
+  'dog',
+  'dogs',
+  'honey',
+  'paprika',
+  'mustard',
+  'pepper',
+  'peppers',
+  'chili',
+  'chilli',
+  'chile',
+  'chiles',
+  'chilies',
+  'chillies',
+  'italian',
+  'curry',
+  'cocoa',
 ]);
 
 /**
@@ -160,6 +189,79 @@ export const FORM_WORDS: ReadonlySet<string> = new Set([
   'pureed',
   'puréed',
 ]);
+
+/**
+ * A lone word before "or" that describes the product and so is shared with
+ * the second option: "red or yukon potatoes" is "red potatoes" or "yukon
+ * potatoes". A first option that is not here is taken as written ("honey or
+ * maple syrup" is "honey"), and the flag rule asks a person to check it when
+ * the second option is two words.
+ */
+export const SHARED_HEAD_MODIFIERS: ReadonlySet<string> = new Set([
+  'red',
+  'green',
+  'yellow',
+  'white',
+  'black',
+  'brown',
+  'orange',
+  'purple',
+  'fresh',
+  'frozen',
+  'dried',
+  'dry',
+  'canned',
+  'raw',
+  'cooked',
+  'ground',
+  'smoked',
+  'whole',
+  'skim',
+  'low-fat',
+  'nonfat',
+  'full-fat',
+  'salted',
+  'unsalted',
+  'sweet',
+  'sweetened',
+  'unsweetened',
+  'hot',
+  'mild',
+  'spicy',
+  'light',
+  'dark',
+  'regular',
+  'plain',
+  'bittersweet',
+  'semisweet',
+  'chicken',
+  'beef',
+  'pork',
+  'lamb',
+  'turkey',
+  'vegetable',
+]);
+
+/**
+ * Units that may come after the item: "5 garlic cloves", "3 thyme sprigs".
+ * The key is the unit key. The value lists words that show the unit word is
+ * part of a product name: "ground cloves" is a spice, and "baby back ribs"
+ * and "fish sticks" are products. Other units after the item, such as
+ * "bay leaves" or "broccoli florets", stay in the item.
+ */
+export const UNIT_AFTER_ITEM: ReadonlyMap<string, ReadonlySet<string>> = new Map([
+  ['clove', new Set(['whole', 'ground'])],
+  ['sprig', new Set<string>()],
+  ['stalk', new Set<string>()],
+  ['rib', new Set(['pork', 'beef', 'lamb', 'spare', 'back', 'baby', 'short', 'prime', 'standing'])],
+  ['stick', new Set(['fish', 'cheese', 'mozzarella', 'chicken', 'pretzel', 'bread'])],
+]);
+
+/**
+ * Unit words that are also the name of an ingredient. "Cloves 3-4" and "3
+ * cloves" are the spice, so with no other word the unit word is the item.
+ */
+export const UNIT_WORDS_THAT_ARE_ITEMS: ReadonlySet<string> = new Set(['clove']);
 
 /** Phrases that start with a preparation word but name a product. They stay in the item. */
 export const PRODUCT_PHRASES: readonly string[] = ['crushed red pepper'];
@@ -262,3 +364,111 @@ const TRAILING_NOTE_SOURCES: readonly string[] = [
 ];
 
 export const TRAILING_NOTE = new RegExp(`\\s+(${TRAILING_NOTE_SOURCES.join('|')})$`, 'i');
+
+/**
+ * Words that the flag rule reads as the start of a leftover note when they
+ * stay in the item: "butter softened to room temperature", "bunch of carrot".
+ */
+export const LEFTOVER_FUNCTION_WORDS: ReadonlySet<string> = new Set([
+  'to',
+  'for',
+  'with',
+  'into',
+  'until',
+  'if',
+  'about',
+  'plus',
+  'per',
+  'than',
+  'such',
+  'as',
+  'then',
+  'twice',
+  'once',
+  'overnight',
+]);
+
+/** "of" is part of an item name after these words: "cream of tartar", "leg of lamb". */
+export const OF_IN_NAME: ReadonlySet<string> = new Set([
+  'cream',
+  'hearts',
+  'heart',
+  'leg',
+  'shoulder',
+  'rack',
+  'loin',
+  'saddle',
+]);
+
+/**
+ * Words that end in "ed" and describe a product, so they are not a sign of a
+ * leftover preparation word: "canned tomatoes", "smoked paprika", "mixed
+ * herbs". The flag rule treats any other word that ends in "ed" and stays in
+ * the item as a possible preparation or state word.
+ */
+export const PRODUCT_PARTICIPLES: ReadonlySet<string> = new Set([
+  'aged',
+  'baked',
+  'bleached',
+  'blended',
+  'bottled',
+  'braised',
+  'candied',
+  'canned',
+  'caramelized',
+  'condensed',
+  'cracked',
+  'creamed',
+  'crystallized',
+  'cultured',
+  'cured',
+  'distilled',
+  'dried',
+  'enriched',
+  'evaporated',
+  'fermented',
+  'filtered',
+  'flavored',
+  'flavoured',
+  'fortified',
+  'fried',
+  'glazed',
+  'granulated',
+  'grilled',
+  'homogenized',
+  'jarred',
+  'malted',
+  'marinated',
+  'mixed',
+  'packaged',
+  'pasteurized',
+  'pearled',
+  'pickled',
+  'powdered',
+  'prepared',
+  'processed',
+  'reduced',
+  'refined',
+  'refried',
+  'rolled',
+  'roasted',
+  'salted',
+  'seasoned',
+  'skimmed',
+  'smoked',
+  'spiced',
+  'sprouted',
+  'stewed',
+  'stuffed',
+  'sweetened',
+  'tinned',
+  'unbleached',
+  'unfiltered',
+  'unflavored',
+  'unflavoured',
+  'unrefined',
+  'unsalted',
+  'unseasoned',
+  'unsweetened',
+  'whipped',
+]);

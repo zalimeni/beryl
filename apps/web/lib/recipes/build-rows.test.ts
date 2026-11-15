@@ -47,7 +47,7 @@ describe('buildIngredientRows', () => {
   });
 
   it('flags a line the parser is unsure about', () => {
-    const [row] = buildIngredientRows('2 tbsp butter or oil', index);
+    const [row] = buildIngredientRows('2 tbsp honey or maple syrup', index);
     expect(row?.needs_review).toBe(true);
   });
 
@@ -71,7 +71,7 @@ describe('buildIngredientRows', () => {
 
 describe('countFlagged', () => {
   it('counts rows that need review', () => {
-    const rows = buildIngredientRows('1 onion\n1 cup mystery\n2 tbsp butter or oil', index);
+    const rows = buildIngredientRows('1 onion\n1 cup mystery\n2 tbsp honey or maple syrup', index);
     expect(countFlagged(rows)).toBe(2);
     expect(countFlagged([])).toBe(0);
   });

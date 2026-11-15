@@ -2125,8 +2125,8 @@
     "raw": "1 cup chicken or vegetable broth",
     "quantity": 1,
     "unit": "cup",
-    "item": "chicken or vegetable broth",
-    "note": null,
+    "item": "chicken broth",
+    "note": "or vegetable broth",
     "shape": "alternative"
   },
   {
@@ -2317,5 +2317,392 @@
     "item": "garlic",
     "note": "smashed",
     "shape": "size-prep"
+  },
+  {
+    "id": "f248",
+    "raw": "2 tbsp butter or oil",
+    "quantity": 2,
+    "unit": "tbsp",
+    "item": "butter",
+    "note": "or oil",
+    "shape": "alternative"
+  },
+  {
+    "id": "f249",
+    "raw": "1 cup fresh or frozen peas",
+    "quantity": 1,
+    "unit": "cup",
+    "item": "fresh peas",
+    "note": "or frozen peas",
+    "shape": "alternative"
+  },
+  {
+    "id": "f250",
+    "raw": "1 lb red or yellow potatoes",
+    "quantity": 1,
+    "unit": "lb",
+    "item": "red potatoes",
+    "note": "or yellow potatoes",
+    "shape": "alternative"
+  },
+  {
+    "id": "f251",
+    "raw": "1 tbsp honey or maple syrup",
+    "quantity": 1,
+    "unit": "tbsp",
+    "item": "honey",
+    "note": "or maple syrup",
+    "shape": "alternative"
+  },
+  {
+    "id": "f252",
+    "raw": "2 cups water or vegetable stock",
+    "quantity": 2,
+    "unit": "cup",
+    "item": "water",
+    "note": "or vegetable stock",
+    "shape": "alternative"
+  },
+  {
+    "id": "f253",
+    "raw": "1 cup shredded mozzarella or cheddar",
+    "quantity": 1,
+    "unit": "cup",
+    "item": "mozzarella",
+    "note": "shredded, or cheddar",
+    "shape": "alternative"
+  },
+  {
+    "id": "f254",
+    "raw": "1/2 cup chopped walnuts or pecans",
+    "quantity": 0.5,
+    "unit": "cup",
+    "item": "walnuts",
+    "note": "chopped, or pecans",
+    "shape": "alternative"
+  },
+  {
+    "id": "f255",
+    "raw": "1 tsp butter or margarine, melted",
+    "quantity": 1,
+    "unit": "tsp",
+    "item": "butter",
+    "note": "or margarine, melted",
+    "shape": "alternative"
+  },
+  {
+    "id": "f256",
+    "raw": "2 tbsp white or red wine vinegar",
+    "quantity": 2,
+    "unit": "tbsp",
+    "item": "white wine vinegar",
+    "note": "or red wine vinegar",
+    "shape": "alternative"
+  },
+  {
+    "id": "f257",
+    "raw": "3 tbsp unsalted or salted butter",
+    "quantity": 3,
+    "unit": "tbsp",
+    "item": "unsalted butter",
+    "note": "or salted butter",
+    "shape": "alternative"
+  },
+  {
+    "id": "f258",
+    "raw": "1 pound ground beef or turkey",
+    "quantity": 1,
+    "unit": "lb",
+    "item": "ground beef",
+    "note": "or turkey",
+    "shape": "alternative"
+  },
+  {
+    "id": "f259",
+    "raw": "sour cream or yogurt, for serving",
+    "quantity": null,
+    "unit": null,
+    "item": "sour cream",
+    "note": "or yogurt, for serving",
+    "shape": "alternative"
+  },
+  {
+    "id": "f260",
+    "raw": "1 cup chicken or beef broth",
+    "quantity": 1,
+    "unit": "cup",
+    "item": "chicken broth",
+    "note": "or beef broth",
+    "shape": "alternative"
+  },
+  {
+    "id": "f261",
+    "raw": "1 cup sour cream or plain greek yogurt",
+    "quantity": 1,
+    "unit": "cup",
+    "item": "sour cream",
+    "note": "or plain greek yogurt",
+    "shape": "alternative"
+  },
+  {
+    "id": "f262",
+    "raw": "2 tbsp lemon juice or white wine vinegar",
+    "quantity": 2,
+    "unit": "tbsp",
+    "item": "lemon juice",
+    "note": "or white wine vinegar",
+    "shape": "alternative"
+  },
+  {
+    "id": "f263",
+    "raw": "3 garlic cloves, minced",
+    "quantity": 3,
+    "unit": "clove",
+    "item": "garlic",
+    "note": "minced",
+    "shape": "unit-in-item"
+  },
+  {
+    "id": "f264",
+    "raw": "3 thyme sprigs",
+    "quantity": 3,
+    "unit": "sprig",
+    "item": "thyme",
+    "note": null,
+    "shape": "unit-in-item"
+  },
+  {
+    "id": "f265",
+    "raw": "4 celery stalks, sliced",
+    "quantity": 4,
+    "unit": "stalk",
+    "item": "celery",
+    "note": "sliced",
+    "shape": "unit-in-item"
+  },
+  {
+    "id": "f266",
+    "raw": "2 cinnamon sticks",
+    "quantity": 2,
+    "unit": "stick",
+    "item": "cinnamon",
+    "note": null,
+    "shape": "unit-in-item"
+  },
+  {
+    "id": "f267",
+    "raw": "6 whole garlic cloves, peeled",
+    "quantity": 6,
+    "unit": "clove",
+    "item": "garlic",
+    "note": "whole, peeled",
+    "shape": "unit-in-item"
+  },
+  {
+    "id": "f268",
+    "raw": "2 large rosemary sprigs",
+    "quantity": 2,
+    "unit": "sprig",
+    "item": "rosemary",
+    "note": "large",
+    "shape": "unit-in-item"
+  },
+  {
+    "id": "f269",
+    "raw": "2 lbs pork spare ribs",
+    "quantity": 2,
+    "unit": "lb",
+    "item": "pork spare ribs",
+    "note": null,
+    "shape": "unit-in-item"
+  },
+  {
+    "id": "f270",
+    "raw": "1 package frozen fish sticks",
+    "quantity": 1,
+    "unit": "package",
+    "item": "frozen fish sticks",
+    "note": null,
+    "shape": "unit-in-item"
+  },
+  {
+    "id": "f271",
+    "raw": "1 clove garlic",
+    "quantity": 1,
+    "unit": "clove",
+    "item": "garlic",
+    "note": null,
+    "shape": "unit-in-item"
+  },
+  {
+    "id": "f272",
+    "raw": "3 whole cloves",
+    "quantity": 3,
+    "unit": null,
+    "item": "whole cloves",
+    "note": null,
+    "shape": "unit-in-item"
+  },
+  {
+    "id": "f273",
+    "raw": "Cloves 3-4",
+    "quantity": [3, 4],
+    "unit": null,
+    "item": "cloves",
+    "note": null,
+    "shape": "qty-last"
+  },
+  {
+    "id": "f274",
+    "raw": "2 red peppers, deseeded and sliced",
+    "quantity": 2,
+    "unit": null,
+    "item": "red peppers",
+    "note": "deseeded and sliced",
+    "shape": "prep"
+  },
+  {
+    "id": "f275",
+    "raw": "1 deseeded red chilli",
+    "quantity": 1,
+    "unit": null,
+    "item": "red chilli",
+    "note": "deseeded",
+    "shape": "prep-leading"
+  },
+  {
+    "id": "f276",
+    "raw": "1 cup hot water",
+    "quantity": 1,
+    "unit": "cup",
+    "item": "water",
+    "note": "hot",
+    "shape": "prep-leading"
+  },
+  {
+    "id": "f277",
+    "raw": "1/2 cup warm milk",
+    "quantity": 0.5,
+    "unit": "cup",
+    "item": "milk",
+    "note": "warm",
+    "shape": "prep-leading"
+  },
+  {
+    "id": "f278",
+    "raw": "1 tbsp hot sauce",
+    "quantity": 1,
+    "unit": "tbsp",
+    "item": "hot sauce",
+    "note": null,
+    "shape": "prep-leading"
+  },
+  {
+    "id": "f279",
+    "raw": "2 hot dogs",
+    "quantity": 2,
+    "unit": null,
+    "item": "hot dogs",
+    "note": null,
+    "shape": "prep-leading"
+  },
+  {
+    "id": "f280",
+    "raw": "250 ml hot chicken stock",
+    "quantity": 250,
+    "unit": "ml",
+    "item": "chicken stock",
+    "note": "hot",
+    "shape": "prep-leading"
+  },
+  {
+    "id": "f281",
+    "raw": "1 tsp hot paprika",
+    "quantity": 1,
+    "unit": "tsp",
+    "item": "hot paprika",
+    "note": null,
+    "shape": "prep-leading"
+  },
+  {
+    "id": "f282",
+    "raw": "3 tbsp warm water, divided",
+    "quantity": 3,
+    "unit": "tbsp",
+    "item": "water",
+    "note": "warm, divided",
+    "shape": "prep-leading"
+  },
+  {
+    "id": "f283",
+    "raw": "1 cup or (240 ml) milk",
+    "quantity": 1,
+    "unit": "cup",
+    "item": "milk",
+    "note": null,
+    "shape": "dual-unit"
+  },
+  {
+    "id": "f284",
+    "raw": "1 stick or (113 g) butter",
+    "quantity": 1,
+    "unit": "stick",
+    "item": "butter",
+    "note": null,
+    "shape": "dual-unit"
+  },
+  {
+    "id": "f285",
+    "raw": "1 can good-quality crushed tomatoes",
+    "quantity": 1,
+    "unit": "can",
+    "item": "crushed tomatoes",
+    "note": "good-quality",
+    "shape": "package"
+  },
+  {
+    "id": "f286",
+    "raw": "2 tbsp high-quality olive oil",
+    "quantity": 2,
+    "unit": "tbsp",
+    "item": "olive oil",
+    "note": "high-quality",
+    "shape": "prep-leading"
+  },
+  {
+    "id": "f287",
+    "raw": "small handful of spinach",
+    "quantity": 1,
+    "unit": "handful",
+    "item": "spinach",
+    "note": "small",
+    "shape": "size"
+  },
+  {
+    "id": "f288",
+    "raw": "large bunch of parsley",
+    "quantity": 1,
+    "unit": "bunch",
+    "item": "parsley",
+    "note": "large",
+    "shape": "size"
+  },
+  {
+    "id": "f289",
+    "raw": "medium bunch kale",
+    "quantity": 1,
+    "unit": "bunch",
+    "item": "kale",
+    "note": "medium",
+    "shape": "size"
+  },
+  {
+    "id": "f290",
+    "raw": "1 small bunch of cilantro",
+    "quantity": 1,
+    "unit": "bunch",
+    "item": "cilantro",
+    "note": "small",
+    "shape": "size"
   }
 ]
