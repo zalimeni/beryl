@@ -188,6 +188,13 @@ function readLead(
 ): Lead {
   let i = start;
   while (APPROX_WORDS.has(lower(tokens[i]))) draft.notes.push(tokens[i++] as string);
+  // "small bunch of carrots": a size word and a unit, with no number. It is one unit.
+  let afterSize = i;
+  while (SIZE_WORDS.has(lower(tokens[afterSize]))) afterSize += 1;
+  if (afterSize > i && readUnit(tokens, afterSize) !== null) {
+    draft.notes.push(...tokens.slice(i, afterSize).map(lower));
+    return { next: afterSize, unitMayFollow: true, vague: false };
+  }
   // "(optional) 1 tbsp dill": a note before the amount.
   while (isParen(tokens[i]) && !/\d/.test(tokens[i] as string)) {
     i = takeParens(tokens, i, draft, 'item');
@@ -247,6 +254,8 @@ function readUnitPart(
   i = unit.next;
   if (result.quantity === null && !vague) result.quantity = 1;
   if (lower(tokens[i]) === 'each') draft.notes.push(tokens[i++] as string);
+  // "1 cup or (240 ml) milk": "or" joins an equal amount, which the parentheses hold.
+  if (lower(tokens[i]) === 'or' && isParen(tokens[i + 1])) i += 1;
   const container = getUnit(unit.value)?.container === true;
   i = takeParens(tokens, i, draft, container ? 'after-container' : 'after-unit');
   return takeCompoundAmount(tokens, i, draft);

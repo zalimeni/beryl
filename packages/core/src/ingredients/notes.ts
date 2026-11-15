@@ -5,6 +5,7 @@ import {
   ADVERBS,
   AFTER_ADVERBS,
   FORM_WORDS,
+  HOT_PRODUCT_WORDS,
   PREPARATION_WORDS,
   PRODUCT_PHRASES,
   SIZE_WORDS,
@@ -68,6 +69,12 @@ export function takeParens(
 export const isLeadingNote = (word: string): boolean =>
   PREPARATION_WORDS.has(lower(word)) || SIZE_WORDS.has(lower(word));
 
+/** A leading word that goes to the note. "hot" does, unless it starts a product name. */
+function movesToNote(word: string, next: string): boolean {
+  if (word === 'hot') return !HOT_PRODUCT_WORDS.has(next);
+  return SIZE_WORDS.has(word) || PREPARATION_WORDS.has(word);
+}
+
 /** True when the words at `i` start a product name such as "crushed red pepper". */
 function startsProductPhrase(tokens: readonly string[], i: number): boolean {
   return PRODUCT_PHRASES.some((phrase) => {
@@ -95,7 +102,7 @@ export function takeLeadingNotes(
     const head = prepared ? next : word;
     if (startsProductPhrase(tokens, prepared ? i + 1 : i) && FORM_WORDS.has(head)) return i;
     if (keepForms && FORM_WORDS.has(head)) return i;
-    if (SIZE_WORDS.has(word) || PREPARATION_WORDS.has(word)) {
+    if (movesToNote(word, next)) {
       draft.notes.push(word);
       i += 1;
     } else if (prepared) {

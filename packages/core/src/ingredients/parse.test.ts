@@ -198,6 +198,16 @@ describe('parseIngredientLine', () => {
       ['2 bay leaves', 2, null, null, 'bay leaf', null],
       ['3 whole cloves', 3, null, null, 'whole clove', null],
       ['Cloves 3-4', 3, 4, null, 'clove', null],
+      // Notes that were missed, an equal amount after "or", and a size with no number.
+      ['2 red peppers, deseeded and sliced', 2, null, null, 'red pepper', 'deseeded and sliced'],
+      ['1 cup hot water', 1, null, 'cup', 'water', 'hot'],
+      ['1/2 cup warm milk', 0.5, null, 'cup', 'milk', 'warm'],
+      ['1 tbsp hot sauce', 1, null, 'tbsp', 'hot sauce', null],
+      ['2 hot dogs', 2, null, null, 'hot dog', null],
+      ['1 cup or (240 ml) milk', 1, null, 'cup', 'milk', null],
+      ['1 can good-quality crushed tomatoes', 1, null, 'can', 'crushed tomato', 'good-quality'],
+      ['small bunch of carrots', 1, null, 'bunch', 'carrot', 'small'],
+      ['large handful of spinach', 1, null, 'handful', 'spinach', 'large'],
     ];
 
     it.each(rows2)('parses %j', (raw, quantity, quantityMax, unit, item, note) => {

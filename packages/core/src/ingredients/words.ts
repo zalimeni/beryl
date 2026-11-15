@@ -138,6 +138,35 @@ export const PREPARATION_WORDS: ReadonlySet<string> = new Set([
   'skinless',
   'bone-in',
   'skin-on',
+  'deseeded',
+  'warm',
+  'good-quality',
+  'high-quality',
+]);
+
+/**
+ * "hot" before an item is a note ("hot water") unless the next word makes it
+ * part of a product name ("hot sauce", "hot dogs", "hot paprika").
+ */
+export const HOT_PRODUCT_WORDS: ReadonlySet<string> = new Set([
+  'sauce',
+  'sauces',
+  'dog',
+  'dogs',
+  'honey',
+  'paprika',
+  'mustard',
+  'pepper',
+  'peppers',
+  'chili',
+  'chilli',
+  'chile',
+  'chiles',
+  'chilies',
+  'chillies',
+  'italian',
+  'curry',
+  'cocoa',
 ]);
 
 /**

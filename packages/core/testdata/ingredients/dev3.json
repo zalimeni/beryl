@@ -2551,5 +2551,158 @@
     "item": "cloves",
     "note": null,
     "shape": "qty-last"
+  },
+  {
+    "id": "f274",
+    "raw": "2 red peppers, deseeded and sliced",
+    "quantity": 2,
+    "unit": null,
+    "item": "red peppers",
+    "note": "deseeded and sliced",
+    "shape": "prep"
+  },
+  {
+    "id": "f275",
+    "raw": "1 deseeded red chilli",
+    "quantity": 1,
+    "unit": null,
+    "item": "red chilli",
+    "note": "deseeded",
+    "shape": "prep-leading"
+  },
+  {
+    "id": "f276",
+    "raw": "1 cup hot water",
+    "quantity": 1,
+    "unit": "cup",
+    "item": "water",
+    "note": "hot",
+    "shape": "prep-leading"
+  },
+  {
+    "id": "f277",
+    "raw": "1/2 cup warm milk",
+    "quantity": 0.5,
+    "unit": "cup",
+    "item": "milk",
+    "note": "warm",
+    "shape": "prep-leading"
+  },
+  {
+    "id": "f278",
+    "raw": "1 tbsp hot sauce",
+    "quantity": 1,
+    "unit": "tbsp",
+    "item": "hot sauce",
+    "note": null,
+    "shape": "prep-leading"
+  },
+  {
+    "id": "f279",
+    "raw": "2 hot dogs",
+    "quantity": 2,
+    "unit": null,
+    "item": "hot dogs",
+    "note": null,
+    "shape": "prep-leading"
+  },
+  {
+    "id": "f280",
+    "raw": "250 ml hot chicken stock",
+    "quantity": 250,
+    "unit": "ml",
+    "item": "chicken stock",
+    "note": "hot",
+    "shape": "prep-leading"
+  },
+  {
+    "id": "f281",
+    "raw": "1 tsp hot paprika",
+    "quantity": 1,
+    "unit": "tsp",
+    "item": "hot paprika",
+    "note": null,
+    "shape": "prep-leading"
+  },
+  {
+    "id": "f282",
+    "raw": "3 tbsp warm water, divided",
+    "quantity": 3,
+    "unit": "tbsp",
+    "item": "water",
+    "note": "warm, divided",
+    "shape": "prep-leading"
+  },
+  {
+    "id": "f283",
+    "raw": "1 cup or (240 ml) milk",
+    "quantity": 1,
+    "unit": "cup",
+    "item": "milk",
+    "note": null,
+    "shape": "dual-unit"
+  },
+  {
+    "id": "f284",
+    "raw": "1 stick or (113 g) butter",
+    "quantity": 1,
+    "unit": "stick",
+    "item": "butter",
+    "note": null,
+    "shape": "dual-unit"
+  },
+  {
+    "id": "f285",
+    "raw": "1 can good-quality crushed tomatoes",
+    "quantity": 1,
+    "unit": "can",
+    "item": "crushed tomatoes",
+    "note": "good-quality",
+    "shape": "package"
+  },
+  {
+    "id": "f286",
+    "raw": "2 tbsp high-quality olive oil",
+    "quantity": 2,
+    "unit": "tbsp",
+    "item": "olive oil",
+    "note": "high-quality",
+    "shape": "prep-leading"
+  },
+  {
+    "id": "f287",
+    "raw": "small handful of spinach",
+    "quantity": 1,
+    "unit": "handful",
+    "item": "spinach",
+    "note": "small",
+    "shape": "size"
+  },
+  {
+    "id": "f288",
+    "raw": "large bunch of parsley",
+    "quantity": 1,
+    "unit": "bunch",
+    "item": "parsley",
+    "note": "large",
+    "shape": "size"
+  },
+  {
+    "id": "f289",
+    "raw": "medium bunch kale",
+    "quantity": 1,
+    "unit": "bunch",
+    "item": "kale",
+    "note": "medium",
+    "shape": "size"
+  },
+  {
+    "id": "f290",
+    "raw": "1 small bunch of cilantro",
+    "quantity": 1,
+    "unit": "bunch",
+    "item": "cilantro",
+    "note": "small",
+    "shape": "size"
   }
 ]
