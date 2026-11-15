@@ -138,3 +138,9 @@
 .show-more {
   margin: var(--space-4) 0;
 }
+
+/* The last action's result. Empty until there is one, so the live region is
+   already in the page when its text changes. */
+.to-fix-notice:empty {
+  display: none;
+}

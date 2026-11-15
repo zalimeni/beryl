@@ -9,6 +9,7 @@ import {
   listFlaggedRecipes,
   listIngredientNames,
   listOpenItems,
+  loadHouseholdTimeZone,
   listResolvedItems,
   OPEN_ITEMS_LIMIT,
   type AttentionListItem,
@@ -16,8 +17,9 @@ import {
 } from '../../../../lib/attention/queries';
 import { getAttentionSummary } from '../../../../lib/attention/summary';
 import { showMoreHref } from '../../../../lib/nav/redirects';
-import { ResolveItemForm } from './item-actions';
+import { ReopenItemForm, ResolveItemForm } from './item-actions';
 import { LineActions } from './line-actions';
+import { ToFixNotice } from './notice';
 import './to-fix.css';
 
 const INGREDIENT_LIST_ID = 'attention-ingredients';
@@ -36,19 +38,20 @@ interface ToFixSectionProps {
  * already checked the role, and RLS returns no rows to any other role.
  */
 export async function ToFixSection({ limit, pinnedRecipeId }: ToFixSectionProps) {
-  const [flagged, open, resolved, ingredientNames, summary] = await Promise.all([
+  const [flagged, open, resolved, ingredientNames, summary, timeZone] = await Promise.all([
     listFlaggedRecipes(limit, pinnedRecipeId),
     listOpenItems(),
     listResolvedItems(),
     listIngredientNames(),
     getAttentionSummary(),
+    loadHouseholdTimeZone(),
   ]);
 
   const nothing = flagged.recipes.length === 0 && open.items.length === 0;
   const sentence = summary ? summarySentence(summary) : null;
 
   return (
-    <>
+    <ToFixNotice>
       {sentence ? <p className="hint">{sentence}</p> : null}
       {nothing ? (
         <p className="empty">Nothing needs attention.</p>
@@ -88,7 +91,7 @@ export async function ToFixSection({ limit, pinnedRecipeId }: ToFixSectionProps)
           <h3 id="items-heading">Other items</h3>
           <ul className="items">
             {open.items.map((item) => (
-              <ItemCard key={item.id} item={item} open />
+              <ItemCard key={item.id} item={item} open timeZone={timeZone} />
             ))}
           </ul>
           {open.hasMore ? (
@@ -109,13 +112,13 @@ export async function ToFixSection({ limit, pinnedRecipeId }: ToFixSectionProps)
             </summary>
             <ul className="items">
               {resolved.map((item) => (
-                <ItemCard key={item.id} item={item} open={false} />
+                <ItemCard key={item.id} item={item} open={false} timeZone={timeZone} />
               ))}
             </ul>
           </details>
         </section>
       ) : null}
-    </>
+    </ToFixNotice>
   );
 }
 
@@ -157,7 +160,16 @@ function RecipeLines({ recipe }: { recipe: FlaggedRecipe }) {
   );
 }
 
-function ItemCard({ item, open }: { item: AttentionListItem; open: boolean }) {
+function ItemCard({
+  item,
+  open,
+  timeZone,
+}: {
+  item: AttentionListItem;
+  open: boolean;
+  /** The household time zone for the dates, or null for UTC. */
+  timeZone: string | null;
+}) {
   const entries = detailEntries(item.detail);
   return (
     <li className="item card">
@@ -187,14 +199,15 @@ function ItemCard({ item, open }: { item: AttentionListItem; open: boolean }) {
         </dl>
       ) : null}
       <p className="hint">
-        Added <time dateTime={item.created_at}>{formatDate(item.created_at)}</time>
+        Added <time dateTime={item.created_at}>{formatDate(item.created_at, timeZone)}</time>
         {item.resolved_at ? (
           <>
-            {' · '}Resolved <time dateTime={item.resolved_at}>{formatDate(item.resolved_at)}</time>
+            {' · '}Resolved{' '}
+            <time dateTime={item.resolved_at}>{formatDate(item.resolved_at, timeZone)}</time>
           </>
         ) : null}
       </p>
-      {open ? <ResolveItemForm itemId={item.id} /> : null}
+      {open ? <ResolveItemForm itemId={item.id} /> : <ReopenItemForm itemId={item.id} />}
     </li>
   );
 }

@@ -125,6 +125,7 @@ describe('leftoverWords', () => {
     'granulated sugar',
     'unsalted butter',
     'rolled oat',
+    'toasted sesame oil',
   ])('finds nothing in %j', (item) => {
     expect(leftoverWords(item)).toEqual([]);
   });

@@ -2,9 +2,12 @@ import 'server-only';
 import { createRecipesClient, type DbError } from '../recipes/db';
 import { buildCorrectionContext, type LineForCorrection } from './context';
 
-/** The kinds of correction that `record_line_correction` takes from the app. */
-export type RecordedKind =
-  'confirmed_right' | 'matched_ingredient' | 'new_ingredient' | 'reported_wrong';
+/**
+ * The kinds of correction the app records with `record_line_correction`
+ * alone. Matches go through `match_ingredient_line`, fixes through
+ * `fix_ingredient_line`, and line edits through `save_recipe_recording_edits`.
+ */
+export type RecordedKind = 'confirmed_right' | 'reported_wrong';
 
 export type LoadedLine =
   | { readonly ok: true; readonly line: LineForCorrection | null }

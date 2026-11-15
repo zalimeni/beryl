@@ -2,7 +2,7 @@
 
 This page explains how Beryl records the fixes people make to ingredient lines. Every fix is a test case for the parser. We keep the line, what the parser read, and what the person changed it to.
 
-Issue: #84. The code is in `apps/web/app/(app)/corrections/`, `apps/web/lib/corrections/`, and `packages/core/src/ingredients/` (`version.ts`, `reading.ts`). The migration is `20261115080000_parse_corrections.sql`.
+Issues: #84, #95. The code is in `apps/web/app/(app)/corrections/`, `apps/web/lib/corrections/`, and `packages/core/src/ingredients/` (`version.ts`, `reading.ts`). The migrations are `20261115080000_parse_corrections.sql` and `20261115120000_corrections_gaps.sql`.
 
 A weekly workflow exports the shareable records as test fixtures and opens a pull request. See [Corrections export](corrections-export.md). Until the owner sets up its login, the records only sit in the database.
 
@@ -14,30 +14,30 @@ Admins and editors only. The groceries role, signed-in people who are not member
 
 Each row of `parse_corrections` holds:
 
-| Column                 | What it holds                                                                             |
-| ---------------------- | ----------------------------------------------------------------------------------------- |
-| `original_text`        | The line as written. The database copies it from the line. A browser cannot choose it.    |
-| `parser_version`       | `PARSER_VERSION` when the line was read. See [The parser version](#the-parser-version).   |
-| `parsed`               | What the parser read: amount, upper amount, unit, item, note, package size, flag reasons. |
-| `corrected`            | The corrected reading, with the ingredient's name (never its id). Empty for a report.     |
-| `kind`                 | What the person did. See the table below.                                                 |
-| `flag_reasons`         | The flag reasons the line had at the time. Empty for a line with no flag.                 |
-| `recipe_id`            | The recipe, while it exists. It is empty after the recipe is deleted.                     |
-| `recipe_ingredient_id` | The line, while it exists. A recipe save replaces every line, so this is often empty.     |
-| `created_by`           | The person who made the correction. Always the signed-in user.                            |
-| `created_at`           | When.                                                                                     |
-| `exportable`           | Whether this record may be shared. See [The privacy checkbox](#the-privacy-checkbox).     |
+| Column                 | What it holds                                                                                    |
+| ---------------------- | ------------------------------------------------------------------------------------------------ |
+| `original_text`        | The line as written. The database copies it from the line. A browser cannot choose it.           |
+| `parser_version`       | `PARSER_VERSION` when the line was read. See [The parser version](#the-parser-version).          |
+| `parsed`               | What the parser read: amount, upper amount, unit, item, note, package size, flag reasons.        |
+| `corrected`            | The corrected reading, with the ingredient's name (never its id). Empty for a report or an edit. |
+| `kind`                 | What the person did. See the table below.                                                        |
+| `flag_reasons`         | The flag reasons the line had at the time. Empty for a line with no flag.                        |
+| `recipe_id`            | The recipe, while it exists. It is empty after the recipe is deleted.                            |
+| `recipe_ingredient_id` | The line, while it exists. A recipe save replaces every line, so this is often empty.            |
+| `created_by`           | The person who made the correction. Always the signed-in user.                                   |
+| `created_at`           | When.                                                                                            |
+| `exportable`           | Whether this record may be shared. See [The privacy checkbox](#the-privacy-checkbox).            |
 
 A record stands alone. It keeps its text and readings after its line or recipe is gone.
 
-| Kind                 | When it is recorded                                                                    |
-| -------------------- | -------------------------------------------------------------------------------------- |
-| `confirmed_right`    | You press "Looks right". The flag was a false alarm.                                   |
-| `matched_ingredient` | You use "Match to ingredient", or "New ingredient" with a name that already existed.   |
-| `new_ingredient`     | You use "New ingredient" and a new ingredient is made.                                 |
-| `fixed_reading`      | You save the "Fix reading" form.                                                       |
-| `reported_wrong`     | You use "Report wrong reading" on a line that had no flag.                             |
-| `line_edited`        | Reserved. The recipe editor does not record it yet. See [Not done yet](#not-done-yet). |
+| Kind                 | When it is recorded                                                                          |
+| -------------------- | -------------------------------------------------------------------------------------------- |
+| `confirmed_right`    | You press "Looks right". The flag was a false alarm.                                         |
+| `matched_ingredient` | You use "Match to ingredient", or "New ingredient" with a name that already existed.         |
+| `new_ingredient`     | You use "New ingredient" and a new ingredient is made.                                       |
+| `fixed_reading`      | You save the "Fix reading" form.                                                             |
+| `reported_wrong`     | You use "Report wrong reading" on a line that had no flag.                                   |
+| `line_edited`        | You save the recipe editor after rewriting a line's text. See [Edited lines](#edited-lines). |
 
 The append-only rule: the app and the API can add records and read them. They cannot change or delete a record. The secret key can also delete, for housekeeping. No role can truncate the table.
 
@@ -52,7 +52,8 @@ The corrected reading is built by the database from the line as it is after the 
 All of these are in the "To fix" section of the Import page. "Fix reading" and "Report wrong reading" are also on the recipe page.
 
 - **Looks right.** Calls `record_line_correction` with `confirmed_right`. The same call clears the flag, so the record and the flag change together.
-- **Match to ingredient** and **New ingredient.** First `resolve_ingredient_line` fixes the line, as before. Then `record_line_correction` records the correction. These are two calls. If the second fails, the line stays fixed and the failure is logged by code. We accept this, because the fix is what the person asked for.
+- **Match to ingredient.** Calls `match_ingredient_line`. In one transaction it points the line at the ingredient, clears the flag, records `matched_ingredient`, and remembers the wording if asked. If any step fails, nothing changes. It returns what happened to the wording: `none`, `added`, `kept` (already on this ingredient), or `taken` (already on another ingredient, so left alone).
+- **New ingredient.** Calls `create_ingredient_for_line`. In one transaction it finds the ingredient by name or alias, or creates it, then does what `match_ingredient_line` does. The record is `new_ingredient` when it was created and `matched_ingredient` when it existed. If any step fails, no ingredient is left behind.
 - **Fix reading.** Calls `fix_ingredient_line`. In one transaction it updates the amount, upper amount, unit, note, and ingredient, clears the flag, and records `fixed_reading`. If the database rejects a value, nothing changes and nothing is recorded.
 - **Report wrong reading.** Calls `record_line_correction` with `reported_wrong`. The same call sets the flag, so the line shows up in "To fix". The app then confirms and links to the fix.
 
@@ -73,6 +74,18 @@ A bad field shows a short message next to it. Everything you typed stays. The bu
 ### Report wrong reading
 
 The worst errors are the ones no flag catches. On the recipe page, each line has a small "Check" control. It opens a panel with "Fix reading" and, for a line with no flag, "Report wrong reading". The report is inside two disclosures and its button says "Report this line", so a stray tap cannot report a line.
+
+### Edited lines
+
+A recipe save replaces every line. So before an update, the server reads the stored lines and compares their text with the new lines (`lib/corrections/line-edits.ts`). It lines them up by the longest run of unchanged lines. Between two unchanged lines, an old line that is gone pairs with a new line that was added, in order. Each pair is one rewritten line. A line that was only removed, added, or moved is not an edit. Spacing alone is not an edit.
+
+When there are rewritten lines, the save calls `save_recipe_recording_edits` instead of `save_recipe`. In one transaction it records each rewritten line as `line_edited`, then calls `save_recipe`. If the save fails, nothing is recorded. If a record fails, nothing is saved.
+
+The record holds the old text and what the current parser reads from it. It has no corrected reading. The record is made while the old line still exists, so the insert trigger copies the old text and the privacy switch from it, as for every kind. If the same save turns the privacy switch on or off, the trigger on `recipes` updates the record in the same transaction.
+
+The database skips an edit, with no error, when its line is gone, belongs to another recipe, has other text now (another save came first), or when the new lines still hold its text. The save goes ahead.
+
+A new recipe and a Paprika import have no old lines, so they call `save_recipe` as before. `save_recipe` itself is unchanged.
 
 ## The privacy checkbox
 
@@ -98,14 +111,17 @@ No API role may read the view. Only the export login, `fixture_export`, can. See
 
 ## Access
 
-| Object                   | admin     | editor    | groceries | Signed in, no row | anon   | secret key        | `fixture_export`              |
-| ------------------------ | --------- | --------- | --------- | ----------------- | ------ | ----------------- | ----------------------------- |
-| `parse_corrections`      | Read, add | Read, add | None      | None              | Denied | Read, add, delete | Some columns, exportable rows |
-| `fix_ingredient_line`    | Yes       | Yes       | Refused   | Refused           | Denied | Denied            | Denied                        |
-| `record_line_correction` | Yes       | Yes       | Refused   | Refused           | Denied | Denied            | Denied                        |
-| `fixture_export_lines`   | Denied    | Denied    | Denied    | Denied            | Denied | Denied            | Read                          |
+| Object                        | admin     | editor    | groceries    | Signed in, no row | anon   | secret key        | `fixture_export`              |
+| ----------------------------- | --------- | --------- | ------------ | ----------------- | ------ | ----------------- | ----------------------------- |
+| `parse_corrections`           | Read, add | Read, add | None         | None              | Denied | Read, add, delete | Some columns, exportable rows |
+| `fix_ingredient_line`         | Yes       | Yes       | Refused      | Refused           | Denied | Denied            | Denied                        |
+| `record_line_correction`      | Yes       | Yes       | Refused      | Refused           | Denied | Denied            | Denied                        |
+| `match_ingredient_line`       | Yes       | Yes       | Refused      | Refused           | Denied | Denied            | Denied                        |
+| `create_ingredient_for_line`  | Yes       | Yes       | Denied (RLS) | Denied (RLS)      | Denied | Denied            | Denied                        |
+| `save_recipe_recording_edits` | Yes       | Yes       | Refused      | Refused           | Denied | Denied            | Denied                        |
+| `fixture_export_lines`        | Denied    | Denied    | Denied       | Denied            | Denied | Denied            | Read                          |
 
-"None" means row-level security hides the rows. "Refused" means the function raises `ingredient line not found`. "Denied" means the role has no privilege.
+"None" means row-level security hides the rows. "Refused" means the function raises `ingredient line not found` (for `save_recipe_recording_edits`, `recipe not found`). "Denied (RLS)" means row-level security refuses the new ingredient. "Denied" means the role has no privilege.
 
 Browsers cannot write `id`, `created_by`, `created_at`, `exportable`, `original_text`, or `recipe_id`.
 
@@ -124,6 +140,4 @@ A test (`version.test.ts`) enforces the rule. It parses a small frozen sample an
 
 ## Not done yet
 
-- Recording `line_edited` when the recipe editor rewrites a line. Saving replaces every line, so the editor would need to compare old and new lines first. The kind exists in the database.
-- Making "Match to ingredient" and "New ingredient" one transaction with their record.
 - Generated database types. The new tables use hand-written types for now.

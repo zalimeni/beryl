@@ -7,6 +7,8 @@ const defaults: RecipeFilters = {
   status: 'active',
   role: null,
   maxActive: null,
+  reviewed: null,
+  select: false,
   limit: PAGE_SIZE,
 };
 
@@ -24,16 +26,23 @@ describe('submitsOnChange', () => {
 
 describe('searchFormValues', () => {
   it.each([
-    ['the defaults', defaults, { q: '', status: 'active', role: '', maxActive: '' }],
+    ['the defaults', defaults, { q: '', status: 'active', role: '', maxActive: '', reviewed: '' }],
     [
       'every filter',
-      { ...defaults, q: 'soup', status: 'keep', role: 'quick', maxActive: 30 } as const,
-      { q: 'soup', status: 'keep', role: 'quick', maxActive: '30' },
+      {
+        ...defaults,
+        q: 'soup',
+        status: 'keep',
+        role: 'quick',
+        maxActive: 30,
+        reviewed: 'no',
+      } as const,
+      { q: 'soup', status: 'keep', role: 'quick', maxActive: '30', reviewed: 'no' },
     ],
     [
       'a zero maximum',
       { ...defaults, maxActive: 0 },
-      { q: '', status: 'active', role: '', maxActive: '0' },
+      { q: '', status: 'active', role: '', maxActive: '0', reviewed: '' },
     ],
   ])('for %s gives %j', (_label, filters, expected) => {
     expect(searchFormValues(filters)).toEqual(expected);
@@ -46,14 +55,22 @@ describe('syncFields', () => {
     status: { value: 'all' },
     role: { value: '' },
     maxActive: { value: '15' },
+    reviewed: { value: 'no' },
   });
 
   it('sets only the fields that differ', () => {
     const form = fields();
     const same = vi.fn();
     Object.defineProperty(form.role, 'value', { get: () => '', set: same });
-    syncFields((name) => form[name], { q: '', status: 'active', role: '', maxActive: '' });
+    syncFields((name) => form[name], {
+      q: '',
+      status: 'active',
+      role: '',
+      maxActive: '',
+      reviewed: '',
+    });
     expect(form.q.value).toBe('');
+    expect(form.reviewed.value).toBe('');
     expect(form.status.value).toBe('active');
     expect(form.maxActive.value).toBe('');
     expect(same).not.toHaveBeenCalled();
@@ -67,6 +84,7 @@ describe('syncFields', () => {
         status: 'all',
         role: '',
         maxActive: '15',
+        reviewed: 'no',
       }),
     ).not.toThrow();
     expect(form.q.value).toBe('old');

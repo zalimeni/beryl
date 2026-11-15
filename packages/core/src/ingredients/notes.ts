@@ -6,6 +6,7 @@ import {
   AFTER_ADVERBS,
   FORM_WORDS,
   HOT_PRODUCT_WORDS,
+  OIL_PROCESS_WORDS,
   PREPARATION_WORDS,
   PRODUCT_PHRASES,
   SIZE_WORDS,
@@ -83,6 +84,13 @@ function startsProductPhrase(tokens: readonly string[], i: number): boolean {
   });
 }
 
+/** "toasted sesame oil": the word at `i` names how the oil in the rest of the words was made. */
+function namesAnOil(tokens: readonly string[], i: number): boolean {
+  if (!OIL_PROCESS_WORDS.has(lower(tokens[i]))) return false;
+  const words = tokens.slice(i + 1).filter((token) => !isParen(token));
+  return /^oils?$/.test(lower(words[words.length - 1]).replace(/[^a-z]/g, ''));
+}
+
 /**
  * Move leading size and preparation words into the note. Returns the new
  * index. With `keepForms` (the line has a container or package size), a
@@ -102,6 +110,7 @@ export function takeLeadingNotes(
     const head = prepared ? next : word;
     if (startsProductPhrase(tokens, prepared ? i + 1 : i) && FORM_WORDS.has(head)) return i;
     if (keepForms && FORM_WORDS.has(head)) return i;
+    if (namesAnOil(tokens, i)) return i;
     if (movesToNote(word, next)) {
       draft.notes.push(word);
       i += 1;

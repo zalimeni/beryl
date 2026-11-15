@@ -1,4 +1,5 @@
 import 'server-only';
+import { createPreferencesClient } from '../preferences/client';
 import { createRecipesClient } from '../recipes/db';
 import type { AttentionKind } from '../supabase/types/attention';
 import type { FlaggedLine } from './line-view';
@@ -156,4 +157,21 @@ export async function listIngredientNames(): Promise<string[]> {
     for (const row of data) names.push(row.name);
     if (data.length < NAMES_PAGE) return names;
   }
+}
+
+/**
+ * The household time zone, for showing dates. Null when none is set. A
+ * failed read is logged and gives null, so the list still shows, in UTC.
+ */
+export async function loadHouseholdTimeZone(): Promise<string | null> {
+  const supabase = await createPreferencesClient();
+  const { data, error } = await supabase
+    .from('household_settings')
+    .select('timezone')
+    .maybeSingle();
+  if (error) {
+    console.error('load household time zone failed', { code: error.code });
+    return null;
+  }
+  return data?.timezone ?? null;
 }

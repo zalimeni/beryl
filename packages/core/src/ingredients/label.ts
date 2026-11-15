@@ -4,6 +4,7 @@
  * and the label goes to the note. Several ingredients behind a label are
  * not split. The line is flagged.
  */
+import { joinDescriptorCommas } from './commas';
 import { lower, splitSegments } from './measure';
 import { collapseSpace } from './normalize';
 import { ADVERBS, PREPARATION_WORDS, TRAILING_NOTE } from './words';
@@ -34,7 +35,7 @@ export function readLabel(text: string): Label | null {
   const words = collapseSpace(match[1] as string).toLowerCase();
   if (words.split(' ').length > MAX_LABEL_WORDS) return null;
   const rest = match[2] as string;
-  const [, ...later] = splitSegments(rest);
+  const [, ...later] = splitSegments(joinDescriptorCommas(rest));
   return {
     name: words.replace(/^for\s+(?:the\s+)?/, ''),
     rest,

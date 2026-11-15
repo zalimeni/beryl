@@ -33,6 +33,9 @@ describe('cleanLine', () => {
     ['1 onion ,diced', '1 onion, diced'],
     ['1 cup sugar; sifted', '1 cup sugar, sifted'],
     [',1 cup flour,', '1 cup flour'],
+    ['1" piece ginger', '1 inch piece ginger'],
+    ['2″ piece ginger', '2 inch piece ginger'],
+    ['"good" olive oil', '"good" olive oil'],
   ])('cleans %j', (raw, clean) => {
     expect(cleanLine(raw)).toBe(clean);
   });

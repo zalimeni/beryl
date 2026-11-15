@@ -92,6 +92,7 @@ describe('migrations', () => {
       'preference_notes',
       'preferences',
       'recipe_ingredients',
+      'recipe_list',
       'recipes',
     ]);
   });

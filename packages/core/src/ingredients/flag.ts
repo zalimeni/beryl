@@ -9,6 +9,7 @@ import {
   FORM_WORDS,
   LEFTOVER_FUNCTION_WORDS,
   OF_IN_NAME,
+  OIL_PROCESS_WORDS,
   PREPARATION_WORDS,
   PRODUCT_PARTICIPLES,
   SHARED_HEAD_MODIFIERS,
@@ -64,7 +65,10 @@ function tokenAfterQuantity(line: string): string | null {
 
 function looksLikeUnknownUnit(token: string): boolean {
   if (normalizeUnit(token)) return false;
-  if (token.toLowerCase() === 'x') return false;
+  // "2 x 400g", "1/2 of a lemon", and "1 lg onion" are not units.
+  if (['x', 'of'].includes(token.toLowerCase()) || SIZE_WORDS.has(token.toLowerCase())) {
+    return false;
+  }
   return (
     /^[a-z]{1,2}\.?$/i.test(token) ||
     /^[a-z]+\.$/i.test(token) ||
@@ -164,6 +168,8 @@ const PARTICIPLE = /^[a-z]{3,}[^e]ed$/;
 export function leftoverWords(item: string): string[] {
   const found: string[] = [];
   const words = item.toLowerCase().split(' ').filter(Boolean);
+  // "toasted sesame oil" is a product name. See OIL_PROCESS_WORDS.
+  const oilName = /^oils?$/.test(words[words.length - 1] ?? '');
   words.forEach((word, i) => {
     const plain = word.replace(/^[^a-z]+|[^a-z]+$/g, '');
     const part = plain.split('-').pop() ?? plain;
@@ -176,7 +182,9 @@ export function leftoverWords(item: string): string[] {
       LEFTOVER_FUNCTION_WORDS.has(plain) || (plain === 'of' && !OF_IN_NAME.has(words[i - 1] ?? ''));
     if (
       STRAY_SYMBOL.test(word) ||
-      (PREPARATION_WORDS.has(plain) && !FORM_WORDS.has(plain)) ||
+      (PREPARATION_WORDS.has(plain) &&
+        !FORM_WORDS.has(plain) &&
+        !(oilName && OIL_PROCESS_WORDS.has(plain))) ||
       (ADVERBS.has(plain) && plain !== 'freshly') ||
       isFunction ||
       isParticiple
