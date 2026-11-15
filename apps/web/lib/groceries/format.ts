@@ -1,0 +1,27 @@
+// How long ago something happened, in plain words. Pure.
+//
+// Relative times need no time zone, so the server can draw them for every
+// viewer the same way.
+
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+
+function plural(n: number, unit: string): string {
+  return `${n} ${unit}${n === 1 ? '' : 's'} ago`;
+}
+
+/**
+ * "just now", "5 minutes ago", "3 hours ago", "2 days ago". Null for a
+ * missing or unreadable time. A time in the future reads as "just now".
+ */
+export function formatSince(iso: string | null, now: Date): string | null {
+  if (iso === null) return null;
+  const then = Date.parse(iso);
+  if (Number.isNaN(then)) return null;
+  const elapsed = now.getTime() - then;
+  if (elapsed < MINUTE) return 'just now';
+  if (elapsed < HOUR) return plural(Math.floor(elapsed / MINUTE), 'minute');
+  if (elapsed < DAY) return plural(Math.floor(elapsed / HOUR), 'hour');
+  return plural(Math.floor(elapsed / DAY), 'day');
+}
