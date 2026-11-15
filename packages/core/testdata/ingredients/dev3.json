@@ -1,0 +1,2321 @@
+[
+  {
+    "id": "f001",
+    "raw": "Butter ¾ cup",
+    "quantity": 0.75,
+    "unit": "cup",
+    "item": "butter",
+    "note": null,
+    "shape": "qty-last"
+  },
+  {
+    "id": "f002",
+    "raw": "Onion 2, chopped",
+    "quantity": 2,
+    "unit": null,
+    "item": "onion",
+    "note": "chopped",
+    "shape": "qty-last"
+  },
+  {
+    "id": "f003",
+    "raw": "Sugar - 1 tbsp",
+    "quantity": 1,
+    "unit": "tbsp",
+    "item": "sugar",
+    "note": null,
+    "shape": "qty-last"
+  },
+  {
+    "id": "f004",
+    "raw": "Salt: 1 tsp",
+    "quantity": 1,
+    "unit": "tsp",
+    "item": "salt",
+    "note": null,
+    "shape": "qty-last"
+  },
+  {
+    "id": "f005",
+    "raw": "Eggs 3",
+    "quantity": 3,
+    "unit": null,
+    "item": "eggs",
+    "note": null,
+    "shape": "qty-last"
+  },
+  {
+    "id": "f006",
+    "raw": "Wheat flour 200 g",
+    "quantity": 200,
+    "unit": "g",
+    "item": "wheat flour",
+    "note": null,
+    "shape": "qty-last"
+  },
+  {
+    "id": "f007",
+    "raw": "Milk 1 1/2 cups",
+    "quantity": 1.5,
+    "unit": "cup",
+    "item": "milk",
+    "note": null,
+    "shape": "qty-last"
+  },
+  {
+    "id": "f008",
+    "raw": "Garlic 4 cloves",
+    "quantity": 4,
+    "unit": "clove",
+    "item": "garlic",
+    "note": null,
+    "shape": "qty-last"
+  },
+  {
+    "id": "f009",
+    "raw": "Chicken breast 500g",
+    "quantity": 500,
+    "unit": "g",
+    "item": "chicken breast",
+    "note": null,
+    "shape": "qty-last"
+  },
+  {
+    "id": "f010",
+    "raw": "Cumin powder 1/2 tsp",
+    "quantity": 0.5,
+    "unit": "tsp",
+    "item": "cumin powder",
+    "note": null,
+    "shape": "qty-last"
+  },
+  {
+    "id": "f011",
+    "raw": "Onions 2 medium, finely chopped",
+    "quantity": 2,
+    "unit": null,
+    "item": "onions",
+    "note": "medium, finely chopped",
+    "shape": "qty-last"
+  },
+  {
+    "id": "f012",
+    "raw": "Green chillies 2-3",
+    "quantity": [2, 3],
+    "unit": null,
+    "item": "green chillies",
+    "note": null,
+    "shape": "qty-last"
+  },
+  {
+    "id": "f013",
+    "raw": "Coriander leaves 1 bunch",
+    "quantity": 1,
+    "unit": "bunch",
+    "item": "coriander leaves",
+    "note": null,
+    "shape": "qty-last"
+  },
+  {
+    "id": "f014",
+    "raw": "Water 2 cups",
+    "quantity": 2,
+    "unit": "cup",
+    "item": "water",
+    "note": null,
+    "shape": "qty-last"
+  },
+  {
+    "id": "f015",
+    "raw": "Oil 2 tbsp, for frying",
+    "quantity": 2,
+    "unit": "tbsp",
+    "item": "oil",
+    "note": "for frying",
+    "shape": "qty-last"
+  },
+  {
+    "id": "f016",
+    "raw": "Tomatoes, 3 large",
+    "quantity": 3,
+    "unit": null,
+    "item": "tomatoes",
+    "note": "large",
+    "shape": "qty-last"
+  },
+  {
+    "id": "f017",
+    "raw": "Ginger paste ½ tsp",
+    "quantity": 0.5,
+    "unit": "tsp",
+    "item": "ginger paste",
+    "note": null,
+    "shape": "qty-last"
+  },
+  {
+    "id": "f018",
+    "raw": "Basil leaves 10",
+    "quantity": 10,
+    "unit": null,
+    "item": "basil leaves",
+    "note": null,
+    "shape": "qty-last"
+  },
+  {
+    "id": "f019",
+    "raw": "Rice – 1 cup",
+    "quantity": 1,
+    "unit": "cup",
+    "item": "rice",
+    "note": null,
+    "shape": "qty-last"
+  },
+  {
+    "id": "f020",
+    "raw": "Butter ½ cup, softened",
+    "quantity": 0.5,
+    "unit": "cup",
+    "item": "butter",
+    "note": "softened",
+    "shape": "qty-last"
+  },
+  {
+    "id": "f021",
+    "raw": "Garlic 3 cloves minced",
+    "quantity": 3,
+    "unit": "clove",
+    "item": "garlic",
+    "note": "minced",
+    "shape": "qty-last"
+  },
+  {
+    "id": "f022",
+    "raw": "Mozzarella cheese 8 oz. shredded",
+    "quantity": 8,
+    "unit": "oz",
+    "item": "mozzarella cheese",
+    "note": "shredded",
+    "shape": "qty-last"
+  },
+  {
+    "id": "f023",
+    "raw": "Soy sauce 2 tablespoons",
+    "quantity": 2,
+    "unit": "tbsp",
+    "item": "soy sauce",
+    "note": null,
+    "shape": "qty-last"
+  },
+  {
+    "id": "f024",
+    "raw": "Lemon juice 1 tbsp",
+    "quantity": 1,
+    "unit": "tbsp",
+    "item": "lemon juice",
+    "note": null,
+    "shape": "qty-last"
+  },
+  {
+    "id": "f025",
+    "raw": "Carrot 1 large",
+    "quantity": 1,
+    "unit": null,
+    "item": "carrot",
+    "note": "large",
+    "shape": "qty-last"
+  },
+  {
+    "id": "f026",
+    "raw": "Onion (chopped) 1 cup",
+    "quantity": 1,
+    "unit": "cup",
+    "item": "onion",
+    "note": "chopped",
+    "shape": "qty-last"
+  },
+  {
+    "id": "f027",
+    "raw": "Sour cream: ¼ cup",
+    "quantity": 0.25,
+    "unit": "cup",
+    "item": "sour cream",
+    "note": null,
+    "shape": "qty-last"
+  },
+  {
+    "id": "f028",
+    "raw": "Dark chocolate 100g",
+    "quantity": 100,
+    "unit": "g",
+    "item": "dark chocolate",
+    "note": null,
+    "shape": "qty-last"
+  },
+  {
+    "id": "f029",
+    "raw": "Pizza dough 1 (500 g)",
+    "quantity": 1,
+    "unit": null,
+    "item": "pizza dough",
+    "note": null,
+    "packageSize": {
+      "quantity": 500,
+      "unit": "g"
+    },
+    "shape": "qty-last"
+  },
+  {
+    "id": "f030",
+    "raw": "Potatoes, 2 lb, peeled",
+    "quantity": 2,
+    "unit": "lb",
+    "item": "potatoes",
+    "note": "peeled",
+    "shape": "qty-last"
+  },
+  {
+    "id": "f031",
+    "raw": "Olive oil 1 tbsp + 1 tsp",
+    "quantity": 1,
+    "unit": "tbsp",
+    "item": "olive oil",
+    "note": "+ 1 tsp",
+    "shape": "qty-last"
+  },
+  {
+    "id": "f032",
+    "raw": "Fresh ginger 1 inch",
+    "quantity": 1,
+    "unit": "piece",
+    "item": "fresh ginger",
+    "note": "1 inch",
+    "shape": "qty-last"
+  },
+  {
+    "id": "f033",
+    "raw": "Onion – 1 medium (finely chopped)",
+    "quantity": 1,
+    "unit": null,
+    "item": "onion",
+    "note": "medium, finely chopped",
+    "shape": "qty-last"
+  },
+  {
+    "id": "f034",
+    "raw": "Coriander leaves – few",
+    "quantity": null,
+    "unit": null,
+    "item": "coriander leaves",
+    "note": "few",
+    "shape": "qty-last"
+  },
+  {
+    "id": "f035",
+    "raw": "Curry leaves a sprig",
+    "quantity": 1,
+    "unit": "sprig",
+    "item": "curry leaves",
+    "note": null,
+    "shape": "qty-last"
+  },
+  {
+    "id": "f036",
+    "raw": "Potatoes 3 medium (boiled & mashed)",
+    "quantity": 3,
+    "unit": null,
+    "item": "potatoes",
+    "note": "medium, boiled and mashed",
+    "shape": "qty-last"
+  },
+  {
+    "id": "f037",
+    "raw": "Cheese slices, 2 per sandwich",
+    "quantity": null,
+    "unit": null,
+    "item": "cheese slices",
+    "note": "2 per sandwich",
+    "shape": "ends-in-number"
+  },
+  {
+    "id": "f038",
+    "raw": "Ground beef, 80/20",
+    "quantity": null,
+    "unit": null,
+    "item": "ground beef",
+    "note": "80/20",
+    "shape": "ends-in-number"
+  },
+  {
+    "id": "f039",
+    "raw": "Salt for 4 servings",
+    "quantity": null,
+    "unit": null,
+    "item": "salt",
+    "note": "for 4 servings",
+    "shape": "ends-in-number"
+  },
+  {
+    "id": "f040",
+    "raw": "Chinese five spice 1 tsp",
+    "quantity": 1,
+    "unit": "tsp",
+    "item": "chinese five spice",
+    "note": null,
+    "shape": "ends-in-number"
+  },
+  {
+    "id": "f041",
+    "raw": "2 tbsp butter ((melted))",
+    "quantity": 2,
+    "unit": "tbsp",
+    "item": "butter",
+    "note": "melted",
+    "shape": "paren-note"
+  },
+  {
+    "id": "f042",
+    "raw": "1 cup flour (, sifted)",
+    "quantity": 1,
+    "unit": "cup",
+    "item": "flour",
+    "note": "sifted",
+    "shape": "paren-note"
+  },
+  {
+    "id": "f043",
+    "raw": "1 onion (about 8 oz), diced",
+    "quantity": 1,
+    "unit": null,
+    "item": "onion",
+    "note": "about 8 oz, diced",
+    "shape": "paren-note"
+  },
+  {
+    "id": "f044",
+    "raw": "1 tsp salt ((optional))",
+    "quantity": 1,
+    "unit": "tsp",
+    "item": "salt",
+    "note": "optional",
+    "shape": "paren-note"
+  },
+  {
+    "id": "f045",
+    "raw": "2 cloves garlic (minced (or pressed))",
+    "quantity": 2,
+    "unit": "clove",
+    "item": "garlic",
+    "note": "minced or pressed",
+    "shape": "paren-note"
+  },
+  {
+    "id": "f046",
+    "raw": "1/2 cup butter (1 stick), softened",
+    "quantity": 0.5,
+    "unit": "cup",
+    "item": "butter",
+    "note": "softened",
+    "shape": "paren-note"
+  },
+  {
+    "id": "f047",
+    "raw": "3 chicken breasts (about 1 lb total)",
+    "quantity": 3,
+    "unit": null,
+    "item": "chicken breasts",
+    "note": "about 1 lb total",
+    "shape": "paren-note"
+  },
+  {
+    "id": "f048",
+    "raw": "1 cup milk (whole or 2%)",
+    "quantity": 1,
+    "unit": "cup",
+    "item": "milk",
+    "note": "whole or 2%",
+    "shape": "paren-note"
+  },
+  {
+    "id": "f049",
+    "raw": "2 tablespoons soy sauce (low sodium)",
+    "quantity": 2,
+    "unit": "tbsp",
+    "item": "soy sauce",
+    "note": "low sodium",
+    "shape": "paren-note"
+  },
+  {
+    "id": "f050",
+    "raw": "1 (14 oz) can coconut milk (full fat)",
+    "quantity": 1,
+    "unit": "can",
+    "item": "coconut milk",
+    "note": "full fat",
+    "packageSize": {
+      "quantity": 14,
+      "unit": "oz"
+    },
+    "shape": "paren-note"
+  },
+  {
+    "id": "f051",
+    "raw": "4 eggs (room temperature)",
+    "quantity": 4,
+    "unit": null,
+    "item": "eggs",
+    "note": "room temperature",
+    "shape": "paren-note"
+  },
+  {
+    "id": "f052",
+    "raw": "1 cup (packed) brown sugar",
+    "quantity": 1,
+    "unit": "cup",
+    "item": "brown sugar",
+    "note": "packed",
+    "shape": "paren-note"
+  },
+  {
+    "id": "f053",
+    "raw": "2 cups spinach (loosely packed), roughly chopped",
+    "quantity": 2,
+    "unit": "cup",
+    "item": "spinach",
+    "note": "loosely packed, roughly chopped",
+    "shape": "paren-note"
+  },
+  {
+    "id": "f054",
+    "raw": "1 lb ground beef (85% lean)",
+    "quantity": 1,
+    "unit": "lb",
+    "item": "ground beef",
+    "note": "85% lean",
+    "shape": "paren-note"
+  },
+  {
+    "id": "f055",
+    "raw": "2 medium (200-250 g) sweet potatoes",
+    "quantity": 2,
+    "unit": null,
+    "item": "sweet potatoes",
+    "note": "medium, 200-250 g",
+    "packageSize": {
+      "quantity": 200,
+      "unit": "g"
+    },
+    "shape": "paren-note"
+  },
+  {
+    "id": "f056",
+    "raw": "1 (14- to 16-ounce) package firm tofu, drained",
+    "quantity": 1,
+    "unit": "package",
+    "item": "firm tofu",
+    "note": "14- to 16-ounce, drained",
+    "packageSize": {
+      "quantity": 14,
+      "unit": "oz"
+    },
+    "shape": "paren-note"
+  },
+  {
+    "id": "f057",
+    "raw": "1 stick (4 oz) butter (unsalted)",
+    "quantity": 1,
+    "unit": "stick",
+    "item": "butter",
+    "note": "unsalted",
+    "shape": "paren-note"
+  },
+  {
+    "id": "f058",
+    "raw": "1 tsp vanilla extract (pure, not imitation)",
+    "quantity": 1,
+    "unit": "tsp",
+    "item": "vanilla extract",
+    "note": "pure, not imitation",
+    "shape": "paren-note"
+  },
+  {
+    "id": "f059",
+    "raw": "1 bunch cilantro (about 1 cup leaves)",
+    "quantity": 1,
+    "unit": "bunch",
+    "item": "cilantro",
+    "note": "about 1 cup leaves",
+    "shape": "paren-note"
+  },
+  {
+    "id": "f060",
+    "raw": "1 cup shredded cheese ((about 4 oz))",
+    "quantity": 1,
+    "unit": "cup",
+    "item": "cheese",
+    "note": "shredded, about 4 oz",
+    "shape": "paren-note"
+  },
+  {
+    "id": "f061",
+    "raw": "1 lemon (zested and juiced)",
+    "quantity": 1,
+    "unit": null,
+    "item": "lemon",
+    "note": "zested and juiced",
+    "shape": "paren-note"
+  },
+  {
+    "id": "f062",
+    "raw": "1/2 cup walnuts (optional, toasted)",
+    "quantity": 0.5,
+    "unit": "cup",
+    "item": "walnuts",
+    "note": "optional, toasted",
+    "shape": "paren-note"
+  },
+  {
+    "id": "f063",
+    "raw": "1 tbsp fresh dill ( chopped )",
+    "quantity": 1,
+    "unit": "tbsp",
+    "item": "fresh dill",
+    "note": "chopped",
+    "shape": "paren-note"
+  },
+  {
+    "id": "f064",
+    "raw": "(optional) 1 tbsp fresh dill",
+    "quantity": 1,
+    "unit": "tbsp",
+    "item": "fresh dill",
+    "note": "optional",
+    "shape": "paren-note"
+  },
+  {
+    "id": "f065",
+    "raw": "1 cup flour [sifted]",
+    "quantity": 1,
+    "unit": "cup",
+    "item": "flour",
+    "note": "sifted",
+    "shape": "paren-note"
+  },
+  {
+    "id": "f066",
+    "raw": "1 tbsp olive oil + extra (for pan)",
+    "quantity": 1,
+    "unit": "tbsp",
+    "item": "olive oil",
+    "note": "+ extra, for pan",
+    "shape": "paren-note"
+  },
+  {
+    "id": "f067",
+    "raw": "1 (15 oz) can black beans (drained and rinsed)",
+    "quantity": 1,
+    "unit": "can",
+    "item": "black beans",
+    "note": "drained and rinsed",
+    "packageSize": {
+      "quantity": 15,
+      "unit": "oz"
+    },
+    "shape": "paren-note"
+  },
+  {
+    "id": "f068",
+    "raw": "2 tbsp olive oil (extra virgin)",
+    "quantity": 2,
+    "unit": "tbsp",
+    "item": "olive oil",
+    "note": "extra virgin",
+    "shape": "paren-note"
+  },
+  {
+    "id": "f069",
+    "raw": "1 large (about 300 g) cauliflower",
+    "quantity": 1,
+    "unit": null,
+    "item": "cauliflower",
+    "note": "large, about 300 g",
+    "packageSize": {
+      "quantity": 300,
+      "unit": "g"
+    },
+    "shape": "paren-note"
+  },
+  {
+    "id": "f070",
+    "raw": "1 cup oats (certified gluten-free if needed)",
+    "quantity": 1,
+    "unit": "cup",
+    "item": "oats",
+    "note": "certified gluten-free if needed",
+    "shape": "paren-note"
+  },
+  {
+    "id": "f071",
+    "raw": "1 tbsp butter (or margarine)",
+    "quantity": 1,
+    "unit": "tbsp",
+    "item": "butter",
+    "note": "or margarine",
+    "shape": "paren-note"
+  },
+  {
+    "id": "f072",
+    "raw": "1 tablespoon fresh thyme (or 1 teaspoon dried)",
+    "quantity": 1,
+    "unit": "tbsp",
+    "item": "fresh thyme",
+    "note": "or 1 teaspoon dried",
+    "shape": "paren-note"
+  },
+  {
+    "id": "f073",
+    "raw": "Butter (1/2 cup)",
+    "quantity": null,
+    "unit": null,
+    "item": "butter",
+    "note": "1/2 cup",
+    "shape": "qty-in-parens"
+  },
+  {
+    "id": "f074",
+    "raw": "Eggs (3 large)",
+    "quantity": null,
+    "unit": null,
+    "item": "eggs",
+    "note": "3 large",
+    "shape": "qty-in-parens"
+  },
+  {
+    "id": "f075",
+    "raw": "Kosher salt, as needed",
+    "quantity": null,
+    "unit": null,
+    "item": "kosher salt",
+    "note": "as needed",
+    "shape": "no-qty"
+  },
+  {
+    "id": "f076",
+    "raw": "Water, as needed",
+    "quantity": null,
+    "unit": null,
+    "item": "water",
+    "note": "as needed",
+    "shape": "no-qty"
+  },
+  {
+    "id": "f077",
+    "raw": "Freshly ground black pepper, to taste",
+    "quantity": null,
+    "unit": null,
+    "item": "freshly ground black pepper",
+    "note": "to taste",
+    "shape": "no-qty"
+  },
+  {
+    "id": "f078",
+    "raw": "Lemon wedges for serving",
+    "quantity": null,
+    "unit": null,
+    "item": "lemon wedges",
+    "note": "for serving",
+    "shape": "no-qty"
+  },
+  {
+    "id": "f079",
+    "raw": "Cooking oil spray",
+    "quantity": null,
+    "unit": null,
+    "item": "cooking oil spray",
+    "note": null,
+    "shape": "no-qty"
+  },
+  {
+    "id": "f080",
+    "raw": "Fresh parsley leaves, chopped, to garnish",
+    "quantity": null,
+    "unit": null,
+    "item": "fresh parsley leaves",
+    "note": "chopped, to garnish",
+    "shape": "no-qty"
+  },
+  {
+    "id": "f081",
+    "raw": "A few sprigs of fresh dill",
+    "quantity": null,
+    "unit": "sprig",
+    "item": "fresh dill",
+    "note": "a few",
+    "shape": "no-qty"
+  },
+  {
+    "id": "f082",
+    "raw": "Handful fresh basil leaves",
+    "quantity": 1,
+    "unit": "handful",
+    "item": "fresh basil leaves",
+    "note": null,
+    "shape": "no-qty"
+  },
+  {
+    "id": "f083",
+    "raw": "Some toasted sesame seeds",
+    "quantity": null,
+    "unit": null,
+    "item": "sesame seeds",
+    "note": "some, toasted",
+    "shape": "no-qty"
+  },
+  {
+    "id": "f084",
+    "raw": "A little olive oil",
+    "quantity": null,
+    "unit": null,
+    "item": "olive oil",
+    "note": "a little",
+    "shape": "no-qty"
+  },
+  {
+    "id": "f085",
+    "raw": "A drizzle of honey",
+    "quantity": 1,
+    "unit": "drizzle",
+    "item": "honey",
+    "note": null,
+    "shape": "no-qty"
+  },
+  {
+    "id": "f086",
+    "raw": "A squeeze of lemon juice",
+    "quantity": 1,
+    "unit": "squeeze",
+    "item": "lemon juice",
+    "note": null,
+    "shape": "no-qty"
+  },
+  {
+    "id": "f087",
+    "raw": "A knob of butter",
+    "quantity": 1,
+    "unit": "knob",
+    "item": "butter",
+    "note": null,
+    "shape": "no-qty"
+  },
+  {
+    "id": "f088",
+    "raw": "Pinch of sea salt",
+    "quantity": 1,
+    "unit": "pinch",
+    "item": "sea salt",
+    "note": null,
+    "shape": "no-qty"
+  },
+  {
+    "id": "f089",
+    "raw": "Ice cubes, for serving",
+    "quantity": null,
+    "unit": null,
+    "item": "ice cubes",
+    "note": "for serving",
+    "shape": "no-qty"
+  },
+  {
+    "id": "f090",
+    "raw": "Tortilla chips, to serve",
+    "quantity": null,
+    "unit": null,
+    "item": "tortilla chips",
+    "note": "to serve",
+    "shape": "no-qty"
+  },
+  {
+    "id": "f091",
+    "raw": "Plain flour, for dusting",
+    "quantity": null,
+    "unit": null,
+    "item": "plain flour",
+    "note": "for dusting",
+    "shape": "no-qty"
+  },
+  {
+    "id": "f092",
+    "raw": "Sea salt, or to taste",
+    "quantity": null,
+    "unit": null,
+    "item": "sea salt",
+    "note": "or to taste",
+    "shape": "no-qty"
+  },
+  {
+    "id": "f093",
+    "raw": "Fresh cilantro to garnish",
+    "quantity": null,
+    "unit": null,
+    "item": "fresh cilantro",
+    "note": "to garnish",
+    "shape": "no-qty"
+  },
+  {
+    "id": "f094",
+    "raw": "Plenty of fresh basil",
+    "quantity": null,
+    "unit": null,
+    "item": "fresh basil",
+    "note": "plenty",
+    "shape": "no-qty"
+  },
+  {
+    "id": "f095",
+    "raw": "Mixed salad greens, to serve",
+    "quantity": null,
+    "unit": null,
+    "item": "mixed salad greens",
+    "note": "to serve",
+    "shape": "no-qty"
+  },
+  {
+    "id": "f096",
+    "raw": "Black pepper, if desired",
+    "quantity": null,
+    "unit": null,
+    "item": "black pepper",
+    "note": "if desired",
+    "shape": "no-qty"
+  },
+  {
+    "id": "f097",
+    "raw": "A few drops of vanilla extract",
+    "quantity": null,
+    "unit": "drop",
+    "item": "vanilla extract",
+    "note": "a few",
+    "shape": "no-qty"
+  },
+  {
+    "id": "f098",
+    "raw": "Olive oil for the pan, as needed",
+    "quantity": null,
+    "unit": null,
+    "item": "olive oil",
+    "note": "for the pan, as needed",
+    "shape": "no-qty"
+  },
+  {
+    "id": "f099",
+    "raw": "4 fillets salmon",
+    "quantity": 4,
+    "unit": "fillet",
+    "item": "salmon",
+    "note": null,
+    "shape": "unit-gap"
+  },
+  {
+    "id": "f100",
+    "raw": "2 strips bacon",
+    "quantity": 2,
+    "unit": "strip",
+    "item": "bacon",
+    "note": null,
+    "shape": "unit-gap"
+  },
+  {
+    "id": "f101",
+    "raw": "1 bulb fennel",
+    "quantity": 1,
+    "unit": "bulb",
+    "item": "fennel",
+    "note": null,
+    "shape": "unit-gap"
+  },
+  {
+    "id": "f102",
+    "raw": "3 stems lemongrass",
+    "quantity": 3,
+    "unit": "stem",
+    "item": "lemongrass",
+    "note": null,
+    "shape": "unit-gap"
+  },
+  {
+    "id": "f103",
+    "raw": "6 spears asparagus",
+    "quantity": 6,
+    "unit": "spear",
+    "item": "asparagus",
+    "note": null,
+    "shape": "unit-gap"
+  },
+  {
+    "id": "f104",
+    "raw": "4 rashers streaky bacon",
+    "quantity": 4,
+    "unit": "rasher",
+    "item": "streaky bacon",
+    "note": null,
+    "shape": "unit-gap"
+  },
+  {
+    "id": "f105",
+    "raw": "2 pods star anise",
+    "quantity": 2,
+    "unit": "pod",
+    "item": "star anise",
+    "note": null,
+    "shape": "unit-gap"
+  },
+  {
+    "id": "f106",
+    "raw": "1 sachet instant yeast",
+    "quantity": 1,
+    "unit": "sachet",
+    "item": "instant yeast",
+    "note": null,
+    "shape": "unit-gap"
+  },
+  {
+    "id": "f107",
+    "raw": "1 square dark chocolate",
+    "quantity": 1,
+    "unit": "square",
+    "item": "dark chocolate",
+    "note": null,
+    "shape": "unit-gap"
+  },
+  {
+    "id": "f108",
+    "raw": "2 bars dark chocolate",
+    "quantity": 2,
+    "unit": "bar",
+    "item": "dark chocolate",
+    "note": null,
+    "shape": "unit-gap"
+  },
+  {
+    "id": "f109",
+    "raw": "1 carton chicken stock",
+    "quantity": 1,
+    "unit": "carton",
+    "item": "chicken stock",
+    "note": null,
+    "shape": "unit-gap"
+  },
+  {
+    "id": "f110",
+    "raw": "2 drops red food coloring",
+    "quantity": 2,
+    "unit": "drop",
+    "item": "red food coloring",
+    "note": null,
+    "shape": "unit-gap"
+  },
+  {
+    "id": "f111",
+    "raw": "3 twigs fresh thyme",
+    "quantity": 3,
+    "unit": "twig",
+    "item": "fresh thyme",
+    "note": null,
+    "shape": "unit-gap"
+  },
+  {
+    "id": "f112",
+    "raw": "1 scoop protein powder",
+    "quantity": 1,
+    "unit": "scoop",
+    "item": "protein powder",
+    "note": null,
+    "shape": "unit-gap"
+  },
+  {
+    "id": "f113",
+    "raw": "1 large head garlic",
+    "quantity": 1,
+    "unit": "head",
+    "item": "garlic",
+    "note": "large",
+    "shape": "unit-gap"
+  },
+  {
+    "id": "f114",
+    "raw": "1 small bunch coriander",
+    "quantity": 1,
+    "unit": "bunch",
+    "item": "coriander",
+    "note": "small",
+    "shape": "unit-gap"
+  },
+  {
+    "id": "f115",
+    "raw": "3 big handfuls spinach",
+    "quantity": 3,
+    "unit": "handful",
+    "item": "spinach",
+    "note": "big",
+    "shape": "unit-gap"
+  },
+  {
+    "id": "f116",
+    "raw": "1 heaped tsp cumin",
+    "quantity": 1,
+    "unit": "tsp",
+    "item": "cumin",
+    "note": "heaped",
+    "shape": "unit-gap"
+  },
+  {
+    "id": "f117",
+    "raw": "2 thick slices bread",
+    "quantity": 2,
+    "unit": "slice",
+    "item": "bread",
+    "note": "thick",
+    "shape": "unit-gap"
+  },
+  {
+    "id": "f118",
+    "raw": "1 level tablespoon sugar",
+    "quantity": 1,
+    "unit": "tbsp",
+    "item": "sugar",
+    "note": "level",
+    "shape": "unit-gap"
+  },
+  {
+    "id": "f119",
+    "raw": "2 sprigs of fresh rosemary",
+    "quantity": 2,
+    "unit": "sprig",
+    "item": "fresh rosemary",
+    "note": null,
+    "shape": "unit-gap"
+  },
+  {
+    "id": "f120",
+    "raw": "200 gm flour",
+    "quantity": 200,
+    "unit": "g",
+    "item": "flour",
+    "note": null,
+    "shape": "unit-gap"
+  },
+  {
+    "id": "f121",
+    "raw": "2 dl cream",
+    "quantity": 2,
+    "unit": "dl",
+    "item": "cream",
+    "note": null,
+    "shape": "unit-gap"
+  },
+  {
+    "id": "f122",
+    "raw": "1 punnet cherry tomatoes",
+    "quantity": 1,
+    "unit": "punnet",
+    "item": "cherry tomatoes",
+    "note": null,
+    "shape": "unit-gap"
+  },
+  {
+    "id": "f123",
+    "raw": "4 ribs of celery",
+    "quantity": 4,
+    "unit": "rib",
+    "item": "celery",
+    "note": null,
+    "shape": "unit-gap"
+  },
+  {
+    "id": "f124",
+    "raw": "1 head of broccoli",
+    "quantity": 1,
+    "unit": "head",
+    "item": "broccoli",
+    "note": null,
+    "shape": "unit-gap"
+  },
+  {
+    "id": "f125",
+    "raw": "2 racks of lamb",
+    "quantity": 2,
+    "unit": "rack",
+    "item": "lamb",
+    "note": null,
+    "shape": "unit-gap"
+  },
+  {
+    "id": "f126",
+    "raw": "1 envelope dry yeast",
+    "quantity": 1,
+    "unit": "envelope",
+    "item": "dry yeast",
+    "note": null,
+    "shape": "unit-gap"
+  },
+  {
+    "id": "f127",
+    "raw": "3 florets broccoli",
+    "quantity": 3,
+    "unit": "floret",
+    "item": "broccoli",
+    "note": null,
+    "shape": "unit-gap"
+  },
+  {
+    "id": "f128",
+    "raw": "1 pkt taco seasoning",
+    "quantity": 1,
+    "unit": "package",
+    "item": "taco seasoning",
+    "note": null,
+    "shape": "unit-gap"
+  },
+  {
+    "id": "f129",
+    "raw": "6 leaves fresh basil",
+    "quantity": 6,
+    "unit": "leaf",
+    "item": "fresh basil",
+    "note": null,
+    "shape": "unit-gap"
+  },
+  {
+    "id": "f130",
+    "raw": "2 cobs corn",
+    "quantity": 2,
+    "unit": "cob",
+    "item": "corn",
+    "note": null,
+    "shape": "unit-gap"
+  },
+  {
+    "id": "f131",
+    "raw": "1 pot natural yogurt",
+    "quantity": 1,
+    "unit": "pot",
+    "item": "natural yogurt",
+    "note": null,
+    "shape": "unit-gap"
+  },
+  {
+    "id": "f132",
+    "raw": "1 thumb-sized piece ginger",
+    "quantity": 1,
+    "unit": "piece",
+    "item": "ginger",
+    "note": "thumb-sized",
+    "shape": "unit-gap"
+  },
+  {
+    "id": "f133",
+    "raw": "1 bundle spring onions",
+    "quantity": 1,
+    "unit": "bunch",
+    "item": "spring onions",
+    "note": null,
+    "shape": "unit-gap"
+  },
+  {
+    "id": "f134",
+    "raw": "a tad of nutmeg",
+    "quantity": 1,
+    "unit": "tad",
+    "item": "nutmeg",
+    "note": null,
+    "shape": "unit-gap"
+  },
+  {
+    "id": "f135",
+    "raw": "2 cloves garlic minced",
+    "quantity": 2,
+    "unit": "clove",
+    "item": "garlic",
+    "note": "minced",
+    "shape": "trailing-prep"
+  },
+  {
+    "id": "f136",
+    "raw": "1 onion finely chopped",
+    "quantity": 1,
+    "unit": null,
+    "item": "onion",
+    "note": "finely chopped",
+    "shape": "trailing-prep"
+  },
+  {
+    "id": "f137",
+    "raw": "3 carrots peeled and sliced",
+    "quantity": 3,
+    "unit": null,
+    "item": "carrots",
+    "note": "peeled and sliced",
+    "shape": "trailing-prep"
+  },
+  {
+    "id": "f138",
+    "raw": "1 cup walnuts chopped",
+    "quantity": 1,
+    "unit": "cup",
+    "item": "walnuts",
+    "note": "chopped",
+    "shape": "trailing-prep"
+  },
+  {
+    "id": "f139",
+    "raw": "2 tbsp parsley finely chopped",
+    "quantity": 2,
+    "unit": "tbsp",
+    "item": "parsley",
+    "note": "finely chopped",
+    "shape": "trailing-prep"
+  },
+  {
+    "id": "f140",
+    "raw": "1 lb potatoes peeled and cubed",
+    "quantity": 1,
+    "unit": "lb",
+    "item": "potatoes",
+    "note": "peeled and cubed",
+    "shape": "trailing-prep"
+  },
+  {
+    "id": "f141",
+    "raw": "4 oz cream cheese softened",
+    "quantity": 4,
+    "unit": "oz",
+    "item": "cream cheese",
+    "note": "softened",
+    "shape": "trailing-prep"
+  },
+  {
+    "id": "f142",
+    "raw": "2 tbsp butter melted",
+    "quantity": 2,
+    "unit": "tbsp",
+    "item": "butter",
+    "note": "melted",
+    "shape": "trailing-prep"
+  },
+  {
+    "id": "f143",
+    "raw": "1 apple cored and sliced",
+    "quantity": 1,
+    "unit": null,
+    "item": "apple",
+    "note": "cored and sliced",
+    "shape": "trailing-prep"
+  },
+  {
+    "id": "f144",
+    "raw": "1 medium onion thinly sliced",
+    "quantity": 1,
+    "unit": null,
+    "item": "onion",
+    "note": "medium, thinly sliced",
+    "shape": "trailing-prep"
+  },
+  {
+    "id": "f145",
+    "raw": "1 cup cheddar shredded",
+    "quantity": 1,
+    "unit": "cup",
+    "item": "cheddar",
+    "note": "shredded",
+    "shape": "trailing-prep"
+  },
+  {
+    "id": "f146",
+    "raw": "1 egg lightly beaten",
+    "quantity": 1,
+    "unit": null,
+    "item": "egg",
+    "note": "lightly beaten",
+    "shape": "trailing-prep"
+  },
+  {
+    "id": "f147",
+    "raw": "3 tomatoes seeded and diced",
+    "quantity": 3,
+    "unit": null,
+    "item": "tomatoes",
+    "note": "seeded and diced",
+    "shape": "trailing-prep"
+  },
+  {
+    "id": "f148",
+    "raw": "1 can black beans drained and rinsed",
+    "quantity": 1,
+    "unit": "can",
+    "item": "black beans",
+    "note": "drained and rinsed",
+    "shape": "trailing-prep"
+  },
+  {
+    "id": "f149",
+    "raw": "1 cup sweet potato mashed",
+    "quantity": 1,
+    "unit": "cup",
+    "item": "sweet potato",
+    "note": "mashed",
+    "shape": "trailing-prep"
+  },
+  {
+    "id": "f150",
+    "raw": "2 cups spinach roughly chopped",
+    "quantity": 2,
+    "unit": "cup",
+    "item": "spinach",
+    "note": "roughly chopped",
+    "shape": "trailing-prep"
+  },
+  {
+    "id": "f151",
+    "raw": "1 lb shrimp peeled and deveined",
+    "quantity": 1,
+    "unit": "lb",
+    "item": "shrimp",
+    "note": "peeled and deveined",
+    "shape": "trailing-prep"
+  },
+  {
+    "id": "f152",
+    "raw": "1 cup almonds toasted",
+    "quantity": 1,
+    "unit": "cup",
+    "item": "almonds",
+    "note": "toasted",
+    "shape": "trailing-prep"
+  },
+  {
+    "id": "f153",
+    "raw": "2 chicken breasts cut into cubes",
+    "quantity": 2,
+    "unit": null,
+    "item": "chicken breasts",
+    "note": "cut into cubes",
+    "shape": "trailing-prep"
+  },
+  {
+    "id": "f154",
+    "raw": "1 tbsp ginger minced",
+    "quantity": 1,
+    "unit": "tbsp",
+    "item": "ginger",
+    "note": "minced",
+    "shape": "trailing-prep"
+  },
+  {
+    "id": "f155",
+    "raw": "1 cup butter at room temperature",
+    "quantity": 1,
+    "unit": "cup",
+    "item": "butter",
+    "note": "at room temperature",
+    "shape": "trailing-prep"
+  },
+  {
+    "id": "f156",
+    "raw": "1 medium-sized onion finely diced",
+    "quantity": 1,
+    "unit": null,
+    "item": "onion",
+    "note": "medium-sized, finely diced",
+    "shape": "trailing-prep"
+  },
+  {
+    "id": "f157",
+    "raw": "1/2 cup onion diced",
+    "quantity": 0.5,
+    "unit": "cup",
+    "item": "onion",
+    "note": "diced",
+    "shape": "trailing-prep"
+  },
+  {
+    "id": "f158",
+    "raw": "2 cups broccoli florets chopped small",
+    "quantity": 2,
+    "unit": "cup",
+    "item": "broccoli florets",
+    "note": "chopped small",
+    "shape": "trailing-prep"
+  },
+  {
+    "id": "f159",
+    "raw": "one to two tablespoons honey",
+    "quantity": [1, 2],
+    "unit": "tbsp",
+    "item": "honey",
+    "note": null,
+    "shape": "range"
+  },
+  {
+    "id": "f160",
+    "raw": "two or three cloves garlic",
+    "quantity": [2, 3],
+    "unit": "clove",
+    "item": "garlic",
+    "note": null,
+    "shape": "range"
+  },
+  {
+    "id": "f161",
+    "raw": "1 to 1 1/2 pounds chicken thighs",
+    "quantity": [1, 1.5],
+    "unit": "lb",
+    "item": "chicken thighs",
+    "note": null,
+    "shape": "range"
+  },
+  {
+    "id": "f162",
+    "raw": "3-4 tbsp lemon juice",
+    "quantity": [3, 4],
+    "unit": "tbsp",
+    "item": "lemon juice",
+    "note": null,
+    "shape": "range"
+  },
+  {
+    "id": "f163",
+    "raw": "1-2 cm piece fresh ginger",
+    "quantity": 1,
+    "unit": "piece",
+    "item": "fresh ginger",
+    "note": "1-2 cm",
+    "shape": "range"
+  },
+  {
+    "id": "f164",
+    "raw": "2 - 3 large carrots",
+    "quantity": [2, 3],
+    "unit": null,
+    "item": "carrots",
+    "note": "large",
+    "shape": "range"
+  },
+  {
+    "id": "f165",
+    "raw": "½-¾ cup sugar",
+    "quantity": [0.5, 0.75],
+    "unit": "cup",
+    "item": "sugar",
+    "note": null,
+    "shape": "range"
+  },
+  {
+    "id": "f166",
+    "raw": "1/4 to 1/2 teaspoon cayenne pepper",
+    "quantity": [0.25, 0.5],
+    "unit": "tsp",
+    "item": "cayenne pepper",
+    "note": null,
+    "shape": "range"
+  },
+  {
+    "id": "f167",
+    "raw": "10 to 12 ounces mushrooms",
+    "quantity": [10, 12],
+    "unit": "oz",
+    "item": "mushrooms",
+    "note": null,
+    "shape": "range"
+  },
+  {
+    "id": "f168",
+    "raw": "4 to 6 (6 oz) salmon fillets",
+    "quantity": [4, 6],
+    "unit": null,
+    "item": "salmon fillets",
+    "note": null,
+    "packageSize": {
+      "quantity": 6,
+      "unit": "oz"
+    },
+    "shape": "range"
+  },
+  {
+    "id": "f169",
+    "raw": "1 or 2 tablespoons butter",
+    "quantity": [1, 2],
+    "unit": "tbsp",
+    "item": "butter",
+    "note": null,
+    "shape": "range"
+  },
+  {
+    "id": "f170",
+    "raw": "about 2 to 3 pounds beef chuck roast",
+    "quantity": [2, 3],
+    "unit": "lb",
+    "item": "beef chuck roast",
+    "note": "about",
+    "shape": "range"
+  },
+  {
+    "id": "f171",
+    "raw": "2-3 tsp. chili powder",
+    "quantity": [2, 3],
+    "unit": "tsp",
+    "item": "chili powder",
+    "note": null,
+    "shape": "range"
+  },
+  {
+    "id": "f172",
+    "raw": "1.5-2 kg lamb shoulder",
+    "quantity": [1.5, 2],
+    "unit": "kg",
+    "item": "lamb shoulder",
+    "note": null,
+    "shape": "range"
+  },
+  {
+    "id": "f173",
+    "raw": "1 1/2 - 2 1/2 cups flour",
+    "quantity": [1.5, 2.5],
+    "unit": "cup",
+    "item": "flour",
+    "note": null,
+    "shape": "range"
+  },
+  {
+    "id": "f174",
+    "raw": "3 to 4 medium tomatoes, diced",
+    "quantity": [3, 4],
+    "unit": null,
+    "item": "tomatoes",
+    "note": "medium, diced",
+    "shape": "range"
+  },
+  {
+    "id": "f175",
+    "raw": "six to eight chicken thighs",
+    "quantity": [6, 8],
+    "unit": null,
+    "item": "chicken thighs",
+    "note": null,
+    "shape": "range"
+  },
+  {
+    "id": "f176",
+    "raw": "1 – 2 teaspoons paprika",
+    "quantity": [1, 2],
+    "unit": "tsp",
+    "item": "paprika",
+    "note": null,
+    "shape": "range"
+  },
+  {
+    "id": "f177",
+    "raw": "2 to 3 cups cooked rice",
+    "quantity": [2, 3],
+    "unit": "cup",
+    "item": "rice",
+    "note": "cooked",
+    "shape": "range"
+  },
+  {
+    "id": "f178",
+    "raw": "one or two limes",
+    "quantity": [1, 2],
+    "unit": null,
+    "item": "limes",
+    "note": null,
+    "shape": "range"
+  },
+  {
+    "id": "f179",
+    "raw": "1 can diced tomatoes",
+    "quantity": 1,
+    "unit": "can",
+    "item": "diced tomatoes",
+    "note": null,
+    "shape": "product-form"
+  },
+  {
+    "id": "f180",
+    "raw": "2 (14.5 oz) cans chopped tomatoes",
+    "quantity": 2,
+    "unit": "can",
+    "item": "chopped tomatoes",
+    "note": null,
+    "packageSize": {
+      "quantity": 14.5,
+      "unit": "oz"
+    },
+    "shape": "product-form"
+  },
+  {
+    "id": "f181",
+    "raw": "2 cups diced tomatoes",
+    "quantity": 2,
+    "unit": "cup",
+    "item": "tomatoes",
+    "note": "diced",
+    "shape": "product-form"
+  },
+  {
+    "id": "f182",
+    "raw": "1 can (28 oz) crushed tomatoes",
+    "quantity": 1,
+    "unit": "can",
+    "item": "crushed tomatoes",
+    "note": null,
+    "packageSize": {
+      "quantity": 28,
+      "unit": "oz"
+    },
+    "shape": "product-form"
+  },
+  {
+    "id": "f183",
+    "raw": "2 cups crushed tomatoes",
+    "quantity": 2,
+    "unit": "cup",
+    "item": "tomatoes",
+    "note": "crushed",
+    "shape": "product-form"
+  },
+  {
+    "id": "f184",
+    "raw": "1 jar minced garlic",
+    "quantity": 1,
+    "unit": "jar",
+    "item": "minced garlic",
+    "note": null,
+    "shape": "product-form"
+  },
+  {
+    "id": "f185",
+    "raw": "3 tsp minced garlic",
+    "quantity": 3,
+    "unit": "tsp",
+    "item": "garlic",
+    "note": "minced",
+    "shape": "product-form"
+  },
+  {
+    "id": "f186",
+    "raw": "1 package sliced mushrooms",
+    "quantity": 1,
+    "unit": "package",
+    "item": "sliced mushrooms",
+    "note": null,
+    "shape": "product-form"
+  },
+  {
+    "id": "f187",
+    "raw": "8 oz sliced mushrooms",
+    "quantity": 8,
+    "unit": "oz",
+    "item": "mushrooms",
+    "note": "sliced",
+    "shape": "product-form"
+  },
+  {
+    "id": "f188",
+    "raw": "1 tin whole peeled tomatoes",
+    "quantity": 1,
+    "unit": "can",
+    "item": "whole peeled tomatoes",
+    "note": null,
+    "shape": "product-form"
+  },
+  {
+    "id": "f189",
+    "raw": "1 can (15 oz) pureed pumpkin",
+    "quantity": 1,
+    "unit": "can",
+    "item": "pureed pumpkin",
+    "note": null,
+    "packageSize": {
+      "quantity": 15,
+      "unit": "oz"
+    },
+    "shape": "product-form"
+  },
+  {
+    "id": "f190",
+    "raw": "1 tsp crushed red pepper flakes",
+    "quantity": 1,
+    "unit": "tsp",
+    "item": "crushed red pepper flakes",
+    "note": null,
+    "shape": "product-form"
+  },
+  {
+    "id": "f191",
+    "raw": "1 (16 oz) bag shredded mozzarella",
+    "quantity": 1,
+    "unit": "bag",
+    "item": "shredded mozzarella",
+    "note": null,
+    "packageSize": {
+      "quantity": 16,
+      "unit": "oz"
+    },
+    "shape": "product-form"
+  },
+  {
+    "id": "f192",
+    "raw": "1 can chopped tomatoes, drained",
+    "quantity": 1,
+    "unit": "can",
+    "item": "chopped tomatoes",
+    "note": "drained",
+    "shape": "product-form"
+  },
+  {
+    "id": "f193",
+    "raw": "3 cups canned diced tomatoes",
+    "quantity": 3,
+    "unit": "cup",
+    "item": "canned diced tomatoes",
+    "note": null,
+    "shape": "product-form"
+  },
+  {
+    "id": "f194",
+    "raw": "1 (14 oz) can whole tomatoes, undrained",
+    "quantity": 1,
+    "unit": "can",
+    "item": "whole tomatoes",
+    "note": "undrained",
+    "packageSize": {
+      "quantity": 14,
+      "unit": "oz"
+    },
+    "shape": "product-form"
+  },
+  {
+    "id": "f195",
+    "raw": "450g chopped tomatoes",
+    "quantity": 450,
+    "unit": "g",
+    "item": "tomatoes",
+    "note": "chopped",
+    "shape": "product-form"
+  },
+  {
+    "id": "f196",
+    "raw": "1 cup shredded cheddar cheese, packed",
+    "quantity": 1,
+    "unit": "cup",
+    "item": "cheddar cheese",
+    "note": "shredded, packed",
+    "shape": "product-form"
+  },
+  {
+    "id": "f197",
+    "raw": "(14 oz) can tomatoes",
+    "quantity": 1,
+    "unit": "can",
+    "item": "tomatoes",
+    "note": null,
+    "packageSize": {
+      "quantity": 14,
+      "unit": "oz"
+    },
+    "shape": "package"
+  },
+  {
+    "id": "f198",
+    "raw": "15 oz can black beans",
+    "quantity": 1,
+    "unit": "can",
+    "item": "black beans",
+    "note": null,
+    "packageSize": {
+      "quantity": 15,
+      "unit": "oz"
+    },
+    "shape": "package"
+  },
+  {
+    "id": "f199",
+    "raw": "14-oz can coconut milk",
+    "quantity": 1,
+    "unit": "can",
+    "item": "coconut milk",
+    "note": null,
+    "packageSize": {
+      "quantity": 14,
+      "unit": "oz"
+    },
+    "shape": "package"
+  },
+  {
+    "id": "f200",
+    "raw": "28 ounce can crushed tomatoes",
+    "quantity": 1,
+    "unit": "can",
+    "item": "crushed tomatoes",
+    "note": null,
+    "packageSize": {
+      "quantity": 28,
+      "unit": "oz"
+    },
+    "shape": "package"
+  },
+  {
+    "id": "f201",
+    "raw": "400g tin chickpeas",
+    "quantity": 1,
+    "unit": "can",
+    "item": "chickpeas",
+    "note": null,
+    "packageSize": {
+      "quantity": 400,
+      "unit": "g"
+    },
+    "shape": "package"
+  },
+  {
+    "id": "f202",
+    "raw": "12 oz. bag frozen peas",
+    "quantity": 1,
+    "unit": "bag",
+    "item": "frozen peas",
+    "note": null,
+    "packageSize": {
+      "quantity": 12,
+      "unit": "oz"
+    },
+    "shape": "package"
+  },
+  {
+    "id": "f203",
+    "raw": "2 (10 oz) packages frozen spinach, thawed",
+    "quantity": 2,
+    "unit": "package",
+    "item": "frozen spinach",
+    "note": "thawed",
+    "packageSize": {
+      "quantity": 10,
+      "unit": "oz"
+    },
+    "shape": "package"
+  },
+  {
+    "id": "f204",
+    "raw": "1 can (14 to 16 oz) black beans",
+    "quantity": 1,
+    "unit": "can",
+    "item": "black beans",
+    "note": "14 to 16 oz",
+    "packageSize": {
+      "quantity": 14,
+      "unit": "oz"
+    },
+    "shape": "package"
+  },
+  {
+    "id": "f205",
+    "raw": "750 ml bottle red wine",
+    "quantity": 1,
+    "unit": "bottle",
+    "item": "red wine",
+    "note": null,
+    "packageSize": {
+      "quantity": 750,
+      "unit": "ml"
+    },
+    "shape": "package"
+  },
+  {
+    "id": "f206",
+    "raw": "two 400g tins chickpeas",
+    "quantity": 2,
+    "unit": "can",
+    "item": "chickpeas",
+    "note": null,
+    "packageSize": {
+      "quantity": 400,
+      "unit": "g"
+    },
+    "shape": "package"
+  },
+  {
+    "id": "f207",
+    "raw": "one 8 oz package cream cheese",
+    "quantity": 1,
+    "unit": "package",
+    "item": "cream cheese",
+    "note": null,
+    "packageSize": {
+      "quantity": 8,
+      "unit": "oz"
+    },
+    "shape": "package"
+  },
+  {
+    "id": "f208",
+    "raw": "one-half cup milk",
+    "quantity": 0.5,
+    "unit": "cup",
+    "item": "milk",
+    "note": null,
+    "shape": "word-number"
+  },
+  {
+    "id": "f209",
+    "raw": "a half cup sugar",
+    "quantity": 0.5,
+    "unit": "cup",
+    "item": "sugar",
+    "note": null,
+    "shape": "word-number"
+  },
+  {
+    "id": "f210",
+    "raw": "a quarter cup honey",
+    "quantity": 0.25,
+    "unit": "cup",
+    "item": "honey",
+    "note": null,
+    "shape": "word-number"
+  },
+  {
+    "id": "f211",
+    "raw": "one and a half cups flour",
+    "quantity": 1.5,
+    "unit": "cup",
+    "item": "flour",
+    "note": null,
+    "shape": "word-number"
+  },
+  {
+    "id": "f212",
+    "raw": "three-quarters cup oats",
+    "quantity": 0.75,
+    "unit": "cup",
+    "item": "oats",
+    "note": null,
+    "shape": "word-number"
+  },
+  {
+    "id": "f213",
+    "raw": "two-thirds cup sugar",
+    "quantity": 0.6667,
+    "unit": "cup",
+    "item": "sugar",
+    "note": null,
+    "shape": "word-number"
+  },
+  {
+    "id": "f214",
+    "raw": "half a cup of milk",
+    "quantity": 0.5,
+    "unit": "cup",
+    "item": "milk",
+    "note": null,
+    "shape": "word-number"
+  },
+  {
+    "id": "f215",
+    "raw": "a couple of cloves garlic",
+    "quantity": null,
+    "unit": "clove",
+    "item": "garlic",
+    "note": "a couple",
+    "shape": "word-number"
+  },
+  {
+    "id": "f216",
+    "raw": "quarter cup chopped nuts",
+    "quantity": 0.25,
+    "unit": "cup",
+    "item": "nuts",
+    "note": "chopped",
+    "shape": "word-number"
+  },
+  {
+    "id": "f217",
+    "raw": "twenty almonds",
+    "quantity": 20,
+    "unit": null,
+    "item": "almonds",
+    "note": null,
+    "shape": "word-number"
+  },
+  {
+    "id": "f218",
+    "raw": "1.5 inch ginger",
+    "quantity": 1,
+    "unit": "piece",
+    "item": "ginger",
+    "note": "1.5 inch",
+    "shape": "dimension"
+  },
+  {
+    "id": "f219",
+    "raw": "2-inch piece of ginger",
+    "quantity": 1,
+    "unit": "piece",
+    "item": "ginger",
+    "note": "2-inch",
+    "shape": "dimension"
+  },
+  {
+    "id": "f220",
+    "raw": "3 cm piece fresh turmeric",
+    "quantity": 1,
+    "unit": "piece",
+    "item": "fresh turmeric",
+    "note": "3 cm",
+    "shape": "dimension"
+  },
+  {
+    "id": "f221",
+    "raw": "1 inch fresh ginger, peeled",
+    "quantity": 1,
+    "unit": "piece",
+    "item": "fresh ginger",
+    "note": "1 inch, peeled",
+    "shape": "dimension"
+  },
+  {
+    "id": "f222",
+    "raw": "1-inch knob fresh ginger",
+    "quantity": 1,
+    "unit": "knob",
+    "item": "fresh ginger",
+    "note": "1-inch",
+    "shape": "dimension"
+  },
+  {
+    "id": "f223",
+    "raw": "1 cup butter or 3/4 cup oil",
+    "quantity": 1,
+    "unit": "cup",
+    "item": "butter",
+    "note": "or 3/4 cup oil",
+    "shape": "alternative"
+  },
+  {
+    "id": "f224",
+    "raw": "1 cup milk, or cream",
+    "quantity": 1,
+    "unit": "cup",
+    "item": "milk",
+    "note": "or cream",
+    "shape": "alternative"
+  },
+  {
+    "id": "f225",
+    "raw": "1 (14 oz) can chickpeas or 1 1/2 cups cooked chickpeas",
+    "quantity": 1,
+    "unit": "can",
+    "item": "chickpeas",
+    "note": "or 1 1/2 cups cooked chickpeas",
+    "packageSize": {
+      "quantity": 14,
+      "unit": "oz"
+    },
+    "shape": "alternative"
+  },
+  {
+    "id": "f226",
+    "raw": "1 cup chicken or vegetable broth",
+    "quantity": 1,
+    "unit": "cup",
+    "item": "chicken or vegetable broth",
+    "note": null,
+    "shape": "alternative"
+  },
+  {
+    "id": "f227",
+    "raw": "salt and/or pepper to taste",
+    "quantity": null,
+    "unit": null,
+    "item": "salt and/or pepper",
+    "note": "to taste",
+    "shape": "alternative"
+  },
+  {
+    "id": "f228",
+    "raw": "2 tbsp olive oil, or butter",
+    "quantity": 2,
+    "unit": "tbsp",
+    "item": "olive oil",
+    "note": "or butter",
+    "shape": "alternative"
+  },
+  {
+    "id": "f229",
+    "raw": "1 cup sugar or 1/2 cup honey",
+    "quantity": 1,
+    "unit": "cup",
+    "item": "sugar",
+    "note": "or 1/2 cup honey",
+    "shape": "alternative"
+  },
+  {
+    "id": "f230",
+    "raw": "Spices: cumin, paprika, salt",
+    "quantity": null,
+    "unit": null,
+    "item": "spices",
+    "note": "cumin, paprika, salt",
+    "shape": "label-list"
+  },
+  {
+    "id": "f231",
+    "raw": "Seasoning: 1 tsp salt, 1 tsp pepper",
+    "quantity": null,
+    "unit": null,
+    "item": "seasoning",
+    "note": "1 tsp salt, 1 tsp pepper",
+    "shape": "label-list"
+  },
+  {
+    "id": "f232",
+    "raw": "Sauce: 2 tbsp soy sauce",
+    "quantity": 2,
+    "unit": "tbsp",
+    "item": "soy sauce",
+    "note": "sauce",
+    "shape": "label-list"
+  },
+  {
+    "id": "f233",
+    "raw": "Garnish: chopped fresh cilantro",
+    "quantity": null,
+    "unit": null,
+    "item": "fresh cilantro",
+    "note": "garnish, chopped",
+    "shape": "label-list"
+  },
+  {
+    "id": "f234",
+    "raw": "Topping: 1 cup shredded cheese",
+    "quantity": 1,
+    "unit": "cup",
+    "item": "cheese",
+    "note": "topping, shredded",
+    "shape": "label-list"
+  },
+  {
+    "id": "f235",
+    "raw": "100g/3½oz plain flour",
+    "quantity": 100,
+    "unit": "g",
+    "item": "plain flour",
+    "note": null,
+    "shape": "metric"
+  },
+  {
+    "id": "f236",
+    "raw": "1 cup/240ml milk",
+    "quantity": 1,
+    "unit": "cup",
+    "item": "milk",
+    "note": null,
+    "shape": "metric"
+  },
+  {
+    "id": "f237",
+    "raw": "200 g / 7 oz butter",
+    "quantity": 200,
+    "unit": "g",
+    "item": "butter",
+    "note": null,
+    "shape": "metric"
+  },
+  {
+    "id": "f238",
+    "raw": "2 tbsp/30ml olive oil",
+    "quantity": 2,
+    "unit": "tbsp",
+    "item": "olive oil",
+    "note": null,
+    "shape": "metric"
+  },
+  {
+    "id": "f239",
+    "raw": "1 1/2 cups (190 g/6.7 oz) flour",
+    "quantity": 1.5,
+    "unit": "cup",
+    "item": "flour",
+    "note": null,
+    "shape": "metric"
+  },
+  {
+    "id": "f240",
+    "raw": "250ml/8 fl oz/1 cup double cream",
+    "quantity": 250,
+    "unit": "ml",
+    "item": "double cream",
+    "note": null,
+    "shape": "metric"
+  },
+  {
+    "id": "f241",
+    "raw": "2 large cloves garlic, crushed",
+    "quantity": 2,
+    "unit": "clove",
+    "item": "garlic",
+    "note": "large, crushed",
+    "shape": "size-prep"
+  },
+  {
+    "id": "f242",
+    "raw": "1 big handful of spinach",
+    "quantity": 1,
+    "unit": "handful",
+    "item": "spinach",
+    "note": "big",
+    "shape": "size-prep"
+  },
+  {
+    "id": "f243",
+    "raw": "2 tablespoons freshly chopped parsley",
+    "quantity": 2,
+    "unit": "tbsp",
+    "item": "parsley",
+    "note": "freshly chopped",
+    "shape": "size-prep"
+  },
+  {
+    "id": "f244",
+    "raw": "1 cup firmly packed brown sugar",
+    "quantity": 1,
+    "unit": "cup",
+    "item": "brown sugar",
+    "note": "firmly packed",
+    "shape": "size-prep"
+  },
+  {
+    "id": "f245",
+    "raw": "2 tbsp torn fresh basil",
+    "quantity": 2,
+    "unit": "tbsp",
+    "item": "fresh basil",
+    "note": "torn",
+    "shape": "size-prep"
+  },
+  {
+    "id": "f246",
+    "raw": "1 cup lukewarm water",
+    "quantity": 1,
+    "unit": "cup",
+    "item": "water",
+    "note": "lukewarm",
+    "shape": "size-prep"
+  },
+  {
+    "id": "f247",
+    "raw": "4 cloves smashed garlic",
+    "quantity": 4,
+    "unit": "clove",
+    "item": "garlic",
+    "note": "smashed",
+    "shape": "size-prep"
+  }
+]

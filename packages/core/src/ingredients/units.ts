@@ -8,8 +8,8 @@
  *
  * - `volume`: cups, spoons, liters.
  * - `weight`: ounces, pounds, grams.
- * - `count`: things counted one by one, such as cloves, slices, or stalks.
- * - `other`: containers (can, jar) and loose amounts (pinch, splash).
+ * - `count`: things counted one by one, such as cloves, slices, strips, or fillets.
+ * - `other`: containers (can, jar), bunches, and loose amounts (pinch, splash, drizzle).
  */
 export type UnitKind = 'volume' | 'weight' | 'count' | 'other';
 
@@ -48,14 +48,37 @@ export const UNIT_TABLE: readonly UnitDefinition[] = [
   {
     key: 'ml',
     kind: 'volume',
-    aliases: ['ml', 'milliliter', 'milliliters', 'millilitre', 'millilitres'],
+    aliases: ['ml', 'mls', 'milliliter', 'milliliters', 'millilitre', 'millilitres'],
   },
-  { key: 'l', kind: 'volume', aliases: ['l', 'liter', 'liters', 'litre', 'litres'] },
+  {
+    key: 'l',
+    kind: 'volume',
+    aliases: ['l', 'ltr', 'ltrs', 'liter', 'liters', 'litre', 'litres'],
+  },
+  {
+    key: 'dl',
+    kind: 'volume',
+    aliases: ['dl', 'deciliter', 'deciliters', 'decilitre', 'decilitres'],
+  },
+  {
+    key: 'cl',
+    kind: 'volume',
+    aliases: ['cl', 'centiliter', 'centiliters', 'centilitre', 'centilitres'],
+  },
+  {
+    key: 'dsp',
+    kind: 'volume',
+    aliases: ['dsp', 'dsps', 'dessertspoon', 'dessertspoons'],
+  },
 
   { key: 'oz', kind: 'weight', aliases: ['oz', 'ounce', 'ounces'] },
   { key: 'lb', kind: 'weight', aliases: ['lb', 'lbs', 'pound', 'pounds'] },
-  { key: 'g', kind: 'weight', aliases: ['g', 'gram', 'grams'] },
-  { key: 'kg', kind: 'weight', aliases: ['kg', 'kgs', 'kilogram', 'kilograms'] },
+  { key: 'g', kind: 'weight', aliases: ['g', 'gm', 'gms', 'grm', 'grms', 'gram', 'grams'] },
+  {
+    key: 'kg',
+    kind: 'weight',
+    aliases: ['kg', 'kgs', 'kilo', 'kilos', 'kilogram', 'kilograms'],
+  },
   { key: 'mg', kind: 'weight', aliases: ['mg', 'milligram', 'milligrams'] },
 
   { key: 'clove', kind: 'count', aliases: ['clove', 'cloves'] },
@@ -64,7 +87,7 @@ export const UNIT_TABLE: readonly UnitDefinition[] = [
   { key: 'stalk', kind: 'count', aliases: ['stalk', 'stalks'] },
   { key: 'rib', kind: 'count', aliases: ['rib', 'ribs'] },
   { key: 'slice', kind: 'count', aliases: ['slice', 'slices'] },
-  { key: 'piece', kind: 'count', aliases: ['piece', 'pieces'] },
+  { key: 'piece', kind: 'count', aliases: ['piece', 'pieces', 'pc', 'pcs', 'nos'] },
   { key: 'stick', kind: 'count', aliases: ['stick', 'sticks'] },
   { key: 'cube', kind: 'count', aliases: ['cube', 'cubes'] },
   { key: 'wedge', kind: 'count', aliases: ['wedge', 'wedges'] },
@@ -72,6 +95,30 @@ export const UNIT_TABLE: readonly UnitDefinition[] = [
   { key: 'ear', kind: 'count', aliases: ['ear', 'ears'] },
   { key: 'pat', kind: 'count', aliases: ['pat', 'pats'] },
   { key: 'dozen', kind: 'count', aliases: ['dozen'] },
+  { key: 'strip', kind: 'count', aliases: ['strip', 'strips'] },
+  { key: 'fillet', kind: 'count', aliases: ['fillet', 'fillets', 'filet', 'filets'] },
+  { key: 'bulb', kind: 'count', aliases: ['bulb', 'bulbs'] },
+  { key: 'stem', kind: 'count', aliases: ['stem', 'stems'] },
+  { key: 'twig', kind: 'count', aliases: ['twig', 'twigs'] },
+  { key: 'spear', kind: 'count', aliases: ['spear', 'spears'] },
+  { key: 'floret', kind: 'count', aliases: ['floret', 'florets'] },
+  { key: 'rasher', kind: 'count', aliases: ['rasher', 'rashers'] },
+  { key: 'rack', kind: 'count', aliases: ['rack', 'racks'] },
+  { key: 'link', kind: 'count', aliases: ['link', 'links'] },
+  { key: 'loaf', kind: 'count', aliases: ['loaf', 'loaves'] },
+  { key: 'pod', kind: 'count', aliases: ['pod', 'pods'] },
+  { key: 'square', kind: 'count', aliases: ['square', 'squares'] },
+  { key: 'bar', kind: 'count', aliases: ['bar', 'bars'] },
+  { key: 'drop', kind: 'count', aliases: ['drop', 'drops'] },
+  { key: 'chunk', kind: 'count', aliases: ['chunk', 'chunks'] },
+  { key: 'slab', kind: 'count', aliases: ['slab', 'slabs'] },
+  { key: 'roll', kind: 'count', aliases: ['roll', 'rolls'] },
+  { key: 'shot', kind: 'count', aliases: ['shot', 'shots'] },
+  { key: 'leaf', kind: 'count', aliases: ['leaf', 'leaves'] },
+  { key: 'cob', kind: 'count', aliases: ['cob', 'cobs'] },
+  { key: 'ball', kind: 'count', aliases: ['ball', 'balls'] },
+  { key: 'thumb', kind: 'count', aliases: ['thumb', 'thumbs'] },
+  { key: 'branch', kind: 'count', aliases: ['branch', 'branches'] },
 
   { key: 'can', kind: 'other', container: true, aliases: ['can', 'cans', 'tin', 'tins'] },
   { key: 'jar', kind: 'other', container: true, aliases: ['jar', 'jars'] },
@@ -79,7 +126,7 @@ export const UNIT_TABLE: readonly UnitDefinition[] = [
     key: 'package',
     kind: 'other',
     container: true,
-    aliases: ['package', 'packages', 'pkg', 'pkgs', 'pack', 'packs'],
+    aliases: ['package', 'packages', 'pkg', 'pkgs', 'pkt', 'pkts', 'pack', 'packs'],
   },
   { key: 'packet', kind: 'other', container: true, aliases: ['packet', 'packets'] },
   { key: 'bag', kind: 'other', container: true, aliases: ['bag', 'bags'] },
@@ -88,12 +135,30 @@ export const UNIT_TABLE: readonly UnitDefinition[] = [
   { key: 'tub', kind: 'other', container: true, aliases: ['tub', 'tubs'] },
   { key: 'sleeve', kind: 'other', container: true, aliases: ['sleeve', 'sleeves'] },
   { key: 'block', kind: 'other', container: true, aliases: ['block', 'blocks'] },
-  { key: 'bunch', kind: 'other', aliases: ['bunch', 'bunches'] },
-  { key: 'knob', kind: 'other', aliases: ['knob', 'knobs'] },
+  { key: 'carton', kind: 'other', container: true, aliases: ['carton', 'cartons'] },
+  { key: 'pouch', kind: 'other', container: true, aliases: ['pouch', 'pouches'] },
+  { key: 'sachet', kind: 'other', container: true, aliases: ['sachet', 'sachets'] },
+  { key: 'envelope', kind: 'other', container: true, aliases: ['envelope', 'envelopes'] },
+  { key: 'punnet', kind: 'other', container: true, aliases: ['punnet', 'punnets'] },
+  { key: 'tube', kind: 'other', container: true, aliases: ['tube', 'tubes'] },
+  { key: 'pot', kind: 'other', container: true, aliases: ['pot', 'pots'] },
+  { key: 'container', kind: 'other', container: true, aliases: ['container', 'containers'] },
+  { key: 'jug', kind: 'other', container: true, aliases: ['jug', 'jugs'] },
+  { key: 'tray', kind: 'other', container: true, aliases: ['tray', 'trays'] },
+  { key: 'bunch', kind: 'other', aliases: ['bunch', 'bunches', 'bundle', 'bundles'] },
+  { key: 'scoop', kind: 'other', aliases: ['scoop', 'scoops'] },
+  { key: 'knob', kind: 'other', impliesOne: true, aliases: ['knob', 'knobs'] },
   { key: 'pinch', kind: 'other', impliesOne: true, aliases: ['pinch', 'pinches'] },
   { key: 'dash', kind: 'other', impliesOne: true, aliases: ['dash', 'dashes'] },
   { key: 'handful', kind: 'other', impliesOne: true, aliases: ['handful', 'handfuls'] },
   { key: 'splash', kind: 'other', impliesOne: true, aliases: ['splash', 'splashes'] },
+  { key: 'drizzle', kind: 'other', impliesOne: true, aliases: ['drizzle', 'drizzles'] },
+  { key: 'squeeze', kind: 'other', impliesOne: true, aliases: ['squeeze', 'squeezes'] },
+  { key: 'dollop', kind: 'other', impliesOne: true, aliases: ['dollop', 'dollops'] },
+  { key: 'glug', kind: 'other', impliesOne: true, aliases: ['glug', 'glugs'] },
+  { key: 'sprinkle', kind: 'other', impliesOne: true, aliases: ['sprinkle', 'sprinkles'] },
+  { key: 'smidgen', kind: 'other', impliesOne: true, aliases: ['smidgen', 'smidgens'] },
+  { key: 'tad', kind: 'other', impliesOne: true, aliases: ['tad', 'tads'] },
 ];
 
 /**
@@ -106,11 +171,6 @@ export const UNSUPPORTED_MEASURE_WORDS: ReadonlySet<string> = new Set([
   'inches',
   'cm',
   'mm',
-  'scoop',
-  'scoops',
-  'drizzle',
-  'strip',
-  'strips',
 ]);
 
 export interface UnitIndex {

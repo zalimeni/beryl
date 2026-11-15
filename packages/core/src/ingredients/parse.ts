@@ -1,115 +1,39 @@
+import { moveAmountFirst } from './amount-last';
 import { flagReasons } from './flag';
-import { cleanLine, collapseSpace } from './normalize';
+import { readLabel } from './label';
 import {
-  isDecimal,
-  isInteger,
-  parseNumberToken,
-  readAmount,
-  readNumber,
-  type Amount,
-  type Read,
-} from './numbers';
+  isCutWord,
+  isParen,
+  lower,
+  readContainerSize,
+  readDimension,
+  readHyphenMeasure,
+  readSpacedMeasure,
+  readUnit,
+  tokenize,
+} from './measure';
+import { cleanLine, collapseSpace } from './normalize';
+import { readAmount, type Amount, type Read } from './numbers';
+import {
+  isLeadingNote,
+  takeLeadingNotes,
+  takeParens,
+  takeTrailingNotes,
+  type Draft,
+} from './notes';
 import { singularizePhrase } from './singular';
-import type { PackageSize, ParsedIngredient, PositionedIngredient } from './types';
-import { getUnit, impliesOne, isContainerUnit, normalizeUnit, unitKind } from './units';
-
-/** Words that say "about this much". They go to the note. */
-const APPROX_WORDS: ReadonlySet<string> = new Set([
-  'about',
-  'approximately',
-  'approx',
-  'roughly',
-  'scant',
-  'heaping',
-  'heaped',
-  'generous',
-  'around',
-  '~',
-]);
-
-/** Size words. By decision they go to the note, not the item. */
-const SIZE_WORDS: ReadonlySet<string> = new Set([
-  'small',
-  'medium',
-  'large',
-  'jumbo',
-  'extra-large',
-]);
-
-/** Adverbs that sit in front of a preparation word ("finely chopped"). */
-const ADVERBS: ReadonlySet<string> = new Set([
-  'finely',
-  'freshly',
-  'coarsely',
-  'thinly',
-  'thickly',
-  'roughly',
-  'lightly',
-  'loosely',
-]);
-
-/**
- * Preparation words and descriptors that go to the note when they lead the
- * item ("2 cups chopped onion"). Words that describe the product itself
- * ("fresh", "frozen", "ground", "crushed") stay in the item.
- */
-const NOTE_WORDS: ReadonlySet<string> = new Set([
-  'chopped',
-  'minced',
-  'diced',
-  'sliced',
-  'grated',
-  'shredded',
-  'melted',
-  'softened',
-  'drained',
-  'rinsed',
-  'peeled',
-  'cubed',
-  'crumbled',
-  'beaten',
-  'divided',
-  'thawed',
-  'toasted',
-  'trimmed',
-  'halved',
-  'quartered',
-  'mashed',
-  'packed',
-  'sifted',
-  'chilled',
-  'cooked',
-  'cooled',
-  'ripe',
-  'juiced',
-  'squeezed',
-  'zested',
-  'seeded',
-  'pitted',
-  'cored',
-  'stemmed',
-  'deveined',
-  'boneless',
-  'skinless',
-  'bone-in',
-  'skin-on',
-]);
-
-/** Words for an amount with no number. They go to the note, and the quantity stays empty. */
-const VAGUE_AMOUNT_WORDS: ReadonlySet<string> = new Set(['few', 'several', 'some']);
+import type { ParsedIngredient, PositionedIngredient } from './types';
+import { getUnit, impliesOne, isContainerUnit, unitKind } from './units';
+import { APPROX_WORDS, SIZE_WORDS, UNIT_MODIFIERS, VAGUE_PHRASES } from './words';
 
 /** "juice of 1 lemon": the note says what is used, and the item is the lemon. */
 const PART_OF_PHRASE =
   /^(?:the\s+)?(zest and juice|juice and zest|zest|juice)\s+(?:of|from)\s+(.+)$/i;
 
-/** A trailing phrase that belongs to the note. */
-const TRAILING_NOTE = /\s+(to taste|for [a-z ]+|optional|plus (?:more|extra)(?: [a-z ]+)?)$/i;
+/** "butter or 3/4 cup oil": a second option with its own amount. It goes to the note. */
+const ALTERNATIVE_WITH_AMOUNT = /\s+or\s+(\d.*)$/i;
 
 const HEADER_FOR = /^for (?:the )?[a-z ]+:?$/i;
-
-const DIMENSION_UNITS: ReadonlySet<string> = new Set(['inch', 'inches', 'cm', 'mm']);
-
-const lower = (token: string | undefined): string => token?.toLowerCase() ?? '';
 
 // Section headers ------------------------------------------------------------
 
@@ -126,7 +50,7 @@ function readHeader(raw: string): string | null {
   return collapseSpace(name).toLowerCase() || null;
 }
 
-// Tokens and commas -----------------------------------------------------------
+// Commas -----------------------------------------------------------------------
 
 /**
  * Split at the first comma that is not inside parentheses. A comma between
@@ -152,9 +76,6 @@ function splitAtComma(text: string): [head: string, tail: string] {
   return [[...text].map((c, i) => (joined.includes(i) ? ' ' : c)).join(''), ''];
 }
 
-const isLeadingNote = (word: string): boolean =>
-  NOTE_WORDS.has(lower(word)) || SIZE_WORDS.has(lower(word));
-
 function joinsDescriptors(text: string, commaAt: number): boolean {
   const before = text.slice(0, commaAt).trim().split(' ').pop() ?? '';
   const after = text
@@ -166,94 +87,13 @@ function joinsDescriptors(text: string, commaAt: number): boolean {
   return rest.some((word) => word !== '' && !isLeadingNote(word));
 }
 
-/** Split into words, keeping a parenthetical group as one token. */
-function tokenize(text: string): string[] {
-  return text.match(/\([^)]*\)?|[^\s(]+/g) ?? [];
-}
+// The amount ----------------------------------------------------------------
 
-const isParen = (token: string | undefined): token is string => token?.startsWith('(') === true;
-
-// Measures --------------------------------------------------------------------
-
-/** Read "14 oz", "14-ounce", "about 200 g", or "15 oz each" as a weight or volume. */
-function parseMeasure(text: string): PackageSize | null {
-  const cleaned = lower(text)
-    .replace(/^(?:about|approximately|approx\.?|roughly|around)\s+/, '')
-    .replace(/\s+each$/, '')
-    .replace(/^(\d[\d./]*)-(?=[a-z])/, '$1 ');
-  const tokens = cleaned.split(' ');
-  const number = readNumber(tokens, 0);
-  if (!number || !/^[\d.]/.test(tokens[0] ?? '')) return null;
-  const unit = normalizeUnit(tokens.slice(number.next).join(' '));
-  const kind = unitKind(unit);
-  if (!unit || (kind !== 'weight' && kind !== 'volume')) return null;
-  return { quantity: number.value, unit };
-}
-
-/** A size with a hyphen, such as "15-ounce" or "14-oz.". */
-function readHyphenMeasure(tokens: readonly string[], i: number): Read<PackageSize> | null {
-  const token = tokens[i] ?? '';
-  if (!/^\d[\d./]*-[a-z.]+$/i.test(token)) return null;
-  const value = parseMeasure(token);
-  return value ? { value, next: i + 1 } : null;
-}
-
-/** A size written as two words, such as "400 g", when a container word follows. */
-function readSpacedMeasure(tokens: readonly string[], i: number): Read<PackageSize> | null {
-  const number = tokens[i] ?? '';
-  if (!isInteger(number) && !isDecimal(number)) return null;
-  for (const length of [2, 1]) {
-    const unitText = tokens.slice(i + 1, i + 1 + length).join(' ');
-    const unit = normalizeUnit(unitText);
-    const next = i + 1 + length;
-    if (unit && isContainerUnit(normalizeUnit(tokens[next]))) {
-      const value = parseMeasure(`${number} ${unitText}`);
-      if (value) return { value, next };
-    }
-  }
-  return null;
-}
-
-/** A size such as "(2 inches)": a number and "inch" or "cm". Returns the text for the note. */
-function readDimension(tokens: readonly string[], i: number): Read<string> | null {
-  const token = tokens[i] ?? '';
-  if (/^\d[\d./]*-(?:inch|inches|cm|mm)$/i.test(token)) return { value: token, next: i + 1 };
-  const next = lower(tokens[i + 1]);
-  if (parseNumberToken(token) !== null && DIMENSION_UNITS.has(next)) {
-    return { value: `${token} ${next}`, next: i + 2 };
-  }
-  return null;
-}
-
-// The parser ------------------------------------------------------------------
-
-interface Draft {
-  notes: string[];
-  packageSize: PackageSize | null;
-}
-
-/**
- * Read consecutive parenthetical groups. A group without digits is a note.
- * A group that holds a size is the package size when `allowPackage` is true,
- * and is dropped otherwise (it is an equivalent amount such as "(240 ml)").
- */
-function takeParens(
-  tokens: readonly string[],
-  start: number,
-  draft: Draft,
-  allowPackage: boolean,
-): number {
+/** True when a unit follows, after any other measure-describing words. */
+function unitFollows(tokens: readonly string[], start: number): boolean {
   let i = start;
-  while (isParen(tokens[i])) {
-    const inner = (tokens[i] as string).replace(/^\(/, '').replace(/\)$/, '').trim();
-    if (!/\d/.test(inner)) {
-      if (inner) draft.notes.push(inner);
-    } else if (allowPackage && draft.packageSize === null) {
-      draft.packageSize = parseMeasure(inner);
-    }
-    i += 1;
-  }
-  return i;
+  while (UNIT_MODIFIERS.has(lower(tokens[i])) || SIZE_WORDS.has(lower(tokens[i]))) i += 1;
+  return readUnit(tokens, i) !== null;
 }
 
 /** Skip what can sit between the quantity and the unit. */
@@ -263,11 +103,17 @@ function skipBeforeUnit(tokens: readonly string[], start: number, draft: Draft):
     moved = false;
     const word = lower(tokens[i]);
     if (isParen(tokens[i])) {
-      i = takeParens(tokens, i, draft, true);
+      i = takeParens(tokens, i, draft, 'before-unit');
       moved = true;
       continue;
     }
     if (APPROX_WORDS.has(word) || SIZE_WORDS.has(word)) {
+      draft.notes.push(word);
+      i += 1;
+      moved = true;
+      continue;
+    }
+    if (UNIT_MODIFIERS.has(word) && unitFollows(tokens, i + 1)) {
       draft.notes.push(word);
       i += 1;
       moved = true;
@@ -283,22 +129,12 @@ function skipBeforeUnit(tokens: readonly string[], start: number, draft: Draft):
     const afterX = word === 'x' ? i + 1 : i;
     const size = readHyphenMeasure(tokens, afterX) ?? readSpacedMeasure(tokens, afterX);
     if (size) {
-      draft.packageSize ??= size.value;
+      draft.packageSize ??= { quantity: size.value.quantity, unit: size.value.unit };
       i = size.next;
       moved = true;
     }
   }
   return i;
-}
-
-/** Read a unit at `tokens[i]`. Tries a two-word unit ("fl oz") first. */
-function readUnit(tokens: readonly string[], i: number): Read<string> | null {
-  const token = tokens[i];
-  if (token === undefined || isParen(token)) return null;
-  const two = tokens[i + 1] === undefined ? null : normalizeUnit(`${token} ${tokens[i + 1]}`);
-  if (two) return { value: two, next: i + 2 };
-  const one = normalizeUnit(token);
-  return one ? { value: one, next: i + 1 } : null;
 }
 
 /** Handle "plus 2 tbsp", "+ 2 tbsp", and "2 oz" after "1 lb". The second amount goes to the note. */
@@ -312,28 +148,102 @@ function takeCompoundAmount(tokens: readonly string[], start: number, draft: Dra
   return unit.next;
 }
 
-/** Move leading size and preparation words into the note. Returns the new index. */
-function takeLeadingNotes(tokens: readonly string[], start: number, draft: Draft): number {
-  let i = start;
-  for (;;) {
-    const word = lower(tokens[i]);
-    const next = lower(tokens[i + 1]);
-    if (SIZE_WORDS.has(word) || NOTE_WORDS.has(word)) {
-      draft.notes.push(word);
-      i += 1;
-    } else if (ADVERBS.has(word) && NOTE_WORDS.has(next)) {
-      draft.notes.push(`${word} ${next}`);
-      i += 2;
-    } else if (word === 'and' && i > start && (NOTE_WORDS.has(next) || ADVERBS.has(next))) {
-      // "peeled and diced": keep the pair together in the note.
-      const last = draft.notes.pop() ?? '';
-      draft.notes.push(`${last} and ${next}`);
-      i += 2;
-    } else {
-      return i;
+/** What the start of a line gave: where reading goes on, and whether a unit may follow. */
+interface Lead {
+  next: number;
+  /** An amount, a size, or a vague word was read, so a unit may follow. */
+  unitMayFollow: boolean;
+  /** The amount is vague ("a few"). No quantity is set. */
+  vague: boolean;
+}
+
+function takeVague(tokens: readonly string[], start: number, draft: Draft): number | null {
+  for (const phrase of VAGUE_PHRASES) {
+    const matches = phrase.words.every((word, offset) => lower(tokens[start + offset]) === word);
+    if (matches) {
+      draft.notes.push(phrase.note);
+      return start + phrase.words.length;
     }
   }
+  return null;
 }
+
+/**
+ * Read the start of the line: approximate words, a vague word, a container
+ * size with no count, a length in place of an amount, or a plain amount.
+ */
+function readLead(
+  tokens: readonly string[],
+  start: number,
+  result: ParsedIngredient,
+  draft: Draft,
+): Lead {
+  let i = start;
+  while (APPROX_WORDS.has(lower(tokens[i]))) draft.notes.push(tokens[i++] as string);
+  // "(optional) 1 tbsp dill": a note before the amount.
+  while (isParen(tokens[i]) && !/\d/.test(tokens[i] as string)) {
+    i = takeParens(tokens, i, draft, 'item');
+  }
+
+  const vague = takeVague(tokens, i, draft);
+  if (vague !== null) return { next: vague, unitMayFollow: true, vague: true };
+
+  // "15 oz can black beans": one container, with its size.
+  const size = readContainerSize(tokens, i);
+  if (size) {
+    draft.packageSize = { quantity: size.value.quantity, unit: size.value.unit };
+    if (size.value.range) draft.notes.push(tokens.slice(i, size.next - 1).join(' '));
+    result.quantity = 1;
+    return { next: size.next, unitMayFollow: true, vague: false };
+  }
+
+  // "1-inch piece ginger" and "1.5 inch ginger": a length in place of an amount.
+  const length = readDimension(tokens, i);
+  if (length) {
+    const unit = readUnit(tokens, length.next);
+    if (unit && ['count', 'other'].includes(unitKind(unit.value) ?? '')) {
+      draft.notes.push(length.value);
+      return { next: length.next, unitMayFollow: true, vague: false };
+    }
+    if (!unit && !isCutWord(tokens[length.next])) {
+      draft.notes.push(length.value);
+      result.quantity = 1;
+      result.unit = 'piece';
+      return { next: length.next, unitMayFollow: false, vague: false };
+    }
+  }
+
+  const amount: Read<Amount> | null = readAmount(tokens, i);
+  if (amount) {
+    result.quantity = amount.value.quantity;
+    result.quantityMax = amount.value.quantityMax;
+    return { next: amount.next, unitMayFollow: true, vague: false };
+  }
+  const smallAmount = impliesOne(readUnit(tokens, i)?.value);
+  return { next: i, unitMayFollow: smallAmount, vague: false };
+}
+
+/** Read the unit and what follows it. Returns the new index. */
+function readUnitPart(
+  tokens: readonly string[],
+  start: number,
+  result: ParsedIngredient,
+  draft: Draft,
+  vague: boolean,
+): number {
+  let i = skipBeforeUnit(tokens, start, draft);
+  const unit = readUnit(tokens, i);
+  if (!unit) return i;
+  result.unit = unit.value;
+  i = unit.next;
+  if (result.quantity === null && !vague) result.quantity = 1;
+  if (lower(tokens[i]) === 'each') draft.notes.push(tokens[i++] as string);
+  const container = getUnit(unit.value)?.container === true;
+  i = takeParens(tokens, i, draft, container ? 'after-container' : 'after-unit');
+  return takeCompoundAmount(tokens, i, draft);
+}
+
+// The item ------------------------------------------------------------------
 
 function emptyResult(originalText: string): ParsedIngredient {
   return {
@@ -362,6 +272,47 @@ function finishItem(text: string): string | null {
   return stripped ? singularizePhrase(stripped.toLowerCase()) : null;
 }
 
+/** Read the item and the notes from the words that are left. Returns the item text. */
+function readItemPart(tokens: readonly string[], start: number, draft: Draft): string {
+  const words: string[] = [];
+  for (const token of tokens.slice(start)) {
+    if (isParen(token)) takeParens([token], 0, draft, 'item');
+    else words.push(token);
+  }
+  let itemText = words.join(' ');
+  const alternative = ALTERNATIVE_WITH_AMOUNT.exec(itemText);
+  if (alternative) itemText = itemText.slice(0, alternative.index);
+  itemText = takeTrailingNotes(itemText, draft);
+  if (alternative) draft.notes.push(`or ${alternative[1] as string}`);
+  return itemText;
+}
+
+/** Read a line with no label into `result`, adding notes to `draft`. */
+function readBody(text: string, result: ParsedIngredient, draft: Draft): void {
+  let body = text;
+  const part = PART_OF_PHRASE.exec(body);
+  if (part) {
+    draft.notes.push(lower(part[1]));
+    body = part[2] as string;
+  }
+
+  const [head, tail] = splitAtComma(body);
+  const tokens = tokenize(head);
+  const lead = readLead(tokens, 0, result, draft);
+  let i = lead.next;
+  if (lead.unitMayFollow) i = readUnitPart(tokens, i, result, draft, lead.vague);
+  if (lower(tokens[i]) === 'of') i += 1;
+
+  const keepForms = isContainerUnit(result.unit) || draft.packageSize !== null;
+  i = takeLeadingNotes(tokens, i, draft, keepForms);
+  const itemText = readItemPart(tokens, i, draft);
+  if (/[a-z0-9]/i.test(tail)) draft.notes.push(tail);
+
+  result.item = finishItem(itemText);
+  result.note = draft.notes.length ? draft.notes.join(', ') : null;
+  result.packageSize = draft.packageSize;
+}
+
 /**
  * Parse one ingredient line. It never throws. It does not guess: a line it
  * cannot read well gets `needsReview` set and the reasons listed.
@@ -371,81 +322,14 @@ export function parseIngredientLine(raw: string): ParsedIngredient {
   const header = readHeader(raw);
   if (header !== null) return { ...result, isSectionHeader: true, section: header };
 
-  let text = cleanLine(raw);
-  const draft: Draft = { notes: [], packageSize: null };
-  const part = PART_OF_PHRASE.exec(text);
-  if (part) {
-    draft.notes.push(lower(part[1]));
-    text = part[2] as string;
+  const text = moveAmountFirst(cleanLine(raw));
+  const label = readLabel(text);
+  if (label?.list) {
+    // Several ingredients behind a label are not split. The flag rule flags the line.
+    return withReview({ ...result, item: finishItem(label.name), note: label.rest });
   }
-
-  const [head, tail] = splitAtComma(text);
-  const tokens = tokenize(head);
-  let i = 0;
-
-  while (APPROX_WORDS.has(lower(tokens[i]))) draft.notes.push(tokens[i++] as string);
-
-  let vague = false;
-  if (lower(tokens[i]) === 'a' && lower(tokens[i + 1]) === 'few') {
-    draft.notes.push('a few');
-    i += 2;
-    vague = true;
-  } else if (VAGUE_AMOUNT_WORDS.has(lower(tokens[i]))) {
-    draft.notes.push(lower(tokens[i]));
-    i += 1;
-    vague = true;
-  }
-
-  // "1-inch piece ginger" has no amount: the size is a note and the amount is one piece.
-  const leadingSize = readDimension(tokens, i);
-  const sizeBeforeUnit =
-    leadingSize !== null && unitKind(readUnit(tokens, leadingSize.next)?.value) === 'count';
-  if (sizeBeforeUnit) {
-    draft.notes.push(leadingSize.value);
-    i = leadingSize.next;
-  }
-
-  const amount: Read<Amount> | null = sizeBeforeUnit || vague ? null : readAmount(tokens, i);
-  if (amount) {
-    result.quantity = amount.value.quantity;
-    result.quantityMax = amount.value.quantityMax;
-    i = amount.next;
-  }
-
-  const smallAmount = impliesOne(readUnit(tokens, i)?.value);
-  if (amount || sizeBeforeUnit || vague || smallAmount) {
-    i = skipBeforeUnit(tokens, i, draft);
-    const unit = readUnit(tokens, i);
-    if (unit) {
-      result.unit = unit.value;
-      i = unit.next;
-      if (result.quantity === null && !vague) result.quantity = 1;
-      if (lower(tokens[i]) === 'each') draft.notes.push(tokens[i++] as string);
-      i = takeParens(tokens, i, draft, getUnit(unit.value)?.container === true);
-      i = takeCompoundAmount(tokens, i, draft);
-    }
-  }
-  if (lower(tokens[i]) === 'of') i += 1;
-
-  i = takeLeadingNotes(tokens, i, draft);
-
-  // What is left is the item. Parenthetical groups in it become notes.
-  const words: string[] = [];
-  for (const token of tokens.slice(i)) {
-    if (isParen(token)) takeParens([token], 0, draft, false);
-    else words.push(token);
-  }
-  let itemText = words.join(' ');
-  const trailing = TRAILING_NOTE.exec(itemText);
-  if (trailing) {
-    draft.notes.push(trailing[1] as string);
-    itemText = itemText.slice(0, trailing.index);
-  }
-  if (/[a-z0-9]/i.test(tail)) draft.notes.push(tail);
-
-  result.item = finishItem(itemText);
-  result.note = draft.notes.length ? draft.notes.join(', ') : null;
-  result.packageSize = draft.packageSize;
+  const draft: Draft = { notes: label ? [label.name] : [], packageSize: null };
+  readBody(label ? label.rest : text, result, draft);
   return withReview(result);
 }
 
