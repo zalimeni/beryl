@@ -12,7 +12,7 @@ import { FIXTURE_SETS, loadFixtures } from './fixtures';
  */
 const BLIND_HASHES: Record<string, string> = {
   holdout2: '16c53556b0665dfc06617423ae63e27a5468b1e560561603ec7bcc502a253769',
-  real: 'e95721d5af1c2ba21f0f84922965a65e598100b141da5c4ed4d6f5ab1cef1524',
+  real: '2dcc1ed5a3d12611d4b039d494e0d18d242e9a30b560aad71872c68f40793fd0',
   holdout: '92fb1705aafbf3d5b60dea6e76db371b50afcece5ac247a7a4a8ea6e43209305',
 };
 

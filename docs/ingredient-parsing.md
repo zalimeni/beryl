@@ -93,7 +93,8 @@ Never use `holdout` or `holdout2` to write a rule. The eval script will not prin
 Run `pnpm --filter @beryl/core eval` to print these tables.
 
 - `dev` and `dev2` are design sets. The parser was built on them. Their scores are **optimistic**.
-- `holdout` and `holdout2` are blind sets. Read the warning below before you trust them.
+- `holdout` and `holdout2` are blind sets, written by hand. Read the warning below before you trust them.
+- `real` is a blind set of lines from real recipe pages. See "Real-line results". It is the best estimate here.
 - A line is **right** when quantity, unit, and item are all right. This is the same rule as the spike.
 - **Wrong** is a line that is not right. **Caught** is wrong and flagged. **Slipped** is wrong and not flagged. **False alarms** are right lines that were flagged.
 
@@ -103,6 +104,7 @@ Run `pnpm --filter @beryl/core eval` to print these tables.
 | dev2             |   109 |   100.0% |  97.2% |  97.2% |  100.0% | 100.0% |  97.2% |        ±3.4 |
 | holdout (blind)  |    78 |   100.0% | 100.0% |  98.7% |  100.0% |  98.7% |  98.7% |        ±3.3 |
 | holdout2 (blind) |    79 |   100.0% |  97.5% |  97.5% |  100.0% | 100.0% |  97.5% |        ±4.0 |
+| real (blind)     |   472 |    96.4% |  93.6% |  87.3% |   99.6% |  86.0% |  87.3% |        ±3.0 |
 
 | Set              |    Flagged | Wrong | Caught | Slipped | False alarms | Auto-accepted right |
 | ---------------- | ---------: | ----: | -----: | ------: | -----------: | ------------------: |
@@ -110,16 +112,19 @@ Run `pnpm --filter @beryl/core eval` to print these tables.
 | dev2             | 13 (11.9%) |     3 |      3 |       0 |           10 |      100.0% (96/96) |
 | holdout (blind)  |   5 (6.4%) |     1 |      0 |       1 |            5 |       98.6% (72/73) |
 | holdout2 (blind) |   5 (6.3%) |     2 |      1 |       1 |            4 |       98.6% (73/74) |
+| real (blind)     | 75 (15.9%) |    60 |     26 |      34 |           49 |     91.4% (363/397) |
 
-Which reasons fired, over all four sets:
+Which reasons fired, over all five sets:
 
 | Reason           | Lines flagged | Parse wrong | Parse right |
 | ---------------- | ------------: | ----------: | ----------: |
-| alternative      |            11 |           0 |          11 |
-| compound-amount  |            15 |           0 |          15 |
-| multi-item       |             7 |           0 |           7 |
-| quantity-missing |             3 |           0 |           3 |
-| unknown-unit     |             4 |           4 |           0 |
+| alternative      |            53 |           4 |          49 |
+| compound-amount  |            18 |           0 |          18 |
+| digit-in-item    |            19 |          18 |           1 |
+| multi-item       |            16 |           3 |          13 |
+| no-item          |             1 |           1 |           0 |
+| quantity-missing |             5 |           0 |           5 |
+| unknown-unit     |             5 |           5 |           0 |
 
 \* Note is informational. Notes are compared as sets of words.
 
@@ -143,9 +148,102 @@ Be careful with the two blind sets:
 
 For comparison, the spike's hand-rolled parser scored 84.6% on its blind set. It flagged 14.1% of lines, caught 7 of 12 wrong parses, and got 92.5% of unflagged lines right.
 
-## Limits
+## Real-line results
 
-- **The fixtures are hand-written and representative. They are not sampled from real pages.** The real mix of shapes will differ. Real lines will have shapes I did not think of.
+The `real` set holds 497 ingredient lines from public recipe pages. 472 lines have a confident label. 25 are marked `uncertain` and are reported apart. The parser was not run on these lines until every label was frozen and committed. The set is **blind**. Its file has a hash check, and the eval script prints only counts for it.
+
+### How the set was collected
+
+- A GitHub Actions run fetched 56 recipe pages with the tool in `tools/fixture-capture/`. See [fixture-capture.md](fixture-capture.md). It obeyed `robots.txt`, took at most 2 pages per site, and kept only the JSON-LD of each page. 43 pages gave a recipe. 7 had no readable recipe, 5 failed to fetch, and 1 was disallowed by `robots.txt`.
+- The tool kept each `recipeIngredient` line as written. We use the cleaned form of the line, because that is what the import path gives the parser.
+- The tool dropped the title, the site, the author, the address, and all text but the ingredient lines. Lines were shuffled across pages, so no recipe can be rebuilt. Each line has only a coarse source category and a recipe style.
+- 13 lines matched a hand-written line and 1 differed only in case. We dropped them. We also dropped 8 lines that named a recipe site's own brand (for example a flour brand with the site's name), so no site can be guessed from them.
+- I labelled every line by hand, in the fixture format and with the conventions on this page. I did not use the parser for labels.
+- The JSON-LD lists had no section headers, so this set has no header lines. Header lines are covered only by the hand-written sets.
+
+### Category mix
+
+| Source category               | Lines |
+| ----------------------------- | ----: |
+| us-blog                       |   181 |
+| au-nz                         |    81 |
+| large-us-site                 |    83 |
+| uk-metric                     |    72 |
+| non-english-origin-translated |    52 |
+| baking                        |    28 |
+
+The styles are slow-cooker, pie, sauce, sheet-pan, baking, pasta-bake, soup, pasta, dal, rice, bread, curry, casserole, and main.
+
+### Results beside the hand-written sets
+
+The `real` row is in the tables under "Results". These are the headline numbers on the 472 confident lines:
+
+| Measure                        | `real` (blind)  | `holdout2` (blind) | Spike target |
+| ------------------------------ | --------------- | ------------------ | ------------ |
+| Lines right                    | 87.3% (±3.0)    | 97.5%              | 95%          |
+| Quantity right                 | 96.4%           | 100.0%             | 99%          |
+| Unit right                     | 93.6%           | 97.5%              | -            |
+| Item right                     | 87.3%           | 97.5%              | -            |
+| Lines flagged                  | 75 (15.9%)      | 5 (6.3%)           | at most 15%  |
+| Wrong lines caught by a flag   | 26 of 60        | 1 of 2             | -            |
+| Wrong lines that slipped       | 34 of 60        | 1 of 2             | -            |
+| Unflagged lines that are right | 91.4% (363/397) | 98.6%              | 98%          |
+
+**The targets are not met on real lines.** Real lines score about 10 points lower than the hand-written blind sets. The flag rule misses more than half of the wrong lines. Right lines that were flagged: 49.
+
+By source category, on confident lines:
+
+| Group                         | Lines |  Line |    Flagged | Wrong | Caught | Slipped | Auto-accepted right |
+| ----------------------------- | ----: | ----: | ---------: | ----: | -----: | ------: | ------------------: |
+| all                           |   472 | 87.3% | 75 (15.9%) |    60 |     26 |      34 |     91.4% (363/397) |
+| au-nz                         |    74 | 83.8% | 11 (14.9%) |    12 |      3 |       9 |       85.7% (54/63) |
+| baking                        |    28 | 92.9% |  6 (21.4%) |     2 |      0 |       2 |       90.9% (20/22) |
+| large-us-site                 |    80 | 96.3% |   3 (3.8%) |     3 |      0 |       3 |       96.1% (74/77) |
+| non-english-origin-translated |    51 | 60.8% | 23 (45.1%) |    20 |     17 |       3 |       89.3% (25/28) |
+| uk-metric                     |    68 | 95.6% |   6 (8.8%) |     3 |      0 |       3 |       95.2% (59/62) |
+| us-blog                       |   171 | 88.3% | 26 (15.2%) |    20 |      6 |      14 |     90.3% (131/145) |
+
+The `uncertain` lines are not in any number above. 25 lines: 5 right, 20 wrong, 9 flagged. They are mostly brand names in an item (4 lines), product-form words such as `canned` and `no boil`, and lines with no leading quantity.
+
+### The main failure shapes
+
+The script prints these counts without showing any line. A wrong line can have more than one failure.
+
+| Failure shape                                    | Lines |
+| ------------------------------------------------ | ----: |
+| Extra words left in the item                     |    46 |
+| Unit expected, none found                        |    30 |
+| Quantity expected, none found                    |    17 |
+| Preparation word left in the item                |     4 |
+| Other item differences (words lost or different) |     7 |
+| Item missing or invented                         |     1 |
+| Amount left in the item                          |     2 |
+
+By the shape I gave each line when I labelled it, the wrong lines are:
+
+| Labelled shape                                              | Wrong |
+| ----------------------------------------------------------- | ----: |
+| Amount after the item name (`Butter ½ cup`)                 |    17 |
+| Note inside parentheses                                     |    11 |
+| No quantity (`to taste`, `for serving`)                     |     6 |
+| Unit word between the amount and the item (`2 ribs celery`) |     5 |
+| Preparation word at the end with no comma                   |     3 |
+| Range                                                       |     3 |
+| Preparation word before the item, or after a comma          |     5 |
+| Other (alternative, metric, package, count, and so on)      |    10 |
+
+What this tells us:
+
+- **One shape costs a lot: the amount comes after the item name.** All 17 such lines are wrong. All of them come from the `non-english-origin-translated` category, which is why that category scores 60.8%. Without them, `real` scores 90.5%. We do not know how common this shape is on English-language pages.
+- **Trailing preparation words with no comma are all wrong (3 of 3).** This is the gap the issue already names.
+- **Notes inside parentheses are the second biggest group.** Many pages write notes in double parentheses or as `(, minced)`.
+- **The `digit-in-item` flag works well here.** It fired on 19 lines, and 18 of them were wrong.
+- **The `alternative` flag fires a lot.** It flagged 42 confident lines. Most were right, so it costs review time and catches little.
+- **Quantity is good (96.4%).** Most of the loss is in unit and item.
+
+### Limits
+
+- **The `dev` and `holdout` sets are hand-written and representative. They are not sampled from real pages.** The real mix of shapes will differ. The `real` set shows this: see "Real-line results".
 - English only, US style. No comma decimals. No lines that join several ingredients with `;`.
 - A unit that is not in the table is not read. The flag rule catches some of these, not all. A single unknown unit word before an item (`1 pat butter`) can slip through if it is not short, not dotted, and not plural.
 - Only the last word of an item is made singular. The rule does not know every word.

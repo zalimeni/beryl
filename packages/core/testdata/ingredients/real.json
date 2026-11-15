@@ -209,19 +209,6 @@
     "style": "dal"
   },
   {
-    "id": "r020",
-    "raw": "4 cups plus 3 tablespoons (500g) King Arthur Unbleached Bread Flour",
-    "quantity": 4.0,
-    "unit": "cup",
-    "item": "king arthur unbleached bread flour",
-    "note": "plus 3 tablespoons",
-    "shape": "compound",
-    "source": "baking",
-    "style": "bread",
-    "uncertain": true,
-    "uncertainReason": "brand name in item or note"
-  },
-  {
     "id": "r021",
     "raw": "4 garlic cloves (minced)",
     "quantity": 4.0,
@@ -1058,19 +1045,6 @@
     "style": "pasta"
   },
   {
-    "id": "r097",
-    "raw": "1 tsp Edmonds baking soda",
-    "quantity": 1.0,
-    "unit": "tsp",
-    "item": "baking soda",
-    "note": "edmonds",
-    "shape": "brand",
-    "source": "au-nz",
-    "style": "baking",
-    "uncertain": true,
-    "uncertainReason": "brand name in item or note"
-  },
-  {
     "id": "r098",
     "raw": "2 cloves garlic (minced)",
     "quantity": 2.0,
@@ -1426,19 +1400,6 @@
     "shape": "mixed",
     "source": "us-blog",
     "style": "slow-cooker"
-  },
-  {
-    "id": "r131",
-    "raw": "¼ tsp Edmonds baking soda",
-    "quantity": 0.25,
-    "unit": "tsp",
-    "item": "baking soda",
-    "note": "edmonds",
-    "shape": "brand",
-    "source": "au-nz",
-    "style": "baking",
-    "uncertain": true,
-    "uncertainReason": "brand name in item or note"
   },
   {
     "id": "r132",
@@ -1862,19 +1823,6 @@
     "style": "slow-cooker"
   },
   {
-    "id": "r170",
-    "raw": "1 tsp Edmonds baking powder",
-    "quantity": 1.0,
-    "unit": "tsp",
-    "item": "baking powder",
-    "note": "edmonds",
-    "shape": "brand",
-    "source": "au-nz",
-    "style": "baking",
-    "uncertain": true,
-    "uncertainReason": "brand name in item or note"
-  },
-  {
     "id": "r171",
     "raw": "2 teaspoons sugar",
     "quantity": 2.0,
@@ -1921,19 +1869,6 @@
     "shape": "paren-note",
     "source": "us-blog",
     "style": "sauce"
-  },
-  {
-    "id": "r175",
-    "raw": "2 cups Edmonds standard grade flour",
-    "quantity": 2.0,
-    "unit": "cup",
-    "item": "standard grade flour",
-    "note": "edmonds",
-    "shape": "brand",
-    "source": "au-nz",
-    "style": "baking",
-    "uncertain": true,
-    "uncertainReason": "brand name in item or note"
   },
   {
     "id": "r176",
@@ -4076,19 +4011,6 @@
     "style": "sheet-pan"
   },
   {
-    "id": "r370",
-    "raw": "1 cup plus 1 tablespoon (120g) King Arthur Golden Wheat Flour or King Arthur Organic Medium Rye Flour, or a combination*",
-    "quantity": 1.0,
-    "unit": "cup",
-    "item": "golden wheat flour or organic medium rye flour",
-    "note": "plus 1 tablespoon, king arthur, or a combination",
-    "shape": "alternative",
-    "source": "baking",
-    "style": "bread",
-    "uncertain": true,
-    "uncertainReason": "brand names and an alternative inside the item"
-  },
-  {
     "id": "r371",
     "raw": "1 medium lemon, juiced",
     "quantity": 1.0,
@@ -5367,19 +5289,6 @@
     "style": "soup"
   },
   {
-    "id": "r488",
-    "raw": "1 ¾ cups Edmonds self-raising flour",
-    "quantity": 1.75,
-    "unit": "cup",
-    "item": "self-raising flour",
-    "note": "edmonds",
-    "shape": "brand",
-    "source": "au-nz",
-    "style": "baking",
-    "uncertain": true,
-    "uncertainReason": "brand name in item or note"
-  },
-  {
     "id": "r489",
     "raw": "1 spicy red pepper minced (optional, for hotter bulgogi sauce)",
     "quantity": 1.0,
@@ -5554,17 +5463,6 @@
     "shape": "alternative",
     "source": "us-blog",
     "style": "main"
-  },
-  {
-    "id": "r505",
-    "raw": "512 grams (4 cups) bread flour, such as King Arthur Flour",
-    "quantity": 512.0,
-    "unit": "g",
-    "item": "bread flour",
-    "note": "such as king arthur flour",
-    "shape": "dual-unit",
-    "source": "baking",
-    "style": "bread"
   },
   {
     "id": "r506",
