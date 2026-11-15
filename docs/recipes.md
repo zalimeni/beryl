@@ -2,7 +2,7 @@
 
 This page explains how recipes work in Beryl: the pages, the fields, how ingredient lines are typed and read, and how saving works.
 
-Issue: #11. The code is in `apps/web/app/recipes/` and `apps/web/lib/recipes/`.
+Issues: #11, #15, #91. The code is in `apps/web/app/recipes/` and `apps/web/lib/recipes/`.
 
 ## Who can use it
 
@@ -12,7 +12,7 @@ Admins and editors can see and change recipes. The groceries role cannot. The da
 
 | Page                 | What it does                                                                                                                                                           |
 | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/recipes`           | The list. Search by title and filter by status, role, and active time.                                                                                                 |
+| `/recipes`           | The list. Search by title and filter by status, role, review, and active time. Change the status of many recipes at once.                                              |
 | `/recipes/new`       | Add a recipe.                                                                                                                                                          |
 | `/import`            | Add a recipe from a web address or a Paprika file, and fix flagged items. See [Import from a URL](#import-from-a-url) and [Import from Paprika](#import-from-paprika). |
 | `/recipes/[id]`      | Read a recipe. Change its status and rating with one tap.                                                                                                              |
@@ -163,9 +163,35 @@ The list is sorted by last change, newest first. The filters live in the web add
 | Status             | `status`     | `to_try`, `keep`, `retired`, or `all`. The default shows to try and keep.                          |
 | Role               | `role`       | `prep`, `quick`, or `either`. `prep` and `quick` also show `either`. See [Roles](#roles).          |
 | Max active minutes | `maxActive`  | Shows recipes with at most this many active minutes. Recipes with no active time set are left out. |
+| Review             | `reviewed`   | `no` shows recipes not reviewed yet (`reviewed_at` is empty). `yes` shows the rest.                |
+| Select mode        | `select`     | `1` turns on select mode. See [Change many at once](#change-many-at-once). It is not a filter.     |
 | Page size          | `limit`      | Starts at 20. "Load more" adds 20, up to 200.                                                      |
 
-The search form is a `next/form` GET form to `/recipes`. Without JavaScript it is a plain form that reloads the page. With JavaScript, pressing Enter or **Search**, or choosing a status or role, is a client navigation: the app bar and tab bar stay, and the list shows a loading skeleton (marked `aria-busy`, with a "Loading recipes" status) until the new results arrive. Typing alone does not search. The parameter names above are the same either way. A new search is a new `Suspense` boundary keyed by the filters without `limit` (`searchKey`), so "Load more" keeps the list on screen.
+The search form is a `next/form` GET form to `/recipes`. Without JavaScript it is a plain form that reloads the page. With JavaScript, pressing Enter or **Search**, or choosing a status or role, is a client navigation: the app bar and tab bar stay, and the list shows a loading skeleton (marked `aria-busy`, with a "Loading recipes" status) until the new results arrive. Typing alone does not search. The parameter names above are the same either way. A new search is a new `Suspense` boundary keyed by the filters without `limit` (`searchKey`), so "Load more" keeps the list on screen. The key leaves out `select` too, so entering select mode keeps the list on screen.
+
+The list is one query. It reads the view `recipe_list`, which has the columns the list shows and a `needs_review` marker that is true when any ingredient line of the recipe is flagged. The view is `security_invoker`, so it runs with the caller's rights and row-level security on `recipes` and `recipe_ingredients` applies. Only `authenticated` can read it.
+
+A recipe is reviewed once a person saves it in the editor or sets its status in select mode. A recipe from a Paprika import starts not reviewed.
+
+## Change many at once
+
+Select mode sets the status of many recipes in one step, for example after a large import.
+
+1. Optionally choose **Review: Not reviewed yet**, and press **Load more** until the recipes you want are shown.
+2. Press **Select** above the list. Each row becomes a checkbox. A tap anywhere on a row ticks it.
+3. Press **Select all shown**, or tick rows one by one. The bar at the bottom says how many are selected.
+4. Press **Keep**, or **To try** or **Retire**.
+
+The list refreshes in place and the ticks clear. The bar says how many changed, such as "Marked 50 recipes as keep." With "Not reviewed yet" chosen, the changed recipes leave the list, so the next ones are ready. Press **Done** to leave select mode. After an error the ticks stay.
+
+Select mode always shows compact rows, whatever the density. Without JavaScript it is a plain form: the buttons still work, but there is no count and no "Select all shown".
+
+The change is one call to `public.set_recipes_status(recipe_ids uuid[], new_status recipe_status)`, which returns the number changed.
+
+- It runs as the caller (`security invoker`), so row-level security applies. Only admins and editors change any row. Only `authenticated` can run it.
+- It sets `reviewed_at` to now on every recipe it changes, because a person chose the status.
+- It takes at most 200 ids, the most the list shows. An empty list, a null id, a null status, or a nested array is refused, and nothing changes.
+- An id that does not exist, or that row-level security hides, is skipped. A repeated id counts once.
 
 ## How saving works
 
@@ -389,7 +415,7 @@ The server does this with a few queries for the whole batch, not one per recipe.
 - One failure never stops the others.
 - Lines the parser is unsure about are flagged as usual. See [Flagged lines](#flagged-lines). The summary counts the recipes that have some, and links to "To fix".
 - The page refreshes the layout after each batch, so the count on the Import tab stays right.
-- The summary links to the recipes list filtered to the status you chose. The list is newest first, so the import is at the top. There is no filter for "this import" or "not yet reviewed" yet.
+- The summary links to the recipes list filtered to the status you chose. The list is newest first, so the import is at the top. There is no filter for "this import". The list's **Review: Not reviewed yet** filter shows imported recipes that no one has reviewed, and [select mode](#change-many-at-once) marks many as keep at once.
 
 ### The privacy checkbox for a batch
 
@@ -447,7 +473,6 @@ The official Paprika pages for macOS and iOS show only headings for the export s
 
 - Import from pages with no schema.org data, and from apps other than Paprika
 - Paprika photos, categories, and nutrition. See [Not read](#what-is-not-read).
-- Changing the status of many recipes at once
 - Scaling servings
 - A cook view
 - A search index on the title. Search uses `ilike`, which scans the table. That is fine for a household collection. Add a trigram index if the list grows large.

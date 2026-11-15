@@ -30,46 +30,35 @@ export interface RecipeList {
   hasMore: boolean;
 }
 
-const LIST_COLUMNS = 'id, title, status, role, rating, active_minutes, unattended_minutes';
+const LIST_COLUMNS =
+  'id, title, status, role, rating, active_minutes, unattended_minutes, needs_review';
 
-/** List recipes, newest updated first. Fetches one extra row to know if more remain. */
+/**
+ * List recipes, newest updated first, in one query. It reads the
+ * `recipe_list` view, which carries the flagged-line marker and runs with
+ * the caller's rights, so row-level security applies. Fetches one extra row
+ * to know if more remain.
+ */
 export async function listRecipes(filters: RecipeFilters): Promise<RecipeList> {
   const supabase = await createRecipesClient();
-  let query = supabase.from('recipes').select(LIST_COLUMNS);
+  let query = supabase.from('recipe_list').select(LIST_COLUMNS);
 
   const statuses = statusesFor(filters.status);
   if (statuses !== null) query = query.in('status', statuses);
   if (filters.role !== null) query = query.in('role', rolesFor(filters.role));
   if (filters.maxActive !== null) query = query.lte('active_minutes', filters.maxActive);
+  if (filters.reviewed === 'no') query = query.is('reviewed_at', null);
+  if (filters.reviewed === 'yes') query = query.not('reviewed_at', 'is', null);
   if (filters.q !== '') query = query.ilike('title', `%${escapeLikePattern(filters.q)}%`);
 
   const { data, error } = await query
     .order('updated_at', { ascending: false })
     .order('id')
     .limit(filters.limit + 1)
-    .overrideTypes<Omit<RecipeListItem, 'needs_review'>[], { merge: false }>();
+    .overrideTypes<RecipeListItem[], { merge: false }>();
   if (error) throw new Error('list recipes', { cause: error });
 
-  const hasMore = data.length > filters.limit;
-  const rows = data.slice(0, filters.limit);
-  const flagged = await recipeIdsNeedingReview(rows.map((row) => row.id));
-  return {
-    items: rows.map((row) => ({ ...row, needs_review: flagged.has(row.id) })),
-    hasMore,
-  };
-}
-
-async function recipeIdsNeedingReview(recipeIds: readonly string[]): Promise<Set<string>> {
-  if (recipeIds.length === 0) return new Set();
-  const supabase = await createRecipesClient();
-  const { data, error } = await supabase
-    .from('recipe_ingredients')
-    .select('recipe_id')
-    .eq('needs_review', true)
-    .in('recipe_id', [...recipeIds])
-    .overrideTypes<{ recipe_id: string }[], { merge: false }>();
-  if (error) throw new Error('load flagged ingredient lines', { cause: error });
-  return new Set(data.map((row) => row.recipe_id));
+  return { items: data.slice(0, filters.limit), hasMore: data.length > filters.limit };
 }
 
 export interface RecipeWithIngredients {
