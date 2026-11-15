@@ -15,15 +15,15 @@ If a real value is ever committed, treat it as leaked. Rotate it first. Then rem
 
 ## Variables
 
-| Variable                               | Client-safe | Required |
-| -------------------------------------- | ----------- | -------- |
-| `NEXT_PUBLIC_SUPABASE_URL`             | Yes         | Yes      |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Yes         | Yes      |
-| `SUPABASE_SECRET_KEY`                  | No          | No       |
+| Variable                               | Client-safe | Required    |
+| -------------------------------------- | ----------- | ----------- |
+| `NEXT_PUBLIC_SUPABASE_URL`             | Yes         | Yes         |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Yes         | Yes         |
+| `SUPABASE_SECRET_KEY`                  | No          | For invites |
 
 - **`NEXT_PUBLIC_SUPABASE_URL`** is the base URL of the Supabase project.
 - **`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`** is the Supabase publishable key. Row Level Security protects data when this key is used.
-- **`SUPABASE_SECRET_KEY`** is the Supabase secret key. It bypasses Row Level Security. Use it only in server code. It is optional for now. A later issue will make it required where it is used.
+- **`SUPABASE_SECRET_KEY`** is the Supabase secret key. It bypasses Row Level Security. Use it only in server code. The app starts without it. Inviting members needs it: without it, the invite form shows an error and the server log names the missing variable. Only `apps/web/lib/supabase/admin.ts` uses it, through `requireSecretKey()`. That file imports `server-only`, so the build fails if browser code imports it.
 
 Client-safe means the value may reach the browser. Next.js sends any variable that starts with `NEXT_PUBLIC_` to the browser. Never put a secret in a variable with that prefix.
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseClientEnv } from './client';
 import { EnvError } from './parse';
-import { parseServerEnv } from './server';
+import { parseServerEnv, requireSecretKey } from './server';
 
 const validClient = {
   NEXT_PUBLIC_SUPABASE_URL: 'https://example.invalid',
@@ -73,5 +73,18 @@ describe('parseServerEnv', () => {
     expect(() => parseServerEnv({ SUPABASE_SECRET_KEY: fakeSecret })).toThrow(
       'NEXT_PUBLIC_SUPABASE_URL',
     );
+  });
+});
+
+describe('requireSecretKey', () => {
+  it('returns the key when set', () => {
+    const env = parseServerEnv({ ...validClient, SUPABASE_SECRET_KEY: fakeSecret });
+    expect(requireSecretKey(env)).toBe(fakeSecret);
+  });
+
+  it('throws an EnvError that names the key when it is unset', () => {
+    const env = parseServerEnv(validClient);
+    expect(() => requireSecretKey(env)).toThrow(EnvError);
+    expect(() => requireSecretKey(env)).toThrow('SUPABASE_SECRET_KEY is missing');
   });
 });

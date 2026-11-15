@@ -3,4 +3,5 @@
 Project documentation. Put investigation notes in `spikes/`.
 
 - [Configuration](configuration.md): environment variables, where to set them, and the no-values-in-the-repo rule.
+- [Sign-in and roles](auth.md): how people sign in, what each role may do, and how to set up a new deployment.
 - [Ingredient parsing](ingredient-parsing.md): what the parser returns, the flag reasons, how to extend it, and the measured accuracy.

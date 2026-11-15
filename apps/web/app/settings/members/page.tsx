@@ -1,0 +1,51 @@
+import type { Metadata } from 'next';
+import { SiteHeader } from '../../../components/site-header';
+import { ROLE_LABELS } from '../../../lib/auth/access';
+import { requireRole } from '../../../lib/auth/session';
+import { createClient } from '../../../lib/supabase/server';
+import { InviteForm, MemberRow } from './member-forms';
+
+export const metadata: Metadata = { title: 'Members · Beryl' };
+
+export default async function MembersPage() {
+  // Convenience check. RLS returns only the admin's own row to anyone else.
+  const me = await requireRole(['admin']);
+
+  const supabase = await createClient();
+  const { data: members, error } = await supabase
+    .from('members')
+    .select('user_id, role, display_name')
+    .order('created_at');
+  if (error) {
+    throw new Error('load members', { cause: error });
+  }
+
+  return (
+    <>
+      <SiteHeader role={me.role} />
+      <main className="page">
+        <h1>Members</h1>
+        <p>
+          {ROLE_LABELS.admin}s manage members. {ROLE_LABELS.editor}s manage recipes, plans, and
+          groceries. {ROLE_LABELS.groceries} members use the grocery list only.
+        </p>
+        <ul className="members">
+          {members.map((member) => (
+            <MemberRow
+              key={member.user_id}
+              userId={member.user_id}
+              role={member.role}
+              name={
+                (member.display_name ?? 'Unnamed member') +
+                (member.user_id === me.userId ? ' (you)' : '')
+              }
+            />
+          ))}
+        </ul>
+        <h2>Invite someone</h2>
+        <p>They get an email with a link. You choose their role here.</p>
+        <InviteForm />
+      </main>
+    </>
+  );
+}
