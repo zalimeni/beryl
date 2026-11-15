@@ -34,6 +34,9 @@ describe('normalizeUnit', () => {
     ['dessertspoon', 'dsp'],
     ['pkt', 'package'],
     ['punnets', 'punnet'],
+    ['containers', 'container'],
+    ['leaves', 'leaf'],
+    ['bundle', 'bunch'],
   ])('maps %j to %j', (token, key) => {
     expect(normalizeUnit(token)).toBe(key);
   });
@@ -68,6 +71,7 @@ describe('unit kinds and traits', () => {
     expect(impliesOne('pinch')).toBe(true);
     expect(impliesOne('can')).toBe(false);
     expect(isContainerUnit('carton')).toBe(true);
+    expect(isContainerUnit('container')).toBe(true);
     expect(isContainerUnit('fillet')).toBe(false);
     expect(impliesOne('drizzle')).toBe(true);
     expect(unitKind('fillet')).toBe('count');
