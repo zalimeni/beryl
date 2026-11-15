@@ -16,8 +16,8 @@ describe('buildCorrectionContext', () => {
   });
 
   it('uses the parser reasons for a flagged, matched line', () => {
-    const context = buildCorrectionContext(flagged('butter or oil', 'id-1'));
-    expect(context.flag_reasons).toEqual(parseIngredientLine('butter or oil').reviewReasons);
+    const context = buildCorrectionContext(flagged('honey or maple syrup', 'id-1'));
+    expect(context.flag_reasons).toEqual(parseIngredientLine('honey or maple syrup').reviewReasons);
     expect(context.flag_reasons).toContain('alternative');
   });
 

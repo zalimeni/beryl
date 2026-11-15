@@ -44,16 +44,16 @@ describe('describeLine', () => {
   it('shows the matched ingredient and the parser reason', () => {
     const view = describeLine(
       line({
-        original_text: '2 tbsp butter or oil',
+        original_text: '2 tbsp honey or maple syrup',
         quantity: 2,
         unit: 'tbsp',
         note: null,
         canonical_ingredient_id: 'c1',
-        canonical_name: 'butter',
+        canonical_name: 'honey',
       }),
     );
     expect(view.fields).toContainEqual({ label: 'Unit', value: 'tbsp' });
-    expect(view.fields).toContainEqual({ label: 'Matched to', value: 'butter' });
+    expect(view.fields).toContainEqual({ label: 'Matched to', value: 'honey' });
     expect(view.reason).toBe('Gives more than one choice');
   });
 

@@ -92,17 +92,18 @@ A flagged line:
 
 The reasons, in plain words:
 
-| Reason                            | Meaning                                                   |
-| --------------------------------- | --------------------------------------------------------- |
-| No ingredient name found          | The parser could not find the ingredient.                 |
-| A number may be part of the name  | A number was left in the name. An amount may be missed.   |
-| The amount was not understood     | The line starts like an amount, but none was read.        |
-| The unit was not recognized       | There is an amount, but the unit word is not one we know. |
-| The amount looks wrong            | A range runs backwards, or the amount is zero.            |
-| Gives more than one choice        | The line says "or", such as `butter or oil`.              |
-| May be more than one ingredient   | The name has "and" in it.                                 |
-| Has more than one amount          | The line has two amounts, such as `1 cup plus 2 tbsp`.    |
-| Not matched to a known ingredient | No known ingredient has this name or alias.               |
+| Reason                              | Meaning                                                                                                                                                                                                           |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| No ingredient name found            | The parser could not find the ingredient.                                                                                                                                                                         |
+| A number may be part of the name    | A number was left in the name. An amount may be missed.                                                                                                                                                           |
+| The amount was not understood       | The line starts like an amount, but none was read.                                                                                                                                                                |
+| The unit was not recognized         | There is an amount, but the unit word is not one we know.                                                                                                                                                         |
+| The amount looks wrong              | A range runs backwards, or the amount is zero.                                                                                                                                                                    |
+| Gives more than one choice          | The line has a choice that was not split, such as `honey or maple syrup` or `salt and/or pepper`. A simple choice such as `butter or oil` is not flagged. The first option is read and the rest goes in the note. |
+| May be more than one ingredient     | The name has "and" in it.                                                                                                                                                                                         |
+| Has more than one amount            | The line has two amounts, such as `1 cup plus 2 tbsp`.                                                                                                                                                            |
+| Extra words may be left in the name | A word such as `wilted` or `with` is still in the name.                                                                                                                                                           |
+| Not matched to a known ingredient   | No known ingredient has this name or alias.                                                                                                                                                                       |
 
 The database stores only a yes or no for each line (`needs_review`). The recipe page works out the reasons again from the original text when it shows them.
 
