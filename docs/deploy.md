@@ -56,6 +56,6 @@ The Supabase GitHub integration applies migrations. Vercel does not.
 3. Set the production branch to `main`.
 4. Turn on deploy to production.
 
-When a pull request merges to `main`, Supabase applies each new file in `supabase/migrations/` to the production database. Migrations apply in filename order. See [supabase/README.md](../supabase/README.md) for naming rules.
+When a pull request merges to `main`, Supabase applies each new file in `supabase/migrations/` to the production database. It also deploys each Edge Function that `supabase/config.toml` declares. See [Grocery sync](grocery-sync.md#deploy). Migrations apply in filename order. See [supabase/README.md](../supabase/README.md) for naming rules.
 
 Never edit a migration that has been applied. Add a new one.

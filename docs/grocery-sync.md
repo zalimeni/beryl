@@ -281,7 +281,7 @@ The Supabase GitHub integration applies new migrations when a pull request merge
 
 `supabase/config.toml` declares `grocery-sync` with `verify_jwt = false`. So:
 
-- If "Deploy to production" is on, the merge applies the migration and deploys the function. You need no other step.
+- If "Deploy to production" is on, the merge applies the migration and deploys the function. You need no other step. [Deploy](deploy.md#supabase-migrations) tells you to turn it on.
 - If it is off, apply the migration and deploy the function by hand.
 
 ### Why `verify_jwt = false`
