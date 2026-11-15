@@ -25,6 +25,19 @@ export const ROLE_FILTER_LABELS: Readonly<Record<RecipeRole, string>> = {
   either: 'Either only',
 };
 
+/**
+ * Review choices in the list's filter. A recipe is reviewed once a person
+ * saves it in the editor or sets its status from the list. An import leaves
+ * it not reviewed.
+ */
+export const REVIEW_FILTERS = ['no', 'yes'] as const;
+export type ReviewFilter = (typeof REVIEW_FILTERS)[number];
+
+export const REVIEW_FILTER_LABELS: Readonly<Record<ReviewFilter, string>> = {
+  no: 'Not reviewed yet',
+  yes: 'Reviewed',
+};
+
 export const PAGE_SIZE = 20;
 export const MAX_LIMIT = 200;
 export const MAX_QUERY_LENGTH = 100;
@@ -37,6 +50,10 @@ export interface RecipeFilters {
   role: RecipeRole | null;
   /** Show recipes with at most this many active minutes. Null means any. */
   maxActive: number | null;
+  /** Show only recipes not reviewed (`no`) or reviewed (`yes`). Null means any. */
+  reviewed: ReviewFilter | null;
+  /** True in select mode, where rows are checkboxes for a bulk status change. */
+  select: boolean;
   /** How many recipes to show. Grows by PAGE_SIZE with "Load more". */
   limit: number;
 }
@@ -84,6 +101,7 @@ export function rolesFor(role: RecipeRole): RecipeRole[] {
 export function parseFilters(params: SearchParamsInput): RecipeFilters {
   const statusRaw = first(params.status);
   const roleRaw = first(params.role);
+  const reviewedRaw = first(params.reviewed);
   const limit = wholeNumber(first(params.limit), PAGE_SIZE, MAX_LIMIT);
   return {
     q: first(params.q).replace(/\s+/g, ' ').trim().slice(0, MAX_QUERY_LENGTH),
@@ -92,17 +110,22 @@ export function parseFilters(params: SearchParamsInput): RecipeFilters {
       : 'active',
     role: isRecipeRole(roleRaw) ? roleRaw : null,
     maxActive: wholeNumber(first(params.maxActive), 0, MAX_ACTIVE_MINUTES_FILTER),
+    reviewed: (REVIEW_FILTERS as readonly string[]).includes(reviewedRaw)
+      ? (reviewedRaw as ReviewFilter)
+      : null,
+    select: first(params.select) === '1',
     limit: limit ?? PAGE_SIZE,
   };
 }
 
-/** True when any filter other than the page size differs from the default. */
+/** True when any filter other than the page size and select mode differs from the default. */
 export function hasActiveFilters(filters: RecipeFilters): boolean {
   return (
     filters.q !== '' ||
     filters.status !== 'active' ||
     filters.role !== null ||
-    filters.maxActive !== null
+    filters.maxActive !== null ||
+    filters.reviewed !== null
   );
 }
 
@@ -120,6 +143,8 @@ export function filtersToQuery(
   if (merged.status !== 'active') params.set('status', merged.status);
   if (merged.role !== null) params.set('role', merged.role);
   if (merged.maxActive !== null) params.set('maxActive', String(merged.maxActive));
+  if (merged.reviewed !== null) params.set('reviewed', merged.reviewed);
+  if (merged.select) params.set('select', '1');
   if (merged.limit !== PAGE_SIZE) params.set('limit', String(merged.limit));
   const query = params.toString();
   return query === '' ? '' : `?${query}`;
@@ -131,4 +156,14 @@ export function filtersToQuery(
  */
 export function escapeLikePattern(text: string): string {
   return text.replace(/[\\%_]/g, (char) => `\\${char}`);
+}
+
+/**
+ * A key for the results of a search: the filters without the page size and
+ * select mode. The results show their loading state when this changes, which
+ * is a new search. It does not change for "Load more" or for entering and
+ * leaving select mode, so the list stays on screen and in place.
+ */
+export function searchKey(filters: RecipeFilters): string {
+  return filtersToQuery(filters, { limit: PAGE_SIZE, select: false });
 }

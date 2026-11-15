@@ -22,6 +22,11 @@ interface PageHeadingProps {
    * that is not a tab has one: a Home Screen app has no browser back button.
    */
   back?: BackLink;
+  /**
+   * Decoration shown first in the heading block, above the title, such as the
+   * logo badge on the sign-in pages. It must carry no heading of its own.
+   */
+  lead?: ReactNode;
 }
 
 /**
@@ -31,10 +36,11 @@ interface PageHeadingProps {
  * `lib/nav/bar-actions.ts`. With neither a back link nor a title, a page has
  * no heading block at all.
  */
-export function PageHeading({ title, back }: PageHeadingProps) {
-  if (!title && !back) return null;
+export function PageHeading({ title, back, lead }: PageHeadingProps) {
+  if (!title && !back && !lead) return null;
   return (
     <div className="page-heading">
+      {lead}
       {back ? (
         <Link href={back.href} className="back-link">
           {back.label}

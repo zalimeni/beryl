@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  canonicalTimeZone,
   isSupportedTimeZone,
   localDate,
   supportedTimeZones,
@@ -164,4 +165,45 @@ describe('isSupportedTimeZone', () => {
       expect(isSupportedTimeZone(value)).toBe(false);
     },
   );
+});
+
+describe('canonicalTimeZone', () => {
+  it.each([
+    ['UTC', 'UTC'],
+    ['utc', 'UTC'],
+    ['Etc/UTC', 'UTC'],
+    ['Pacific/Auckland', 'Pacific/Auckland'],
+    ['pacific/auckland', 'Pacific/Auckland'],
+    ['AMERICA/NEW_YORK', 'America/New_York'],
+    ['  America/New_York  ', 'America/New_York'],
+    // Aliases: the canonical name is what `Intl` lists.
+    ['Asia/Kolkata', 'Asia/Calcutta'],
+    ['asia/kolkata', 'Asia/Calcutta'],
+    ['US/Pacific', 'America/Los_Angeles'],
+    ['GB', 'Europe/London'],
+  ])('turns %j into %j', (value, expected) => {
+    expect(canonicalTimeZone(value)).toBe(expected);
+  });
+
+  it.each([
+    '',
+    '   ',
+    'Mars/Olympus_Mons',
+    '+05:00',
+    '-0800',
+    `UTC'; drop table x; --`,
+    'x'.repeat(5000),
+    null,
+    undefined,
+    42,
+    {},
+  ])('gives null for %j', (value) => {
+    expect(canonicalTimeZone(value)).toBeNull();
+  });
+
+  it('gives a name that is its own canonical name', () => {
+    for (const zone of supportedTimeZones()) {
+      expect(canonicalTimeZone(zone)).toBe(zone);
+    }
+  });
 });

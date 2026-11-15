@@ -8,7 +8,7 @@
 // Nothing here holds a household value. A limit in this file is a rule of
 // the data (for example "at least 1"), never a choice a household made.
 
-import { isSupportedTimeZone, normalizeText } from '@beryl/core';
+import { canonicalTimeZone, normalizeText } from '@beryl/core';
 import { z } from 'zod';
 import type { FieldErrors } from './state';
 
@@ -153,7 +153,7 @@ const weekdaySet = z.preprocess(
 
 export const TIME_ZONE_MESSAGE = 'Choose a time zone from the list, or leave it empty for UTC.';
 
-/** A time zone name from the supported list, or null when empty. */
+/** A time zone name, saved as its canonical name, or null when empty. Aliases and case differences are accepted. */
 const optionalTimeZone = z.preprocess(
   orEmpty,
   z
@@ -161,11 +161,12 @@ const optionalTimeZone = z.preprocess(
     .trim()
     .transform((value, ctx): string | null => {
       if (value === '') return null;
-      if (!isSupportedTimeZone(value)) {
+      const zone = canonicalTimeZone(value);
+      if (zone === null) {
         ctx.issues.push({ code: 'custom', message: TIME_ZONE_MESSAGE, input: value });
         return z.NEVER;
       }
-      return value;
+      return zone;
     }),
 );
 

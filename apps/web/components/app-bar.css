@@ -71,6 +71,14 @@
   height: 2rem;
 }
 
+/* The full badge above the title on the sign-in pages. Decorative. */
+.logo-badge {
+  display: block;
+  width: 7rem;
+  height: 7rem;
+  margin-bottom: var(--space-3);
+}
+
 /* The name as text. Only the pages outside the app shell show it. */
 .app-bar-name {
   color: var(--accent);

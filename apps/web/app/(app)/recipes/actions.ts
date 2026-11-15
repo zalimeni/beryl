@@ -6,11 +6,13 @@ import { requireRole } from '../../../lib/auth/session';
 import { failure, success, type FormState } from '../../../lib/forms';
 import { RECIPE_EDITOR_ROLES } from '../../../lib/recipes/access';
 import { parseActionInput } from '../../../lib/recipes/action-input';
+import { bulkStatusMessage, parseBulkStatusInput } from '../../../lib/recipes/bulk-status';
 import { buildIndex, buildIngredientRows } from '../../../lib/recipes/build-rows';
 import {
   deleteRecipe,
   saveRecipe,
   setRecipeRating,
+  setRecipesStatus,
   setRecipeStatus,
 } from '../../../lib/recipes/mutations';
 import { isUuid, loadCatalog } from '../../../lib/recipes/queries';
@@ -81,6 +83,24 @@ export async function setStatusAction(
   revalidatePath('/recipes');
   revalidatePath(`/recipes/${input.data.id}`);
   return success('Status updated.');
+}
+
+/**
+ * Set the status of the recipes ticked in the list's select mode, in one
+ * database call. The list refreshes in place and the ticks clear.
+ */
+export async function setStatusesAction(
+  _previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  await requireRole(RECIPE_EDITOR_ROLES);
+  const input = parseBulkStatusInput(formData);
+  if (!input.ok) return failure(input.message);
+
+  const result = await setRecipesStatus(input.ids, input.status);
+  if (!result.ok) return failure(result.message);
+  revalidatePath('/recipes');
+  return success(bulkStatusMessage(result.value, input.ids.length, input.status));
 }
 
 /** Set or clear a recipe's rating from the detail page. */

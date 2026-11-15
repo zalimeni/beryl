@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { safeNextPath } from '../../../lib/auth/access';
 import { AppBar } from '../../../components/app-bar';
+import { LogoBadge } from '../../../components/ui/logo';
 import { Page } from '../../../components/ui/page';
 import { ConfirmForm } from './confirm-form';
 
@@ -31,7 +32,7 @@ export default async function ConfirmPage({
   return (
     <>
       <AppBar showName />
-      <Page title="Welcome to Beryl">
+      <Page title="Welcome to Beryl" lead={<LogoBadge />}>
         {tokenHash && type ? (
           <>
             <p>Press Continue to finish signing in on this device.</p>

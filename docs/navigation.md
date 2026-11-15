@@ -42,6 +42,7 @@ A layout does not run again when a person moves between pages in it. So the layo
 ## Forms
 
 - A form that sends a server action shows a pending state and cannot be sent twice. Use `useActionState` (its `pending` value) or the shared `SubmitButton` in `components/submit-button.tsx`, which uses `useFormStatus`.
+- A GET form that only filters a list, such as the recipe search, uses `next/form`. Submitting is a client navigation that keeps the shell. It is still a plain form without JavaScript. The results sit in a `Suspense` boundary keyed by the search, so the page shows a busy skeleton while they load.
 - A form works without JavaScript wherever it did before. Extra behaviour, such as the appearance preview, is added on top.
 
 ## Coming back to the app
@@ -62,4 +63,3 @@ It must still run on prefetch requests. A page may read the session while it ren
 ## Not done
 
 - Same-document view transitions between tabs. They add risk for little gain while the loading frames already answer a tap.
-- Search on the recipe list is a plain GET form, so it reloads the page. Moving it to `next/form` would make it a client navigation.
