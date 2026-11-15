@@ -83,6 +83,7 @@ function dropSlashMeasures(text: string): string {
 export function cleanLine(raw: string): string {
   let text = collapseSpace(raw);
   text = text.replace(/[–—−]/g, '-').replace(/&/g, ' and ');
+  text = text.replace(/[[{]/g, '(').replace(/[\]}]/g, ')');
   text = text.replace(/^[-•*·]\s+/, '');
   // "1⁄2" uses the fraction slash (U+2044). Write it as a plain slash.
   text = text.replace(/(\d)\s*⁄\s*(\d)/g, '$1/$2');

@@ -29,6 +29,7 @@ export const SIZE_WORDS: ReadonlySet<string> = new Set([
   'medium-sized',
   'large-sized',
   'good-sized',
+  'thumb-sized',
   'sized',
 ]);
 
@@ -255,7 +256,7 @@ const TRAILING_NOTE_SOURCES: readonly string[] = [
   String.raw`for\s+[a-z0-9][a-z0-9 ]*`,
   String.raw`optional`,
   String.raw`divided`,
-  String.raw`plus\s+(?:more|extra)(?:\s+[a-z ]+)?`,
+  String.raw`(?:plus|\+)\s+(?:more|extra)(?:\s+[a-z ]+)?`,
   String.raw`(?:at\s+)?room\s+temperature`,
   String.raw`(?:cut|sliced|chopped|torn|broken|diced|cubed)\s+(?:in|into)\s+[a-z0-9 ./-]+`,
 ];

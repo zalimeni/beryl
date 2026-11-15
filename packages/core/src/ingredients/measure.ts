@@ -116,6 +116,12 @@ export function readRangeMeasure(tokens: readonly string[], i: number): Read<Mea
 
 /** A size at the start of a line that names a container but gives no count: "15 oz can beans". */
 export function readContainerSize(tokens: readonly string[], i: number): Read<Measure> | null {
+  if (isParen(tokens[i])) {
+    // "(14 oz) can tomatoes": the size is in parentheses.
+    const measure = parseMeasure(parenText(tokens[i] as string));
+    const unit = readUnit(tokens, i + 1);
+    return measure && unit && isContainerUnit(unit.value) ? { value: measure, next: i + 1 } : null;
+  }
   const size =
     readHyphenMeasure(tokens, i) ?? readSpacedMeasure(tokens, i) ?? readRangeMeasure(tokens, i);
   if (!size) return null;

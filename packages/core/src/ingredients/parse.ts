@@ -180,6 +180,10 @@ function readLead(
 ): Lead {
   let i = start;
   while (APPROX_WORDS.has(lower(tokens[i]))) draft.notes.push(tokens[i++] as string);
+  // "(optional) 1 tbsp dill": a note before the amount.
+  while (isParen(tokens[i]) && !/\d/.test(tokens[i] as string)) {
+    i = takeParens(tokens, i, draft, 'item');
+  }
 
   const vague = takeVague(tokens, i, draft);
   if (vague !== null) return { next: vague, unitMayFollow: true, vague: true };

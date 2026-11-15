@@ -87,7 +87,7 @@ export const UNIT_TABLE: readonly UnitDefinition[] = [
   { key: 'stalk', kind: 'count', aliases: ['stalk', 'stalks'] },
   { key: 'rib', kind: 'count', aliases: ['rib', 'ribs'] },
   { key: 'slice', kind: 'count', aliases: ['slice', 'slices'] },
-  { key: 'piece', kind: 'count', aliases: ['piece', 'pieces'] },
+  { key: 'piece', kind: 'count', aliases: ['piece', 'pieces', 'pc', 'pcs', 'nos'] },
   { key: 'stick', kind: 'count', aliases: ['stick', 'sticks'] },
   { key: 'cube', kind: 'count', aliases: ['cube', 'cubes'] },
   { key: 'wedge', kind: 'count', aliases: ['wedge', 'wedges'] },
@@ -112,6 +112,11 @@ export const UNIT_TABLE: readonly UnitDefinition[] = [
   { key: 'drop', kind: 'count', aliases: ['drop', 'drops'] },
   { key: 'chunk', kind: 'count', aliases: ['chunk', 'chunks'] },
   { key: 'slab', kind: 'count', aliases: ['slab', 'slabs'] },
+  { key: 'leaf', kind: 'count', aliases: ['leaf', 'leaves'] },
+  { key: 'cob', kind: 'count', aliases: ['cob', 'cobs'] },
+  { key: 'ball', kind: 'count', aliases: ['ball', 'balls'] },
+  { key: 'thumb', kind: 'count', aliases: ['thumb', 'thumbs'] },
+  { key: 'branch', kind: 'count', aliases: ['branch', 'branches'] },
 
   { key: 'can', kind: 'other', container: true, aliases: ['can', 'cans', 'tin', 'tins'] },
   { key: 'jar', kind: 'other', container: true, aliases: ['jar', 'jars'] },
@@ -134,7 +139,8 @@ export const UNIT_TABLE: readonly UnitDefinition[] = [
   { key: 'envelope', kind: 'other', container: true, aliases: ['envelope', 'envelopes'] },
   { key: 'punnet', kind: 'other', container: true, aliases: ['punnet', 'punnets'] },
   { key: 'tube', kind: 'other', container: true, aliases: ['tube', 'tubes'] },
-  { key: 'bunch', kind: 'other', aliases: ['bunch', 'bunches'] },
+  { key: 'pot', kind: 'other', container: true, aliases: ['pot', 'pots'] },
+  { key: 'bunch', kind: 'other', aliases: ['bunch', 'bunches', 'bundle', 'bundles'] },
   { key: 'scoop', kind: 'other', aliases: ['scoop', 'scoops'] },
   { key: 'knob', kind: 'other', impliesOne: true, aliases: ['knob', 'knobs'] },
   { key: 'pinch', kind: 'other', impliesOne: true, aliases: ['pinch', 'pinches'] },
@@ -146,6 +152,8 @@ export const UNIT_TABLE: readonly UnitDefinition[] = [
   { key: 'dollop', kind: 'other', impliesOne: true, aliases: ['dollop', 'dollops'] },
   { key: 'glug', kind: 'other', impliesOne: true, aliases: ['glug', 'glugs'] },
   { key: 'sprinkle', kind: 'other', impliesOne: true, aliases: ['sprinkle', 'sprinkles'] },
+  { key: 'smidgen', kind: 'other', impliesOne: true, aliases: ['smidgen', 'smidgens'] },
+  { key: 'tad', kind: 'other', impliesOne: true, aliases: ['tad', 'tads'] },
 ];
 
 /**

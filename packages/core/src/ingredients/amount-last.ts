@@ -18,6 +18,32 @@ const ITEM_WORD = /^[a-z][a-z'’&/-]*$/i;
 /** A plain count with no unit has to be small: "Eggs 3", not "Cabernet 2018". */
 const MAX_PLAIN_COUNT = 100;
 
+const ARTICLES: ReadonlySet<string> = new Set(['a', 'an']);
+
+/** A vague amount that ends the line: "Coriander leaves - few", "Salt a little". */
+const VAGUE_TAILS: readonly (readonly string[])[] = [
+  ['few'],
+  ['a', 'few'],
+  ['some'],
+  ['a', 'little'],
+];
+
+function isVagueTail(tokens: readonly string[]): boolean {
+  return VAGUE_TAILS.some(
+    (words) => words.length === tokens.length && words.every((w, k) => lower(tokens[k]) === w),
+  );
+}
+
+/** The index where an amount may start: a number, "a" before a unit, or a vague word that ends the line. */
+function findAmountStart(tokens: readonly string[]): number {
+  return tokens.findIndex((token, index) => {
+    if (index === 0 || isParen(token)) return false;
+    if (NUMBER_START.test(token)) return true;
+    if (ARTICLES.has(lower(token)) && readUnit(tokens, index + 1) !== null) return true;
+    return isVagueTail(tokens.slice(index));
+  });
+}
+
 const isSeparator = (token: string | undefined): boolean => token === '-' || token === ':';
 
 /** The item words, without a closing colon or dash. Null when they do not look like an item. */
@@ -49,7 +75,9 @@ function skipSecondAmount(tokens: readonly string[], start: number): number {
 
 /** True when the tokens are an amount, a unit or size, and at most a preparation word. */
 function isAmountTail(tokens: readonly string[]): boolean {
-  if (!NUMBER_START.test(tokens[0] ?? '')) return false;
+  if (isVagueTail(tokens)) return true;
+  const article = ARTICLES.has(lower(tokens[0]));
+  if (!NUMBER_START.test(tokens[0] ?? '') && !article) return false;
   const amount = readAmount(tokens, 0);
   if (!amount) return false;
   let i = amount.next;
@@ -68,7 +96,9 @@ function isAmountTail(tokens: readonly string[]): boolean {
     i += 1;
   }
   skipParens();
-  while (SIZE_WORDS.has(lower(tokens[i])) || lower(tokens[i]) === 'each') i += 1;
+  while (SIZE_WORDS.has(lower(tokens[i])) || lower(tokens[i]) === 'each' || isParen(tokens[i])) {
+    i += 1;
+  }
   while (
     i < tokens.length &&
     (PREPARATION_WORDS.has(lower(tokens[i])) ||
@@ -79,6 +109,7 @@ function isAmountTail(tokens: readonly string[]): boolean {
   }
   if (i !== tokens.length) return false;
   if (unit !== null) return true;
+  if (article) return false; // "a pinch" is an amount. "a" alone is not.
   // "80/20" is a ratio, not an amount: a plain fraction has to be below one.
   if (/^\d+\/\d+$/.test(tokens[0] ?? '') && amount.value.quantity >= 1) return false;
   return (amount.value.quantityMax ?? amount.value.quantity) < MAX_PLAIN_COUNT;
@@ -99,7 +130,7 @@ export function moveAmountFirst(text: string): string {
   if (first.length === 0 || readAmount(first, 0) !== null) return text;
 
   // "Butter 1/2 cup" and "Onion 2, chopped": the amount ends the first part.
-  const at = first.findIndex((token, index) => index > 0 && NUMBER_START.test(token));
+  const at = findAmountStart(first);
   if (at > 0) {
     const item = readItemWords(first.slice(0, at));
     const amount = first.slice(at);
