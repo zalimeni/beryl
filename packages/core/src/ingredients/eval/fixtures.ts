@@ -15,6 +15,17 @@ export interface Fixture {
   packageSize?: { quantity: number; unit: string } | null;
   /** The one shape that makes this line interesting. Used to group failures. */
   shape: string;
+  /**
+   * The labeller was not sure what the right answer is. Uncertain lines are
+   * left out of the headline numbers and reported on their own.
+   */
+  uncertain?: boolean;
+  /** Why the labeller was not sure. Present when `uncertain` is true. */
+  uncertainReason?: string;
+  /** A coarse source category, such as `us-blog`. Never a site name. */
+  source?: string;
+  /** A coarse recipe style, such as `baking` or `soup`. Never a recipe title. */
+  style?: string;
 }
 
 export interface FixtureSet {
@@ -24,6 +35,13 @@ export interface FixtureSet {
    * its totals are reported.
    */
   blind: boolean;
+  /**
+   * The set is meant for one later tuning round. `--failures <set> --unblind`
+   * then prints its failures. Using that flag ends the set's blind status:
+   * after it, change `blind` to false and report the set as a design set.
+   * Sets without this flag can never be unblinded from the command line.
+   */
+  unblindable?: boolean;
 }
 
 /** Every set, in report order. */

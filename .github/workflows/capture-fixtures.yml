@@ -1,0 +1,63 @@
+name: Capture fixtures
+
+# Manual only. Reads the URL list from a repository Actions variable named
+# FIXTURE_CAPTURE_URLS (or a secret of the same name, which GitHub masks in
+# logs). The list is never a workflow input. See docs/fixture-capture.md.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: capture-fixtures
+  cancel-in-progress: false
+
+jobs:
+  capture:
+    name: Capture anonymized fixtures
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # The tool logs only an index, a category, and a status per entry.
+      # Nothing here prints the list.
+      - name: Capture
+        run: pnpm --filter @beryl/fixture-capture capture
+        env:
+          FIXTURE_CAPTURE_URLS: ${{ secrets.FIXTURE_CAPTURE_URLS || vars.FIXTURE_CAPTURE_URLS }}
+
+      # Fails the run, before anything is committed, if any output holds an
+      # address other than https://example.com, or "www.". It prints a count
+      # only, never the match.
+      - name: Check outputs hold no real address
+        run: |
+          set -u
+          test -d captured
+          bad=$(grep -rhoE 'https?[^"[:space:]<>]*|www\.' captured | grep -vcE '^https://example\.com(/[^"[:space:]<>]*)?$' || true)
+          if [ "$bad" != "0" ]; then
+            echo "::error::captured/ holds $bad address-like strings that are not example.com"
+            exit 1
+          fi
+          echo "address check passed"
+
+      - name: Commit captured outputs to a new branch
+        run: |
+          set -eu
+          branch="zalimeni/captured-fixtures-${GITHUB_RUN_NUMBER}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git add -f captured
+          git commit -m "chore(fixtures): add captured fixtures from run ${GITHUB_RUN_NUMBER}"
+          git push origin "$branch"

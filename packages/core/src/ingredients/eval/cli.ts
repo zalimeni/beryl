@@ -1,3 +1,4 @@
+import { hasSourceCategories, renderBlindSummary } from './blind';
 import type { LineOutcome } from './evaluate';
 import { FIXTURE_SETS } from './fixtures';
 import { renderReport } from './report';
@@ -10,6 +11,7 @@ const flagValue = (name: string): string | undefined => {
 
 const only = flagValue('set')?.split(',');
 const failuresFor = flagValue('failures');
+const unblind = args.includes('--unblind');
 
 const unknown = (only ?? []).filter((name) => !FIXTURE_SETS.some((s) => s.name === name));
 if (unknown.length > 0) {
@@ -23,6 +25,12 @@ const sets = only ? FIXTURE_SETS.filter((s) => only.includes(s.name)) : FIXTURE_
 const report = renderReport(sets);
 console.log(report.text);
 console.log('* Note is informational. Notes are compared as sets of words.');
+
+for (const result of report.sets) {
+  if (result.set.blind && hasSourceCategories(result.outcomes)) {
+    console.log(`\n${renderBlindSummary(result)}`);
+  }
+}
 
 function describe({ fixture, parsed, reasons }: LineOutcome): string {
   const want = `${JSON.stringify(fixture.quantity)} | ${fixture.unit} | ${fixture.item}`;
@@ -39,10 +47,20 @@ if (failuresFor) {
     console.error(`set "${failuresFor}" was not run`);
     process.exit(1);
   }
-  if (target.set.blind) {
+  if (target.set.blind && !(unblind && target.set.unblindable)) {
     // A blind set stays blind: reading its failures would turn it into a design set.
-    console.error(`"${failuresFor}" is a blind set. Its failures are not printed.`);
+    const hint = target.set.unblindable
+      ? ' Add --unblind to print them. That ends its blind status.'
+      : '';
+    console.error(`"${failuresFor}" is a blind set. Its failures are not printed.${hint}`);
     process.exit(1);
+  }
+  if (target.set.blind) {
+    console.log(
+      `\nWARNING: "${failuresFor}" is no longer blind once you read these failures. ` +
+        'Set blind to false in fixtures.ts, move it to the design sets in the docs, ' +
+        'and write a new blind set for the next round.',
+    );
   }
   const groups = new Map<string, string[]>();
   for (const o of target.outcomes.filter((x) => !x.result.line)) {
