@@ -3,10 +3,17 @@
 
 const INSUFFICIENT_PRIVILEGE = '42501';
 const CHECK_VIOLATION = '23514';
+/** The database raises this when a household time zone name is not a known zone. */
+const INVALID_PARAMETER_VALUE = '22023';
 
 export interface DbErrorLike {
   readonly code?: string;
   readonly message: string;
+}
+
+/** True when the database refused a time zone name. The form can then blame that field. */
+export function isUnknownTimeZoneError(error: DbErrorLike): boolean {
+  return error.code === INVALID_PARAMETER_VALUE;
 }
 
 export function describeDbError(error: DbErrorLike): string {

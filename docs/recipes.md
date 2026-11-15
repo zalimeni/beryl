@@ -132,7 +132,14 @@ Deleting a recipe is separate. It is only on the edit page. It needs a second pr
 | `quick`  | Suits a quick cook.         |
 | `either` | Suits both.                 |
 
-The role filter on the list matches the exact role. Choosing `quick` does not also show `either`.
+A recipe marked `either` suits both uses, so the role filter on the list includes it:
+
+| Filter choice    | Shows recipes marked |
+| ---------------- | -------------------- |
+| Quick, or either | `quick` and `either` |
+| Prep, or either  | `prep` and `either`  |
+| Either only      | `either`             |
+| Any (no filter)  | Every role           |
 
 ## Search and filters
 
@@ -142,7 +149,7 @@ The list is sorted by last change, newest first. The filters live in the web add
 | ------------------ | ------------ | -------------------------------------------------------------------------------------------------- |
 | Search             | `q`          | Matches part of the title. Case does not matter.                                                   |
 | Status             | `status`     | `to_try`, `keep`, `retired`, or `all`. The default shows to try and keep.                          |
-| Role               | `role`       | `prep`, `quick`, or `either`.                                                                      |
+| Role               | `role`       | `prep`, `quick`, or `either`. `prep` and `quick` also show `either`. See [Roles](#roles).          |
 | Max active minutes | `maxActive`  | Shows recipes with at most this many active minutes. Recipes with no active time set are left out. |
 | Page size          | `limit`      | Starts at 20. "Load more" adds 20, up to 200.                                                      |
 

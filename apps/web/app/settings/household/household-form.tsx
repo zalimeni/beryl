@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState } from 'react';
+import { useActionState, useRef, useState, useSyncExternalStore } from 'react';
 import { idleState } from '../../../lib/preferences/state';
 import { WEEKDAYS } from '../../../lib/preferences/weekdays';
 import { OPTION_COUNT_MAX, OPTION_COUNT_MIN } from '../../../lib/preferences/validate';
@@ -15,8 +15,89 @@ export interface HouseholdFormValues {
   activeMinutesLimit: string;
   cookingDays: readonly number[];
   planningDay: string;
+  /** IANA time zone name. An empty string means UTC. */
+  timezone: string;
   optionCount: string;
   recencyWindowDays: string;
+}
+
+/** Id of the `<datalist>` of time zone names. The page renders it. */
+export const TIME_ZONE_LIST_ID = 'time-zone-options';
+
+const subscribeNever = () => () => {};
+
+/** The browser's own time zone name, or an empty string if it does not say. */
+function deviceTimeZone(): string {
+  return Intl.DateTimeFormat().resolvedOptions().timeZone ?? '';
+}
+
+/**
+ * The time zone field. It is a plain text input with a list of names, so the
+ * form works without JavaScript. With JavaScript, a button fills in the
+ * device's time zone.
+ */
+function TimeZoneField({ defaultValue, error }: { defaultValue: string; error?: string }) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [filled, setFilled] = useState('');
+  // False on the server and during hydration, true afterwards. The button is
+  // hidden until then, because it does nothing without JavaScript.
+  const hydrated = useSyncExternalStore(
+    subscribeNever,
+    () => true,
+    () => false,
+  );
+
+  const fillFromDevice = () => {
+    const zone = deviceTimeZone();
+    if (zone === '' || inputRef.current === null) return;
+    inputRef.current.value = zone;
+    setFilled(zone);
+  };
+
+  const describedBy = [
+    'household-timezone-help',
+    filled ? 'household-timezone-filled' : null,
+    error ? 'household-timezone-error' : null,
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+  return (
+    <div className="field">
+      <label htmlFor="household-timezone">Time zone</label>
+      <input
+        ref={inputRef}
+        id="household-timezone"
+        name="timezone"
+        type="text"
+        list={TIME_ZONE_LIST_ID}
+        autoComplete="off"
+        autoCapitalize="off"
+        autoCorrect="off"
+        spellCheck={false}
+        defaultValue={defaultValue}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={describedBy}
+      />
+      {hydrated ? (
+        <p>
+          <button type="button" onClick={fillFromDevice}>
+            Use this device&apos;s time zone
+          </button>
+        </p>
+      ) : null}
+      <p id="household-timezone-help" className="hint">
+        Decides what &ldquo;today&rdquo; means, for example when a note expires. Start typing a city
+        or region to see names. Leave empty to use UTC.
+      </p>
+      {filled ? (
+        <p id="household-timezone-filled" className="hint" role="status">
+          Filled in {filled}. Save to keep it.
+        </p>
+      ) : null}
+      <FieldError id="household-timezone-error" message={error} />
+    </div>
+  );
 }
 
 const OPTION_COUNTS = Array.from(
@@ -61,6 +142,7 @@ export function HouseholdForm({ saved }: { saved: HouseholdFormValues }) {
 
   const planningError = fieldError(state, 'planningDay');
   const optionError = fieldError(state, 'optionCount');
+  const timezoneError = fieldError(state, 'timezone');
   const daysError = fieldError(state, 'cookingDays');
 
   return (
@@ -124,6 +206,11 @@ export function HouseholdForm({ saved }: { saved: HouseholdFormValues }) {
         </p>
         <FieldError id="household-planningDay-error" message={planningError} />
       </div>
+
+      <TimeZoneField
+        defaultValue={textValue(state, 'timezone', saved.timezone)}
+        error={timezoneError}
+      />
 
       <div className="field">
         <label htmlFor="household-optionCount">Options to show</label>

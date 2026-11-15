@@ -8,7 +8,7 @@
 // Nothing here holds a household value. A limit in this file is a rule of
 // the data (for example "at least 1"), never a choice a household made.
 
-import { normalizeText } from '@beryl/core';
+import { isSupportedTimeZone, normalizeText } from '@beryl/core';
 import { z } from 'zod';
 import type { FieldErrors } from './state';
 
@@ -151,6 +151,24 @@ const weekdaySet = z.preprocess(
     }),
 );
 
+export const TIME_ZONE_MESSAGE = 'Choose a time zone from the list, or leave it empty for UTC.';
+
+/** A time zone name from the supported list, or null when empty. */
+const optionalTimeZone = z.preprocess(
+  orEmpty,
+  z
+    .string({ error: TIME_ZONE_MESSAGE })
+    .trim()
+    .transform((value, ctx): string | null => {
+      if (value === '') return null;
+      if (!isSupportedTimeZone(value)) {
+        ctx.issues.push({ code: 'custom', message: TIME_ZONE_MESSAGE, input: value });
+        return z.NEVER;
+      }
+      return value;
+    }),
+);
+
 const householdSchema = z.object({
   adults: optionalWholeNumber('Adults', 0),
   children: optionalWholeNumber('Children', 0),
@@ -158,6 +176,7 @@ const householdSchema = z.object({
   activeMinutesLimit: optionalWholeNumber('Active time limit', 1),
   cookingDays: weekdaySet,
   planningDay: optionalWeekday('the planning day'),
+  timezone: optionalTimeZone,
   optionCount: z.preprocess(
     orEmpty,
     z
@@ -189,6 +208,7 @@ export const HOUSEHOLD_FIELDS = [
   'activeMinutesLimit',
   'cookingDays',
   'planningDay',
+  'timezone',
   'optionCount',
   'recencyWindowDays',
 ] as const;
@@ -312,8 +332,6 @@ const noteSchema = z.object({
     orEmpty,
     z.enum(NOTE_EXPIRY_CHOICES, { error: 'Choose this week or next week.' }),
   ),
-  // The browser's local date. The action checks it before use.
-  today: z.preprocess((value) => (typeof value === 'string' ? value : null), z.string().nullable()),
 });
 
 export type NoteInput = z.output<typeof noteSchema>;

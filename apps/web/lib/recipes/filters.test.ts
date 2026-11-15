@@ -7,6 +7,8 @@ import {
   MAX_QUERY_LENGTH,
   PAGE_SIZE,
   parseFilters,
+  ROLE_FILTER_LABELS,
+  rolesFor,
   statusesFor,
   type RecipeFilters,
 } from './filters';
@@ -71,6 +73,22 @@ describe('statusesFor', () => {
     ['all', null],
   ] as const)('maps %s', (filter, expected) => {
     expect(statusesFor(filter)).toEqual(expected);
+  });
+});
+
+describe('rolesFor', () => {
+  it.each([
+    ['quick', ['quick', 'either']],
+    ['prep', ['prep', 'either']],
+    ['either', ['either']],
+  ] as const)('maps %s', (role, expected) => {
+    expect(rolesFor(role)).toEqual(expected);
+  });
+
+  it('has a label that names what each choice includes', () => {
+    expect(ROLE_FILTER_LABELS.quick).toBe('Quick, or either');
+    expect(ROLE_FILTER_LABELS.prep).toBe('Prep, or either');
+    expect(ROLE_FILTER_LABELS.either).toBe('Either only');
   });
 });
 
