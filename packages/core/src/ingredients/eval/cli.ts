@@ -1,6 +1,6 @@
 import { hasSourceCategories, renderBlindSummary } from './blind';
 import type { LineOutcome } from './evaluate';
-import { FIXTURE_SETS } from './fixtures';
+import { CURATED_SETS, FIXTURE_SETS } from './fixtures';
 import { renderReport } from './report';
 
 const args = process.argv.slice(2);
@@ -21,7 +21,8 @@ if (unknown.length > 0) {
   process.exit(1);
 }
 
-const sets = only ? FIXTURE_SETS.filter((s) => only.includes(s.name)) : FIXTURE_SETS;
+// Generated sets (from app corrections) run only when named with --set.
+const sets = only ? FIXTURE_SETS.filter((s) => only.includes(s.name)) : CURATED_SETS;
 const report = renderReport(sets);
 console.log(report.text);
 console.log('* Note is informational. Notes are compared as sets of words.');

@@ -1,12 +1,13 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { normalizeUnit } from '../units';
-import { FIXTURE_SETS, loadFixtures } from './fixtures';
+import { ALL_FIELDS, FIXTURE_DIR, FIXTURE_SETS, asserts, loadFixtures } from './fixtures';
 
 /**
- * SHA-256 of each blind fixture file. Blind sets are frozen: if one of these
+ * SHA-256 of each hand-labelled blind fixture file. Blind sets are frozen: if one of these
  * hashes changes, someone edited a set that was meant to stay untouched.
  * Only change a hash on purpose, and say why in the commit.
  */
@@ -17,6 +18,16 @@ const BLIND_HASHES: Record<string, string> = {
   'real2-blind': '036b608e9741af20b759c6b493d93e03c82659a5c36ea9a144eb24878dab49b7',
   holdout: '92fb1705aafbf3d5b60dea6e76db371b50afcece5ac247a7a4a8ea6e43209305',
 };
+
+/**
+ * Hashes of the generated blind sets. The corrections export rewrites this
+ * file after each run, and only for generated sets (checked below), so it
+ * cannot weaken the frozen hashes above. A hand edit to a generated blind
+ * file still fails the check until the export runs again.
+ */
+const GENERATED_HASHES = JSON.parse(
+  readFileSync(join(FIXTURE_DIR, 'generated-blind-hashes.json'), 'utf8'),
+) as Record<string, string>;
 
 const normalizeRaw = (raw: string): string => raw.trim().replace(/\s+/g, ' ').toLowerCase();
 
@@ -45,9 +56,21 @@ describe.each(FIXTURE_SETS)('$name fixtures', ({ name }) => {
           null,
           null,
         ]);
-      } else {
+      } else if (asserts(f, 'item')) {
         expect(f.item, f.id).toBeTruthy();
         expect(f.item, f.id).toBe(f.item?.toLowerCase());
+      }
+      if (f.assert !== undefined) {
+        expect(
+          f.assert.every((field) => ALL_FIELDS.includes(field)),
+          f.id,
+        ).toBe(true);
+        expect(new Set(f.assert).size, f.id).toBe(f.assert.length);
+        // A line must assert at least one headline field, or it could never be wrong.
+        expect(
+          f.assert.some((field) => ['quantity', 'unit', 'item'].includes(field)),
+          f.id,
+        ).toBe(true);
       }
     }
   });
@@ -129,14 +152,58 @@ describe('fixture sets together', () => {
 });
 
 describe('blind sets stay frozen', () => {
-  for (const { name, blind } of FIXTURE_SETS.filter((s) => s.blind)) {
+  it('keeps generated hashes for generated blind sets only', () => {
+    const generated = FIXTURE_SETS.filter((s) => s.blind && s.generated).map((s) => s.name);
+    expect(Object.keys(GENERATED_HASHES).sort()).toEqual(generated.sort());
+    for (const name of Object.keys(BLIND_HASHES)) {
+      expect(generated, name).not.toContain(name);
+    }
+  });
+
+  for (const { name, blind, generated } of FIXTURE_SETS.filter((s) => s.blind)) {
     it(`${name} has not changed`, () => {
       const url = new URL(`../../../testdata/ingredients/${name}.json`, import.meta.url);
       const hash = createHash('sha256')
         .update(readFileSync(fileURLToPath(url)))
         .digest('hex');
       expect(blind).toBe(true);
-      expect(hash).toBe(BLIND_HASHES[name]);
+      expect(hash).toBe(generated ? GENERATED_HASHES[name] : BLIND_HASHES[name]);
     });
   }
+});
+
+describe('corrections export files', () => {
+  const read = (name: string): unknown =>
+    JSON.parse(readFileSync(join(FIXTURE_DIR, name), 'utf8')) as unknown;
+  const state = read('corrections-state.json') as {
+    newestExported: string | null;
+    lines: Record<string, number>;
+    synonymCandidates: number;
+  };
+
+  it('keeps a state of a date and counts only', () => {
+    expect(Object.keys(state).sort()).toEqual(['lines', 'newestExported', 'synonymCandidates']);
+    if (state.newestExported !== null) {
+      expect(state.newestExported).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    }
+  });
+
+  it('counts the lines that are in the files', () => {
+    expect(state.lines).toEqual({
+      'corrections-tune': loadFixtures('corrections-tune').length,
+      'corrections-blind': loadFixtures('corrections-blind').length,
+      'corrections-unlabelled': (read('corrections-unlabelled.json') as unknown[]).length,
+    });
+    expect(state.synonymCandidates).toBe((read('corrections-synonyms.json') as unknown[]).length);
+  });
+
+  it('marks generated lines with the app source', () => {
+    for (const name of ['corrections-tune', 'corrections-blind']) {
+      expect(
+        loadFixtures(name)
+          .filter((f) => f.source !== 'app')
+          .map((f) => f.id),
+      ).toEqual([]);
+    }
+  });
 });

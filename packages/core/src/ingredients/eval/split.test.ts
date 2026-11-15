@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { halfOf, normalizeForSplit } from './split';
-import { loadFixtures } from './fixtures';
+import { CORRECTIONS_TUNE_SHARE, halfOf, normalizeForSplit, shareOf } from './split';
+import { FIXTURE_SETS, loadFixtures } from './fixtures';
 
 describe('halfOf', () => {
   it('ignores case and white space', () => {
@@ -39,5 +39,52 @@ describe.each([
       'uk-metric',
       'us-blog',
     ]);
+  });
+});
+
+describe('shareOf', () => {
+  // Synthetic lines, written for this test.
+  const lines = Array.from({ length: 4000 }, (_, n) => `${n} cups test item ${n % 7}`);
+
+  it('ignores case and white space', () => {
+    expect(shareOf('  2 TBSP   oil ', 0.8)).toBe(shareOf('2 tbsp oil', 0.8));
+  });
+
+  it.each([0.2, 0.5, 0.8])('puts about %s of lines in the tuning share', (share) => {
+    const tune = lines.filter((line) => shareOf(line, share) === 'tune').length;
+    expect(Math.abs(tune / lines.length - share)).toBeLessThan(0.03);
+  });
+
+  it('moves a line only from blind to tune as the share grows', () => {
+    for (const line of lines.slice(0, 500)) {
+      if (shareOf(line, 0.5) === 'tune') expect(shareOf(line, 0.8)).toBe('tune');
+    }
+  });
+
+  it.each([0, 1, -0.1, 1.5, Number.NaN])('rejects a share of %s', (share) => {
+    expect(() => shareOf('1 egg', share)).toThrow(RangeError);
+  });
+
+  it('leaves the 50/50 rule alone', () => {
+    // halfOf reads parity, not the threshold. These are pinned values.
+    expect(['1 cup milk', '2 eggs', '3 cups flour'].map((l) => halfOf(l))).toEqual([
+      'blind',
+      'tune',
+      'tune',
+    ]);
+  });
+});
+
+/** The generated sets must follow the 80/20 rule. Failures name ids, never lines. */
+describe.each([
+  ['corrections-tune', 'tune'],
+  ['corrections-blind', 'blind'],
+] as const)('%s', (name, share) => {
+  it(`holds only lines of the ${share} share`, () => {
+    expect(FIXTURE_SETS.some((s) => s.name === name && s.generated)).toBe(true);
+    const wrong = loadFixtures(name).filter(
+      (f) => shareOf(f.raw, CORRECTIONS_TUNE_SHARE) !== share,
+    );
+    expect(wrong.map((f) => f.id)).toEqual([]);
   });
 });

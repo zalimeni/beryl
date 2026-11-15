@@ -7,3 +7,7 @@ next-env.d.ts
 spikes
 packages/core/testdata/recipe-import/real-structures/*.html
 packages/core/testdata/recipe-import/real-structures-2/*.html
+# Written by tools/corrections-export with a fixed format. The blind file is
+# hash-checked, so a formatter must never touch these.
+packages/core/testdata/ingredients/corrections-*
+packages/core/testdata/ingredients/generated-blind-hashes.json

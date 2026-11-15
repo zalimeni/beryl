@@ -6,13 +6,14 @@ import {
   type LineOutcome,
   type SetOutcome,
 } from './evaluate';
-import { FIXTURE_SETS, type FixtureSet } from './fixtures';
+import { CURATED_SETS, type FixtureSet } from './fixtures';
 
 const pct = (part: number, whole: number): string =>
   whole === 0 ? 'n/a' : `${((100 * part) / whole).toFixed(1)}%`;
 
 /** Half-width of the 95% Wilson interval, in percentage points. */
 function wilsonHalfWidth(right: number, total: number): string {
+  if (total === 0) return 'n/a';
   const z = 1.96;
   const p = right / total;
   const half =
@@ -40,7 +41,8 @@ export interface Report {
   sets: SetOutcome[];
 }
 
-export function renderReport(sets: readonly FixtureSet[] = FIXTURE_SETS): Report {
+/** The default covers the hand-labelled sets only, so an export never changes the docs tables. */
+export function renderReport(sets: readonly FixtureSet[] = CURATED_SETS): Report {
   const results = sets.map(evaluateSet);
   const tables: string[] = [];
   const out: string[] = [];
@@ -58,11 +60,11 @@ export function renderReport(sets: readonly FixtureSet[] = FIXTURE_SETS): Report
         return [
           label(set),
           String(a.total),
-          pct(a.quantity, a.total),
-          pct(a.unit, a.total),
-          pct(a.item, a.total),
-          pct(a.packageSize, a.total),
-          pct(a.note, a.total),
+          pct(a.quantity, a.totals.quantity),
+          pct(a.unit, a.totals.unit),
+          pct(a.item, a.totals.item),
+          pct(a.packageSize, a.totals.packageSize),
+          pct(a.note, a.totals.note),
           pct(a.line, a.total),
           wilsonHalfWidth(a.line, a.total),
         ];
