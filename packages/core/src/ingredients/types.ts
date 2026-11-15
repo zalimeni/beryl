@@ -6,7 +6,7 @@ export interface PackageSize {
 }
 
 /**
- * Why a line needs review. The first eight come from the flag rule. The last
+ * Why a line needs review. The first nine come from the flag rule. The last
  * one is added by the caller when no canonical ingredient matched.
  */
 export type ReviewReason =
@@ -18,6 +18,7 @@ export type ReviewReason =
   | 'alternative'
   | 'multi-item'
   | 'compound-amount'
+  | 'leftover-words'
   | 'unmatched-item';
 
 /** The reasons the flag rule itself can give. */

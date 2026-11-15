@@ -43,8 +43,8 @@ const SAMPLE = [
  * the new version and hash here. See the rule in version.ts.
  */
 const STORED = {
-  version: '2',
-  hash: 'a04753b5cc34faa5fc1b187b2a04643839ba834a82c7b52179497a02a102c24c',
+  version: '3',
+  hash: '979d78d6b4b1f848559065a4365aa16a909b9fe40db54deece5e82266ec8e02f',
 } as const;
 
 function sampleHash(): string {

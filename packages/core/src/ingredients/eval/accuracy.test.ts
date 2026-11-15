@@ -8,7 +8,8 @@ import { FIXTURE_SETS } from './fixtures';
  * fails CI. Raise a floor when the parser improves. Never lower one to make
  * a change pass: fix the change, or add a fixture and explain the loss.
  *
- * The blind sets have no floor here. They are for reporting only.
+ * The blind sets have no floor here. They are for reporting only. A floor
+ * for a blind set would need its numbers, so it would end its blind status.
  */
 const FLOORS = {
   dev: {
@@ -17,7 +18,7 @@ const FLOORS = {
     item: 0.99,
     line: 0.99,
     autoAcceptedRight: 0.99,
-    maxFlagRate: 0.08,
+    maxFlagRate: 0.05,
   },
   dev2: {
     quantity: 0.99,
@@ -25,7 +26,7 @@ const FLOORS = {
     item: 0.99,
     line: 0.99,
     autoAcceptedRight: 0.99,
-    maxFlagRate: 0.1,
+    maxFlagRate: 0.08,
   },
   dev3: {
     quantity: 0.99,
@@ -33,7 +34,16 @@ const FLOORS = {
     item: 0.99,
     line: 0.99,
     autoAcceptedRight: 0.99,
-    maxFlagRate: 0.06,
+    maxFlagRate: 0.035,
+  },
+  // The tuning half of the second real capture. The blind half has no floor.
+  'real2-tune': {
+    quantity: 0.99,
+    unit: 0.99,
+    item: 0.98,
+    line: 0.98,
+    autoAcceptedRight: 0.99,
+    maxFlagRate: 0.05,
   },
 } as const;
 

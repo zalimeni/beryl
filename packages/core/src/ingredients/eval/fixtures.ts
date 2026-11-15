@@ -55,6 +55,10 @@ export const FIXTURE_SETS: readonly FixtureSet[] = [
   { name: 'holdout3', blind: true },
   // Real lines from public recipe pages. Blind. Opt-in unblinding only: see FixtureSet.unblindable.
   { name: 'real', blind: true, unblindable: true },
+  // The second real capture, split by a hash of each line (see split.ts). Tune on this half.
+  { name: 'real2-tune', blind: false },
+  // The other half. Blind and clean: nobody reads its lines or failures. Never tune on it.
+  { name: 'real2-blind', blind: true, unblindable: true },
 ];
 
 export function loadFixtures(name: string): Fixture[] {
