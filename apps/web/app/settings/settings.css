@@ -1,0 +1,125 @@
+/* Styles for the household and preferences pages. Mobile first. */
+
+.hint {
+  margin: 0;
+  font-size: 0.9rem;
+  opacity: 0.8;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+fieldset.field {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+fieldset.field legend {
+  padding: 0;
+  margin-bottom: 0.25rem;
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+}
+
+.choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+}
+
+.choice input {
+  min-height: 0;
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+textarea {
+  font: inherit;
+  padding: 0.5rem;
+  min-height: 5rem;
+}
+
+.settings-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.settings-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+}
+
+.settings-item p {
+  margin: 0;
+}
+
+.item-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.badge {
+  display: inline-block;
+  padding: 0 0.5rem;
+  border: 1px solid currentColor;
+  border-radius: 1rem;
+  font-size: 0.8rem;
+}
+
+.muted {
+  opacity: 0.7;
+}
+
+.settings-item details {
+  margin-top: 0.25rem;
+}
+
+.settings-item summary {
+  cursor: pointer;
+  min-height: 2.75rem;
+  display: flex;
+  align-items: center;
+}
+
+.link-list {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.link-list a {
+  display: block;
+  padding: 0.5rem 0;
+  min-height: 2.75rem;
+}
+
+.link-list .hint {
+  display: block;
+}
+
+button.danger {
+  color: #b00020;
+}
+
+@media (prefers-color-scheme: dark) {
+  button.danger {
+    color: #ff8a80;
+  }
+}

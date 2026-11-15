@@ -1,0 +1,177 @@
+import { describe, expect, it } from 'vitest';
+import {
+  emptyValues,
+  LIMITS,
+  parseRecipeForm,
+  readFormValues,
+  type RecipeFormValues,
+} from './validate';
+
+const valid: RecipeFormValues = {
+  ...emptyValues,
+  title: 'Test soup',
+  ingredients: '1 onion\n2 tbsp oil',
+  steps: 'Chop.\nSimmer.',
+};
+
+function form(values: Record<string, string>): FormData {
+  const data = new FormData();
+  for (const [key, value] of Object.entries(values)) data.set(key, value);
+  return data;
+}
+
+describe('readFormValues', () => {
+  it('reads text fields and leaves the rest empty', () => {
+    expect(readFormValues(form({ title: 'Soup', status: 'keep' }))).toEqual({
+      ...emptyValues,
+      title: 'Soup',
+      role: '',
+      status: 'keep',
+    });
+  });
+
+  it('makes line endings uniform', () => {
+    expect(readFormValues(form({ ingredients: 'a\r\nb\rc' })).ingredients).toBe('a\nb\nc');
+  });
+
+  it('treats a file as missing text', () => {
+    const data = new FormData();
+    data.set('title', new Blob(['x']), 'title.txt');
+    expect(readFormValues(data).title).toBe('');
+  });
+});
+
+describe('parseRecipeForm', () => {
+  it('accepts the minimum: a title', () => {
+    expect(parseRecipeForm({ ...emptyValues, title: '  Soup  ' })).toEqual({
+      ok: true,
+      data: {
+        title: 'Soup',
+        sourceName: null,
+        sourceUrl: null,
+        servings: null,
+        activeMinutes: null,
+        unattendedMinutes: null,
+        role: 'either',
+        status: 'to_try',
+        rating: null,
+        notes: null,
+        ingredients: '',
+        steps: '',
+      },
+    });
+  });
+
+  it('cleans and converts a full form', () => {
+    const result = parseRecipeForm({
+      ...valid,
+      sourceName: ' A book ',
+      sourceUrl: ' https://example.com/soup ',
+      servings: '4',
+      activeMinutes: '15',
+      unattendedMinutes: '0',
+      role: 'quick',
+      status: 'keep',
+      rating: '5',
+      notes: ' Good on day two. ',
+    });
+    expect(result).toEqual({
+      ok: true,
+      data: {
+        title: 'Test soup',
+        sourceName: 'A book',
+        sourceUrl: 'https://example.com/soup',
+        servings: 4,
+        activeMinutes: 15,
+        unattendedMinutes: 0,
+        role: 'quick',
+        status: 'keep',
+        rating: 5,
+        notes: 'Good on day two.',
+        ingredients: '1 onion\n2 tbsp oil',
+        steps: 'Chop.\nSimmer.',
+      },
+    });
+  });
+
+  it.each([
+    ['title', { title: '' }, 'Enter a title.'],
+    ['title', { title: '   ' }, 'Enter a title.'],
+    [
+      'title',
+      { title: 'x'.repeat(LIMITS.title + 1) },
+      'The title must be 200 characters or fewer.',
+    ],
+    [
+      'sourceUrl',
+      { sourceUrl: 'example.com/soup' },
+      'Enter a full web address that starts with http:// or https://.',
+    ],
+    [
+      'sourceUrl',
+      { sourceUrl: 'javascript:alert(1)' },
+      'Enter a full web address that starts with http:// or https://.',
+    ],
+    [
+      'sourceUrl',
+      { sourceUrl: 'ftp://example.com/x' },
+      'Enter a full web address that starts with http:// or https://.',
+    ],
+    ['servings', { servings: '0' }, 'Servings must be between 1 and 1000.'],
+    ['servings', { servings: '2.5' }, 'Servings must be a whole number.'],
+    ['servings', { servings: 'four' }, 'Servings must be a whole number.'],
+    ['activeMinutes', { activeMinutes: '-1' }, 'Active minutes must be a whole number.'],
+    ['activeMinutes', { activeMinutes: '99999' }, 'Active minutes must be between 0 and 10080.'],
+    [
+      'unattendedMinutes',
+      { unattendedMinutes: '1e3' },
+      'Unattended minutes must be a whole number.',
+    ],
+    ['role', { role: 'sometimes' }, 'Choose prep, quick, or either.'],
+    ['role', { role: '' }, 'Choose prep, quick, or either.'],
+    ['status', { status: 'gone' }, 'Choose to try, keep, or retired.'],
+    ['rating', { rating: '0' }, 'Choose a rating from 1 to 5, or none.'],
+    ['rating', { rating: '6' }, 'Choose a rating from 1 to 5, or none.'],
+    ['rating', { rating: 'x' }, 'Choose a rating from 1 to 5, or none.'],
+    [
+      'notes',
+      { notes: 'x'.repeat(LIMITS.notes + 1) },
+      'The notes must be 10000 characters or fewer.',
+    ],
+    [
+      'ingredients',
+      { ingredients: 'x\n'.repeat(LIMITS.ingredientLines + 1) },
+      'Use at most 300 ingredient lines.',
+    ],
+    [
+      'steps',
+      { steps: 'x'.repeat(LIMITS.stepsText + 1) },
+      'The steps must be 20000 characters or fewer.',
+    ],
+  ])('reports a friendly error for %s: %j', (field, change, message) => {
+    const result = parseRecipeForm({ ...valid, ...change });
+    expect(result).toEqual({ ok: false, errors: { [field]: message } });
+  });
+
+  it('reports every bad field at once', () => {
+    const result = parseRecipeForm({ ...valid, title: '', servings: 'x', rating: '9' });
+    expect(result).toMatchObject({ ok: false });
+    if (!result.ok)
+      expect(Object.keys(result.errors).sort()).toEqual(['rating', 'servings', 'title']);
+  });
+
+  it('never echoes input in an error', () => {
+    const marker = 'secret-marker@@';
+    const result = parseRecipeForm({
+      ...valid,
+      servings: marker,
+      sourceUrl: marker,
+      rating: marker,
+    });
+    expect(JSON.stringify(result)).not.toContain(marker);
+  });
+
+  it('allows flagged-looking ingredients: no ingredient text is rejected', () => {
+    expect(parseRecipeForm({ ...valid, ingredients: '???\n1/0 cup\nor or or' }).ok).toBe(true);
+  });
+});
