@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation';
 import { SiteHeader } from '../components/site-header';
+import { Page } from '../components/ui/page';
 import { ROLE_LABELS } from '../lib/auth/access';
 import { requireMember } from '../lib/auth/session';
 import { canManageRecipes } from '../lib/recipes/access';
@@ -12,14 +13,13 @@ export default async function HomePage() {
   return (
     <>
       <SiteHeader role={member.role} />
-      <main className="page">
-        <h1>Beryl</h1>
+      <Page title="Beryl">
         <p>Meal planning and grocery management for the family.</p>
         <p>
           {member.displayName ? `Signed in as ${member.displayName}. ` : ''}
           Your role is {ROLE_LABELS[member.role]}.
         </p>
-      </main>
+      </Page>
     </>
   );
 }

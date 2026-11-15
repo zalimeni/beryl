@@ -1,135 +1,263 @@
-:root {
-  color-scheme: light dark;
-  --page-padding: 1rem;
-  --content-width: 40rem;
+/* Base styles: reset, type, links, focus, and plain controls. Colours,
+   sizes, and spacing come from tokens.css. Component classes live in
+   components/ui/ui.css. */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
 }
 
-* {
-  box-sizing: border-box;
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 body {
   margin: 0;
-  font-family:
-    system-ui,
-    -apple-system,
-    'Segoe UI',
-    Roboto,
-    sans-serif;
+  background: var(--ground);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: var(--text-body);
+  font-weight: 500;
   line-height: 1.5;
 }
 
-/* Mobile first: base styles target small screens. */
-.page {
-  min-height: 100dvh;
-  padding: var(--page-padding);
+/* Type scale. ---------------------------------------------------------- */
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
 }
 
-/* Forms: full width on phones, with tap targets of at least 44px. */
-.stack {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  max-width: 24rem;
+h1 {
+  font-size: var(--text-title);
+  font-weight: 900;
 }
 
-input,
-select,
-button {
+h2 {
+  margin: var(--space-6) 0 var(--space-3);
+  font-size: var(--text-section);
+  font-weight: 900;
+}
+
+h3 {
+  margin: var(--space-4) 0 var(--space-2);
+  font-size: var(--text-card-title);
+  font-weight: 800;
+}
+
+p {
+  margin: 0 0 var(--space-3);
+}
+
+strong {
+  font-weight: 800;
+}
+
+small {
+  font-size: var(--text-small);
+}
+
+/* Links. They are underlined, so colour is never the only cue. ---------- */
+
+a {
+  color: var(--accent);
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.2em;
+}
+
+/* A link that stands alone on its line still gets a 44px target. */
+.link-block {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap-min);
+}
+
+/* Focus. Every focusable element shows a ring, in both themes. The ring is
+   an accent outline with a 3px tint halo outside it. Nothing removes it. */
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+:is(button, select, textarea, input, summary, .btn):focus-visible {
+  outline-offset: 0;
+  border-radius: var(--radius-button);
+  box-shadow: 0 0 0 5px var(--accent-tint);
+}
+
+/* Plain controls. ------------------------------------------------------ */
+
+button,
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--tap-min);
+  padding: 0 var(--space-5);
+  border: var(--outline-width) solid var(--outline);
+  border-radius: var(--radius-button);
+  background: var(--surface);
+  color: var(--text);
   font: inherit;
-  min-height: 2.75rem;
-}
-
-input,
-select {
-  padding: 0 0.5rem;
-}
-
-button {
-  padding: 0 1rem;
+  font-weight: 800;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
   cursor: pointer;
 }
 
 button:disabled {
+  opacity: 0.6;
   cursor: progress;
 }
 
-button.link {
-  border: 0;
-  background: none;
-  text-decoration: underline;
-  padding: 0;
-  align-self: flex-start;
+input:where(:not([type='checkbox'], [type='radio'], [type='hidden'], [type='submit'])),
+select,
+textarea {
+  display: block;
+  width: 100%;
+  min-height: var(--tap-min);
+  padding: 0 var(--space-3);
+  border: var(--outline-width) solid var(--outline);
+  border-radius: var(--radius-input);
+  background: var(--surface);
+  color: var(--text);
+  /* 16px, so phones do not zoom in when a field gets focus. */
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 500;
 }
 
-.inline {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
+input:where(
+    :not([type='checkbox'], [type='radio'], [type='hidden'], [type='submit'])
+  ):focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  border-radius: var(--radius-input);
 }
+
+textarea {
+  min-height: 6rem;
+  padding: var(--space-3);
+  line-height: 1.4;
+  resize: vertical;
+}
+
+::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+input[type='checkbox'],
+input[type='radio'] {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  min-height: 0;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+label {
+  font-weight: 700;
+}
+
+[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
+fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+legend {
+  padding: 0;
+  font-weight: 700;
+}
+
+/* A disclosure with its own marker, so it looks the same everywhere. */
+summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap-min);
+  font-weight: 800;
+  cursor: pointer;
+  list-style: none;
+}
+
+summary::-webkit-details-marker {
+  display: none;
+}
+
+summary::before {
+  content: '';
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin: 0 var(--space-1);
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg);
+}
+
+details[open] > summary::before {
+  transform: rotate(45deg);
+}
+
+/* Messages from forms. Text always says what happened. ----------------- */
 
 .error {
-  color: #b00020;
+  color: var(--danger);
+  font-weight: 700;
 }
 
 .success {
-  color: #1b6e20;
+  color: var(--accent-tint-text);
+  font-weight: 700;
 }
 
-@media (prefers-color-scheme: dark) {
-  .error {
-    color: #ff8a80;
-  }
-
-  .success {
-    color: #8bd48f;
-  }
-}
-
-.site-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  padding: 0.5rem var(--page-padding);
-  border-bottom: 1px solid color-mix(in srgb, currentColor 20%, transparent);
-}
-
-.site-header nav,
-.site-header-end {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-}
-
-.members {
-  list-style: none;
-  padding: 0;
-}
-
-.member {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  padding: 0.75rem 0;
-  border-bottom: 1px solid color-mix(in srgb, currentColor 20%, transparent);
-}
-
-.member h3 {
+.hint {
   margin: 0;
-  font-size: 1rem;
+  color: var(--muted);
+  font-size: var(--text-small);
+  font-weight: 700;
 }
 
-/* Wider screens get more room and a centered column. */
-@media (min-width: 48rem) {
-  :root {
-    --page-padding: 2rem;
-  }
+.muted {
+  color: var(--muted);
+}
 
-  .page {
-    max-width: var(--content-width);
-    margin: 0 auto;
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  button,
+  .btn {
+    transition:
+      background-color 0.12s ease,
+      color 0.12s ease;
   }
 }

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { SiteHeader } from '../../../components/site-header';
+import { Page } from '../../../components/ui/page';
 import { requireRole } from '../../../lib/auth/session';
 import { RECIPE_EDITOR_ROLES } from '../../../lib/recipes/access';
 import { emptyValues } from '../../../lib/recipes/validate';
@@ -13,13 +14,12 @@ export default async function NewRecipePage() {
   return (
     <>
       <SiteHeader role={member.role} />
-      <main className="page recipes-page">
-        <h1>Add recipe</h1>
+      <Page title="Add recipe">
         <p>
           <Link href="/recipes/import">Import from a web address</Link> instead of typing it in.
         </p>
         <RecipeForm recipeId={null} initialValues={emptyValues} cancelHref="/recipes" />
-      </main>
+      </Page>
     </>
   );
 }

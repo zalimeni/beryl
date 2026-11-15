@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { SiteHeader } from '../../../components/site-header';
+import { Page } from '../../../components/ui/page';
 import { requireRole } from '../../../lib/auth/session';
 import { createPreferencesClient } from '../../../lib/preferences/client';
 import '../settings.css';
@@ -45,11 +46,12 @@ export default async function PreferencesPage() {
   return (
     <>
       <SiteHeader role={member.role} />
-      <main className="page">
+      <Page title="Preferences">
         <p>
-          <Link href="/settings">Settings</Link>
+          <Link href="/settings" className="link-block">
+            Settings
+          </Link>
         </p>
-        <h1>Preferences</h1>
 
         <datalist id={INGREDIENT_LIST_ID}>
           {ingredients.data.map((row) => (
@@ -109,7 +111,7 @@ export default async function PreferencesPage() {
           <h3>Add a note</h3>
           <NoteForm />
         </section>
-      </main>
+      </Page>
     </>
   );
 }

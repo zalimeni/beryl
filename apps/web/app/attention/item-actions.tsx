@@ -10,7 +10,7 @@ export function ResolveItemForm({ itemId }: { itemId: string }) {
   return (
     <form action={action}>
       <input type="hidden" name="id" value={itemId} />
-      <button type="submit" disabled={pending}>
+      <button type="submit" className="btn btn-secondary" disabled={pending}>
         Resolve
       </button>
       {state.status === 'error' ? (

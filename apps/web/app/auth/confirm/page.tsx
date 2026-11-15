@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { safeNextPath } from '../../../lib/auth/access';
+import { Logo } from '../../../components/ui/logo';
+import { Page } from '../../../components/ui/page';
 import { ConfirmForm } from './confirm-form';
 
 // The URL holds a one-time token. Do not send it to any other site.
@@ -27,8 +29,7 @@ export default async function ConfirmPage({
   const type = first(params.type);
 
   return (
-    <main className="page">
-      <h1>Welcome to Beryl</h1>
+    <Page title="Welcome to Beryl" eyebrow={<Logo />}>
       {tokenHash && type ? (
         <>
           <p>Press Continue to finish signing in on this device.</p>
@@ -40,6 +41,6 @@ export default async function ConfirmPage({
           instead.
         </p>
       )}
-    </main>
+    </Page>
   );
 }

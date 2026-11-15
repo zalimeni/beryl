@@ -1,39 +1,81 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { SiteHeader } from '../../components/site-header';
+import { SignOutButton } from '../../components/sign-out-button';
+import { Card } from '../../components/ui/card';
+import { ListRow } from '../../components/ui/list-row';
+import { Page } from '../../components/ui/page';
+import { ROLE_LABELS } from '../../lib/auth/access';
 import { requireRole } from '../../lib/auth/session';
-import './settings.css';
+import { TAB_ROLES } from '../../lib/nav/tabs';
+import { canManageRecipes } from '../../lib/recipes/access';
 
 export const metadata: Metadata = { title: 'Settings · Beryl' };
 
 export default async function SettingsPage() {
-  // Convenience check. RLS enforces access to the data on each page.
-  const member = await requireRole(['admin', 'editor']);
+  // This is the More tab, so every role may open it. Each row below is shown
+  // only to the roles that can open its page. RLS enforces the data on each.
+  const member = await requireRole(TAB_ROLES.more);
+  const managesRecipes = canManageRecipes(member.role);
 
   return (
     <>
       <SiteHeader role={member.role} />
-      <main className="page">
-        <h1>Settings</h1>
-        <ul className="link-list">
-          {member.role === 'admin' ? (
-            <li>
-              <Link href="/settings/members">Members</Link>
-              <span className="hint">Add people and choose what each person can do.</span>
-            </li>
-          ) : null}
-          <li>
-            <Link href="/settings/household">Household</Link>
-            <span className="hint">
-              Household size, cooking and planning days, and how many options to show.
-            </span>
-          </li>
-          <li>
-            <Link href="/settings/preferences">Preferences</Link>
-            <span className="hint">Standing preferences and notes for this week or next.</span>
-          </li>
-        </ul>
-      </main>
+      <Page title="Settings">
+        <Card flush>
+          <ul className="row-list">
+            {member.role === 'admin' ? (
+              <ListRow
+                href="/settings/members"
+                title="Members"
+                summary="Add people and choose what each person can do."
+                wrapSummary
+                chevron
+              />
+            ) : null}
+            {managesRecipes ? (
+              <>
+                <ListRow
+                  href="/settings/household"
+                  title="Household"
+                  summary="Household size, cooking and planning days, and how many options to show."
+                  wrapSummary
+                  chevron
+                />
+                <ListRow
+                  href="/settings/preferences"
+                  title="Preferences"
+                  summary="Standing preferences and notes for this week or next."
+                  wrapSummary
+                  chevron
+                />
+              </>
+            ) : null}
+            <ListRow
+              href="/settings/appearance"
+              title="Appearance"
+              summary="Theme and list density on this device."
+              wrapSummary
+              chevron
+            />
+            <ListRow
+              href="/settings/account"
+              title="Account"
+              summary="Change your password."
+              wrapSummary
+              chevron
+            />
+          </ul>
+        </Card>
+
+        <section aria-labelledby="session-heading">
+          <h2 id="session-heading">Your session</h2>
+          <p>
+            {member.displayName ? `Signed in as ${member.displayName}. ` : ''}
+            Your role is {ROLE_LABELS[member.role]}.
+          </p>
+          <SignOutButton />
+        </section>
+      </Page>
     </>
   );
 }

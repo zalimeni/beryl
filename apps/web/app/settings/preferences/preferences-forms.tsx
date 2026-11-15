@@ -1,6 +1,7 @@
 'use client';
 
 import { useActionState, useState } from 'react';
+import { Pill } from '../../../components/ui/pill';
 import { NOTE_EXPIRY_LABELS, RULE_TYPE_LABELS } from '../../../lib/preferences/labels';
 import { idleState } from '../../../lib/preferences/state';
 import { RULE_TYPES } from '../../../lib/preferences/validate';
@@ -112,7 +113,7 @@ export function PreferenceForm({ preference }: { preference?: PreferenceItem }) 
       </div>
 
       <FormMessage state={state} id={`${prefix}-message`} />
-      <button type="submit" disabled={pending}>
+      <button type="submit" className="btn btn-primary" disabled={pending}>
         {pending ? 'Saving…' : preference ? 'Save changes' : 'Add preference'}
       </button>
     </form>
@@ -126,10 +127,10 @@ export function PreferenceRow({ preference }: { preference: PreferenceItem }) {
   const prefix = `preference-${preference.id}`;
 
   return (
-    <li className="settings-item">
+    <li className="settings-item card">
       <p className={preference.active ? undefined : 'muted'}>{preference.ruleText}</p>
       <p className="hint">
-        {preference.active ? null : <span className="badge">Off</span>}{' '}
+        {preference.active ? null : <Pill>Off</Pill>}{' '}
         {preference.ingredientName ? `Ingredient: ${preference.ingredientName}. ` : ''}
         {preference.ruleType ? `Rule type: ${RULE_TYPE_LABELS[preference.ruleType]}.` : ''}
       </p>
@@ -137,7 +138,7 @@ export function PreferenceRow({ preference }: { preference: PreferenceItem }) {
         <form action={toggleAction}>
           <input type="hidden" name="id" value={preference.id} />
           <input type="hidden" name="active" value={String(!preference.active)} />
-          <button type="submit" disabled={togglePending}>
+          <button type="submit" className="btn btn-secondary" disabled={togglePending}>
             {preference.active ? 'Turn off' : 'Turn on'}
           </button>
         </form>
@@ -148,7 +149,7 @@ export function PreferenceRow({ preference }: { preference: PreferenceItem }) {
           }}
         >
           <input type="hidden" name="id" value={preference.id} />
-          <button type="submit" className="danger" disabled={deletePending}>
+          <button type="submit" className="btn btn-danger" disabled={deletePending}>
             Delete
           </button>
         </form>
@@ -191,7 +192,7 @@ export function NoteForm() {
         <div className="choices">
           {(Object.keys(NOTE_EXPIRY_LABELS) as (keyof typeof NOTE_EXPIRY_LABELS)[]).map(
             (choice) => (
-              <label key={choice} className="choice">
+              <label key={choice} className="check">
                 <input
                   type="radio"
                   name="expiry"
@@ -207,7 +208,7 @@ export function NoteForm() {
       </fieldset>
 
       <FormMessage state={state} id="note-message" />
-      <button type="submit" disabled={pending}>
+      <button type="submit" className="btn btn-primary" disabled={pending}>
         {pending ? 'Adding…' : 'Add note'}
       </button>
     </form>
@@ -224,7 +225,7 @@ export interface NoteItem {
 export function NoteRow({ note }: { note: NoteItem }) {
   const [state, action, pending] = useActionState(deleteNote, idleState);
   return (
-    <li className="settings-item">
+    <li className="settings-item card">
       <p>{note.noteText}</p>
       <p className="hint">
         Until <time dateTime={note.expiresOn}>{formatDate(note.expiresOn)}</time>
@@ -236,7 +237,7 @@ export function NoteRow({ note }: { note: NoteItem }) {
         }}
       >
         <input type="hidden" name="id" value={note.id} />
-        <button type="submit" className="danger" disabled={pending}>
+        <button type="submit" className="btn btn-danger" disabled={pending}>
           Delete
         </button>
       </form>

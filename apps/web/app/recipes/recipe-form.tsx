@@ -47,7 +47,7 @@ export function RecipeForm({ recipeId, initialValues, cancelHref }: RecipeFormPr
     ) : null;
 
   return (
-    <form action={action} className="recipe-form" noValidate>
+    <form action={action} className="recipe-form form" noValidate>
       {recipeId !== null ? <input type="hidden" name="id" value={recipeId} /> : null}
 
       {state.status === 'error' ? (
@@ -208,10 +208,10 @@ export function RecipeForm({ recipeId, initialValues, cancelHref }: RecipeFormPr
       </div>
 
       <div className="form-actions">
-        <button type="submit" className="primary" disabled={pending}>
+        <button type="submit" className="btn btn-primary" disabled={pending}>
           {pending ? 'Saving…' : 'Save recipe'}
         </button>
-        <Link href={cancelHref} className="button">
+        <Link href={cancelHref} className="btn btn-secondary">
           Cancel
         </Link>
       </div>

@@ -1,8 +1,11 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { SiteHeader } from '../../../components/site-header';
+import { Page } from '../../../components/ui/page';
 import { ROLE_LABELS } from '../../../lib/auth/access';
 import { requireRole } from '../../../lib/auth/session';
 import { createClient } from '../../../lib/supabase/server';
+import '../settings.css';
 import { AddMemberForm, MemberRow } from './member-forms';
 
 export const metadata: Metadata = { title: 'Members · Beryl' };
@@ -23,8 +26,12 @@ export default async function MembersPage() {
   return (
     <>
       <SiteHeader role={me.role} />
-      <main className="page">
-        <h1>Members</h1>
+      <Page title="Members">
+        <p>
+          <Link href="/settings" className="link-block">
+            Settings
+          </Link>
+        </p>
         <p>
           {ROLE_LABELS.admin}s manage members. {ROLE_LABELS.editor}s manage recipes, plans, and
           groceries. {ROLE_LABELS.groceries} members use the grocery list only.
@@ -48,7 +55,7 @@ export default async function MembersPage() {
           that email here and choose a role. They can sign in straight away.
         </p>
         <AddMemberForm />
-      </main>
+      </Page>
     </>
   );
 }

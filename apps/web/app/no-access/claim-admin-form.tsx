@@ -16,7 +16,7 @@ export function ClaimAdminForm() {
           {state.message}
         </p>
       ) : null}
-      <button type="submit" disabled={pending}>
+      <button type="submit" className="btn btn-primary" disabled={pending}>
         {pending ? 'Claiming…' : 'Claim admin'}
       </button>
     </form>

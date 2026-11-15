@@ -11,30 +11,34 @@ export function PasswordForm({ next }: { next: string }) {
   return (
     <form action={action} className="stack">
       <input type="hidden" name="next" value={next} />
-      <label htmlFor="password-email">Email</label>
-      <input
-        id="password-email"
-        name="email"
-        type="email"
-        autoComplete="username"
-        inputMode="email"
-        required
-      />
-      <label htmlFor="password">Password</label>
-      <input
-        id="password"
-        name="password"
-        type="password"
-        autoComplete="current-password"
-        required
-        aria-describedby={error ? 'password-error' : undefined}
-      />
+      <div className="field">
+        <label htmlFor="password-email">Email</label>
+        <input
+          id="password-email"
+          name="email"
+          type="email"
+          autoComplete="username"
+          inputMode="email"
+          required
+        />
+      </div>
+      <div className="field">
+        <label htmlFor="password">Password</label>
+        <input
+          id="password"
+          name="password"
+          type="password"
+          autoComplete="current-password"
+          required
+          aria-describedby={error ? 'password-error' : undefined}
+        />
+      </div>
       {error ? (
         <p id="password-error" className="error" role="alert">
           {error}
         </p>
       ) : null}
-      <button type="submit" disabled={pending}>
+      <button type="submit" className="btn btn-primary" disabled={pending}>
         {pending ? 'Signing in…' : 'Sign in'}
       </button>
     </form>

@@ -44,11 +44,11 @@ export function LineActions({ lineId, recipeId, item, listId }: LineActionsProps
       <div className="action-row">
         <form action={keepAction}>
           <input type="hidden" name="line" value={lineId} />
-          <button type="submit" disabled={keepPending}>
+          <button type="submit" className="btn btn-secondary" disabled={keepPending}>
             Looks right
           </button>
         </form>
-        <Link href={`/recipes/${recipeId}/edit`} className="button">
+        <Link href={`/recipes/${recipeId}/edit`} className="btn btn-secondary">
           Edit line
         </Link>
       </div>
@@ -69,7 +69,7 @@ function RememberChoice({
   item: string | null;
 }) {
   return (
-    <label className="remember">
+    <label className="check">
       <input
         type="checkbox"
         name="remember"
@@ -119,7 +119,7 @@ function MatchForm({
           />
         </div>
         <RememberChoice checked={remember} onChange={setRemember} item={item} />
-        <button type="submit" disabled={pending}>
+        <button type="submit" className="btn btn-primary" disabled={pending}>
           Match
         </button>
         <Message state={state} />
@@ -192,7 +192,7 @@ function NewIngredientForm({ lineId, item }: { lineId: string; item: string | nu
           </select>
         </div>
         <RememberChoice checked={remember} onChange={setRemember} item={item} />
-        <button type="submit" disabled={pending}>
+        <button type="submit" className="btn btn-primary" disabled={pending}>
           Add and match
         </button>
         <Message state={state} />

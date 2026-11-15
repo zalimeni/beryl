@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { SiteHeader } from '../../../../components/site-header';
+import { Page } from '../../../../components/ui/page';
 import { requireRole } from '../../../../lib/auth/session';
 import { RECIPE_EDITOR_ROLES } from '../../../../lib/recipes/access';
 import { ingredientsToText } from '../../../../lib/recipes/ingredients-text';
@@ -39,15 +40,14 @@ export default async function EditRecipePage({ params }: { params: Promise<{ id:
   return (
     <>
       <SiteHeader role={member.role} />
-      <main className="page recipes-page">
-        <h1>Edit recipe</h1>
+      <Page title="Edit recipe">
         <RecipeForm
           recipeId={recipe.id}
           initialValues={values}
           cancelHref={`/recipes/${recipe.id}`}
         />
         <DeleteRecipeForm recipeId={recipe.id} title={recipe.title} />
-      </main>
+      </Page>
     </>
   );
 }
