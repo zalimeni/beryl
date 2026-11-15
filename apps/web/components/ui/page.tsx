@@ -8,51 +8,48 @@ export interface BackLink {
   label: string;
 }
 
-interface PageHeaderProps {
+interface PageHeadingProps {
   title: string;
   /**
-   * A link up to the parent page, shown above the title in the band. Every page
-   * that is not a tab has one: a Home Screen app has no browser back button.
+   * A link up to the parent page, shown above the title. Every page that is
+   * not a tab has one: a Home Screen app has no browser back button.
    */
   back?: BackLink;
-  /** At most one primary action, such as a link styled as `btn btn-primary`. */
-  action?: ReactNode;
-  /** Small content above the title, such as the logo on the sign-in page. */
-  eyebrow?: ReactNode;
 }
 
-/** The aqua band at the top of a page: the title and one optional action. */
-export function PageHeader({ title, back, action, eyebrow }: PageHeaderProps) {
+/**
+ * The start of a page: the back link, if any, then the one `h1`, on the
+ * ground colour. The aqua band is the app bar only, so the title is never in
+ * it. A page's primary action is not here either: it goes in the app bar,
+ * through `lib/nav/bar-actions.ts`.
+ */
+export function PageHeading({ title, back }: PageHeadingProps) {
   return (
-    <header className="page-header">
-      <div className="page-header-inner">
-        {back ? (
-          <Link href={back.href} className="back-link">
-            {back.label}
-          </Link>
-        ) : null}
-        {eyebrow ? <div className="page-eyebrow">{eyebrow}</div> : null}
-        <div className="page-header-row">
-          <h1>{title}</h1>
-          {action}
-        </div>
-      </div>
-    </header>
+    <div className="page-heading">
+      {back ? (
+        <Link href={back.href} className="back-link">
+          {back.label}
+        </Link>
+      ) : null}
+      <h1>{title}</h1>
+    </div>
   );
 }
 
-interface PageProps extends PageHeaderProps {
+interface PageProps extends PageHeadingProps {
   /** A class for styles that belong to one feature. */
   className?: string;
   children: ReactNode;
 }
 
-/** The `main` landmark of a page: the header band, then the body. */
-export function Page({ className, children, ...header }: PageProps) {
+/** The `main` landmark of a page: the heading, then the body. */
+export function Page({ className, children, ...heading }: PageProps) {
   return (
     <main className={cx('page', className)}>
-      <PageHeader {...header} />
-      <div className="page-body">{children}</div>
+      <div className="page-body">
+        <PageHeading {...heading} />
+        {children}
+      </div>
     </main>
   );
 }

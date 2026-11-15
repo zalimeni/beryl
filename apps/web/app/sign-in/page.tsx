@@ -3,7 +3,7 @@ import { safeNextPath } from '../../lib/auth/access';
 import { signInNoticeText } from '../../lib/auth/messages';
 import { signInLayout } from '../../lib/auth/methods';
 import { isGoogleSignInEnabled } from '../../lib/env';
-import { Logo } from '../../components/ui/logo';
+import { AppBar } from '../../components/app-bar';
 import { Page } from '../../components/ui/page';
 import { GoogleForm } from './google-form';
 import { PasswordForm } from './password-form';
@@ -29,22 +29,25 @@ export default async function SignInPage({
   const layout = signInLayout(isGoogleSignInEnabled());
 
   return (
-    <Page title="Sign in" eyebrow={<Logo />}>
-      {notice ? (
-        <p className="error" role="alert">
-          {notice}
-        </p>
-      ) : null}
-      {layout.showGoogle ? <GoogleForm next={next} /> : null}
-      <h2>{layout.passwordHeading}</h2>
-      <PasswordForm next={next} />
-      <details className="disclosure">
-        <summary>Email me a code instead</summary>
-        <div className="disclosure-body">
-          <p>We will email you a one-time code. You do not need a password.</p>
-          <SignInForm next={next} />
-        </div>
-      </details>
-    </Page>
+    <>
+      <AppBar />
+      <Page title="Sign in">
+        {notice ? (
+          <p className="error" role="alert">
+            {notice}
+          </p>
+        ) : null}
+        {layout.showGoogle ? <GoogleForm next={next} /> : null}
+        <h2>{layout.passwordHeading}</h2>
+        <PasswordForm next={next} />
+        <details className="disclosure">
+          <summary>Email me a code instead</summary>
+          <div className="disclosure-body">
+            <p>We will email you a one-time code. You do not need a password.</p>
+            <SignInForm next={next} />
+          </div>
+        </details>
+      </Page>
+    </>
   );
 }

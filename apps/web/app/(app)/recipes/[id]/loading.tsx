@@ -1,10 +1,10 @@
 import { PageSkeleton, SkeletonCard, SkeletonLine } from '../../../../components/ui/skeleton';
 
-// One recipe: the band with its back link and Edit action, then the facts,
-// the ingredients card, and the steps.
+// One recipe: the back link and a title placeholder, then the facts, the
+// ingredients card, and the steps.
 export default function Loading() {
   return (
-    <PageSkeleton back action>
+    <PageSkeleton back>
       <SkeletonLine short />
       <SkeletonCard lines={3} />
       <SkeletonCard lines={5} />

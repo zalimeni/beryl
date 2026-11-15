@@ -1,28 +1,58 @@
+import type { ReactNode } from 'react';
 import { Suspense } from 'react';
 import { getViewer } from '../lib/auth/session';
-import { SiteHeader, SiteHeaderFallback } from './site-header';
+import { tabsForRole } from '../lib/nav/tabs';
+import { canManageRecipes } from '../lib/recipes/access';
+import { AppBar } from './app-bar';
+import { AttentionBadge } from './attention-badge';
+import { MainNav, type TabBadges } from './main-nav';
 
 /**
- * The app shell: the header and tab bar. The `(app)` layout renders it once,
- * so it persists while the page inside changes. It is not a security check.
- * Layouts do not run again when a person moves between pages, so every page
- * still checks its own role.
+ * The app shell: the app bar and the main navigation. The `(app)` layout
+ * renders it once, so it persists while the page inside changes. It is not a
+ * security check. Layouts do not run again when a person moves between pages,
+ * so every page still checks its own role.
  *
- * The header sits behind `Suspense`, so the first flush of a full page load
- * is not held up by the member lookup. `getViewer` is cached per request, so
- * the page shares this lookup instead of repeating it.
+ * The bar itself needs no data, so it draws at once. The navigation sits
+ * behind `Suspense`, so the first flush of a full page load is not held up by
+ * the member lookup. `getViewer` is cached per request, so the page shares
+ * this lookup instead of repeating it. `action` is the top-right slot.
  */
-export function AppShell() {
+export function AppShell({ action }: { action?: ReactNode }) {
   return (
-    <Suspense fallback={<SiteHeaderFallback />}>
-      <ShellHeader />
-    </Suspense>
+    <AppBar
+      nav={
+        <Suspense fallback={<div className="main-nav" aria-hidden="true" />}>
+          <ShellNav />
+        </Suspense>
+      }
+      action={action}
+    />
   );
 }
 
-async function ShellHeader() {
+/**
+ * The tab bar on a phone and the links in the bar on a wide screen. The tabs
+ * shown are a convenience only: the pages and row-level security decide who
+ * may see what. A signed-in visitor who is not a member has no tabs.
+ *
+ * The count on the Import tab loads behind its own `Suspense`. It never
+ * delays the page. If its query fails, the tab shows no count.
+ */
+async function ShellNav() {
   const viewer = await getViewer();
   // The proxy sends signed-out visitors to sign-in. Draw nothing if one gets here.
-  if (viewer.kind === 'signed-out') return null;
-  return <SiteHeader role={viewer.kind === 'member' ? viewer.role : undefined} />;
+  if (viewer.kind !== 'member') return null;
+
+  const badges: TabBadges = canManageRecipes(viewer.role)
+    ? {
+        import: (
+          <Suspense fallback={null}>
+            <AttentionBadge />
+          </Suspense>
+        ),
+      }
+    : {};
+
+  return <MainNav items={tabsForRole(viewer.role)} badges={badges} />;
 }

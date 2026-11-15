@@ -1,56 +1,45 @@
 /* Shared components. See docs/design.md for when to use each one.
    Everything reads the tokens in app/tokens.css. */
 
-/* Page and header band ------------------------------------------------ */
+/* Page and page heading ------------------------------------------------ *
+   The aqua band is the app bar only (components/app-bar.css). A page starts
+   with its heading on the ground colour. */
 
 .page {
-  min-height: 100dvh;
+  /* A short page still fills the screen below the app bar. */
+  min-height: calc(
+    100dvh - var(--app-bar-height) - env(safe-area-inset-top) - var(--outline-width)
+  );
   padding-bottom: var(--space-7);
 }
 
 /* Keep the end of the page clear of the fixed tab bar on a phone. */
-.site-header.has-tab-bar ~ .page {
+.app-bar:has(.main-nav) ~ .page {
   padding-bottom: calc(var(--tab-bar-height) + env(safe-area-inset-bottom) + var(--space-6));
 }
 
-.page-header {
-  /* The band reaches under a notch or status bar when the app is installed. */
-  padding-top: env(safe-area-inset-top);
-  background: var(--band);
-  border-bottom: var(--outline-width) solid var(--outline);
-}
-
-.page-header-inner,
 .page-body {
   width: 100%;
   max-width: var(--content-width);
   margin: 0 auto;
+  padding-block: var(--space-4) 0;
   /* Never closer to the edge than the notch side of a landscape phone. */
   padding-left: max(var(--page-padding), env(safe-area-inset-left));
   padding-right: max(var(--page-padding), env(safe-area-inset-right));
 }
 
-.page-header-inner {
-  padding-block: var(--space-5);
+.page-heading {
+  margin-bottom: var(--space-4);
 }
 
-.page-body {
-  padding-block: var(--space-5) 0;
-}
-
-.page-eyebrow {
-  margin-bottom: var(--space-2);
-}
-
-/* The link up to the parent page, in the band. It is the way back in an app
-   with no browser back button. The chevron is drawn with borders, so there is
-   no icon file and no emoji. */
+/* The link up to the parent page, above the heading. It is the way back in an
+   app with no browser back button. The chevron is drawn with borders, so there
+   is no icon file and no emoji. */
 .back-link {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
   min-height: var(--tap-min);
-  margin-top: calc(var(--space-2) * -1);
   font-weight: 800;
 }
 
@@ -62,19 +51,6 @@
   border-left: 2px solid currentColor;
   border-bottom: 2px solid currentColor;
   transform: rotate(45deg);
-}
-
-.page-header-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3) var(--space-4);
-}
-
-.page-header-row h1 {
-  flex: 1 1 12rem;
-  min-width: 0;
 }
 
 /* The logo slot --------------------------------------------------------- */
@@ -338,6 +314,14 @@
   width: 100%;
 }
 
+/* The compact button for the app bar. It is still 44px tall, so the touch
+   target is kept, but it has less padding and smaller text. */
+.btn-bar {
+  padding: 0 var(--space-4);
+  font-size: 0.9375rem;
+  white-space: nowrap;
+}
+
 @media (hover: hover) {
   .btn:hover,
   button:enabled:hover {
@@ -551,7 +535,7 @@ button.btn-danger:enabled:active {
 
 /* Loading skeletons -------------------------------------------------------- *
    Each route's loading.tsx draws the page frame while the data loads: the
-   band, then plain blocks where cards and rows will be. The blocks are flat
+   heading, then plain blocks where cards and rows will be. The blocks are flat
    tokens, with no gradient. A slow pulse runs only when the device allows
    motion. The words "Loading" are for screen readers. */
 
@@ -559,10 +543,6 @@ button.btn-danger:enabled:active {
   display: block;
   border-radius: var(--radius-input);
   background: var(--hairline);
-}
-
-.page-header .skeleton-block {
-  background: var(--accent-tint);
 }
 
 .skeleton-title {
@@ -588,7 +568,7 @@ button.btn-danger:enabled:active {
 .skeleton-back {
   width: 6rem;
   height: 1rem;
-  margin-block: var(--space-3);
+  margin-block: calc((var(--tap-min) - 1rem) / 2);
 }
 
 .skeleton-stack {

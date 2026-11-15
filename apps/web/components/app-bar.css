@@ -1,0 +1,199 @@
+/* Navigation. Mobile first: the links are a tab bar fixed to the bottom of
+   the screen. From 45rem up the same links become a top bar. */
+
+/* The app bar and the main navigation. The aqua band is used only here. It
+   holds the logo and the name at the left and the page's one primary action
+   at the right. Mobile first: the links are a tab bar fixed to the bottom of
+   the screen. From 45rem up the same links sit in the bar. */
+
+.app-bar {
+  /* The bar reaches under a notch or status bar when the app is installed. */
+  padding-top: env(safe-area-inset-top);
+  border-bottom: var(--outline-width) solid var(--outline);
+  background: var(--band);
+}
+
+.app-bar-inner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3) var(--space-6);
+  min-height: var(--app-bar-height);
+  max-width: 64rem;
+  margin: 0 auto;
+  /* Never closer to the edge than the notch side of a landscape phone. */
+  padding-left: max(var(--page-padding), env(safe-area-inset-left));
+  padding-right: max(var(--page-padding), env(safe-area-inset-right));
+}
+
+.app-bar-brand {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap-min);
+  text-decoration: none;
+}
+
+/* The image, when there is one, then the name. */
+.logo-lockup {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* The one primary action. It stays at the right, on any width. */
+.app-bar-action {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+}
+
+.main-nav {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 20;
+  height: calc(var(--tab-bar-height) + env(safe-area-inset-bottom));
+  padding-bottom: env(safe-area-inset-bottom);
+  /* Keep the tabs off the rounded corners of a landscape phone. */
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+  border-top: var(--outline-width) solid var(--outline);
+  background: var(--surface);
+}
+
+.tabs {
+  display: flex;
+  height: 100%;
+  margin: 0;
+  padding: 0 var(--space-1);
+  list-style: none;
+}
+
+.tabs > li {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0.375rem 0.125rem;
+}
+
+.tab {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.125rem;
+  height: 100%;
+  padding: 0 0.125rem;
+  border-radius: var(--radius-button);
+  color: var(--muted);
+  font-size: var(--text-min);
+  font-weight: 800;
+  line-height: 1.1;
+  text-align: center;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+/* The current tab: accent text on an accent-tint pill. The pill shape is a
+   second cue, so the state is not colour alone. */
+.tab[aria-current] {
+  background: var(--accent-tint);
+  color: var(--accent);
+}
+
+/* A press that has not arrived yet: the tab is already marked current, and
+   this softens it. It is a still change, so it needs no motion setting. */
+.tab[data-pending] {
+  cursor: progress;
+}
+
+.tab[data-pending] > :where(.icon, .tab-label) {
+  opacity: 0.7;
+}
+
+.tab:focus-visible {
+  outline-offset: -2px;
+  border-radius: var(--radius-button);
+}
+
+.icon {
+  flex: none;
+}
+
+/* A quiet count with its own words for screen readers. */
+.nav-badge {
+  position: absolute;
+  top: 0.125rem;
+  left: calc(50% + 0.5rem);
+  min-width: 1.25rem;
+  padding: 0 0.3125rem;
+  border-radius: var(--radius-pill);
+  background: var(--badge-bg);
+  color: var(--badge-text);
+  font-size: var(--text-min);
+  font-weight: 800;
+  line-height: 1.25rem;
+  text-align: center;
+  box-shadow: 0 0 0 1.5px var(--surface);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tab {
+    transition:
+      background-color 0.12s ease,
+      color 0.12s ease;
+  }
+}
+
+/* Wide screens: the same bar, with the destinations in it. */
+@media (min-width: 45rem) {
+  .main-nav {
+    position: static;
+    height: auto;
+    padding: 0;
+    border-top: 0;
+    background: transparent;
+  }
+
+  .tabs {
+    gap: var(--space-1);
+    padding: 0;
+  }
+
+  .tabs > li {
+    flex: none;
+    padding: 0;
+  }
+
+  .tab {
+    flex-direction: row;
+    gap: var(--space-2);
+    min-height: var(--tap-min);
+    padding: 0 var(--space-4);
+    border-radius: var(--radius-pill);
+    font-size: var(--text-body);
+  }
+
+  /* The accent tint is almost the band colour, so on the bar the current
+     link is a surface pill with an outline. The outline is the second cue
+     beside the accent text. */
+  .tab[aria-current] {
+    background: var(--surface);
+    box-shadow: inset 0 0 0 var(--outline-width) var(--outline);
+  }
+
+  .tab:focus-visible {
+    outline-offset: 0;
+    border-radius: var(--radius-pill);
+    box-shadow: 0 0 0 5px var(--accent-tint);
+  }
+
+  .tab[aria-current]:focus-visible {
+    box-shadow:
+      inset 0 0 0 var(--outline-width) var(--outline),
+      0 0 0 5px var(--accent-tint);
+  }
+
+  .nav-badge {
+    position: static;
+    margin-left: var(--space-1);
+  }
+}

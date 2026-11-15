@@ -48,15 +48,7 @@ export default async function RecipePage({ params }: { params: Promise<{ id: str
   const groups = groupBySection(ingredients);
 
   return (
-    <Page
-      title={recipe.title}
-      back={{ href: '/recipes', label: 'All recipes' }}
-      action={
-        <Link href={`/recipes/${recipe.id}/edit`} className="btn btn-primary">
-          Edit
-        </Link>
-      }
-    >
+    <Page title={recipe.title} back={{ href: '/recipes', label: 'All recipes' }}>
       <div className="pill-row detail-pills">
         <StatusPill status={recipe.status} />
         <RolePill role={recipe.role} />

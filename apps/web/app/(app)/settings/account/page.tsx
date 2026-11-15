@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { SignOutButton } from '../../../../components/sign-out-button';
 import { Page } from '../../../../components/ui/page';
 import { getSessionClaims, requireSignedIn } from '../../../../lib/auth/session';
 import { PASSWORD_MIN_LENGTH } from '../../../../lib/auth/validate';
@@ -26,6 +27,8 @@ export default async function AccountPage() {
         and this password. Google and emailed codes still work too.
       </p>
       <ChangePasswordForm email={email} />
+      {/* A visitor who is not a member has no More tab, so Sign out is here. */}
+      {viewer.kind !== 'member' ? <SignOutButton /> : null}
     </Page>
   );
 }
