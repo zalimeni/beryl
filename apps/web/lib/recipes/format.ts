@@ -24,3 +24,18 @@ export function formatTimes(active: number | null, unattended: number | null): s
 export function formatRating(rating: number | null): string {
   return rating === null ? 'Not rated' : `${rating} out of 5`;
 }
+
+/**
+ * Text for a recipe's source link: the source name if there is one,
+ * otherwise the site's host name, otherwise the web address as written.
+ * Returns null when there is neither a name nor an address.
+ */
+export function sourceLabel(name: string | null, url: string | null): string | null {
+  if (name !== null && name.trim() !== '') return name.trim();
+  if (url === null || url.trim() === '') return null;
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return url;
+  }
+}

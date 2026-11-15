@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatMinutes, formatRating, formatTimes } from './format';
+import { formatMinutes, formatRating, formatTimes, sourceLabel } from './format';
 
 describe('formatMinutes', () => {
   it.each([
@@ -33,5 +33,19 @@ describe('formatRating', () => {
     [4, '4 out of 5'],
   ])('formats %j', (rating, expected) => {
     expect(formatRating(rating)).toBe(expected);
+  });
+});
+
+describe('sourceLabel', () => {
+  it.each([
+    ['A book', 'https://example.com/soup', 'A book'],
+    ['  A book  ', null, 'A book'],
+    [null, 'https://www.example.com/soup', 'example.com'],
+    ['', 'https://example.com/soup', 'example.com'],
+    [null, 'not a url', 'not a url'],
+    [null, null, null],
+    ['', '  ', null],
+  ])('labels %j and %j', (name, url, expected) => {
+    expect(sourceLabel(name, url)).toBe(expected);
   });
 });
