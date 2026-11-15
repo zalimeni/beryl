@@ -10,13 +10,13 @@ Admins and editors can see and change recipes. The groceries role cannot. The da
 
 ## Pages
 
-| Page                 | What it does                                                                  |
-| -------------------- | ----------------------------------------------------------------------------- |
-| `/recipes`           | The list. Search by title and filter by status, role, and active time.        |
-| `/recipes/new`       | Add a recipe.                                                                 |
-| `/recipes/import`    | Add a recipe from a web address. See [Import from a URL](#import-from-a-url). |
-| `/recipes/[id]`      | Read a recipe. Change its status and rating with one tap.                     |
-| `/recipes/[id]/edit` | Change any field. Delete the recipe here, after a second confirmation.        |
+| Page                 | What it does                                                                                         |
+| -------------------- | ---------------------------------------------------------------------------------------------------- |
+| `/recipes`           | The list. Search by title and filter by status, role, and active time.                               |
+| `/recipes/new`       | Add a recipe.                                                                                        |
+| `/import`            | Add a recipe from a web address, and fix flagged items. See [Import from a URL](#import-from-a-url). |
+| `/recipes/[id]`      | Read a recipe. Change its status and rating with one tap.                                            |
+| `/recipes/[id]/edit` | Change any field. Delete the recipe here, after a second confirmation.                               |
 
 The home page `/` sends admins and editors to `/recipes`. The groceries role stays on the home page, because it has no recipe access.
 
@@ -105,7 +105,7 @@ The reasons, in plain words:
 
 The database stores only a yes or no for each line (`needs_review`). The recipe page works out the reasons again from the original text when it shows them.
 
-To fix a flagged line, use the [needs-attention list](needs-attention.md). Each line there has a quiet action to keep it, match it to a known ingredient, or add a new ingredient. You can also edit the line's text.
+To fix a flagged line, use the [needs-attention list](needs-attention.md), which is the "To fix" section of the Import tab. A flagged line on a recipe page links to it. Each line there has a quiet action to keep it, match it to a known ingredient, or add a new ingredient. You can also edit the line's text.
 
 ## Typing steps
 
@@ -180,14 +180,23 @@ Quick changes of status and rating on the recipe page are plain updates to the `
 
 ## Import from a URL
 
-Issue: #13. The code is in `apps/web/app/recipes/import/`, `apps/web/lib/recipes/import/`, and `packages/core/src/recipe-import/`.
+Issues: #13, #82. The code is in `apps/web/app/(app)/import/`, `apps/web/lib/recipes/import/`, and `packages/core/src/recipe-import/`.
 
 Admins and editors can add a recipe from a web page. No AI is used.
 
-1. Open `/recipes/import`. Use "Import from web" on the list or the link on the new recipe page.
+1. Open the Import tab (`/import`). "Import from web" on the list and the link on the new recipe page go there too. The old address `/recipes/import` redirects to it.
 2. Paste the address of a recipe page and press "Read recipe".
 3. The editor opens with the recipe filled in. The status is "to try".
 4. Check every field. Nothing is saved until you press "Save recipe".
+
+### Opening the page with an address
+
+`/import?url=<address>` fills the address field. A share-sheet Shortcut uses this to hand a recipe link to the app. See [Install](install.md).
+
+- The link only fills the field. Nothing is read from the web until you press "Read recipe". A crafted link cannot make a signed-in browser fetch a page without a tap.
+- The address must pass the same check as a typed one (see [Limits](#limits)): `https`, no password, no port, and a real name. `http` becomes `https`, and a `#fragment` is dropped. An address that fails the check is ignored without a message, and the field stays empty.
+- `/recipes/import?url=<address>` redirects to `/import?url=<address>`, so older links still work.
+- The code that reads the parameter is `apps/web/lib/import/params.ts`. It does not import the code that fetches. A test checks both.
 
 ### What is read
 
@@ -235,7 +244,7 @@ The form keeps what you typed and shows a plain message:
 | Error from the site | The page was not found, or the site had a problem.                                 |
 | No recipe data      | This page has no recipe data we can read. A link offers to add the recipe by hand. |
 
-A failed import, or a page with no recipe data, is also added to the [needs-attention list](needs-attention.md) as "Import did not finish". It holds the address (without any password) and a short reason. If adding it fails, you see no change.
+A failed import, or a page with no recipe data, is also added to the [needs-attention list](needs-attention.md) (the "To fix" section of the Import page) as "Import did not finish". It holds the address (without any password) and a short reason. If adding it fails, you see no change.
 
 ### Limits
 

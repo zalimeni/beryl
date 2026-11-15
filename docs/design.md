@@ -2,7 +2,7 @@
 
 This page is the specification for how Beryl looks and behaves. Build new screens to it. The direction is playful shapes, a warm palette, and beryl teal highlights. The tone is playful but calm.
 
-There are no gradients, no emoji, and no decorative animation. A short colour change on press is fine. It stops when the device asks for reduced motion.
+There are no gradients, no emoji, and no decorative animation. A short colour change on press is fine, and so is the slow pulse on a loading skeleton. Both stop when the device asks for reduced motion.
 
 Where this page and the code disagree, fix the code, or change this page on purpose.
 
@@ -15,6 +15,7 @@ Where this page and the code disagree, fix the code, or change this page on purp
 | Shared component styles        | `apps/web/components/ui/ui.css`                       |
 | Shared components              | `apps/web/components/ui/`                             |
 | Navigation                     | `apps/web/components/site-header.tsx`, `main-nav.tsx` |
+| Loading skeletons              | `apps/web/components/ui/skeleton.tsx`                 |
 | Tab list and role rules        | `apps/web/lib/nav/tabs.ts`                            |
 | Appearance cookies             | `apps/web/lib/appearance/`                            |
 | Feature-only layout            | A small CSS file next to the feature                  |
@@ -119,26 +120,33 @@ All buttons are at least 44px tall, weight 800. Use a real `button` for an actio
 
 **Disclosure.** `details.disclosure` with a `div.disclosure-body` is a panel that opens. The marker is drawn by CSS, so it looks the same everywhere.
 
+**Back link.** `<Page back={{ href, label }}>` puts a link to the parent page above the title, in the band. It has a chevron drawn by CSS. Every page that is not a tab uses it.
+
+**Loading skeleton.** `<PageSkeleton>` and the blocks in `components/ui/skeleton.tsx` draw a page's frame while its data loads: the real band title where it is fixed, and flat token-coloured blocks for cards, rows, and fields. Each route has a `loading.tsx` built from them. The blocks pulse slowly only when the device allows motion, and the frame carries a "Loading" status for screen readers.
+
 **Logo slot.** `<Logo />` shows `public/logo.svg` when that file exists. Otherwise it shows the word Beryl in weight 900 and the accent colour. To change the logo, add the file. `next.config.ts` checks for it at build time. It appears on the sign-in and confirm pages and in the wide-screen top bar.
 
 ## Navigation
 
-There are five tabs, in this order:
+There are five tabs, in this order. The rules for how they are built, loaded, and kept in place are in [Navigation](navigation.md).
 
-| Tab             | Path         | Who sees it   |
-| --------------- | ------------ | ------------- |
-| Plan            | `/plan`      | Admin, editor |
-| Recipes         | `/recipes`   | Admin, editor |
-| Groceries       | `/groceries` | Every member  |
-| Needs attention | `/attention` | Admin, editor |
-| More            | `/settings`  | Every member  |
+| Tab       | Path         | Who sees it   |
+| --------- | ------------ | ------------- |
+| Plan      | `/plan`      | Admin, editor |
+| Recipes   | `/recipes`   | Admin, editor |
+| Groceries | `/groceries` | Every member  |
+| Import    | `/import`    | Admin, editor |
+| More      | `/settings`  | Every member  |
 
 - On a phone (under 720px) the tabs are a bar fixed to the bottom. It has an outline on its top edge and pads for `env(safe-area-inset-bottom)`. Each tab has a simple stroke icon over a label.
 - On a wide screen the same destinations form a top bar with the logo.
-- The current tab has accent text on an accent-tint pill, and `aria-current="page"`. A page inside a section, such as one recipe, marks the section tab.
-- Needs attention shows a count badge. The number is hidden from screen readers and replaced with words, such as "3 items". There is no badge at zero.
+- The current tab has accent text on an accent-tint pill, and `aria-current="page"`. A page inside a section, such as one recipe, marks the section tab. A press marks the tab at once, before the new page arrives, and softens it until the page is there.
+- Import shows a count badge.
+  The number is hidden from screen readers and replaced with words, such as "3 items". There is no badge at zero.
+- A page that is not a tab has a link to its parent in the band, such as "All recipes" or "Settings", so there is a way back with no browser back button. Use the `back` prop of `<Page>`.
 - Every page that has the tab bar adds bottom padding equal to the bar height, so nothing hides under it. A sticky bar on a page sits above the tab bar.
 - A role that cannot open a page must not see its tab. The tab list and the page checks use the same role lists in `lib/nav/tabs.ts`. These checks only choose what to show. Row-level security enforces access.
+- Import holds "Add from a link" and a "To fix" list of flagged items. The old address `/attention` redirects to `/import#to-fix`.
 - Plan and Groceries are placeholder pages. They say plainly that the feature is coming.
 - More opens Settings. Settings lists Members (admin), Household and Preferences (admin and editor), Appearance, and Account, and it holds Sign out. Every member can open Settings, so every role can reach Account and Sign out.
 - A signed-in visitor who is not a member sees a plain header with the logo, an Account link, and Sign out.
@@ -157,8 +165,19 @@ Open them at `/settings/appearance`. They are stored per device, in cookies. The
 - The server reads the cookies and sets `data-theme` and `data-density` on the `html` element, so the first paint is right and nothing flashes.
 - The server checks every value. An unknown value becomes the default.
 - Follow device uses `prefers-color-scheme` in CSS. Light and Dark set the theme by hand.
-- The form is a plain POST to a server action. It works without JavaScript.
+- The form is a plain POST to a server action. It works without JavaScript, with a Save button that only shows then.
+- With JavaScript, a choice shows on the page at once: a small client component sets `data-theme` and `data-density` on the `html` element. It then saves in the background through a second action that stays on the page, so there is no Save step. A quiet "Saved" appears in a polite live region. If the save fails, the page goes back to the last saved choice and shows the error.
 - Density changes the recipe list (cards when roomy, rows when compact) and the spacing in the needs-attention list (`--list-pad`).
+
+## Installed app
+
+Beryl can be added to a phone's Home Screen. It then opens with no browser bars. See [Install](install.md).
+
+- The web app manifest is `apps/web/app/manifest.ts`. Its colours are the light `--ground` and `--band` tokens, and a test checks them against `tokens.css`. `lib/brand/colors.ts` repeats those values for code that cannot read CSS.
+- The icons are a neutral placeholder drawn in code: a heavy B in the accent colour with a charcoal outline on the band colour, with no mascot. They are made by `app/icon.tsx`, `app/apple-icon.tsx`, and `app/pwa-icons/`. The B is a path, so no font file is needed. When a logo is supplied, replace them. A rasterized `public/logo.svg` is a later step.
+- The browser theme colour is the band colour, for the device's light and dark setting.
+- The shell pads for the safe area, stops the page bouncing at its ends (`overscroll-behavior`), and uses a soft accent flash for taps.
+- There is no service worker and no offline mode.
 
 ## Accessibility
 
@@ -171,5 +190,6 @@ These rules must hold in both themes.
 - Status is never shown by colour alone. Pills carry text. A selected choice has a heavier border as well as a tint. The current tab has a pill shape. A link is underlined.
 - Use real `button`, `a`, and `label` elements. Every control has a visible label.
 - Decorative things, such as icons and swatch letters, are hidden from screen readers with `aria-hidden`.
-- Motion is limited to a short colour change on press, and it stops when the device asks for reduced motion.
+- Motion is limited to a short colour change on press and a slow pulse on loading skeletons. Both stop when the device asks for reduced motion.
+- Pad for the safe area (`env(safe-area-inset-*)`) at the top and sides of anything fixed to an edge, so an installed app clears the notch and the home indicator.
 - Test a new screen at 360px, 390px, and 1280px wide. There must be no sideways scroll, and nothing hidden under the tab bar.

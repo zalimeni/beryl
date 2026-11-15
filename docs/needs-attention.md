@@ -2,14 +2,14 @@
 
 This page explains the needs-attention list. It shows problems that a person should look at. It shows them quietly.
 
-Issues: #16, #12, #57. The code is in `apps/web/app/attention/` and `apps/web/lib/attention/`.
+Issues: #16, #12, #57, #82. The list is the "To fix" section of the Import page. The code is in `apps/web/app/(app)/import/to-fix/` and `apps/web/lib/attention/`.
 
 ## The rule: visible but quiet
 
 A problem must never be hidden. A problem must also never shout. So:
 
 - Every problem shows up in the list.
-- The only sign elsewhere is a small count on the Needs attention tab. It is a number, not an alert.
+- The only sign elsewhere is a small count on the Import tab. It is a number, not an alert.
 - Nothing blocks you. Nothing pops up. Nothing is urgent.
 - A flagged item still works. A flagged ingredient line is saved and used as it is.
 - Each entry keeps its source details, so you can see what went wrong.
@@ -20,7 +20,7 @@ Admins and editors can see and change the list. The groceries role cannot. The d
 
 ## What appears in the list
 
-The page is `/attention`. It has two sections.
+The list is the "To fix" section of the Import page, at `/import#to-fix`. The old address `/attention` redirects there, and keeps a `?recipe=` pin and a `?limit=` value. It has two parts under the "To fix" heading.
 
 ### Ingredient lines to check
 
@@ -35,7 +35,7 @@ Lines are grouped by recipe. The recipe title links to the recipe. For each line
 - what the line is matched to, if anything
 - the reason, in plain words
 
-The page shows 10 recipes at first. "Show more recipes" adds 10, up to 100.
+The section shows 10 recipes at first. "Show more recipes" adds 10, up to 100.
 
 ### Other items
 
@@ -52,7 +52,7 @@ Each item shows its summary, its source details, and the date it was added. The 
 
 Open items show newest first, up to 50. "Recently resolved" is a closed list of the last 20 resolved items. It is for reference.
 
-When nothing needs attention, the page says "Nothing needs attention."
+When nothing needs attention, the section says "Nothing needs attention."
 
 ## What each action does
 
@@ -92,9 +92,9 @@ This marks the item as resolved. It records who and when. The item leaves the op
 
 ## The tab and its count
 
-Needs attention is one of the main tabs. See [Design](design.md) for how the tabs work. It is for admins and editors. It shows a small count: recipes with flagged lines, plus open items. There is no count when it is zero. The count has hidden text for screen readers, such as "3 items". It is not shown by colour alone.
+The count is on the Import tab. See [Navigation](navigation.md) for how the tabs work. The tab is for admins and editors. It shows a small count: recipes with flagged lines, plus open items. There is no count when it is zero. The count has hidden text for screen readers, such as "3 items". It is not shown by colour alone.
 
-The tab asks the database for the count once per request. If that query fails, the tab shows no count and the page still loads.
+The count loads behind `Suspense`, so it never holds up a page. It is in the shared layout, so it does not load again when you change tabs. An action that changes the count, such as saving or deleting a recipe, a failed import, or fixing a line, refreshes the layout. The count then updates. If the query fails, the tab shows no count and the page still loads.
 
 ## How other features add items
 
@@ -150,6 +150,10 @@ Notes on `attention_items`:
 - `resolved_by` can only be set together with `resolved_at`.
 - `detail` must be a JSON object. `summary` must not be blank and has at most 300 characters.
 - The secret key (`service_role`) can read, insert, update, and delete. No API role can truncate.
+
+## Linking to a recipe's lines
+
+A recipe page links to that recipe's flagged lines with `/import?recipe=<id>#recipe-<id>`. The `recipe` value pins that recipe first in the list, even past the 10 shown. The page checks that the value is an id and ignores anything else.
 
 ## Not done yet
 
