@@ -73,7 +73,7 @@
 .nav-badge {
   position: absolute;
   top: 0.125rem;
-  left: calc(50% + 0.25rem);
+  left: calc(50% + 0.5rem);
   min-width: 1.25rem;
   padding: 0 0.3125rem;
   border-radius: var(--radius-pill);
