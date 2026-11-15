@@ -190,6 +190,14 @@ describe('parseIngredientLine', () => {
       ['1 cup chopped walnuts or pecans', 1, null, 'cup', 'walnut', 'chopped, or pecans'],
       ['1 tbsp honey or maple syrup', 1, null, 'tbsp', 'honey', 'or maple syrup'],
       ['butter or oil, for the pan', null, null, null, 'butter', 'or oil, for the pan'],
+      // A unit after the item, and a spice that is also a unit word.
+      ['5 garlic cloves, minced', 5, null, 'clove', 'garlic', 'minced'],
+      ['4 whole fresh thyme sprigs', 4, null, 'sprig', 'fresh thyme', 'whole'],
+      ['4 celery stalks', 4, null, 'stalk', 'celery', null],
+      ['2 pork spare ribs', 2, null, null, 'pork spare rib', null],
+      ['2 bay leaves', 2, null, null, 'bay leaf', null],
+      ['3 whole cloves', 3, null, null, 'whole clove', null],
+      ['Cloves 3-4', 3, 4, null, 'clove', null],
     ];
 
     it.each(rows2)('parses %j', (raw, quantity, quantityMax, unit, item, note) => {

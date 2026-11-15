@@ -213,6 +213,27 @@ export const SHARED_HEAD_MODIFIERS: ReadonlySet<string> = new Set([
   'vegetable',
 ]);
 
+/**
+ * Units that may come after the item: "5 garlic cloves", "3 thyme sprigs".
+ * The key is the unit key. The value lists words that show the unit word is
+ * part of a product name: "ground cloves" is a spice, and "baby back ribs"
+ * and "fish sticks" are products. Other units after the item, such as
+ * "bay leaves" or "broccoli florets", stay in the item.
+ */
+export const UNIT_AFTER_ITEM: ReadonlyMap<string, ReadonlySet<string>> = new Map([
+  ['clove', new Set(['whole', 'ground'])],
+  ['sprig', new Set<string>()],
+  ['stalk', new Set<string>()],
+  ['rib', new Set(['pork', 'beef', 'lamb', 'spare', 'back', 'baby', 'short', 'prime', 'standing'])],
+  ['stick', new Set(['fish', 'cheese', 'mozzarella', 'chicken', 'pretzel', 'bread'])],
+]);
+
+/**
+ * Unit words that are also the name of an ingredient. "Cloves 3-4" and "3
+ * cloves" are the spice, so with no other word the unit word is the item.
+ */
+export const UNIT_WORDS_THAT_ARE_ITEMS: ReadonlySet<string> = new Set(['clove']);
+
 /** Phrases that start with a preparation word but name a product. They stay in the item. */
 export const PRODUCT_PHRASES: readonly string[] = ['crushed red pepper'];
 

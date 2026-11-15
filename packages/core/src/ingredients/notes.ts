@@ -15,6 +15,8 @@ import {
 export interface Draft {
   notes: string[];
   packageSize: PackageSize | null;
+  /** The unit as written, so a unit word that is also an item (cloves) can become the item. */
+  unitWord?: string;
 }
 
 /**

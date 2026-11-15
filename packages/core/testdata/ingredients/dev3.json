@@ -2452,5 +2452,104 @@
     "item": "lemon juice",
     "note": "or white wine vinegar",
     "shape": "alternative"
+  },
+  {
+    "id": "f263",
+    "raw": "3 garlic cloves, minced",
+    "quantity": 3,
+    "unit": "clove",
+    "item": "garlic",
+    "note": "minced",
+    "shape": "unit-in-item"
+  },
+  {
+    "id": "f264",
+    "raw": "3 thyme sprigs",
+    "quantity": 3,
+    "unit": "sprig",
+    "item": "thyme",
+    "note": null,
+    "shape": "unit-in-item"
+  },
+  {
+    "id": "f265",
+    "raw": "4 celery stalks, sliced",
+    "quantity": 4,
+    "unit": "stalk",
+    "item": "celery",
+    "note": "sliced",
+    "shape": "unit-in-item"
+  },
+  {
+    "id": "f266",
+    "raw": "2 cinnamon sticks",
+    "quantity": 2,
+    "unit": "stick",
+    "item": "cinnamon",
+    "note": null,
+    "shape": "unit-in-item"
+  },
+  {
+    "id": "f267",
+    "raw": "6 whole garlic cloves, peeled",
+    "quantity": 6,
+    "unit": "clove",
+    "item": "garlic",
+    "note": "whole, peeled",
+    "shape": "unit-in-item"
+  },
+  {
+    "id": "f268",
+    "raw": "2 large rosemary sprigs",
+    "quantity": 2,
+    "unit": "sprig",
+    "item": "rosemary",
+    "note": "large",
+    "shape": "unit-in-item"
+  },
+  {
+    "id": "f269",
+    "raw": "2 lbs pork spare ribs",
+    "quantity": 2,
+    "unit": "lb",
+    "item": "pork spare ribs",
+    "note": null,
+    "shape": "unit-in-item"
+  },
+  {
+    "id": "f270",
+    "raw": "1 package frozen fish sticks",
+    "quantity": 1,
+    "unit": "package",
+    "item": "frozen fish sticks",
+    "note": null,
+    "shape": "unit-in-item"
+  },
+  {
+    "id": "f271",
+    "raw": "1 clove garlic",
+    "quantity": 1,
+    "unit": "clove",
+    "item": "garlic",
+    "note": null,
+    "shape": "unit-in-item"
+  },
+  {
+    "id": "f272",
+    "raw": "3 whole cloves",
+    "quantity": 3,
+    "unit": null,
+    "item": "whole cloves",
+    "note": null,
+    "shape": "unit-in-item"
+  },
+  {
+    "id": "f273",
+    "raw": "Cloves 3-4",
+    "quantity": [3, 4],
+    "unit": null,
+    "item": "cloves",
+    "note": null,
+    "shape": "qty-last"
   }
 ]

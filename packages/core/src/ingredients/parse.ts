@@ -24,8 +24,15 @@ import {
 } from './notes';
 import { singularizePhrase } from './singular';
 import type { ParsedIngredient, PositionedIngredient } from './types';
-import { getUnit, impliesOne, isContainerUnit, unitKind } from './units';
-import { APPROX_WORDS, SIZE_WORDS, UNIT_MODIFIERS, VAGUE_PHRASES } from './words';
+import { getUnit, impliesOne, isContainerUnit, normalizeUnit, unitKind } from './units';
+import {
+  APPROX_WORDS,
+  SIZE_WORDS,
+  UNIT_AFTER_ITEM,
+  UNIT_MODIFIERS,
+  UNIT_WORDS_THAT_ARE_ITEMS,
+  VAGUE_PHRASES,
+} from './words';
 
 /** "juice of 1 lemon": the note says what is used, and the item is the lemon. */
 const PART_OF_PHRASE =
@@ -236,6 +243,7 @@ function readUnitPart(
   const unit = readUnit(tokens, i);
   if (!unit) return i;
   result.unit = unit.value;
+  draft.unitWord = tokens.slice(i, unit.next).join(' ');
   i = unit.next;
   if (result.quantity === null && !vague) result.quantity = 1;
   if (lower(tokens[i]) === 'each') draft.notes.push(tokens[i++] as string);
@@ -293,6 +301,32 @@ function readItemPart(tokens: readonly string[], start: number, draft: Draft): s
   return itemText;
 }
 
+/**
+ * "5 garlic cloves" and "3 thyme sprigs": the unit comes after the item. Move
+ * it to the unit field. A leading "whole" then describes the pieces, so it goes
+ * to the note.
+ */
+function takeTrailingUnit(itemText: string, result: ParsedIngredient, draft: Draft): string {
+  if (result.unit !== null || result.quantity === null) return itemText;
+  const words = itemText.split(' ').filter(Boolean);
+  const last = words[words.length - 1];
+  const unit = words.length < 2 ? null : normalizeUnit(last);
+  const blockers = unit === null ? undefined : UNIT_AFTER_ITEM.get(unit);
+  if (unit === null || blockers === undefined) return itemText;
+  if (blockers.has(lower(words[words.length - 2]))) return itemText;
+  result.unit = unit;
+  const rest = words.slice(0, -1);
+  if (rest.length > 1 && lower(rest[0]) === 'whole') draft.notes.push(lower(rest.shift()));
+  return rest.join(' ');
+}
+
+/** "Cloves 3-4": the unit word is the only word, so it is the spice, not a unit. */
+function unitWordAsItem(result: ParsedIngredient, draft: Draft): string | null {
+  if (result.unit === null || !UNIT_WORDS_THAT_ARE_ITEMS.has(result.unit)) return null;
+  result.unit = null;
+  return draft.unitWord ?? null;
+}
+
 /** Read a line with no label into `result`, adding notes to `draft`. */
 function readBody(text: string, result: ParsedIngredient, draft: Draft): void {
   let body = text;
@@ -311,10 +345,11 @@ function readBody(text: string, result: ParsedIngredient, draft: Draft): void {
 
   const keepForms = isContainerUnit(result.unit) || draft.packageSize !== null;
   i = takeLeadingNotes(tokens, i, draft, keepForms);
-  const itemText = readItemPart(tokens, i, draft);
+  const itemText = takeTrailingUnit(readItemPart(tokens, i, draft), result, draft);
   if (/[a-z0-9]/i.test(tail)) draft.notes.push(tail);
 
   result.item = finishItem(itemText);
+  if (result.item === null) result.item = finishItem(unitWordAsItem(result, draft) ?? '');
   result.note = draft.notes.length ? draft.notes.join(', ') : null;
   result.packageSize = draft.packageSize;
 }
