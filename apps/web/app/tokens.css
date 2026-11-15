@@ -70,6 +70,9 @@
   --content-width: 45rem;
   --tab-bar-height: 4.25rem;
   --app-bar-height: 3.5rem;
+  /* How far the sticky app bar reaches down the screen: its height, the safe
+     area above it, and its bottom edge. Anchors scroll clear of it. */
+  --app-bar-offset: calc(var(--app-bar-height) + env(safe-area-inset-top) + var(--outline-width));
 
   /* List density. Roomy is the default. */
   --list-pad: var(--space-4);

@@ -16,11 +16,13 @@ import { MainNav, type TabBadges } from './main-nav';
  * The bar itself needs no data, so it draws at once. The navigation sits
  * behind `Suspense`, so the first flush of a full page load is not held up by
  * the member lookup. `getViewer` is cached per request, so the page shares
- * this lookup instead of repeating it. `action` is the top-right slot.
+ * this lookup instead of repeating it. `title` and `action` are the slots for
+ * the page title and the page's one primary action.
  */
-export function AppShell({ action }: { action?: ReactNode }) {
+export function AppShell({ title, action }: { title?: ReactNode; action?: ReactNode }) {
   return (
     <AppBar
+      title={title}
       nav={
         <Suspense fallback={<div className="main-nav" aria-hidden="true" />}>
           <ShellNav />

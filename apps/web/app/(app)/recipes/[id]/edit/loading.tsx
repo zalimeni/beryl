@@ -2,7 +2,7 @@ import { PageSkeleton, SkeletonForm } from '../../../../../components/ui/skeleto
 
 export default function Loading() {
   return (
-    <PageSkeleton title="Edit recipe" back>
+    <PageSkeleton back>
       <SkeletonForm fields={4} tall={2} />
     </PageSkeleton>
   );

@@ -2,7 +2,7 @@ import { PageSkeleton, SkeletonRows } from '../../../components/ui/skeleton';
 
 export default function Loading() {
   return (
-    <PageSkeleton title="Settings">
+    <PageSkeleton>
       <SkeletonRows count={5} />
     </PageSkeleton>
   );

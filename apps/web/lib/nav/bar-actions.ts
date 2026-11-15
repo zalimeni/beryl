@@ -9,10 +9,17 @@
 
 import type { MemberRole } from '../auth/access';
 import { RECIPE_EDITOR_ROLES } from '../recipes/access';
+import { matchRoute, RECIPE_PARAM, type RecipeExists } from './route-match';
 
 export interface BarAction {
   label: string;
   href: string;
+  /**
+   * The recipe this action is for, when it is for one. The action makes sense
+   * only if that recipe exists and the viewer can see it, so the slot checks
+   * that (see `resolveBarAction`).
+   */
+  recipeId: string | null;
 }
 
 interface BarActionRule {
@@ -35,29 +42,6 @@ export const BAR_ACTIONS: readonly BarActionRule[] = [
   },
 ];
 
-// A recipe id is a UUID. Fixed words such as `new` and `import` are not ids,
-// so they never match `:recipe`.
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-const RECIPE_PARAM = ':recipe';
-
-/** The recipe id when `route` matches `segments`, `null` for no match, `''` for a match with no id. */
-function matchRoute(route: string, segments: readonly string[]): string | null {
-  const parts = route.split('/').filter(Boolean);
-  if (parts.length !== segments.length) return null;
-  let recipe = '';
-  for (const [index, part] of parts.entries()) {
-    const segment = segments[index] as string;
-    if (part === RECIPE_PARAM) {
-      if (!UUID.test(segment)) return null;
-      recipe = segment;
-    } else if (part !== segment) {
-      return null;
-    }
-  }
-  return recipe;
-}
-
 /**
  * The action for the page at `segments` (the path split on `/`), or `null`
  * when the page has none or `role` may not use it. A viewer with no role sees
@@ -71,7 +55,30 @@ export function barActionFor(
   for (const rule of BAR_ACTIONS) {
     const recipe = matchRoute(rule.route, segments);
     if (recipe === null || !rule.roles.includes(role)) continue;
-    return { label: rule.label, href: rule.href.replace(RECIPE_PARAM, recipe) };
+    return {
+      label: rule.label,
+      href: rule.href.replace(RECIPE_PARAM, recipe),
+      recipeId: recipe === '' ? null : recipe,
+    };
   }
   return null;
+}
+
+/**
+ * The action to draw: `action`, unless it is for a recipe that is missing.
+ * A missing recipe shows the not-found page, so it gets no action. A lookup
+ * that fails also draws nothing: the bar must not throw. The page runs the
+ * same cached lookup and shows the error itself. An action that is not for a
+ * recipe makes no lookup.
+ */
+export async function resolveBarAction(
+  action: BarAction | null,
+  recipeExists: RecipeExists,
+): Promise<BarAction | null> {
+  if (action === null || action.recipeId === null) return action;
+  try {
+    return (await recipeExists(action.recipeId)) ? action : null;
+  } catch {
+    return null;
+  }
 }

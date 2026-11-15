@@ -38,7 +38,7 @@ export default async function EditRecipePage({ params }: { params: Promise<{ id:
   };
 
   return (
-    <Page title="Edit recipe" back={{ href: `/recipes/${recipe.id}`, label: 'Recipe' }}>
+    <Page back={{ href: `/recipes/${recipe.id}`, label: 'Recipe' }}>
       <RecipeForm
         recipeId={recipe.id}
         initialValues={values}

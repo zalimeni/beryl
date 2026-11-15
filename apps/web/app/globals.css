@@ -16,6 +16,9 @@ html {
   /* No rubber-band bounce that pulls the tab bar away from the screen edge, and
      nothing relies on pull to refresh. */
   overscroll-behavior-y: none;
+  /* The app bar is sticky, so a link to an anchor, such as #to-fix or
+     #recipe-<id>, and keyboard focus must stop below it, not under it. */
+  scroll-padding-top: calc(var(--app-bar-offset) + var(--space-2));
   /* A soft accent flash on tap, in place of the default grey box. */
   -webkit-tap-highlight-color: color-mix(in srgb, var(--accent) 18%, transparent);
 }

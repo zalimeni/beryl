@@ -12,6 +12,7 @@ const THEMES: readonly ThemeName[] = ['light', 'dark'];
 const TEXT_PAIRS: readonly (readonly [string, string])[] = [
   ['text', 'ground'],
   ['text', 'surface'],
+  // The page title in the app bar, and the section name beside it.
   ['text', 'band'],
   ['muted', 'ground'],
   ['muted', 'surface'],
@@ -47,6 +48,8 @@ const BOUNDARY_PAIRS: readonly (readonly [string, string])[] = [
   ['outline', 'ground'],
   ['outline', 'surface'],
   ['accent', 'ground'],
+  // The placeholder logo mark: the accent B and the outline on a surface tile,
+  // in the app bar. The accent edge of the bar button is the band pair.
   ['accent', 'surface'],
   ['accent', 'band'],
 ];
