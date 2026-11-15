@@ -2,7 +2,8 @@ import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { MEMBER_ROLES, type MemberRole } from '../auth/access';
-import { BAR_ACTIONS, barActionFor, resolveBarAction, type RecipeExists } from './bar-actions';
+import { BAR_ACTIONS, barActionFor, resolveBarAction } from './bar-actions';
+import type { RecipeExists } from './route-match';
 
 const ID = '3f2b8c1e-5d4a-4e7b-9a60-1c2d3e4f5a6b';
 const segments = (path: string) => path.split('/').filter(Boolean);

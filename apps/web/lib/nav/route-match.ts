@@ -33,3 +33,9 @@ export function matchRoute(route: string, segments: readonly string[]): string |
 export function pathSegments(path: string): string[] {
   return path.split('/').filter(Boolean);
 }
+
+/**
+ * Whether the recipe with this id exists and the viewer can see it. The app
+ * bar slots supply it from the cached recipe lookup the page itself uses.
+ */
+export type RecipeExists = (recipeId: string) => Promise<boolean>;

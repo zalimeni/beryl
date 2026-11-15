@@ -9,7 +9,7 @@
 
 import type { MemberRole } from '../auth/access';
 import { RECIPE_EDITOR_ROLES } from '../recipes/access';
-import { matchRoute, RECIPE_PARAM } from './route-match';
+import { matchRoute, RECIPE_PARAM, type RecipeExists } from './route-match';
 
 export interface BarAction {
   label: string;
@@ -63,12 +63,6 @@ export function barActionFor(
   }
   return null;
 }
-
-/**
- * Whether the recipe with this id exists and the viewer can see it. The slot
- * supplies it from the cached recipe lookup the page itself uses.
- */
-export type RecipeExists = (recipeId: string) => Promise<boolean>;
 
 /**
  * The action to draw: `action`, unless it is for a recipe that is missing.
