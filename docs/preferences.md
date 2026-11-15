@@ -94,7 +94,7 @@ The code for this rule is `noteExpiry` and `weekEndsOnFor` in `packages/core/src
 
 ## For developers
 
-- The migration is `supabase/migrations/20261114213000_settings_preferences.sql`. Its tests are in `packages/db/src/preferences.test.ts`.
+- The migration is `supabase/migrations/20261115030000_settings_preferences.sql`. Its tests are in `packages/db/src/preferences.test.ts`.
 - `household_settings` has no insert or delete policy and no insert or delete grant. A boolean key with a check keeps it to one row.
 - `created_by` is not writable through the API. It always records the caller.
 - The row types in `apps/web/lib/supabase/types/preferences.ts` are temporary. Delete them once the generated database types include these tables.
