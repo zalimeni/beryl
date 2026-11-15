@@ -12,6 +12,7 @@ import { FIXTURE_SETS, loadFixtures } from './fixtures';
  */
 const BLIND_HASHES: Record<string, string> = {
   holdout2: '16c53556b0665dfc06617423ae63e27a5468b1e560561603ec7bcc502a253769',
+  real: 'e95721d5af1c2ba21f0f84922965a65e598100b141da5c4ed4d6f5ab1cef1524',
   holdout: '92fb1705aafbf3d5b60dea6e76db371b50afcece5ac247a7a4a8ea6e43209305',
 };
 
@@ -105,6 +106,10 @@ describe('fixture sets together', () => {
   it('has the minimum number of hand-written lines in dev2 and holdout2', () => {
     expect(loadFixtures('dev2').length).toBeGreaterThanOrEqual(80);
     expect(loadFixtures('holdout2').length).toBeGreaterThanOrEqual(60);
+  });
+
+  it('has at least 300 real-world lines in the real set', () => {
+    expect(loadFixtures('real').length).toBeGreaterThanOrEqual(300);
   });
 });
 

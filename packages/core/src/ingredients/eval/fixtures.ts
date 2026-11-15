@@ -50,6 +50,8 @@ export const FIXTURE_SETS: readonly FixtureSet[] = [
   { name: 'dev2', blind: false },
   { name: 'holdout', blind: true },
   { name: 'holdout2', blind: true },
+  // Real lines from public recipe pages. Blind. Opt-in unblinding only: see FixtureSet.unblindable.
+  { name: 'real', blind: true, unblindable: true },
 ];
 
 export function loadFixtures(name: string): Fixture[] {
