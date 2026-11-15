@@ -1,6 +1,7 @@
 import 'server-only';
 import type { RecipeIngredientRow } from '@beryl/core';
 import type { RecipeStatus } from '../supabase/types/recipes';
+import { buildLineEdits, type LineEdit, type OldLine } from '../corrections/line-edits';
 import { createRecipesClient, describeDbError } from './db';
 import type { RecipeInput } from './validate';
 import { splitSteps } from './steps';
@@ -9,10 +10,39 @@ export type MutationResult<T = undefined> =
   { readonly ok: true; readonly value: T } | { readonly ok: false; readonly message: string };
 
 /**
+ * The lines an update rewrote, with their first readings, so the save can
+ * record them as `line_edited`. Reads the stored lines first.
+ */
+async function loadLineEdits(
+  id: string,
+  rows: readonly RecipeIngredientRow[],
+): Promise<MutationResult<LineEdit[]>> {
+  const supabase = await createRecipesClient();
+  const { data, error } = await supabase
+    .from('recipe_ingredients')
+    .select('id, original_text, needs_review, canonical_ingredient_id')
+    .eq('recipe_id', id)
+    .order('position')
+    .overrideTypes<OldLine[], { merge: false }>();
+  if (error) return { ok: false, message: describeDbError(error, 'load recipe lines') };
+  return {
+    ok: true,
+    value: buildLineEdits(
+      data,
+      rows.map((row) => row.original_text),
+    ),
+  };
+}
+
+/**
  * Save a recipe and replace its ingredient lines in one database call
  * (`save_recipe`). With `id` it updates that recipe, otherwise it creates one.
  * Saving counts as a review, so `reviewed_at` is set. A bulk import passes
  * `reviewed: false`, so its recipes stay "not yet reviewed".
+ *
+ * When an update rewrites the text of a line, the save goes through
+ * `save_recipe_recording_edits` instead, which records each rewritten line
+ * as `line_edited` in the same transaction as the save.
  */
 export async function saveRecipe(
   id: string | null,
@@ -20,27 +50,35 @@ export async function saveRecipe(
   rows: readonly RecipeIngredientRow[],
   options: { reviewed?: boolean } = {},
 ): Promise<MutationResult<string>> {
+  let edits: LineEdit[] = [];
+  if (id !== null) {
+    const loaded = await loadLineEdits(id, rows);
+    if (!loaded.ok) return loaded;
+    edits = loaded.value;
+  }
+
   const supabase = await createRecipesClient();
-  const { data, error } = await supabase.rpc('save_recipe', {
-    recipe: {
-      id,
-      title: input.title,
-      source_name: input.sourceName,
-      source_url: input.sourceUrl,
-      servings: input.servings,
-      steps: splitSteps(input.steps),
-      notes: input.notes,
-      active_minutes: input.activeMinutes,
-      unattended_minutes: input.unattendedMinutes,
-      role: input.role,
-      status: input.status,
-      rating: input.rating,
-      reviewed: options.reviewed ?? true,
-      // Always sent, so an unticked box turns the switch off.
-      exclude_from_fixtures: input.excludeFromFixtures,
-    },
-    ingredients: rows,
-  });
+  const recipe = {
+    id,
+    title: input.title,
+    source_name: input.sourceName,
+    source_url: input.sourceUrl,
+    servings: input.servings,
+    steps: splitSteps(input.steps),
+    notes: input.notes,
+    active_minutes: input.activeMinutes,
+    unattended_minutes: input.unattendedMinutes,
+    role: input.role,
+    status: input.status,
+    rating: input.rating,
+    reviewed: options.reviewed ?? true,
+    // Always sent, so an unticked box turns the switch off.
+    exclude_from_fixtures: input.excludeFromFixtures,
+  };
+  const { data, error } =
+    edits.length > 0
+      ? await supabase.rpc('save_recipe_recording_edits', { recipe, ingredients: rows, edits })
+      : await supabase.rpc('save_recipe', { recipe, ingredients: rows });
   if (error) return { ok: false, message: describeDbError(error, 'save_recipe') };
   if (typeof data !== 'string') {
     console.error('save_recipe returned no id');
