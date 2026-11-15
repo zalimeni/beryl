@@ -30,7 +30,7 @@ export default async function SignInPage({
 
   return (
     <>
-      <AppBar />
+      <AppBar showName />
       <Page title="Sign in">
         {notice ? (
           <p className="error" role="alert">

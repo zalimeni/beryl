@@ -2,12 +2,12 @@
 
 This page sets the rules for how pages load and how the app moves between them. The goal is that a tap on a tab shows the new page frame at once, and never feels like a full refresh. For what the tabs look like, see [Design](design.md).
 
-Issues: #82, #94.
+Issues: #82, #94, #98, #99.
 
 ## The rules
 
-1. **The shell lives in the group layout.** Every signed-in page is in the `app/(app)/` route group. Its `layout.tsx` draws the app bar and tab bar once. They stay in place when pages change. A page draws only its own heading and body, and never draws the bar. The bar is the only aqua band. It holds the logo and name at the left and the page's one primary action at the right (see "The app bar"). Sign-in, confirm, callback, and no-access sit outside the group, because they have no tabs. The sign-in, confirm, and no-access pages draw the same bar themselves, with the logo and name only.
-2. **Every route has a loading state.** Each section has a `loading.tsx` built from `components/ui/skeleton.tsx`. It draws the page frame (the heading and plain blocks for cards, rows, or fields), so a tap shows the destination at once. The app bar is not part of the frame, because it persists in the layout. A new route needs one. A loading file must read no cookies, so Next can prefetch it.
+1. **The shell lives in the group layout.** Every signed-in page is in the `app/(app)/` route group. Its `layout.tsx` draws the app bar and tab bar once. They stay in place when pages change. A page draws only its own body, and never draws the bar. The bar is the only aqua band. It holds the logo mark at the left, the page title, and the page's one primary action at the right (see "The app bar"). Sign-in, confirm, callback, and no-access sit outside the group, because they have no tabs. The sign-in, confirm, and no-access pages draw the same bar themselves, with the mark and the name "Beryl" as text, and no title.
+2. **Every route has a loading state.** Each section has a `loading.tsx` built from `components/ui/skeleton.tsx`. It draws the page frame (a back link placeholder where the page has one, and plain blocks for cards, rows, or fields), so a tap shows the destination at once. A fixed page title is in the app bar, so the frame has no heading for it. A title that comes from data, such as a recipe's name, has a placeholder. The app bar is not part of the frame, because it persists in the layout. A new route needs one. A loading file must read no cookies, so Next can prefetch it.
 3. **One auth lookup per request.** Call `getViewer()`, or `requireRole()` and its relatives, from `lib/auth/session.ts`. They are cached for the request, so the layout and the page share one token check and one member query. Do not call `supabase.auth.getClaims()` or read the `members` table again. For a claim such as the email, use `getSessionClaims()`.
 4. **Fetch in parallel.** Start independent queries together with `Promise.all`. The role check is a convenience, and it does not have to finish before the queries start. A redirect drops their results. Row-level security still guards every query.
 5. **Secondary data streams.** Anything slow that is not the point of the page goes behind `Suspense` with a quiet fallback. The count on the Import tab, and the "To fix" list on the Import page, work this way. They never block the page frame.
@@ -16,12 +16,16 @@ Issues: #82, #94.
 ## The app bar
 
 - The bar is `components/app-bar.tsx`. The layout renders it through `components/app-shell.tsx`. The bar needs no data, so it draws at once. The tabs sit behind `Suspense`, because they need the member's role.
-- At the left are the logo and the name, linked to home. At the right is the page's one primary action. Nothing else goes in the bar: no title, no back link, no secondary action, no account icon. A page's title and back link are in the page, above its content.
-- The action comes from a parallel route, because the bar is in the layout and the action belongs to a page. The layout takes an `action` prop, which is the `@action` slot (`app/(app)/@action/`).
-- The slot has three files. `[...path]/page.tsx` matches every path. It asks `lib/nav/bar-actions.ts` for the action of that path and the viewer's role, and draws a link or nothing. `default.tsx` draws nothing, for a path the slot does not know. `loading.tsx` draws nothing, so while a new page loads the slot is empty and the last page's action does not stay.
-- The catch-all is on purpose. A parallel slot keeps its old content on a client navigation when the new path has no match in the slot. A catch-all always matches, so the slot is drawn again every time.
-- The action is rendered on the server. It reads the cached `getViewer()`, so it adds no query. Its role rules are in `bar-actions.ts` and match the page it leads to. They only choose what to show: the page checks its own role, and row-level security enforces access.
-- To give a page an action, add a rule to `BAR_ACTIONS`. A page with no rule has an empty slot. A test lists every page in `app/(app)/` and fails when a new page is not in its list, so each new page gets a decision.
+- From left to right the bar holds the logo mark (linked to home), the page title, on a wide screen the links, and the page's one primary action. The name "Beryl" is not repeated as text in the signed-in bar. Nothing else goes in the bar: no back link, no secondary action, no account icon. A page's back link is the first element in the page.
+- The bar is sticky. It stays at the top while the page scrolls, on a phone and on a wide screen. The root `scroll-padding-top` keeps anchors such as `#to-fix` clear of it.
+- The title and the action come from parallel routes, because the bar is in the layout and they belong to a page. The layout takes a `title` prop and an `action` prop. They are the `@title` and `@action` slots (`app/(app)/@title/` and `app/(app)/@action/`).
+- Each slot has four files. `[...path]/page.tsx` matches every path below the root, and `page.tsx` matches the root, because a catch-all does not match `/`. Both ask the pure map for the path (and, for the action, the viewer's role) and draw the result or nothing. `default.tsx` draws nothing, for a path the slot does not know. `loading.tsx` runs while a new page loads. The action slot's draws nothing. The title slot's is a small client component that reads the path and draws the new page's title from the same pure map. So the last page's title and action never stay in the bar while a new page loads.
+- The catch-all and the root page are on purpose. A parallel slot keeps its old content on a client navigation when the new path has no match in the slot. A page that always matches means the slot is drawn again every time.
+- The title and the action are rendered on the server. They read the cached `getViewer()`, so they add no query. Their rules are in `lib/nav/bar-title.ts` and `lib/nav/bar-actions.ts`. They only choose what to show: the page checks its own role, and row-level security enforces access.
+- To give a page a title, add a rule to `BAR_TITLES`. Mark it `heading: true` for a fixed title, which is the page's `h1`, and pass no `title` to `<Page>`. Mark it `heading: false` for a title that comes from data. The bar then shows the section name as plain text, and the page passes its full title to `<Page>`. Every page has exactly one `h1`. A fixed title also means its `loading.tsx` has no heading, and a data title means its `loading.tsx` uses `titlePlaceholder`.
+- To give a page an action, add a rule to `BAR_ACTIONS`. A page with no rule has an empty slot.
+- A recipe action or heading needs the recipe. It shows only when the recipe exists and the viewer can see it, so a missing recipe has no Edit button, and the not-found page keeps one `h1`. The slots call `getRecipe`, the cached lookup the recipe page makes too, so the normal path adds no query. Not found is a normal answer. A failed lookup draws no action and the bar never throws. The page shows the error itself.
+- A test lists every page in `app/(app)/` with its action for each role and its title. It fails when a new page is not in the list, so each new page gets a decision. It also reads each page and loading file to check where the `h1` lives.
 
 ## Pages still check their own role
 
@@ -33,7 +37,7 @@ A layout does not run again when a person moves between pages in it. So the layo
 - A press marks the tab current at once and softens it until the new path arrives. This is the only client state in the bar. A press with a modifier key, or on the page already shown, does not wait (`lib/nav/press.ts`).
 - Tab links use the default prefetch. For these dynamic pages, Next prefetches the loading state and not the data, so a tab costs no queries until it is pressed. Do not set `prefetch={true}` on tabs: that would fetch every tab's data.
 - The count is a server component passed into the client bar, behind `Suspense`.
-- On a wide screen the links sit in the app bar. The current link is a surface pill with an outline, because the accent tint is almost the same as the band.
+- On a wide screen the links sit in the app bar, after the title and before the action. The current link is a surface pill with an outline, because the accent tint is almost the same as the band.
 
 ## Forms
 

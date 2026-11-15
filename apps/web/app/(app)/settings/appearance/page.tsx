@@ -19,7 +19,7 @@ export default async function AppearancePage({
   ]);
 
   return (
-    <Page title="Appearance" back={{ href: '/settings', label: 'Settings' }}>
+    <Page back={{ href: '/settings', label: 'Settings' }}>
       <p>These choices apply to this device only. Other devices keep their own.</p>
       <AppearanceForm initial={appearance} justSaved={saved === '1'} />
     </Page>

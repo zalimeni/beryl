@@ -9,21 +9,30 @@ export interface BackLink {
 }
 
 interface PageHeadingProps {
-  title: string;
   /**
-   * A link up to the parent page, shown above the title. Every page that is
-   * not a tab has one: a Home Screen app has no browser back button.
+   * The page's `h1`, for a page whose title comes from data, such as one
+   * recipe's name. Leave it out for a page with a fixed title, such as
+   * "Recipes": the app bar holds that title as the page's `h1`
+   * (`lib/nav/bar-title.ts`), and a second one would break the rule of one
+   * `h1` per page. The sign-in pages, which have no title in the bar, pass it.
+   */
+  title?: string;
+  /**
+   * A link up to the parent page, shown first in the page content. Every page
+   * that is not a tab has one: a Home Screen app has no browser back button.
    */
   back?: BackLink;
 }
 
 /**
- * The start of a page: the back link, if any, then the one `h1`, on the
- * ground colour. The aqua band is the app bar only, so the title is never in
- * it. A page's primary action is not here either: it goes in the app bar,
- * through `lib/nav/bar-actions.ts`.
+ * The start of a page: the back link, if any, then the `h1` when the page
+ * has its own. It sits on the ground colour. The aqua band is the app bar
+ * only. A page's primary action is not here: it goes in the app bar, through
+ * `lib/nav/bar-actions.ts`. With neither a back link nor a title, a page has
+ * no heading block at all.
  */
 export function PageHeading({ title, back }: PageHeadingProps) {
+  if (!title && !back) return null;
   return (
     <div className="page-heading">
       {back ? (
@@ -31,7 +40,7 @@ export function PageHeading({ title, back }: PageHeadingProps) {
           {back.label}
         </Link>
       ) : null}
-      <h1>{title}</h1>
+      {title ? <h1>{title}</h1> : null}
     </div>
   );
 }
@@ -42,7 +51,7 @@ interface PageProps extends PageHeadingProps {
   children: ReactNode;
 }
 
-/** The `main` landmark of a page: the heading, then the body. */
+/** The `main` landmark of a page: the back link and title if any, then the body. */
 export function Page({ className, children, ...heading }: PageProps) {
   return (
     <main className={cx('page', className)}>

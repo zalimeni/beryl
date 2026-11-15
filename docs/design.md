@@ -17,6 +17,7 @@ Where this page and the code disagree, fix the code, or change this page on purp
 | App bar                        | `apps/web/components/app-bar.tsx`, `app-bar.css`    |
 | Navigation                     | `apps/web/components/app-shell.tsx`, `main-nav.tsx` |
 | Bar action rules               | `apps/web/lib/nav/bar-actions.ts`                   |
+| Bar title rules                | `apps/web/lib/nav/bar-title.ts`                     |
 | Loading skeletons              | `apps/web/components/ui/skeleton.tsx`               |
 | Tab list and role rules        | `apps/web/lib/nav/tabs.ts`                          |
 | Appearance cookies             | `apps/web/lib/appearance/`                          |
@@ -66,7 +67,7 @@ Two values differ from the first design, because the first values failed contras
 - Light `--accent` is `#0e6f67`. It was `#0f766e`. Accent text on the accent tint (the current tab) was 4.13:1. It is now 4.54:1.
 - Dark `--outline` is `#5e7672`. It was `#44605b`. Control borders on the surface were 2.15:1. They are now 3.01:1, which meets the 3:1 minimum for the edge of a control.
 
-The app bar added no token change to the colours. Its pairs were already in the test, and the test now also checks the bar button's hover fill. It adds one layout token, `--app-bar-height`. The bar's bottom edge is a divider and not a control, so it is not held to 3:1. In the dark theme it is 2.86:1, as the old band's edge was.
+The app bar added no token change to the colours. Its pairs were already in the test, and the test now also checks the bar button's hover fill. It adds two layout tokens: `--app-bar-height`, and `--app-bar-offset`, which is how far the sticky bar reaches down the screen. The page title in the bar is `--text` on `--band`, a pair that was already in the test. The placeholder logo mark uses the accent and the outline on a `--surface` tile, which are also in the test. The bar's bottom edge is a divider and not a control, so it is not held to 3:1. In the dark theme it is 2.86:1, as the old band's edge was.
 
 If you change a token, run the tests. If a pair fails, change the lighter or the darker colour as little as you can, and record it here.
 
@@ -75,6 +76,7 @@ If you change a token, run the tests. If a pair fails, change the lighter or the
 | Use           | Size            | Weight     |
 | ------------- | --------------- | ---------- |
 | Page title    | 36px (2.25rem)  | 900        |
+| Bar title     | 24px (1.5rem)   | 900        |
 | Section title | 24px (1.5rem)   | 900        |
 | Card title    | 18px (1.125rem) | 800        |
 | Body          | 16px (1rem)     | 500 to 700 |
@@ -91,19 +93,35 @@ Small text covers meta lines, pills, counts, and help text. Nothing is smaller t
 - Outlines are 1.5px solid in `--outline`. They go on cards, buttons, inputs, and the top edge of the tab bar.
 - Radius: 18px for cards, 16px for buttons, 14px for inputs, and 999px for pills.
 - Minimum touch target: 44px (`--tap-min`). Minimum row height: 56px (`--row-min`).
-- The app bar is at least 56px tall (`--app-bar-height`), plus the safe area at the top.
+- The app bar is at least 56px tall (`--app-bar-height`), plus the safe area at the top. It stays at the top while the page scrolls.
 
 ## Components
 
 Each component is plain markup and CSS classes. None needs client JavaScript.
 
-**App bar.** The aqua band is used for one thing only: the app bar. It is the same on every page and at every width. It shows the Beryl logo and the name at the left. It links to the home page. At the right it shows the current page's one primary action, such as "Add recipe" or "Edit". Nothing else lives in the bar. It has no page title, no back link, no secondary action, and no account or settings icon (those are under More). A page with no primary action leaves the right side empty. On a wide screen the bar also holds the navigation links, between the name and the action. The bar pads for `env(safe-area-inset-top)` and has an outline along its bottom edge. The sign-in, confirm, and no-access pages use the bar with the logo and name only, so the brand looks the same before sign-in.
+**App bar.** The aqua band is used for one thing only: the app bar. It is the same on every signed-in page and at every width. From left to right it holds:
 
-**How a page declares its action.** The bar is in the group layout, and an action comes from a page, so the action is a parallel route. The layout has an `@action` slot (`app/(app)/@action/`). Its catch-all page asks `lib/nav/bar-actions.ts` for the action of the current path and draws it, or draws nothing. To give a page an action, add one line to `BAR_ACTIONS` with the page's path, the roles that see it, a label, and where it goes. Use the same roles as the page it leads to. A role that cannot use the action does not see it. The slot has a `loading.tsx` that draws nothing, so the last page's action never stays in the bar while a new page loads. A test lists every page and the action each role sees, and fails when a page is missing from the list.
+1. The logo mark, always at the left. It links to the home page. Its accessible name is "Beryl, home".
+2. The page title. See "Bar title" below.
+3. On a wide screen, the navigation links.
+4. The current page's one primary action, such as "Add recipe" or "Edit", at the right. A page with no primary action leaves the right side empty.
+
+The signed-in bar does not show the name Beryl as text beside the mark. Nothing else lives in the bar: no back link, no secondary action, and no account or settings icon (those are under More). The bar pads for `env(safe-area-inset-top)` and has an outline along its bottom edge. The sign-in, confirm, and no-access pages use the bar with the mark and the name "Beryl" as text, because they have no page title worth showing there. They keep their own `h1` in the page.
+
+**Sticky bar.** The bar is `position: sticky` at the top, on a phone and on a wide screen, so it stays while the page scrolls. Its band is opaque. Its layer (`z-index: 10`) is above the page and its sticky form buttons (1), and below the tab bar (20). A modal dialog opened with `showModal()` sits in the top layer, above all of these. The root `scroll-padding-top` is `--app-bar-offset` plus 8px, so a link to an anchor, such as `#to-fix`, and keyboard focus stop below the bar and not under it.
+
+**Bar title.** Each page declares its bar title in `lib/nav/bar-title.ts`, in one list like the action list. The title is one line. A long title is cut with an ellipsis, and it never pushes the action off the screen. There are two kinds:
+
+- A fixed title (Home, Recipes, Plan, Groceries, Import, Settings, Members, Household, Preferences, Appearance, Account, Add recipe, Edit recipe) is the page's `h1`. The `h1` is in the bar, and the page content does not repeat it. The page passes no `title` to `<Page>`.
+- A title that comes from data (one recipe) shows its section name, "Recipe", in the bar as plain text that is not a heading. The page keeps the full recipe title as its `h1` in the content, so `<Page title={recipe.title}>`.
+
+Every page has exactly one `h1`. When a recipe is missing, the not-found page brings its own `h1`, so the bar shows "Edit recipe" as plain text there and not as a heading. A test lists every page and its title, and checks where each `h1` lives. A new page must be added to it.
+
+**How a page declares its title and action.** The bar is in the group layout, and a title or an action comes from a page, so each is a parallel route. The layout has an `@title` slot and an `@action` slot (`app/(app)/@title/` and `app/(app)/@action/`). Each has a catch-all page for every path below the root, a page for the root, a `default.tsx`, and a `loading.tsx`. The page asks `lib/nav/bar-title.ts` or `lib/nav/bar-actions.ts` for the current path, and draws the title or the action, or nothing. To give a page an action, add one line to `BAR_ACTIONS` with the page's path, the roles that see it, a label, and where it goes. Use the same roles as the page it leads to. A role that cannot use the action does not see it. A recipe action shows only when the recipe exists and the viewer can see it, so a missing recipe has no Edit. The slot reuses the cached recipe lookup of the page, so it adds no query. The action slot's `loading.tsx` draws nothing. The title slot's `loading.tsx` reads the path and draws the new page's title at once, so the last page's title and action never stay in the bar while a new page loads. A test lists every page and the action each role sees, and fails when a page is missing from the list.
 
 **Bar button.** The action is a link styled `btn btn-primary btn-bar`. `btn-bar` is the compact size: less padding and 15px text. It is still 44px tall, so the touch target is kept.
 
-**Page and page heading.** Use `<Page title back>` for the `main` of every page. It starts with the one `h1`, on the ground colour, in the page title size. Do not put the title in the bar. A secondary action goes in the page content, near the thing it acts on. The page's primary action goes in the bar.
+**Page and page heading.** Use `<Page back title>` for the `main` of every page. It starts on the ground colour with the back link, if the page has one, as its first element. It draws an `h1` only when you pass `title`, in the page title size. Pass `title` only for a title that comes from data, such as a recipe's name, and for the pages outside the shell. A fixed title is the `h1` in the bar, and a second `h1` would break the rule of one per page. A secondary action goes in the page content, near the thing it acts on. The page's primary action goes in the bar.
 
 **Card.** `<Card>` is a surface with an outline, a radius, and the flat shadow. Use `flush` for a card that holds list rows. Use `as="li"` inside a list.
 
@@ -131,11 +149,11 @@ All buttons are at least 44px tall, weight 800. Use a real `button` for an actio
 
 **Disclosure.** `details.disclosure` with a `div.disclosure-body` is a panel that opens. The marker is drawn by CSS, so it looks the same everywhere.
 
-**Back link.** `<Page back={{ href, label }}>` puts a link to the parent page above the title, on the ground colour, below the bar. It has a chevron drawn by CSS. Every page that is not a tab uses it.
+**Back link.** `<Page back={{ href, label }}>` puts a link to the parent page first in the page content, on the ground colour, below the bar. It has a chevron drawn by CSS. Every page that is not a tab uses it.
 
-**Loading skeleton.** `<PageSkeleton>` and the blocks in `components/ui/skeleton.tsx` draw a page's frame while its data loads: the real heading where the title is fixed, a placeholder where it comes from data, and flat token-coloured blocks for cards, rows, and fields. The frame starts with the heading and never includes the app bar, which stays in place. Its action slot is empty while the page loads. Each route has a `loading.tsx` built from them. The blocks pulse slowly only when the device allows motion, and the frame carries a "Loading" status for screen readers.
+**Loading skeleton.** `<PageSkeleton>` and the blocks in `components/ui/skeleton.tsx` draw a page's frame while its data loads: a placeholder for the back link and for a title that comes from data (`titlePlaceholder`), and flat token-coloured blocks for cards, rows, and fields. A fixed title is in the bar, so the frame has no heading for it and no duplicate placeholder. The frame never includes the app bar, which stays in place. The bar draws the new page's fixed title from the path, and its action slot is empty while the page loads. Each route has a `loading.tsx` built from them. The blocks pulse slowly only when the device allows motion, and the frame carries a "Loading" status for screen readers.
 
-**Logo slot.** `<Logo />` always shows the name Beryl as text, in weight 900 and the accent colour. When `public/logo.svg` exists, it shows the image before the name, with no alt text, because the name is beside it. When the file does not exist, the name alone is the wordmark. Either way Beryl appears once. To change the logo, add the file. `next.config.ts` checks for it at build time. It is in the app bar.
+**Logo mark.** `<LogoMark />` is a small picture with no name beside it. It is at the left of the app bar. When `public/logo.svg` or `public/logo.png` exists, the mark is that image. If both exist, the SVG is used. A PNG should be square, with a transparent background. When neither exists, the mark is a placeholder: the heavy B of the install icons on a small surface tile with an outline. It is drawn inline as SVG with the colour tokens, so it follows the theme, and it is not a text wordmark. The mark has no alt text, because it sits in a link that carries the name "Beryl, home". To change the logo, add the file. `next.config.ts` checks for it at build time, through `lib/brand/logo-file.ts`.
 
 ## Navigation
 
@@ -150,12 +168,12 @@ There are five tabs, in this order. The rules for how they are built, loaded, an
 | More      | `/settings`  | Every member  |
 
 - On a phone (under 720px) the tabs are a bar fixed to the bottom. It has an outline on its top edge and pads for `env(safe-area-inset-bottom)`. Each tab has a simple stroke icon over a label.
-- On a wide screen the same destinations sit in the app bar, after the logo and name.
+- On a wide screen the same destinations sit in the app bar, after the logo mark and the page title, and before the action.
 - The current tab has accent text on an accent-tint pill, and `aria-current="page"`. In the wide app bar the pill is a surface colour with an outline, because the accent tint is almost the same as the band. A page inside a section, such as one recipe, marks the section tab. A press marks the tab at once, before the new page arrives, and softens it until the page is there.
 - Import shows a count badge.
   The number is hidden from screen readers and replaced with words, such as "3 items". There is no badge at zero.
-- A page that is not a tab has a link to its parent above its title, such as "All recipes" or "Settings", so there is a way back with no browser back button. Use the `back` prop of `<Page>`. The link is in the page, not in the bar.
-- Every page that has the tab bar adds bottom padding equal to the bar height, so nothing hides under it. A sticky bar on a page sits above the tab bar.
+- A page that is not a tab has a link to its parent first in its content, such as "All recipes" or "Settings", so there is a way back with no browser back button. Use the `back` prop of `<Page>`. The link is in the page, not in the bar. It stays in the page when the title moves to the bar.
+- Every page that has the tab bar adds bottom padding equal to the bar height, so nothing hides under it. A sticky bar inside a page sits above the tab bar.
 - A role that cannot open a page must not see its tab. The tab list and the page checks use the same role lists in `lib/nav/tabs.ts`. These checks only choose what to show. Row-level security enforces access.
 - Import holds "Add from a link" and a "To fix" list of flagged items. The old address `/attention` redirects to `/import#to-fix`.
 - Plan and Groceries are placeholder pages. They say plainly that the feature is coming.
@@ -185,7 +203,7 @@ Open them at `/settings/appearance`. They are stored per device, in cookies. The
 Beryl can be added to a phone's Home Screen. It then opens with no browser bars. See [Install](install.md).
 
 - The web app manifest is `apps/web/app/manifest.ts`. Its colours are the light `--ground` and `--band` tokens, and a test checks them against `tokens.css`. `lib/brand/colors.ts` repeats those values for code that cannot read CSS.
-- The icons are a neutral placeholder drawn in code: a heavy B in the accent colour with a charcoal outline on the band colour, with no mascot. They are made by `app/icon.tsx`, `app/apple-icon.tsx`, and `app/pwa-icons/`. The B is a path, so no font file is needed. When a logo is supplied, replace them. A rasterized `public/logo.svg` is a later step.
+- The icons are a neutral placeholder drawn in code: a heavy B in the accent colour with a charcoal outline on the band colour, with no mascot. They are made by `app/icon.tsx`, `app/apple-icon.tsx`, and `app/pwa-icons/`. The B is a path, so no font file is needed. When a logo is supplied, replace them. Making the install icons from the logo file is a later step.
 - The browser theme colour is the band colour, for the device's light and dark setting.
 - The shell pads for the safe area, stops the page bouncing at its ends (`overscroll-behavior`), and uses a soft accent flash for taps.
 - There is no service worker and no offline mode.
@@ -195,12 +213,12 @@ Beryl can be added to a phone's Home Screen. It then opens with no browser bars.
 These rules must hold in both themes.
 
 - Text contrast is at least 4.5:1. Large text (24px bold and up) needs 3:1, but the tokens meet 4.5:1 everywhere. The edge of a control (the outline and the focus ring) needs 3:1.
-- The contrast test lists every pair in use: text on ground, surface, and band; muted on the same; on-accent on accent and on its hover fill; accent as link text, including on the band (the name) and on the surface (the current link in the bar); the accent edge of the bar button against the band; text on each pill; caution; danger; badge; and swatch letters. A new text-on-background pair needs a line in the test.
+- The contrast test lists every pair in use: text on ground, surface, and band (the page title in the bar is text on the band); muted on the same; on-accent on accent and on its hover fill; accent as link text, including on the band (the name on the sign-in pages) and on the surface (the current link in the bar); the accent edge of the bar button against the band; text on each pill; caution; danger; badge; and swatch letters. A new text-on-background pair needs a line in the test.
 - Touch targets are at least 44px.
 - Every interactive element shows a focus ring. It is a 2px accent outline with a 3px accent-tint halo outside it. Never remove it.
 - Status is never shown by colour alone. Pills carry text. A selected choice has a heavier border as well as a tint. The current tab has a pill shape. A link is underlined.
 - Use real `button`, `a`, and `label` elements. Every control has a visible label.
 - Decorative things, such as icons and swatch letters, are hidden from screen readers with `aria-hidden`.
 - Motion is limited to a short colour change on press and a slow pulse on loading skeletons. Both stop when the device asks for reduced motion.
-- Pad for the safe area (`env(safe-area-inset-*)`) at the top and sides of anything fixed to an edge, so an installed app clears the notch and the home indicator.
+- Pad for the safe area (`env(safe-area-inset-*)`) at the top and sides of anything fixed or sticky to an edge, so an installed app clears the notch and the home indicator.
 - Test a new screen at 360px, 390px, and 1280px wide. There must be no sideways scroll, and nothing hidden under the tab bar.

@@ -26,7 +26,7 @@ export default async function NoAccessPage() {
 
   return (
     <>
-      <AppBar />
+      <AppBar showName />
       <Page title="No access yet">
         <p>You are signed in, but you are not a member of this household.</p>
         {canClaim === true ? (

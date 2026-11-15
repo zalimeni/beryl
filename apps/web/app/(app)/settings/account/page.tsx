@@ -17,10 +17,7 @@ export default async function AccountPage() {
   const email = typeof claims?.email === 'string' ? claims.email : null;
 
   return (
-    <Page
-      title="Account"
-      back={viewer.kind === 'member' ? { href: '/settings', label: 'Settings' } : undefined}
-    >
+    <Page back={viewer.kind === 'member' ? { href: '/settings', label: 'Settings' } : undefined}>
       <h2>Change password</h2>
       <p>
         Use at least {PASSWORD_MIN_LENGTH} characters. After this, you can sign in with your email
