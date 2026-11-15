@@ -11,12 +11,14 @@ export type MutationResult<T = undefined> =
 /**
  * Save a recipe and replace its ingredient lines in one database call
  * (`save_recipe`). With `id` it updates that recipe, otherwise it creates one.
- * Saving counts as a review, so `reviewed_at` is set.
+ * Saving counts as a review, so `reviewed_at` is set. A bulk import passes
+ * `reviewed: false`, so its recipes stay "not yet reviewed".
  */
 export async function saveRecipe(
   id: string | null,
   input: RecipeInput,
   rows: readonly RecipeIngredientRow[],
+  options: { reviewed?: boolean } = {},
 ): Promise<MutationResult<string>> {
   const supabase = await createRecipesClient();
   const { data, error } = await supabase.rpc('save_recipe', {
@@ -33,7 +35,7 @@ export async function saveRecipe(
       role: input.role,
       status: input.status,
       rating: input.rating,
-      reviewed: true,
+      reviewed: options.reviewed ?? true,
       // Always sent, so an unticked box turns the switch off.
       exclude_from_fixtures: input.excludeFromFixtures,
     },

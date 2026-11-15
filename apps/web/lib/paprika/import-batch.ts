@@ -1,0 +1,147 @@
+// Import one batch of Paprika recipes. Pure apart from the injected
+// dependencies, so it is tested without a database.
+//
+// The server never trusts the browser. The batch was checked by
+// `parsePaprikaBatch`. Here every recipe is mapped again with the core
+// mapper (which strips markup and hidden characters, and applies the
+// limits), and then checked with the same rules as the editor form.
+
+import { paprikaToRecipeDraft, type CatalogIndex, type PaprikaDraft } from '@beryl/core';
+import type { AttentionInput } from '../attention/validate';
+import { buildIngredientRows, countFlagged, type RecipeIngredientRow } from '../recipes/build-rows';
+import { DEFAULT_ROLE } from '../recipes/options';
+import { parseRecipeForm, type RecipeFormValues, type RecipeInput } from '../recipes/validate';
+import { KnownRecipes } from './dedupe';
+import { readFailureReason } from './messages';
+import type { PaprikaBatch, ServerItem } from './schema';
+import type { BatchResult } from './summary';
+
+/** Needs-attention items recorded for one batch, at most. The rest are still counted. */
+export const MAX_ATTENTION_PER_BATCH = 10;
+
+export interface ImportDeps {
+  /** The saved recipes that may match these drafts. One or two queries for the whole batch. */
+  findSaved(drafts: readonly PaprikaDraft[]): Promise<KnownRecipes>;
+  /** The ingredient matching index. Loaded once for the batch. */
+  loadIndex(): Promise<CatalogIndex>;
+  /** Save with `save_recipe`, as not yet reviewed. */
+  save(
+    input: RecipeInput,
+    rows: readonly RecipeIngredientRow[],
+  ): Promise<{ ok: true } | { ok: false; message: string }>;
+  /** Record a needs-attention item. Best effort. */
+  recordFailure(item: AttentionInput): Promise<void>;
+}
+
+/** The editor's field values for a draft. The editor's own checks then run on them. */
+export function draftToFormValues(
+  draft: PaprikaDraft,
+  options: { status: 'keep' | 'to_try'; excludeFromFixtures: boolean },
+): RecipeFormValues {
+  return {
+    title: draft.title,
+    sourceName: draft.sourceName ?? '',
+    sourceUrl: draft.sourceUrl ?? '',
+    servings: draft.servings?.toString() ?? '',
+    activeMinutes: draft.activeMinutes?.toString() ?? '',
+    unattendedMinutes: '',
+    role: DEFAULT_ROLE,
+    status: options.status,
+    rating: draft.rating?.toString() ?? '',
+    notes: draft.notes ?? '',
+    ingredients: draft.ingredients.join('\n'),
+    steps: draft.steps.join('\n'),
+    excludeFromFixtures: options.excludeFromFixtures ? 'on' : '',
+  };
+}
+
+/** A needs-attention item for a recipe that did not import. It holds no file contents. */
+export function paprikaFailedItem(
+  title: string | null,
+  position: number,
+  reason: string,
+): AttentionInput {
+  return {
+    kind: 'import_failed',
+    summary:
+      title === null
+        ? 'A recipe in the Paprika file did not import.'
+        : `The Paprika recipe "${title}" did not import.`,
+    detail: { source: 'paprika', entry: position, reason },
+  };
+}
+
+type Prepared =
+  | { kind: 'draft'; position: number; draft: PaprikaDraft; hadWarnings: boolean }
+  | { kind: 'failed'; position: number; reason: string };
+
+function prepare(item: ServerItem): Prepared {
+  if ('readError' in item) {
+    return { kind: 'failed', position: item.position, reason: readFailureReason(item.readError) };
+  }
+  const { draft, warnings } = paprikaToRecipeDraft(item.fields);
+  if (draft === null) return { kind: 'failed', position: item.position, reason: 'no-title' };
+  return { kind: 'draft', position: item.position, draft, hadWarnings: warnings.length > 0 };
+}
+
+/** Import a checked batch. One recipe failing never stops the others. */
+export async function importPaprikaBatch(
+  batch: PaprikaBatch,
+  deps: ImportDeps,
+): Promise<BatchResult & { withWarnings: number }> {
+  const prepared = batch.items.map(prepare);
+  const drafts = prepared.flatMap((entry) => (entry.kind === 'draft' ? [entry.draft] : []));
+  const result = { imported: 0, skipped: 0, failed: 0, needCheck: 0, withWarnings: 0 };
+  let recorded = 0;
+
+  const fail = async (title: string | null, position: number, reason: string): Promise<void> => {
+    result.failed += 1;
+    if (recorded >= MAX_ATTENTION_PER_BATCH) return;
+    recorded += 1;
+    try {
+      await deps.recordFailure(paprikaFailedItem(title, position, reason));
+    } catch {
+      console.error('record paprika failure failed');
+    }
+  };
+
+  const known = drafts.length > 0 ? await deps.findSaved(drafts) : new KnownRecipes();
+  const index = drafts.length > 0 ? await deps.loadIndex() : null;
+
+  for (const entry of prepared) {
+    if (entry.kind === 'failed') {
+      await fail(null, entry.position, entry.reason);
+      continue;
+    }
+    const { draft } = entry;
+    if (known.has(draft.title, draft.sourceName, draft.sourceUrl)) {
+      result.skipped += 1;
+      continue;
+    }
+
+    const parsed = parseRecipeForm(draftToFormValues(draft, batch));
+    if (!parsed.ok || index === null) {
+      const fields = parsed.ok ? [] : Object.keys(parsed.errors);
+      await fail(draft.title, entry.position, `invalid-${fields.join('-') || 'recipe'}`);
+      continue;
+    }
+
+    const rows = buildIngredientRows(parsed.data.ingredients, index);
+    let saved: Awaited<ReturnType<ImportDeps['save']>>;
+    try {
+      saved = await deps.save(parsed.data, rows);
+    } catch {
+      saved = { ok: false, message: 'save threw' };
+    }
+    if (!saved.ok) {
+      await fail(draft.title, entry.position, 'save-failed');
+      continue;
+    }
+
+    known.add(draft.title, draft.sourceName, draft.sourceUrl);
+    result.imported += 1;
+    if (entry.hadWarnings) result.withWarnings += 1;
+    if (countFlagged(rows) > 0) result.needCheck += 1;
+  }
+  return result;
+}

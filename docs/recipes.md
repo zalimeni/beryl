@@ -10,13 +10,13 @@ Admins and editors can see and change recipes. The groceries role cannot. The da
 
 ## Pages
 
-| Page                 | What it does                                                                                         |
-| -------------------- | ---------------------------------------------------------------------------------------------------- |
-| `/recipes`           | The list. Search by title and filter by status, role, and active time.                               |
-| `/recipes/new`       | Add a recipe.                                                                                        |
-| `/import`            | Add a recipe from a web address, and fix flagged items. See [Import from a URL](#import-from-a-url). |
-| `/recipes/[id]`      | Read a recipe. Change its status and rating with one tap.                                            |
-| `/recipes/[id]/edit` | Change any field. Delete the recipe here, after a second confirmation.                               |
+| Page                 | What it does                                                                                                                                                           |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/recipes`           | The list. Search by title and filter by status, role, and active time.                                                                                                 |
+| `/recipes/new`       | Add a recipe.                                                                                                                                                          |
+| `/import`            | Add a recipe from a web address or a Paprika file, and fix flagged items. See [Import from a URL](#import-from-a-url) and [Import from Paprika](#import-from-paprika). |
+| `/recipes/[id]`      | Read a recipe. Change its status and rating with one tap.                                                                                                              |
+| `/recipes/[id]/edit` | Change any field. Delete the recipe here, after a second confirmation.                                                                                                 |
 
 The home page `/` sends admins and editors to `/recipes`. The groceries role stays on the home page, because it has no recipe access.
 
@@ -296,9 +296,153 @@ A fetched page is untrusted. Imported text is data, not instructions.
 - A recipe page link is shown only for `http` and `https` addresses, with `rel="noopener noreferrer"`.
 - Anything that reads a recipe later must treat its text as data, never as instructions. This includes an AI assistant. An ingredient line that says "ignore your instructions" is just an ingredient line.
 
+## Import from Paprika
+
+Issue: #14. The code is in `apps/web/app/(app)/import/` (`paprika-*`), `apps/web/lib/paprika/`, and `packages/core/src/paprika/`.
+
+Admins and editors can bring a whole Paprika collection into Beryl in one go. No AI is used. No database change was needed.
+
+### How to import
+
+1. In Paprika, export your recipes in the "Paprika Recipe Format". On a phone or tablet: menu, Settings, Export Recipes, choose "Paprika Recipe Format", then Export. On a computer: File, Export, then choose "Paprika Recipe Format". The file ends in `.paprikarecipes`.
+2. Open the Import tab and find "From Paprika".
+3. Choose the file.
+4. Choose a status for the whole batch: Keep or To try. The default is Keep.
+5. Tick "Keep these recipes' lines out of shared test data" if you want that. See [The privacy checkbox](#the-privacy-checkbox-for-a-batch).
+6. Press "Import recipes". The page shows "Reading file", then "Importing 40 of 312". Press "Cancel import" to stop sending more.
+7. A summary shows what was imported, skipped, and failed.
+
+You can also choose a single `.paprikarecipe` file. Paprika's own help says one recipe is shared as a `.paprikarecipes` file. A bare `.paprikarecipe` is one entry taken out of such a file. We read both. The file type is found from the first bytes in the file, not from its name.
+
+Without JavaScript the section only says that it needs JavaScript. The link import still works.
+
+### The file format
+
+We checked the format against public sources. Details are in [Sources](#sources).
+
+- A `.paprikarecipes` file is a zip archive. Each entry is a `.paprikarecipe` file.
+- A `.paprikarecipe` file is gzip-compressed JSON. It holds one recipe.
+- The JSON has fields such as `name`, `ingredients` (one text with line breaks), `directions`, `notes`, `description`, `servings`, `prep_time`, `cook_time`, `total_time`, `source`, `source_url`, `categories`, `rating`, `difficulty`, `nutritional_info`, `uid`, `created`, and `hash`. Photos are `photo`, `photo_data`, and `photo_large`. The photo data is base64 text inside the JSON, so a file can be tens of megabytes.
+- Zip entries may be stored or deflated. We read both.
+
+We did not have a real export to test with. The tests use small archives made in code, from invented recipes.
+
+### How the file is read
+
+The file never goes to the server whole. A server request body is limited to a few megabytes. So the browser does the heavy work.
+
+1. The browser reads the file in slices. It finds the zip directory at the end of the file. It never loads the whole file into memory.
+2. It reads one entry at a time. It unpacks the entry with the browser's `DecompressionStream`, then parses the JSON.
+3. It keeps twelve fields and drops the rest at once. Photos are dropped here. They never reach the server.
+4. It sends the recipes to the server in small batches. A batch has at most 15 recipes and about 200,000 characters. The server accepts at most 20 recipes in a batch.
+5. The server checks the batch, maps each recipe, skips duplicates, and saves the rest. Then the browser sends the next batch.
+
+The browser needs `DecompressionStream` with `deflate-raw`. That means Safari 16.4 or newer, and current Chrome, Edge, and Firefox. An older browser gets a plain message.
+
+If you cancel, or the phone sleeps, or the network stops, no further batches are sent. What was saved stays saved. Run the same file again. Recipes already saved are skipped.
+
+### What is read
+
+| Paprika field               | Beryl field                                                                                                      |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `name`                      | Title                                                                                                            |
+| `ingredients`               | Ingredient lines, one per line. Section headers such as "For the sauce:" stay as lines, as the editor keeps them |
+| `directions`                | Steps. Split the same way the editor splits pasted steps. A leading step number is removed                       |
+| `description` and `notes`   | Notes. The description comes first                                                                               |
+| `servings`                  | Servings. The first whole number, so "Serves 4-6" gives 4                                                        |
+| `prep_time` and `cook_time` | Active minutes, added together                                                                                   |
+| `total_time`                | Active minutes, only when there is no prep or cook time                                                          |
+| `source`                    | Source name                                                                                                      |
+| `source_url`                | Source web address. Only `http` and `https`. A user name, password, and `#fragment` are removed                  |
+| `rating`                    | Rating. Paprika uses 0 to 5. 0 means "not rated", so it becomes none                                             |
+
+Every imported recipe has the role "either". Unattended minutes is left empty, as in the [time rule](#the-time-rule) for web pages. The status is the one you chose. Each recipe is saved as "not yet reviewed" (`reviewed: false`), so it can be found later.
+
+#### Times
+
+Paprika times are free text. The reader accepts "15 min", "1 hr 20 mins", "1 hour", "1.5 hours", "1 1/2 hours", "30-40 minutes" (the larger end), "about 20 minutes", "an hour", `PT20M`, and a plain number (which means minutes). It rejects anything else, such as "overnight", "20 min 1 hr", or more than 7 days. A time of zero counts as missing.
+
+If no time can be read, the mapper adds a warning. Warnings are not stored. The summary does not list them. Check the times when you open a recipe.
+
+#### What is not read
+
+Photos, categories, nutrition, difficulty, and everything else in the file are ignored. Mapping categories to tags, and importing photos and nutrition, are later work.
+
+### Duplicates
+
+A recipe is skipped when a saved recipe, in any status, has:
+
+1. the same source web address, with or without a trailing slash, or
+2. the same title and the same source name.
+
+Titles and names are compared with spaces trimmed and collapsed and with case ignored. A recipe with no source name matches a saved recipe with no source name. A recipe that appears twice in one file is imported once.
+
+The server does this with a few queries for the whole batch, not one per recipe. The title lookup matches the whole title without regard to case. If that query fails, it falls back to exact titles. A title that was changed after the first import, such as an edit of the wording, is a different recipe.
+
+### Problems
+
+- A recipe that cannot be saved, has no title, or could not be read from the file is added to the [needs-attention list](needs-attention.md) as "Import did not finish". The item holds the recipe title, its place in the file, and a short reason. It holds no file contents. At most 10 items are added for each batch. Every failure is still counted.
+- One failure never stops the others.
+- Lines the parser is unsure about are flagged as usual. See [Flagged lines](#flagged-lines). The summary counts the recipes that have some, and links to "To fix".
+- The page refreshes the layout after each batch, so the count on the Import tab stays right.
+- The summary links to the recipes list filtered to the status you chose. The list is newest first, so the import is at the top. There is no filter for "this import" or "not yet reviewed" yet.
+
+### The privacy checkbox for a batch
+
+The checkbox "Keep these recipes' lines out of shared test data" sets `exclude_from_fixtures` on every recipe in the batch. It is off by default. See [corrections.md](corrections.md#the-privacy-checkbox).
+
+### Limits
+
+| What                              | Limit                                                                     |
+| --------------------------------- | ------------------------------------------------------------------------- |
+| File size                         | 500 MB                                                                    |
+| Recipes in a file                 | 5,000                                                                     |
+| Entries in the zip directory      | 10,000 (a directory over 16 MB is refused)                                |
+| One entry, as stored              | 25 MB                                                                     |
+| One entry's JSON, once unpacked   | 25 MB                                                                     |
+| All JSON together                 | 1 GB. Past this the import stops and reports it                           |
+| Unpacked size against packed size | At most 100 times, checked once an entry's output is over 1 MB            |
+| JSON nesting                      | 50 levels                                                                 |
+| Title, source name                | 200 characters                                                            |
+| Source web address                | 2,000 characters                                                          |
+| Ingredient line                   | 300 characters. At most 100 lines, and 20,000 characters in all           |
+| Step                              | 2,000 characters. At most 100 steps, and 20,000 characters in all         |
+| Notes                             | 10,000 characters                                                         |
+| Text read from one field          | 60,000 characters at most, before it is cleaned. The mapper cuts the rest |
+
+When a limit cuts or drops something, the mapper adds a warning. The text limits are the same as for [web page import](#limits), and they fit the editor's own limits. So a recipe is never refused for length after it is mapped.
+
+### Safety rules
+
+A Paprika file is untrusted, like a fetched web page. Imported text is data, not instructions.
+
+- The file is read in the browser, one entry at a time. A size cap applies at each step. The cap is checked on the bytes as they come out, so a hostile file cannot unpack more than the cap before it is stopped.
+- Unpacking stops on a bad ratio (a zip bomb), too much data in total, or JSON nested too deep.
+- The zip reader refuses a directory that is damaged, uses zip64, is encrypted, or lists entries whose data overlap. Entry names are never used as file names.
+- JSON is read with `JSON.parse`. Only twelve named properties of an object are read, and only if the object has them itself. A key such as `__proto__` has no effect. A value of the wrong type is treated as missing.
+- Text becomes plain text. Tags are removed. Character references are decoded once. Control, zero-width, direction-changing, and tag characters are removed. Text is made NFC.
+- A source address is kept only when it is an `http` or `https` address. A user name and password in it are removed.
+- The server does not trust the browser. It checks every batch with `zod`. It refuses unknown keys, so a photo cannot be sent. It limits every field. It maps every recipe again with the same core function, and then it applies the editor's own form rules. Only then does it save.
+- Only signed-in admins and editors can send a batch. Row-level security still guards the data.
+- Anything that reads a recipe later must treat its text as data, never as instructions. This includes an AI assistant.
+
+### Sources
+
+Checked on 2026-11-15. Where sources differ, the more direct one is named first.
+
+- Paprika Windows guide, "Export Recipes" and "Sharing a Single Recipe as a File": two export formats, HTML and "Paprika Recipe Format (.paprikarecipes)". A single recipe is emailed as a `.paprikarecipes` attachment. https://www.paprikaapp.com/help/v3/windows/ (official).
+- AnyList help, "Paprika import": iOS and Android export steps, and that the file ends in `.paprikarecipes`. https://help.anylist.com/articles/paprika-import/
+- Tandoor docs, "Import and export": a `.paprikarecipes` file is "basically just a zip with gzipped contents". https://docs.tandoor.dev/features/import_export
+- `libpaprika` source (Rust): a zip whose entries are named `<name>.paprikarecipe`, each read as gzip, then JSON. It lists the fields, including `photo_data`. It writes entries as stored. https://docs.rs/libpaprika/0.4.0/src/libpaprika/recipe.rs.html and https://docs.rs/libpaprika/0.4.0/src/libpaprika/recipe_set.rs.html
+- `paprika-exporter`: a `.paprikarecipe` is "just gzipped JSON text". https://github.com/bojanrajkovic/paprika-exporter
+- A community write-up of Paprika's sync API: the recipe JSON is gzip-encoded, with the same field names. https://gist.github.com/mattdsteele/7386ec363badfdeaad05a418b9a1f30a
+
+The official Paprika pages for macOS and iOS show only headings for the export steps in the pages we could read. The format is not documented officially in detail, so it rests on the open-source readers above. They agree with each other.
+
 ## Not done yet
 
-- Import from another app, and from pages with no schema.org data
+- Import from pages with no schema.org data, and from apps other than Paprika
+- Paprika photos, categories, and nutrition. See [Not read](#what-is-not-read).
 - Changing the status of many recipes at once
 - Scaling servings
 - A cook view
