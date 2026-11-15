@@ -1,22 +1,10 @@
 // Steps are typed one per line. These helpers turn the text into the
 // `steps` array and back. Pure.
 
-// A leading number the person pasted in, such as "1.", "2)", or "Step 3:".
-// The page numbers steps itself, so keeping it would number them twice.
-const LEADING_NUMBER = /^(?:step\s+)?\d{1,2}\s*[.):]\s+/i;
+import { splitSteps } from '@beryl/core';
 
-/**
- * Split typed text into steps. Each non-blank line is one step. Blank lines
- * are dropped and extra spaces are trimmed. A leading step number is removed.
- */
-export function splitSteps(text: string): string[] {
-  const steps: string[] = [];
-  for (const line of text.split(/\r\n|\r|\n/)) {
-    const step = line.trim().replace(LEADING_NUMBER, '').trim();
-    if (step !== '') steps.push(step);
-  }
-  return steps;
-}
+// The rule for splitting lives in @beryl/core, so the Paprika import shares it.
+export { splitSteps };
 
 /**
  * Join steps into editable text, one per line. A stored step that holds a

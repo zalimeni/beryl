@@ -11,4 +11,5 @@ export {
 export { LIMITS as RECIPE_IMPORT_LIMITS, type LimitedList } from './limits';
 export { flattenInstructions, ingredientLines } from './lines';
 export { MAX_SERVINGS, parseServings } from './servings';
+export { splitSteps } from './split-steps';
 export type { ExtractedRecipe } from './types';
