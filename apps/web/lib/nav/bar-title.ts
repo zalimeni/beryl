@@ -55,6 +55,7 @@ export const BAR_TITLES: readonly BarTitleRule[] = [
   { route: '/import', text: 'Import', heading: true },
   { route: '/settings', text: 'Settings', heading: true },
   { route: '/settings/members', text: 'Members', heading: true },
+  { route: '/settings/devices', text: 'Devices', heading: true },
   { route: '/settings/household', text: 'Household', heading: true },
   { route: '/settings/preferences', text: 'Preferences', heading: true },
   { route: '/settings/appearance', text: 'Appearance', heading: true },

@@ -29,6 +29,15 @@ export default async function SettingsPage() {
               chevron
             />
           ) : null}
+          {member.role === 'admin' ? (
+            <ListRow
+              href="/settings/devices"
+              title="Devices"
+              summary="Issue and revoke tokens for the grocery sync Shortcut."
+              wrapSummary
+              chevron
+            />
+          ) : null}
           {managesRecipes ? (
             <>
               <ListRow

@@ -1,0 +1,22 @@
+/* Layout for the Devices page. */
+
+.device-token {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+  max-width: 28rem;
+}
+
+.device-token p {
+  margin: 0;
+}
+
+.device-token-value {
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.settings-item h3 {
+  margin: 0;
+}

@@ -1,0 +1,26 @@
+/* Layout that belongs to the Groceries page. The shared look is in
+   components/ui/ui.css. */
+
+.grocery-list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.grocery-list > li {
+  overflow-wrap: anywhere;
+}
+
+.grocery-queue {
+  margin-top: var(--space-4);
+}
+
+.grocery-queue > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
