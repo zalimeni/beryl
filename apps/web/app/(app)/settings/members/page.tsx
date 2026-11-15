@@ -21,7 +21,7 @@ export default async function MembersPage() {
   }
 
   return (
-    <Page title="Members" back={{ href: '/settings', label: 'Settings' }}>
+    <Page back={{ href: '/settings', label: 'Settings' }}>
       <p>
         {ROLE_LABELS.admin}s manage members. {ROLE_LABELS.editor}s manage recipes, plans, and
         groceries. {ROLE_LABELS.groceries} members use the grocery list only.

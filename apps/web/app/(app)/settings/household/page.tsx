@@ -36,7 +36,7 @@ export default async function HouseholdPage() {
     : null;
 
   return (
-    <Page title="Household" back={{ href: '/settings', label: 'Settings' }}>
+    <Page back={{ href: '/settings', label: 'Settings' }}>
       <p>
         These settings guide which recipes are suggested. Leave a field empty to leave it unset.
       </p>

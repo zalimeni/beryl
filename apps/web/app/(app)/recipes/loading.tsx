@@ -3,7 +3,7 @@ import { PageSkeleton, SkeletonCard, SkeletonRecipeList } from '../../../compone
 // The recipe list: the heading, the search card, then the list.
 export default function Loading() {
   return (
-    <PageSkeleton title="Recipes">
+    <PageSkeleton>
       <div className="filters">
         <SkeletonCard lines={3} />
       </div>

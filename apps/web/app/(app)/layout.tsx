@@ -9,16 +9,18 @@ import { RefreshOnReturn } from '../../components/refresh-on-return';
  * because they have no tabs. It also refreshes the data when the person comes
  * back to the app (see `RefreshOnReturn`).
  *
- * `action` is the parallel route in `@action`. It fills the top-right slot of
- * the app bar with the current page's one primary action.
+ * `title` and `action` are the parallel routes in `@title` and `@action`.
+ * They fill the app bar with the current page's title and its one primary
+ * action.
  */
 export default function AppLayout({
   children,
+  title,
   action,
-}: Readonly<{ children: ReactNode; action: ReactNode }>) {
+}: Readonly<{ children: ReactNode; title: ReactNode; action: ReactNode }>) {
   return (
     <>
-      <AppShell action={action} />
+      <AppShell title={title} action={action} />
       <RefreshOnReturn />
       {children}
     </>

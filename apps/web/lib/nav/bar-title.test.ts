@@ -1,4 +1,4 @@
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { MEMBER_ROLES, type MemberRole } from '../auth/access';
@@ -143,5 +143,44 @@ describe('the list of pages in this test', () => {
   it('names every page, so each one has a title decision', () => {
     const routes = filesNamed('page.tsx').map((file) => routeOf(file, 'page.tsx'));
     expect(PAGES.map(([route]) => route).sort()).toEqual(routes.sort());
+  });
+
+  /** The opening tag of `<Page ...>` in a page's source, or null when it has none. */
+  function pageTag(source: string): string | null {
+    return source.match(/<Page\b[\s\S]*?>\n/)?.[0] ?? null;
+  }
+
+  // The heading rule. A page with a fixed title lets the bar hold its `h1`, so
+  // it passes no `title`. A page with a data title keeps its `h1`, so it does.
+  // A page with no title in the bar draws no page at all: it redirects.
+  it.each(PAGES)('%s keeps its h1 in the right place', (route, expected) => {
+    const file = filesNamed('page.tsx').find(
+      (candidate) => routeOf(candidate, 'page.tsx') === route,
+    ) as string;
+    const tag = pageTag(readFileSync(join(appDir, file), 'utf8'));
+    if (expected === null) {
+      expect(tag).toBeNull();
+    } else if (expected.startsWith('H:')) {
+      expect(tag).not.toBeNull();
+      expect(tag).not.toMatch(/\btitle=/);
+    } else {
+      expect(tag).toMatch(/\btitle=/);
+    }
+  });
+
+  // The same rule for the loading frames. A fixed title is in the bar, so the
+  // frame has no heading. A data title has a placeholder in the frame.
+  it('gives each loading frame the matching heading', () => {
+    const loading = filesNamed('loading.tsx');
+    expect(loading.length).toBeGreaterThan(0);
+    for (const file of loading) {
+      const route = routeOf(file, 'loading.tsx');
+      const source = readFileSync(join(appDir, file), 'utf8');
+      const expected = PAGES.find(([page]) => page === route)?.[1] ?? null;
+      expect(source, route).not.toMatch(/<PageSkeleton[^>]*\btitle=/);
+      if (expected?.startsWith('T:'))
+        expect(source, route).toMatch(/<PageSkeleton[^>]*\btitlePlaceholder/);
+      else expect(source, route).not.toMatch(/titlePlaceholder/);
+    }
   });
 });

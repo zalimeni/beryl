@@ -17,7 +17,7 @@ export default async function SettingsPage() {
   const managesRecipes = canManageRecipes(member.role);
 
   return (
-    <Page title="Settings">
+    <Page>
       <Card flush>
         <ul className="row-list">
           {member.role === 'admin' ? (
