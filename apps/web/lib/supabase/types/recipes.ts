@@ -38,6 +38,8 @@ export interface RecipeIngredientRow {
   canonical_ingredient_id: string | null;
   note: string | null;
   needs_review: boolean;
+  /** Name of the matched canonical ingredient, or null. Joined in when a line is loaded with its recipe. */
+  canonical_name: string | null;
 }
 
 export interface CanonicalIngredientWithAliases {

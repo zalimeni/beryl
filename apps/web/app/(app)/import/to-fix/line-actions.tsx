@@ -12,6 +12,8 @@ import {
   SHELF_LIFE_LABELS,
 } from '../../../../lib/attention/ingredient-options';
 import { INGREDIENT_NAME_MAX } from '../../../../lib/attention/form-input';
+import type { FixFormValues } from '../../../../lib/corrections/fix-reading';
+import { FixReadingForm } from '../../corrections/fix-reading-form';
 import { createIngredientAction, keepLineAction, matchLineAction } from './actions';
 
 function Message({ state }: { state: FormState }) {
@@ -30,13 +32,15 @@ interface LineActionsProps {
   item: string | null;
   /** Id of the shared `<datalist>` of ingredient names. */
   listId: string;
+  /** The stored values, to prefill "Fix reading". */
+  fixValues: FixFormValues;
 }
 
 /**
- * The quiet actions for one flagged line. The two forms that need input sit
- * in `<details>`, so they open without JavaScript.
+ * The quiet actions for one flagged line. The forms that need input sit in
+ * `<details>`, so they open without JavaScript.
  */
-export function LineActions({ lineId, recipeId, item, listId }: LineActionsProps) {
+export function LineActions({ lineId, recipeId, item, listId, fixValues }: LineActionsProps) {
   const [keepState, keepAction, keepPending] = useActionState(keepLineAction, idle);
 
   return (
@@ -53,6 +57,10 @@ export function LineActions({ lineId, recipeId, item, listId }: LineActionsProps
         </Link>
       </div>
       <Message state={keepState} />
+      <details>
+        <summary>Fix reading</summary>
+        <FixReadingForm lineId={lineId} initial={fixValues} listId={listId} />
+      </details>
       <MatchForm lineId={lineId} item={item} listId={listId} />
       <NewIngredientForm lineId={lineId} item={item} />
     </div>
