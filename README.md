@@ -27,6 +27,17 @@ See [docs/configuration.md](docs/configuration.md) for each variable. Never comm
 
 The dev server runs at http://localhost:3000.
 
+### Install the commit hooks
+
+Install the hooks once per clone. They check staged files with Prettier and ESLint, and scan for secrets. A commit with an error fails.
+
+```bash
+pip install pre-commit
+pre-commit install
+```
+
+Run `pnpm install` first. The Prettier and ESLint hooks use the repo's own copy of each tool. To check every file by hand, run `pre-commit run --all-files`.
+
 ## Commands
 
 Run these from the repo root.
