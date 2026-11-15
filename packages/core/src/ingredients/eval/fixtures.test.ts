@@ -156,6 +156,16 @@ describe('fixture sets together', () => {
   });
 });
 
+describe('historical sets', () => {
+  it('are blind hand-labelled sets, so a new set is never born historical', () => {
+    const historical = FIXTURE_SETS.filter((s) => s.historical).map((s) => s.name);
+    expect(historical.sort()).toEqual(['holdout', 'holdout2', 'holdout3', 'real']);
+    for (const set of FIXTURE_SETS.filter((s) => s.historical)) {
+      expect(set.blind && !set.generated, set.name).toBe(true);
+    }
+  });
+});
+
 describe('blind sets stay frozen', () => {
   it('keeps generated hashes for generated blind sets only', () => {
     const generated = FIXTURE_SETS.filter((s) => s.blind && s.generated).map((s) => s.name);
