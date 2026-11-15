@@ -27,7 +27,7 @@ export async function signInWithGoogle(formData: FormData): Promise<void> {
   // Refuse when the flag is off, whatever the page showed.
   if (!isGoogleSignInEnabled()) {
     console.error('sign-in: google refused, it is turned off');
-    redirect(signInPath('google', next));
+    redirect(signInPath('disabled', next));
   }
   const requestHeaders = await headers();
   const redirectTo = oauthCallbackUrl(

@@ -30,8 +30,8 @@ To turn it on:
 While it is off:
 
 - The page shows no Google button, and no text that mentions Google.
-- The server action that starts Google sign-in refuses. It sends the person back to `/sign-in` with the "Google sign-in did not finish" notice.
-- `/auth/callback` sends the person to `/sign-in`. It exchanges no code.
+- The server action that starts Google sign-in refuses. It sends the person back to `/sign-in` with a short notice that the method is turned off. The notice does not say "try again", and it does not name Google.
+- `/auth/callback` sends the person to `/sign-in` with the same notice. It exchanges no code.
 
 The code stays in the repo, so turning it on needs no code change.
 
