@@ -2,9 +2,11 @@ import type { ReactNode } from 'react';
 import { Card } from './card';
 
 // Loading skeletons. Each route's `loading.tsx` builds its frame from these,
-// so a tap shows the destination at once, with its real band and plain blocks
-// where the cards, rows, and fields will be. They draw nothing from data, and
-// they read no cookies, so Next can prefetch them with the tab links.
+// so a tap shows the destination at once, with its real heading and plain
+// blocks where the cards, rows, and fields will be. The app bar is not part of
+// a skeleton: it persists in the layout, and its top-right slot is empty while
+// a page loads. They draw nothing from data, and they read no cookies, so Next
+// can prefetch them with the tab links.
 
 interface PageSkeletonProps {
   /**
@@ -14,33 +16,26 @@ interface PageSkeletonProps {
   title?: string;
   /** Show a placeholder for the link up to the parent page. */
   back?: boolean;
-  /** Show a placeholder for the one action in the band. */
-  action?: boolean;
   children?: ReactNode;
 }
 
 /**
- * The frame of a page while it loads: the band, then the body. It is a
+ * The frame of a page while it loads: the heading, then the body. It is a
  * `main`, like the real page, and it is marked busy. A polite status tells
  * screen readers that the page is loading.
  */
-export function PageSkeleton({ title, back, action, children }: PageSkeletonProps) {
+export function PageSkeleton({ title, back, children }: PageSkeletonProps) {
   return (
     <main className="page" aria-busy="true">
-      <header className="page-header">
-        <div className="page-header-inner">
-          {back ? <span className="skeleton-block skeleton-back" aria-hidden="true" /> : null}
-          <div className="page-header-row">
-            {title ? (
-              <h1>{title}</h1>
-            ) : (
-              <span className="skeleton-block skeleton-title" aria-hidden="true" />
-            )}
-            {action ? <span className="skeleton-block skeleton-action" aria-hidden="true" /> : null}
-          </div>
-        </div>
-      </header>
       <div className="page-body">
+        <div className="page-heading">
+          {back ? <span className="skeleton-block skeleton-back" aria-hidden="true" /> : null}
+          {title ? (
+            <h1>{title}</h1>
+          ) : (
+            <span className="skeleton-block skeleton-title" aria-hidden="true" />
+          )}
+        </div>
         <p role="status" className="visually-hidden">
           Loading
         </p>

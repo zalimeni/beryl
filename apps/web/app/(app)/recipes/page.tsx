@@ -53,14 +53,7 @@ export default async function RecipesPage({
   const filtered = hasActiveFilters(filters);
 
   return (
-    <Page
-      title="Recipes"
-      action={
-        <Link href="/recipes/new" className="btn btn-primary">
-          Add recipe
-        </Link>
-      }
-    >
+    <Page title="Recipes">
       <p>
         <Link href="/import" className="btn btn-secondary">
           Import from web

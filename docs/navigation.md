@@ -2,16 +2,26 @@
 
 This page sets the rules for how pages load and how the app moves between them. The goal is that a tap on a tab shows the new page frame at once, and never feels like a full refresh. For what the tabs look like, see [Design](design.md).
 
-Issue: #82.
+Issues: #82, #94.
 
 ## The rules
 
-1. **The shell lives in the group layout.** Every signed-in page is in the `app/(app)/` route group. Its `layout.tsx` draws the header and tab bar once. They stay in place when pages change. A page draws only its own band and body, and never draws the header. Sign-in, confirm, callback, and no-access sit outside the group, because they have no tabs.
-2. **Every route has a loading state.** Each section has a `loading.tsx` built from `components/ui/skeleton.tsx`. It draws the page frame (the band and plain blocks for cards, rows, or fields), so a tap shows the destination at once. A new route needs one. A loading file must read no cookies, so Next can prefetch it.
+1. **The shell lives in the group layout.** Every signed-in page is in the `app/(app)/` route group. Its `layout.tsx` draws the app bar and tab bar once. They stay in place when pages change. A page draws only its own heading and body, and never draws the bar. The bar is the only aqua band. It holds the logo and name at the left and the page's one primary action at the right (see "The app bar"). Sign-in, confirm, callback, and no-access sit outside the group, because they have no tabs. The sign-in, confirm, and no-access pages draw the same bar themselves, with the logo and name only.
+2. **Every route has a loading state.** Each section has a `loading.tsx` built from `components/ui/skeleton.tsx`. It draws the page frame (the heading and plain blocks for cards, rows, or fields), so a tap shows the destination at once. The app bar is not part of the frame, because it persists in the layout. A new route needs one. A loading file must read no cookies, so Next can prefetch it.
 3. **One auth lookup per request.** Call `getViewer()`, or `requireRole()` and its relatives, from `lib/auth/session.ts`. They are cached for the request, so the layout and the page share one token check and one member query. Do not call `supabase.auth.getClaims()` or read the `members` table again. For a claim such as the email, use `getSessionClaims()`.
 4. **Fetch in parallel.** Start independent queries together with `Promise.all`. The role check is a convenience, and it does not have to finish before the queries start. A redirect drops their results. Row-level security still guards every query.
 5. **Secondary data streams.** Anything slow that is not the point of the page goes behind `Suspense` with a quiet fallback. The count on the Import tab, and the "To fix" list on the Import page, work this way. They never block the page frame.
 6. **The layout does not re-render on a tab change.** Only the page does. So data that lives in the layout, such as the Import count, goes stale after an action unless the action calls `revalidatePath('/', 'layout')`. Actions that change flagged lines or items (save or delete a recipe, a failed import, fixing a line) do this.
+
+## The app bar
+
+- The bar is `components/app-bar.tsx`. The layout renders it through `components/app-shell.tsx`. The bar needs no data, so it draws at once. The tabs sit behind `Suspense`, because they need the member's role.
+- At the left are the logo and the name, linked to home. At the right is the page's one primary action. Nothing else goes in the bar: no title, no back link, no secondary action, no account icon. A page's title and back link are in the page, above its content.
+- The action comes from a parallel route, because the bar is in the layout and the action belongs to a page. The layout takes an `action` prop, which is the `@action` slot (`app/(app)/@action/`).
+- The slot has three files. `[...path]/page.tsx` matches every path. It asks `lib/nav/bar-actions.ts` for the action of that path and the viewer's role, and draws a link or nothing. `default.tsx` draws nothing, for a path the slot does not know. `loading.tsx` draws nothing, so while a new page loads the slot is empty and the last page's action does not stay.
+- The catch-all is on purpose. A parallel slot keeps its old content on a client navigation when the new path has no match in the slot. A catch-all always matches, so the slot is drawn again every time.
+- The action is rendered on the server. It reads the cached `getViewer()`, so it adds no query. Its role rules are in `bar-actions.ts` and match the page it leads to. They only choose what to show: the page checks its own role, and row-level security enforces access.
+- To give a page an action, add a rule to `BAR_ACTIONS`. A page with no rule has an empty slot. A test lists every page in `app/(app)/` and fails when a new page is not in its list, so each new page gets a decision.
 
 ## Pages still check their own role
 
@@ -23,6 +33,7 @@ A layout does not run again when a person moves between pages in it. So the layo
 - A press marks the tab current at once and softens it until the new path arrives. This is the only client state in the bar. A press with a modifier key, or on the page already shown, does not wait (`lib/nav/press.ts`).
 - Tab links use the default prefetch. For these dynamic pages, Next prefetches the loading state and not the data, so a tab costs no queries until it is pressed. Do not set `prefetch={true}` on tabs: that would fetch every tab's data.
 - The count is a server component passed into the client bar, behind `Suspense`.
+- On a wide screen the links sit in the app bar. The current link is a surface pill with an outline, because the accent tint is almost the same as the band.
 
 ## Forms
 

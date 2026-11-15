@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { SiteHeader } from '../../components/site-header';
+import { AppBar } from '../../components/app-bar';
+import { SignOutButton } from '../../components/sign-out-button';
 import { Page } from '../../components/ui/page';
 import { requireSignedIn } from '../../lib/auth/session';
 import { createClient } from '../../lib/supabase/server';
@@ -24,7 +26,7 @@ export default async function NoAccessPage() {
 
   return (
     <>
-      <SiteHeader />
+      <AppBar />
       <Page title="No access yet">
         <p>You are signed in, but you are not a member of this household.</p>
         {canClaim === true ? (
@@ -32,6 +34,13 @@ export default async function NoAccessPage() {
         ) : (
           <p>Ask an admin to add you, then reload this page.</p>
         )}
+        {/* These used to sit in the header. The app bar holds the name only. */}
+        <div className="form-actions">
+          <Link href="/settings/account" className="link-block">
+            Account
+          </Link>
+          <SignOutButton />
+        </div>
       </Page>
     </>
   );

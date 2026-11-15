@@ -1,13 +1,49 @@
 /* Navigation. Mobile first: the links are a tab bar fixed to the bottom of
    the screen. From 45rem up the same links become a top bar. */
 
-.site-logo {
+/* The app bar and the main navigation. The aqua band is used only here. It
+   holds the logo and the name at the left and the page's one primary action
+   at the right. Mobile first: the links are a tab bar fixed to the bottom of
+   the screen. From 45rem up the same links sit in the bar. */
+
+.app-bar {
+  /* The bar reaches under a notch or status bar when the app is installed. */
+  padding-top: env(safe-area-inset-top);
+  border-bottom: var(--outline-width) solid var(--outline);
+  background: var(--band);
+}
+
+.app-bar-inner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3) var(--space-6);
+  min-height: var(--app-bar-height);
+  max-width: 64rem;
+  margin: 0 auto;
+  /* Never closer to the edge than the notch side of a landscape phone. */
+  padding-left: max(var(--page-padding), env(safe-area-inset-left));
+  padding-right: max(var(--page-padding), env(safe-area-inset-right));
+}
+
+.app-bar-brand {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap-min);
   text-decoration: none;
 }
 
-/* The logo sits in the top bar only. A phone has the tab bar instead. */
-.has-tab-bar .site-logo {
-  display: none;
+/* The image, when there is one, then the name. */
+.logo-lockup {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* The one primary action. It stays at the right, on any width. */
+.app-bar-action {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
 }
 
 .main-nav {
@@ -99,30 +135,6 @@
   box-shadow: 0 0 0 1.5px var(--surface);
 }
 
-/* Header without tabs, for a signed-in visitor who is not a member. */
-.site-header-minimal {
-  padding-top: env(safe-area-inset-top);
-  border-bottom: var(--outline-width) solid var(--outline);
-  background: var(--surface);
-}
-
-.site-header-minimal .site-header-inner {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2) var(--space-4);
-  max-width: 64rem;
-  margin: 0 auto;
-  padding: var(--space-2) var(--page-padding);
-}
-
-.site-header-end {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-}
-
 @media (prefers-reduced-motion: no-preference) {
   .tab {
     transition:
@@ -131,34 +143,8 @@
   }
 }
 
-/* Wide screens: a top bar with the logo and the same destinations. */
+/* Wide screens: the same bar, with the destinations in it. */
 @media (min-width: 45rem) {
-  .site-header.has-tab-bar {
-    padding-top: env(safe-area-inset-top);
-    border-bottom: var(--outline-width) solid var(--outline);
-    background: var(--surface);
-  }
-
-  /* The top bar already clears the status bar, so the band does not. */
-  .site-header.has-tab-bar ~ .page .page-header {
-    padding-top: 0;
-  }
-
-  .has-tab-bar .site-header-inner {
-    display: flex;
-    align-items: center;
-    gap: var(--space-6);
-    max-width: 64rem;
-    margin: 0 auto;
-    padding: var(--space-2) var(--page-padding);
-  }
-
-  .has-tab-bar .site-logo {
-    display: inline-flex;
-    align-items: center;
-    min-height: var(--tap-min);
-  }
-
   .main-nav {
     position: static;
     height: auto;
@@ -186,10 +172,24 @@
     font-size: var(--text-body);
   }
 
+  /* The accent tint is almost the band colour, so on the bar the current
+     link is a surface pill with an outline. The outline is the second cue
+     beside the accent text. */
+  .tab[aria-current] {
+    background: var(--surface);
+    box-shadow: inset 0 0 0 var(--outline-width) var(--outline);
+  }
+
   .tab:focus-visible {
     outline-offset: 0;
     border-radius: var(--radius-pill);
     box-shadow: 0 0 0 5px var(--accent-tint);
+  }
+
+  .tab[aria-current]:focus-visible {
+    box-shadow:
+      inset 0 0 0 var(--outline-width) var(--outline),
+      0 0 0 5px var(--accent-tint);
   }
 
   .nav-badge {

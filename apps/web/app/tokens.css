@@ -69,6 +69,7 @@
   --page-padding: var(--space-4);
   --content-width: 45rem;
   --tab-bar-height: 4.25rem;
+  --app-bar-height: 3.5rem;
 
   /* List density. Roomy is the default. */
   --list-pad: var(--space-4);

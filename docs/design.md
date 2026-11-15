@@ -8,17 +8,19 @@ Where this page and the code disagree, fix the code, or change this page on purp
 
 ## Where things live
 
-| What                           | Where                                                 |
-| ------------------------------ | ----------------------------------------------------- |
-| Tokens (colour, type, spacing) | `apps/web/app/tokens.css`                             |
-| Base styles                    | `apps/web/app/globals.css`                            |
-| Shared component styles        | `apps/web/components/ui/ui.css`                       |
-| Shared components              | `apps/web/components/ui/`                             |
-| Navigation                     | `apps/web/components/site-header.tsx`, `main-nav.tsx` |
-| Loading skeletons              | `apps/web/components/ui/skeleton.tsx`                 |
-| Tab list and role rules        | `apps/web/lib/nav/tabs.ts`                            |
-| Appearance cookies             | `apps/web/lib/appearance/`                            |
-| Feature-only layout            | A small CSS file next to the feature                  |
+| What                           | Where                                               |
+| ------------------------------ | --------------------------------------------------- |
+| Tokens (colour, type, spacing) | `apps/web/app/tokens.css`                           |
+| Base styles                    | `apps/web/app/globals.css`                          |
+| Shared component styles        | `apps/web/components/ui/ui.css`                     |
+| Shared components              | `apps/web/components/ui/`                           |
+| App bar                        | `apps/web/components/app-bar.tsx`, `app-bar.css`    |
+| Navigation                     | `apps/web/components/app-shell.tsx`, `main-nav.tsx` |
+| Bar action rules               | `apps/web/lib/nav/bar-actions.ts`                   |
+| Loading skeletons              | `apps/web/components/ui/skeleton.tsx`               |
+| Tab list and role rules        | `apps/web/lib/nav/tabs.ts`                          |
+| Appearance cookies             | `apps/web/lib/appearance/`                          |
+| Feature-only layout            | A small CSS file next to the feature                |
 
 Use a token, never a raw colour. Keep feature CSS for layout that belongs to one feature only.
 
@@ -38,7 +40,7 @@ Tokens are CSS custom properties on `:root`. The light theme is the default. A u
 | --------------------------------- | ------------------------------------------ | ------------------------------------------ | --------------------------------------------- |
 | `--ground`                        | `#fbf6ec`                                  | `#14201f`                                  | Page background                               |
 | `--surface`                       | `#fffdf8`                                  | `#1d2b2a`                                  | Cards, inputs, tab bar                        |
-| `--band`                          | `#cdede6`                                  | `#1b302d`                                  | Page header band                              |
+| `--band`                          | `#cdede6`                                  | `#1b302d`                                  | App bar (the only use of the band)            |
 | `--text`                          | `#1f2a2e`                                  | `#f2ede2`                                  | Body text                                     |
 | `--muted`                         | `#4f5b5e`                                  | `#a9b8b4`                                  | Secondary text                                |
 | `--outline`                       | `#3a4649`                                  | `#5e7672`                                  | Outlines on cards, buttons, inputs, tab bar   |
@@ -64,6 +66,8 @@ Two values differ from the first design, because the first values failed contras
 - Light `--accent` is `#0e6f67`. It was `#0f766e`. Accent text on the accent tint (the current tab) was 4.13:1. It is now 4.54:1.
 - Dark `--outline` is `#5e7672`. It was `#44605b`. Control borders on the surface were 2.15:1. They are now 3.01:1, which meets the 3:1 minimum for the edge of a control.
 
+The app bar added no token change to the colours. Its pairs were already in the test, and the test now also checks the bar button's hover fill. It adds one layout token, `--app-bar-height`. The bar's bottom edge is a divider and not a control, so it is not held to 3:1. In the dark theme it is 2.86:1, as the old band's edge was.
+
 If you change a token, run the tests. If a pair fails, change the lighter or the darker colour as little as you can, and record it here.
 
 ### Type
@@ -87,12 +91,19 @@ Small text covers meta lines, pills, counts, and help text. Nothing is smaller t
 - Outlines are 1.5px solid in `--outline`. They go on cards, buttons, inputs, and the top edge of the tab bar.
 - Radius: 18px for cards, 16px for buttons, 14px for inputs, and 999px for pills.
 - Minimum touch target: 44px (`--tap-min`). Minimum row height: 56px (`--row-min`).
+- The app bar is at least 56px tall (`--app-bar-height`), plus the safe area at the top.
 
 ## Components
 
 Each component is plain markup and CSS classes. None needs client JavaScript.
 
-**Page and page header band.** Use `<Page title action eyebrow>` for the `main` of every page. It draws the aqua band with the page title and one optional primary action, with an outline along the bottom edge. Put the one most likely action in `action`, as a link styled `btn btn-primary`. Everything else goes in the body.
+**App bar.** The aqua band is used for one thing only: the app bar. It is the same on every page and at every width. It shows the Beryl logo and the name at the left. It links to the home page. At the right it shows the current page's one primary action, such as "Add recipe" or "Edit". Nothing else lives in the bar. It has no page title, no back link, no secondary action, and no account or settings icon (those are under More). A page with no primary action leaves the right side empty. On a wide screen the bar also holds the navigation links, between the name and the action. The bar pads for `env(safe-area-inset-top)` and has an outline along its bottom edge. The sign-in, confirm, and no-access pages use the bar with the logo and name only, so the brand looks the same before sign-in.
+
+**How a page declares its action.** The bar is in the group layout, and an action comes from a page, so the action is a parallel route. The layout has an `@action` slot (`app/(app)/@action/`). Its catch-all page asks `lib/nav/bar-actions.ts` for the action of the current path and draws it, or draws nothing. To give a page an action, add one line to `BAR_ACTIONS` with the page's path, the roles that see it, a label, and where it goes. Use the same roles as the page it leads to. A role that cannot use the action does not see it. The slot has a `loading.tsx` that draws nothing, so the last page's action never stays in the bar while a new page loads. A test lists every page and the action each role sees, and fails when a page is missing from the list.
+
+**Bar button.** The action is a link styled `btn btn-primary btn-bar`. `btn-bar` is the compact size: less padding and 15px text. It is still 44px tall, so the touch target is kept.
+
+**Page and page heading.** Use `<Page title back>` for the `main` of every page. It starts with the one `h1`, on the ground colour, in the page title size. Do not put the title in the bar. A secondary action goes in the page content, near the thing it acts on. The page's primary action goes in the bar.
 
 **Card.** `<Card>` is a surface with an outline, a radius, and the flat shadow. Use `flush` for a card that holds list rows. Use `as="li"` inside a list.
 
@@ -120,11 +131,11 @@ All buttons are at least 44px tall, weight 800. Use a real `button` for an actio
 
 **Disclosure.** `details.disclosure` with a `div.disclosure-body` is a panel that opens. The marker is drawn by CSS, so it looks the same everywhere.
 
-**Back link.** `<Page back={{ href, label }}>` puts a link to the parent page above the title, in the band. It has a chevron drawn by CSS. Every page that is not a tab uses it.
+**Back link.** `<Page back={{ href, label }}>` puts a link to the parent page above the title, on the ground colour, below the bar. It has a chevron drawn by CSS. Every page that is not a tab uses it.
 
-**Loading skeleton.** `<PageSkeleton>` and the blocks in `components/ui/skeleton.tsx` draw a page's frame while its data loads: the real band title where it is fixed, and flat token-coloured blocks for cards, rows, and fields. Each route has a `loading.tsx` built from them. The blocks pulse slowly only when the device allows motion, and the frame carries a "Loading" status for screen readers.
+**Loading skeleton.** `<PageSkeleton>` and the blocks in `components/ui/skeleton.tsx` draw a page's frame while its data loads: the real heading where the title is fixed, a placeholder where it comes from data, and flat token-coloured blocks for cards, rows, and fields. The frame starts with the heading and never includes the app bar, which stays in place. Its action slot is empty while the page loads. Each route has a `loading.tsx` built from them. The blocks pulse slowly only when the device allows motion, and the frame carries a "Loading" status for screen readers.
 
-**Logo slot.** `<Logo />` shows `public/logo.svg` when that file exists. Otherwise it shows the word Beryl in weight 900 and the accent colour. To change the logo, add the file. `next.config.ts` checks for it at build time. It appears on the sign-in and confirm pages and in the wide-screen top bar.
+**Logo slot.** `<Logo />` always shows the name Beryl as text, in weight 900 and the accent colour. When `public/logo.svg` exists, it shows the image before the name, with no alt text, because the name is beside it. When the file does not exist, the name alone is the wordmark. Either way Beryl appears once. To change the logo, add the file. `next.config.ts` checks for it at build time. It is in the app bar.
 
 ## Navigation
 
@@ -139,17 +150,17 @@ There are five tabs, in this order. The rules for how they are built, loaded, an
 | More      | `/settings`  | Every member  |
 
 - On a phone (under 720px) the tabs are a bar fixed to the bottom. It has an outline on its top edge and pads for `env(safe-area-inset-bottom)`. Each tab has a simple stroke icon over a label.
-- On a wide screen the same destinations form a top bar with the logo.
-- The current tab has accent text on an accent-tint pill, and `aria-current="page"`. A page inside a section, such as one recipe, marks the section tab. A press marks the tab at once, before the new page arrives, and softens it until the page is there.
+- On a wide screen the same destinations sit in the app bar, after the logo and name.
+- The current tab has accent text on an accent-tint pill, and `aria-current="page"`. In the wide app bar the pill is a surface colour with an outline, because the accent tint is almost the same as the band. A page inside a section, such as one recipe, marks the section tab. A press marks the tab at once, before the new page arrives, and softens it until the page is there.
 - Import shows a count badge.
   The number is hidden from screen readers and replaced with words, such as "3 items". There is no badge at zero.
-- A page that is not a tab has a link to its parent in the band, such as "All recipes" or "Settings", so there is a way back with no browser back button. Use the `back` prop of `<Page>`.
+- A page that is not a tab has a link to its parent above its title, such as "All recipes" or "Settings", so there is a way back with no browser back button. Use the `back` prop of `<Page>`. The link is in the page, not in the bar.
 - Every page that has the tab bar adds bottom padding equal to the bar height, so nothing hides under it. A sticky bar on a page sits above the tab bar.
 - A role that cannot open a page must not see its tab. The tab list and the page checks use the same role lists in `lib/nav/tabs.ts`. These checks only choose what to show. Row-level security enforces access.
 - Import holds "Add from a link" and a "To fix" list of flagged items. The old address `/attention` redirects to `/import#to-fix`.
 - Plan and Groceries are placeholder pages. They say plainly that the feature is coming.
 - More opens Settings. Settings lists Members (admin), Household and Preferences (admin and editor), Appearance, and Account, and it holds Sign out. Every member can open Settings, so every role can reach Account and Sign out.
-- A signed-in visitor who is not a member sees a plain header with the logo, an Account link, and Sign out.
+- A signed-in visitor who is not a member sees the app bar with no links. The no-access page and the Account page carry the Account link and Sign out in their content.
 
 ## Appearance settings
 
@@ -184,7 +195,7 @@ Beryl can be added to a phone's Home Screen. It then opens with no browser bars.
 These rules must hold in both themes.
 
 - Text contrast is at least 4.5:1. Large text (24px bold and up) needs 3:1, but the tokens meet 4.5:1 everywhere. The edge of a control (the outline and the focus ring) needs 3:1.
-- The contrast test lists every pair in use: text on ground, surface, and band; muted on the same; on-accent on accent; accent as link text; text on each pill; caution; danger; badge; and swatch letters. A new text-on-background pair needs a line in the test.
+- The contrast test lists every pair in use: text on ground, surface, and band; muted on the same; on-accent on accent and on its hover fill; accent as link text, including on the band (the name) and on the surface (the current link in the bar); the accent edge of the bar button against the band; text on each pill; caution; danger; badge; and swatch letters. A new text-on-background pair needs a line in the test.
 - Touch targets are at least 44px.
 - Every interactive element shows a focus ring. It is a 2px accent outline with a 3px accent-tint halo outside it. Never remove it.
 - Status is never shown by colour alone. Pills carry text. A selected choice has a heavier border as well as a tint. The current tab has a pill shape. A link is underlined.

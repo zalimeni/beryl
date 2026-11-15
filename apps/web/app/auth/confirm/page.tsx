@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { safeNextPath } from '../../../lib/auth/access';
-import { Logo } from '../../../components/ui/logo';
+import { AppBar } from '../../../components/app-bar';
 import { Page } from '../../../components/ui/page';
 import { ConfirmForm } from './confirm-form';
 
@@ -29,18 +29,25 @@ export default async function ConfirmPage({
   const type = first(params.type);
 
   return (
-    <Page title="Welcome to Beryl" eyebrow={<Logo />}>
-      {tokenHash && type ? (
-        <>
-          <p>Press Continue to finish signing in on this device.</p>
-          <ConfirmForm tokenHash={tokenHash} type={type} next={safeNextPath(first(params.next))} />
-        </>
-      ) : (
-        <p>
-          This link is missing information. <Link href="/sign-in">Sign in with a code</Link>{' '}
-          instead.
-        </p>
-      )}
-    </Page>
+    <>
+      <AppBar />
+      <Page title="Welcome to Beryl">
+        {tokenHash && type ? (
+          <>
+            <p>Press Continue to finish signing in on this device.</p>
+            <ConfirmForm
+              tokenHash={tokenHash}
+              type={type}
+              next={safeNextPath(first(params.next))}
+            />
+          </>
+        ) : (
+          <p>
+            This link is missing information. <Link href="/sign-in">Sign in with a code</Link>{' '}
+            instead.
+          </p>
+        )}
+      </Page>
+    </>
   );
 }
