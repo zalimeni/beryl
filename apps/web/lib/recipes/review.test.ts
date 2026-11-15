@@ -30,15 +30,19 @@ describe('reasonsForLine', () => {
   it.each([
     ['2 cups flour', id, []],
     ['2 cups flour', null, ['unmatched-item']],
-    ['2 tbsp butter or oil', id, ['alternative']],
-    ['2 tbsp butter or oil', null, ['alternative', 'unmatched-item']],
+    // The first option is the item and the rest is the note, so no choice is flagged.
+    ['2 tbsp butter or oil', id, []],
+    ['2 tbsp butter or oil', null, ['unmatched-item']],
+    // A lone first word may be a modifier of the second option, so a person checks it.
+    ['1 tbsp honey or maple syrup', id, ['alternative']],
+    ['1 tbsp honey or maple syrup', null, ['alternative', 'unmatched-item']],
   ])('finds the reasons for %j (match %j)', (text, canonicalId, expected) => {
     expect(reasonsForLine(text, canonicalId)).toEqual(expected);
   });
 });
 
 describe('describeFlag', () => {
-  const base = { original_text: '2 tbsp butter or oil', canonical_ingredient_id: null };
+  const base = { original_text: '1 tbsp honey or maple syrup', canonical_ingredient_id: null };
 
   it('returns null for a line that is not flagged', () => {
     expect(describeFlag({ ...base, needs_review: false })).toBeNull();
@@ -48,6 +52,16 @@ describe('describeFlag', () => {
     expect(describeFlag({ ...base, needs_review: true })).toBe(
       'Gives more than one choice; not matched to a known ingredient',
     );
+  });
+
+  it('has nothing to say about a choice that reads cleanly, apart from the match', () => {
+    expect(
+      describeFlag({
+        needs_review: true,
+        original_text: '2 tbsp butter or oil',
+        canonical_ingredient_id: null,
+      }),
+    ).toBe('Not matched to a known ingredient');
   });
 
   it('gives a generic note when no reason is left', () => {

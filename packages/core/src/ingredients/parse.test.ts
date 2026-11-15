@@ -184,6 +184,12 @@ describe('parseIngredientLine', () => {
       // Alternatives with their own amount, and labels.
       ['1 cup butter or 3/4 cup oil', 1, null, 'cup', 'butter', 'or 3/4 cup oil'],
       ['Sauce: 2 tbsp soy sauce', 2, null, 'tbsp', 'soy sauce', 'sauce'],
+      // Inline alternatives: the first option is the item, the rest is the note.
+      ['2 tbsp butter or oil', 2, null, 'tbsp', 'butter', 'or oil'],
+      ['1 cup fresh or frozen peas', 1, null, 'cup', 'fresh pea', 'or frozen peas'],
+      ['1 cup chopped walnuts or pecans', 1, null, 'cup', 'walnut', 'chopped, or pecans'],
+      ['1 tbsp honey or maple syrup', 1, null, 'tbsp', 'honey', 'or maple syrup'],
+      ['butter or oil, for the pan', null, null, null, 'butter', 'or oil, for the pan'],
     ];
 
     it.each(rows2)('parses %j', (raw, quantity, quantityMax, unit, item, note) => {
@@ -205,6 +211,12 @@ describe('parseIngredientLine', () => {
     it.each([
       ['1 cup flour', []],
       ['butter or olive oil', ['alternative']],
+      ['butter or oil', []],
+      ['1 cup milk or cream', []],
+      ['1 cup fresh or frozen peas', []],
+      ['1 cup chicken or vegetable broth', []],
+      ['1 cup olive or vegetable oil', ['alternative']],
+      ['salt and/or pepper', ['alternative', 'multi-item']],
       ['1 cup plus 2 tbsp flour', ['compound-amount']],
       ['2 ears corn, shucked', []],
       ['2 jiggers whiskey', ['unknown-unit']],

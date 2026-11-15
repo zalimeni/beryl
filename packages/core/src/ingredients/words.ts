@@ -161,6 +161,58 @@ export const FORM_WORDS: ReadonlySet<string> = new Set([
   'puréed',
 ]);
 
+/**
+ * A lone word before "or" that describes the product and so is shared with
+ * the second option: "red or yukon potatoes" is "red potatoes" or "yukon
+ * potatoes". A first option that is not here is taken as written ("honey or
+ * maple syrup" is "honey"), and the flag rule asks a person to check it when
+ * the second option is two words.
+ */
+export const SHARED_HEAD_MODIFIERS: ReadonlySet<string> = new Set([
+  'red',
+  'green',
+  'yellow',
+  'white',
+  'black',
+  'brown',
+  'orange',
+  'purple',
+  'fresh',
+  'frozen',
+  'dried',
+  'dry',
+  'canned',
+  'raw',
+  'cooked',
+  'ground',
+  'smoked',
+  'whole',
+  'skim',
+  'low-fat',
+  'nonfat',
+  'full-fat',
+  'salted',
+  'unsalted',
+  'sweet',
+  'sweetened',
+  'unsweetened',
+  'hot',
+  'mild',
+  'spicy',
+  'light',
+  'dark',
+  'regular',
+  'plain',
+  'bittersweet',
+  'semisweet',
+  'chicken',
+  'beef',
+  'pork',
+  'lamb',
+  'turkey',
+  'vegetable',
+]);
+
 /** Phrases that start with a preparation word but name a product. They stay in the item. */
 export const PRODUCT_PHRASES: readonly string[] = ['crushed red pepper'];
 

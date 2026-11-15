@@ -64,7 +64,7 @@ describe('toRecipeIngredientRows', () => {
   });
 
   it('keeps flagged lines flagged even when the item matched', () => {
-    const [row] = toRecipeIngredientRows([parseIngredientLine('butter or oil')], [matched]);
+    const [row] = toRecipeIngredientRows([parseIngredientLine('honey or maple syrup')], [matched]);
     expect(row?.needs_review).toBe(true);
   });
 
@@ -113,7 +113,7 @@ describe('reviewReasonsWithMatch', () => {
   });
 
   it('keeps the parser reasons first', () => {
-    const parsed = parseIngredientLine('butter or oil');
+    const parsed = parseIngredientLine('honey or maple syrup');
     expect(reviewReasonsWithMatch(parsed, unmatched)).toEqual(['alternative', 'unmatched-item']);
   });
 });

@@ -26,6 +26,19 @@ describe('flagReasons', () => {
     ['unknown-unit', line('2 ears corn', { quantity: 2, item: 'ears corn' })],
     ['alternative', line('butter or oil', { item: 'butter or oil' })],
     ['alternative', line('salt/pepper', { item: 'salt/pepper' })],
+    [
+      'alternative',
+      line('1 tbsp honey or maple syrup', {
+        quantity: 1,
+        unit: 'tbsp',
+        item: 'honey',
+        note: 'or maple syrup',
+      }),
+    ],
+    [
+      'alternative',
+      line('1 cup fresh or frozen', { quantity: 1, unit: 'cup', item: 'fresh', note: 'or frozen' }),
+    ],
     ['multi-item', line('salt and pepper', { item: 'salt and pepper' })],
     ['multi-item', line('Spices: cumin, paprika, salt', { item: 'spices' })],
     ['multi-item', line('Sauce: 1 tbsp soy sauce, 1 tbsp honey', { item: 'sauce' })],
@@ -55,6 +68,9 @@ describe('flagReasons', () => {
     line('1 cup butter (or margarine)', { quantity: 1, unit: 'cup', item: 'butter' }),
     line('2 tbsp butter, or oil', { quantity: 2, unit: 'tbsp', item: 'butter' }),
     line('1 cup half and half', { quantity: 1, unit: 'cup', item: 'half and half' }),
+    line('2 tbsp butter or oil', { quantity: 2, unit: 'tbsp', item: 'butter', note: 'or oil' }),
+    line('salt, or to taste', { item: 'salt', note: 'or to taste' }),
+    line('2 cups stock or water', { quantity: 2, unit: 'cup', item: 'stock', note: 'or water' }),
   ])('accepts %j', (input) => {
     expect(flagReasons(input)).toEqual([]);
   });

@@ -1,3 +1,4 @@
+import { splitAlternative } from './alternatives';
 import { moveAmountFirst } from './amount-last';
 import { flagReasons } from './flag';
 import { readLabel } from './label';
@@ -283,6 +284,11 @@ function readItemPart(tokens: readonly string[], start: number, draft: Draft): s
   const alternative = ALTERNATIVE_WITH_AMOUNT.exec(itemText);
   if (alternative) itemText = itemText.slice(0, alternative.index);
   itemText = takeTrailingNotes(itemText, draft);
+  const choice = splitAlternative(itemText);
+  if (choice) {
+    itemText = choice.item;
+    draft.notes.push(choice.note);
+  }
   if (alternative) draft.notes.push(`or ${alternative[1] as string}`);
   return itemText;
 }

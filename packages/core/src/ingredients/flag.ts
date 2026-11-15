@@ -3,7 +3,7 @@ import { cleanLine } from './normalize';
 import { singularize } from './singular';
 import type { FlagReason } from './types';
 import { UNSUPPORTED_MEASURE_WORDS, normalizeUnit, unitKind } from './units';
-import { AND_IN_NAME, SIZE_WORDS } from './words';
+import { AND_IN_NAME, SHARED_HEAD_MODIFIERS, SIZE_WORDS } from './words';
 
 /**
  * The "needs review" rule.
@@ -22,6 +22,8 @@ export interface FlagInput {
   quantityMax: number | null;
   unit: string | null;
   item: string | null;
+  /** The note. The alternative check reads it. A parse with no note field is fine. */
+  note?: string | null;
 }
 
 // Numbers as they look after `cleanLine`: "2", ".5", "1/2", "1 1/2".
@@ -91,6 +93,47 @@ function itemHasAlternative(item: string): boolean {
   return /\b(?:or|and\/or)\b/i.test(item) || /[a-z]\/[a-z]/i.test(item);
 }
 
+/** Words that start an "or ..." phrase in a note that is not a second ingredient. */
+const NOT_A_CHOICE: ReadonlySet<string> = new Set([
+  'to',
+  'as',
+  'if',
+  'for',
+  'with',
+  'plus',
+  'more',
+  'less',
+  'extra',
+  'use',
+  'add',
+  'a',
+  'an',
+  'the',
+  'some',
+  'any',
+  'your',
+  'you',
+]);
+
+/**
+ * The parser moved a choice to the note ("honey or maple syrup" gives the
+ * item "honey" and the note "or maple syrup"). That is right when the first
+ * option stands alone. It is wrong when the first option is a modifier of the
+ * noun in the second ("chicken or vegetable broth"). A lone-word item with a
+ * two-word second option, or a lone modifier as the item, may be the second
+ * case, so a person should check it.
+ */
+function choiceMayShareNoun(item: string, note: string | null | undefined): boolean {
+  if (item.includes(' ')) return false;
+  if (SHARED_HEAD_MODIFIERS.has(item)) return /(?:^|, )or\b/.test(note ?? '');
+  for (const match of (note ?? '')
+    .toLowerCase()
+    .matchAll(/(?:^|, )or ([a-z'-]+) ([a-z'-]+)(?=,|$)/g)) {
+    if (!NOT_A_CHOICE.has(match[1] as string)) return true;
+  }
+  return false;
+}
+
 /** "salt and pepper" holds two ingredients. "half and half" is one. */
 function itemHasSeveral(item: string): boolean {
   if (!/\b(?:and|&)\b/i.test(item)) return false;
@@ -136,7 +179,12 @@ export function flagReasons(parsed: FlagInput): FlagReason[] {
       reasons.push('unknown-unit');
     }
   }
-  if (parsed.item && itemHasAlternative(parsed.item)) reasons.push('alternative');
+  if (
+    parsed.item &&
+    (itemHasAlternative(parsed.item) || choiceMayShareNoun(parsed.item, parsed.note))
+  ) {
+    reasons.push('alternative');
+  }
   if ((parsed.item && itemHasSeveral(parsed.item)) || readLabel(line)?.list) {
     reasons.push('multi-item');
   }

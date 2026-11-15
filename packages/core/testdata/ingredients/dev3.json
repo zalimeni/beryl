@@ -2125,8 +2125,8 @@
     "raw": "1 cup chicken or vegetable broth",
     "quantity": 1,
     "unit": "cup",
-    "item": "chicken or vegetable broth",
-    "note": null,
+    "item": "chicken broth",
+    "note": "or vegetable broth",
     "shape": "alternative"
   },
   {
@@ -2317,5 +2317,140 @@
     "item": "garlic",
     "note": "smashed",
     "shape": "size-prep"
+  },
+  {
+    "id": "f248",
+    "raw": "2 tbsp butter or oil",
+    "quantity": 2,
+    "unit": "tbsp",
+    "item": "butter",
+    "note": "or oil",
+    "shape": "alternative"
+  },
+  {
+    "id": "f249",
+    "raw": "1 cup fresh or frozen peas",
+    "quantity": 1,
+    "unit": "cup",
+    "item": "fresh peas",
+    "note": "or frozen peas",
+    "shape": "alternative"
+  },
+  {
+    "id": "f250",
+    "raw": "1 lb red or yellow potatoes",
+    "quantity": 1,
+    "unit": "lb",
+    "item": "red potatoes",
+    "note": "or yellow potatoes",
+    "shape": "alternative"
+  },
+  {
+    "id": "f251",
+    "raw": "1 tbsp honey or maple syrup",
+    "quantity": 1,
+    "unit": "tbsp",
+    "item": "honey",
+    "note": "or maple syrup",
+    "shape": "alternative"
+  },
+  {
+    "id": "f252",
+    "raw": "2 cups water or vegetable stock",
+    "quantity": 2,
+    "unit": "cup",
+    "item": "water",
+    "note": "or vegetable stock",
+    "shape": "alternative"
+  },
+  {
+    "id": "f253",
+    "raw": "1 cup shredded mozzarella or cheddar",
+    "quantity": 1,
+    "unit": "cup",
+    "item": "mozzarella",
+    "note": "shredded, or cheddar",
+    "shape": "alternative"
+  },
+  {
+    "id": "f254",
+    "raw": "1/2 cup chopped walnuts or pecans",
+    "quantity": 0.5,
+    "unit": "cup",
+    "item": "walnuts",
+    "note": "chopped, or pecans",
+    "shape": "alternative"
+  },
+  {
+    "id": "f255",
+    "raw": "1 tsp butter or margarine, melted",
+    "quantity": 1,
+    "unit": "tsp",
+    "item": "butter",
+    "note": "or margarine, melted",
+    "shape": "alternative"
+  },
+  {
+    "id": "f256",
+    "raw": "2 tbsp white or red wine vinegar",
+    "quantity": 2,
+    "unit": "tbsp",
+    "item": "white wine vinegar",
+    "note": "or red wine vinegar",
+    "shape": "alternative"
+  },
+  {
+    "id": "f257",
+    "raw": "3 tbsp unsalted or salted butter",
+    "quantity": 3,
+    "unit": "tbsp",
+    "item": "unsalted butter",
+    "note": "or salted butter",
+    "shape": "alternative"
+  },
+  {
+    "id": "f258",
+    "raw": "1 pound ground beef or turkey",
+    "quantity": 1,
+    "unit": "lb",
+    "item": "ground beef",
+    "note": "or turkey",
+    "shape": "alternative"
+  },
+  {
+    "id": "f259",
+    "raw": "sour cream or yogurt, for serving",
+    "quantity": null,
+    "unit": null,
+    "item": "sour cream",
+    "note": "or yogurt, for serving",
+    "shape": "alternative"
+  },
+  {
+    "id": "f260",
+    "raw": "1 cup chicken or beef broth",
+    "quantity": 1,
+    "unit": "cup",
+    "item": "chicken broth",
+    "note": "or beef broth",
+    "shape": "alternative"
+  },
+  {
+    "id": "f261",
+    "raw": "1 cup sour cream or plain greek yogurt",
+    "quantity": 1,
+    "unit": "cup",
+    "item": "sour cream",
+    "note": "or plain greek yogurt",
+    "shape": "alternative"
+  },
+  {
+    "id": "f262",
+    "raw": "2 tbsp lemon juice or white wine vinegar",
+    "quantity": 2,
+    "unit": "tbsp",
+    "item": "lemon juice",
+    "note": "or white wine vinegar",
+    "shape": "alternative"
   }
 ]
