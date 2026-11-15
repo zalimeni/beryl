@@ -1,0 +1,17 @@
+# Supabase CLI and GitHub integration config.
+#
+# Kept small on purpose. It declares the Edge Functions so that the GitHub
+# integration deploys them on merge, when "Deploy to production" is on. The
+# integration ignores every other setting here for production, and the
+# hosted project's Auth and API settings stay as set in the dashboard.
+#
+# project_id is a local label for the CLI only. It is not the hosted
+# project reference. Link the hosted project with
+# `supabase link --project-ref <your-project-ref>`, never in this file.
+project_id = "beryl"
+
+[functions.grocery-sync]
+# Required. The iOS Shortcut sends a Beryl device token, not a Supabase
+# JWT, so the gateway check would reject every call. The function checks
+# the token itself. See docs/grocery-sync.md.
+verify_jwt = false
