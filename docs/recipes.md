@@ -104,7 +104,7 @@ The reasons, in plain words:
 
 The database stores only a yes or no for each line (`needs_review`). The recipe page works out the reasons again from the original text when it shows them.
 
-There is no screen yet to fix a flagged line or to add a known ingredient. For now, edit the line's text.
+To fix a flagged line, use the [needs-attention list](needs-attention.md). Each line there has a quiet action to keep it, match it to a known ingredient, or add a new ingredient. You can also edit the line's text.
 
 ## Typing steps
 
@@ -181,8 +181,6 @@ Quick changes of status and rating on the recipe page are plain updates to the `
 
 - Import from a web address or from another app
 - Changing the status of many recipes at once
-- A list of recipes that need attention
-- A screen to fix a flagged line, or to add known ingredients
 - Scaling servings
 - A cook view
 - A search index on the title. Search uses `ilike`, which scans the table. That is fine for a household collection. Add a trigram index if the list grows large.

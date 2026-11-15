@@ -83,6 +83,7 @@ The web app uses only the publishable key. It never uses the secret key, so ever
 | `recipe_ingredients`    | all four  | Rows  | Rows    | None      | None              | Denied |
 | `canonical_ingredients` | all four  | Rows  | Rows    | None      | None              | Denied |
 | `ingredient_aliases`    | all four  | Rows  | Rows    | None      | None              | Denied |
+| `attention_items`       | all four  | Rows  | Rows    | None      | None              | Denied |
 | `members`               | select    | Rows  | Own row | Own row   | None              | Denied |
 | `members`               | insert    | Yes   | None    | None      | None              | Denied |
 | `members`               | update    | Rows  | None    | None      | None              | Denied |

@@ -1,0 +1,159 @@
+import 'server-only';
+import { createRecipesClient } from '../recipes/db';
+import type { AttentionKind } from '../supabase/types/attention';
+import type { FlaggedLine } from './line-view';
+
+export interface FlaggedRecipe {
+  id: string;
+  title: string;
+  lines: FlaggedLine[];
+}
+
+interface RawFlaggedRecipe {
+  id: string;
+  title: string;
+  recipe_ingredients: (Omit<FlaggedLine, 'canonical_name'> & {
+    canonical_ingredients: { name: string } | null;
+  })[];
+}
+
+// `!inner` plus a filter on the embedded table keeps only recipes that have a
+// flagged line, and only those lines inside each recipe.
+const FLAGGED_SELECT = `id, title, recipe_ingredients!inner(
+  id, position, original_text, quantity, quantity_max, unit, note,
+  canonical_ingredient_id, canonical_ingredients(name)
+)`;
+
+function toFlaggedRecipe(raw: RawFlaggedRecipe): FlaggedRecipe {
+  return {
+    id: raw.id,
+    title: raw.title,
+    lines: raw.recipe_ingredients.map(({ canonical_ingredients, ...line }) => ({
+      ...line,
+      canonical_name: canonical_ingredients?.name ?? null,
+    })),
+  };
+}
+
+export interface FlaggedRecipes {
+  recipes: FlaggedRecipe[];
+  /** True when more recipes have flagged lines than `recipes` holds. */
+  hasMore: boolean;
+}
+
+/**
+ * Recipes that have flagged lines, by title, with those lines. `limit` caps
+ * the recipes. `pinnedId` is a recipe to show first even when it falls
+ * beyond the cap, so a link from that recipe always lands on it.
+ */
+export async function listFlaggedRecipes(
+  limit: number,
+  pinnedId: string | null,
+): Promise<FlaggedRecipes> {
+  const supabase = await createRecipesClient();
+
+  let pinned: FlaggedRecipe | null = null;
+  if (pinnedId !== null) {
+    const { data, error } = await supabase
+      .from('recipes')
+      .select(FLAGGED_SELECT)
+      .eq('id', pinnedId)
+      .eq('recipe_ingredients.needs_review', true)
+      .order('position', { referencedTable: 'recipe_ingredients' })
+      .maybeSingle<RawFlaggedRecipe>();
+    if (error) throw new Error('load pinned flagged recipe', { cause: error });
+    pinned = data ? toFlaggedRecipe(data) : null;
+  }
+
+  let query = supabase
+    .from('recipes')
+    .select(FLAGGED_SELECT)
+    .eq('recipe_ingredients.needs_review', true);
+  if (pinned !== null) query = query.neq('id', pinned.id);
+  const { data, error } = await query
+    .order('title')
+    .order('id')
+    .order('position', { referencedTable: 'recipe_ingredients' })
+    .limit(limit + 1)
+    .overrideTypes<RawFlaggedRecipe[], { merge: false }>();
+  if (error) throw new Error('load flagged recipes', { cause: error });
+
+  const rows = data.slice(0, limit).map(toFlaggedRecipe);
+  return { recipes: pinned ? [pinned, ...rows] : rows, hasMore: data.length > limit };
+}
+
+export interface AttentionListItem {
+  id: string;
+  kind: AttentionKind;
+  summary: string;
+  detail: unknown;
+  recipe_id: string | null;
+  recipe_title: string | null;
+  created_at: string;
+  resolved_at: string | null;
+}
+
+interface RawItem extends Omit<AttentionListItem, 'recipe_title'> {
+  recipes: { title: string } | null;
+}
+
+const ITEM_SELECT = 'id, kind, summary, detail, recipe_id, created_at, resolved_at, recipes(title)';
+export const OPEN_ITEMS_LIMIT = 50;
+export const RESOLVED_ITEMS_LIMIT = 20;
+
+function toListItem({ recipes, ...rest }: RawItem): AttentionListItem {
+  return { ...rest, recipe_title: recipes?.title ?? null };
+}
+
+/** Open items, newest first. Fetches one extra row to know if more remain. */
+export async function listOpenItems(): Promise<{ items: AttentionListItem[]; hasMore: boolean }> {
+  const supabase = await createRecipesClient();
+  const { data, error } = await supabase
+    .from('attention_items')
+    .select(ITEM_SELECT)
+    .is('resolved_at', null)
+    .order('created_at', { ascending: false })
+    .order('id')
+    .limit(OPEN_ITEMS_LIMIT + 1)
+    .overrideTypes<RawItem[], { merge: false }>();
+  if (error) throw new Error('load open attention items', { cause: error });
+  return {
+    items: data.slice(0, OPEN_ITEMS_LIMIT).map(toListItem),
+    hasMore: data.length > OPEN_ITEMS_LIMIT,
+  };
+}
+
+/** The most recently resolved items. */
+export async function listResolvedItems(): Promise<AttentionListItem[]> {
+  const supabase = await createRecipesClient();
+  const { data, error } = await supabase
+    .from('attention_items')
+    .select(ITEM_SELECT)
+    .not('resolved_at', 'is', null)
+    .order('resolved_at', { ascending: false })
+    .order('id')
+    .limit(RESOLVED_ITEMS_LIMIT)
+    .overrideTypes<RawItem[], { merge: false }>();
+  if (error) throw new Error('load resolved attention items', { cause: error });
+  return data.map(toListItem);
+}
+
+// PostgREST returns at most 1000 rows per request by default.
+const NAMES_PAGE = 1000;
+
+/** Every canonical ingredient name, for the search list. */
+export async function listIngredientNames(): Promise<string[]> {
+  const supabase = await createRecipesClient();
+  const names: string[] = [];
+  for (let from = 0; ; from += NAMES_PAGE) {
+    const { data, error } = await supabase
+      .from('canonical_ingredients')
+      .select('name')
+      .order('name')
+      .range(from, from + NAMES_PAGE - 1)
+      .overrideTypes<{ name: string }[], { merge: false }>();
+    if (error) throw new Error('load ingredient names', { cause: error });
+    for (const row of data) names.push(row.name);
+    if (data.length < NAMES_PAGE) return names;
+  }
+}
