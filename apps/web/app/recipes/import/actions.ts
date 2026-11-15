@@ -1,7 +1,9 @@
 'use server';
 
+import { recordAttentionItem } from '../../../lib/attention';
 import { requireRole } from '../../../lib/auth/session';
 import { RECIPE_EDITOR_ROLES } from '../../../lib/recipes/access';
+import { importFailedItem } from '../../../lib/recipes/import/attention';
 import { findRecipesBySourceUrl } from '../../../lib/recipes/import/duplicates';
 import { importRecipe } from '../../../lib/recipes/import/import-recipe';
 import { readTypedUrl } from '../../../lib/recipes/import/url-guard';
@@ -23,8 +25,13 @@ export async function importRecipeAction(
 
   const outcome = await importRecipe(url);
   if (!outcome.ok) {
-    // Hook: when the needs-attention list exists, record failed imports here
-    // (the kind of failure and the host only, never the page text).
+    // Best effort: a failure to record must not change what the person sees.
+    // The item holds the address and a reason code, never page text.
+    try {
+      await recordAttentionItem(importFailedItem(url, outcome.reason, outcome.noRecipe));
+    } catch {
+      console.error('record import failure failed');
+    }
     return { status: 'error', url, message: outcome.message, noRecipe: outcome.noRecipe };
   }
 

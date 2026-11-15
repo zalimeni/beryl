@@ -22,6 +22,8 @@ export type ImportOutcome =
   | {
       readonly ok: false;
       readonly message: string;
+      /** A short code for the needs-attention list: the failure kind, or "no-recipe". */
+      readonly reason: string;
       /** True when the page loaded but had no recipe data. */
       readonly noRecipe: boolean;
     };
@@ -33,12 +35,24 @@ export async function importRecipe(
 ): Promise<ImportOutcome> {
   const fetched = await fetchRecipePage(typedUrl, deps);
   if (!fetched.ok) {
-    return { ok: false, message: describeFetchFailure(fetched.failure), noRecipe: false };
+    const { failure } = fetched;
+    return {
+      ok: false,
+      message: describeFetchFailure(failure),
+      reason:
+        failure.kind === 'http-error'
+          ? `http-${failure.status}`
+          : failure.kind === 'invalid-url'
+            ? `invalid-url-${failure.detail}`
+            : failure.kind,
+      noRecipe: false,
+    };
   }
 
   // The page text stays here. Only the extracted fields go on.
   const recipe = extractRecipeFromHtml(fetched.html, fetched.finalUrl);
-  if (recipe === null) return { ok: false, message: NO_RECIPE_MESSAGE, noRecipe: true };
+  if (recipe === null)
+    return { ok: false, message: NO_RECIPE_MESSAGE, reason: 'no-recipe', noRecipe: true };
 
   return {
     ok: true,

@@ -85,6 +85,7 @@ describe('importRecipe', () => {
     expect(await importRecipe('https://notes.example/p', network)).toEqual({
       ok: false,
       message: NO_RECIPE_MESSAGE,
+      reason: 'no-recipe',
       noRecipe: true,
     });
   });
