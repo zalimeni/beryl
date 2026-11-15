@@ -13,3 +13,4 @@ Project documentation. Put investigation notes in `spikes/`.
 - [Needs attention](needs-attention.md): the list of problems to check, what each action does, how other features add items, and the visible-but-quiet rule.
 - [Parsing corrections](corrections.md): how fixes to parsed lines are recorded as test cases, the privacy checkbox, the export view, and the parser version rule.
 - [Fixture capture](fixture-capture.md): the tool that collects anonymized real-world ingredient lines and JSON-LD structures for tests, and how to run it.
+- [Corrections export](corrections-export.md): the weekly workflow that turns corrections into fixtures, the export login, the one-time setup, and the open-source model.

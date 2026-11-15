@@ -1,7 +1,7 @@
 import { singularize } from '../singular';
 import type { ParsedIngredient } from '../types';
 import { normalizeUnit } from '../units';
-import type { ExpectedQuantity, Fixture } from './fixtures';
+import { asserts, type ExpectedQuantity, type Fixture } from './fixtures';
 
 const EPSILON = 0.001;
 
@@ -43,13 +43,19 @@ export function noteKey(note: string | null): string {
 const unitKey = (unit: string | null): string | null =>
   unit === null ? null : (normalizeUnit(unit) ?? unit.toLowerCase());
 
+/**
+ * One line's score. A field the fixture does not assert counts as right
+ * here, so it never makes a line wrong. `checked` says which fields were
+ * scored, and the accuracy columns count only those.
+ */
 export interface FieldResult {
+  checked: Record<'quantity' | 'unit' | 'item' | 'packageSize' | 'note', boolean>;
   quantity: boolean;
   unit: boolean;
   item: boolean;
   packageSize: boolean;
   note: boolean;
-  /** Quantity, unit, and item are all right. This is the headline number. */
+  /** Quantity, unit, and item are all right (those asserted). This is the headline number. */
   line: boolean;
 }
 
@@ -73,5 +79,19 @@ export function score(fixture: Fixture, parsed: ParsedIngredient): FieldResult {
       : Math.abs(expectedSize.quantity - actualSize.quantity) < EPSILON &&
         unitKey(expectedSize.unit) === unitKey(actualSize.unit);
   const note = noteKey(fixture.note) === noteKey(parsed.note);
-  return { quantity, unit, item, packageSize, note, line: quantity && unit && item };
+  const checked = {
+    quantity: asserts(fixture, 'quantity'),
+    unit: asserts(fixture, 'unit'),
+    item: asserts(fixture, 'item'),
+    packageSize: asserts(fixture, 'packageSize'),
+    note: asserts(fixture, 'note'),
+  };
+  const result = {
+    quantity: quantity || !checked.quantity,
+    unit: unit || !checked.unit,
+    item: item || !checked.item,
+    packageSize: packageSize || !checked.packageSize,
+    note: note || !checked.note,
+  };
+  return { checked, ...result, line: result.quantity && result.unit && result.item };
 }
