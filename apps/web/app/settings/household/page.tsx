@@ -4,7 +4,8 @@ import { SiteHeader } from '../../../components/site-header';
 import { requireRole } from '../../../lib/auth/session';
 import { createPreferencesClient } from '../../../lib/preferences/client';
 import '../settings.css';
-import { HouseholdForm, type HouseholdFormValues } from './household-form';
+import { supportedTimeZones } from '@beryl/core';
+import { HouseholdForm, TIME_ZONE_LIST_ID, type HouseholdFormValues } from './household-form';
 
 export const metadata: Metadata = { title: 'Household · Beryl' };
 
@@ -31,6 +32,7 @@ export default async function HouseholdPage() {
         activeMinutesLimit: text(settings.active_minutes_limit),
         cookingDays: settings.cooking_days,
         planningDay: text(settings.planning_day),
+        timezone: settings.timezone ?? '',
         optionCount: String(settings.option_count),
         recencyWindowDays: String(settings.recency_window_days),
       }
@@ -48,7 +50,14 @@ export default async function HouseholdPage() {
           These settings guide which recipes are suggested. Leave a field empty to leave it unset.
         </p>
         {saved ? (
-          <HouseholdForm saved={saved} />
+          <>
+            <datalist id={TIME_ZONE_LIST_ID}>
+              {supportedTimeZones().map((zone) => (
+                <option key={zone} value={zone} />
+              ))}
+            </datalist>
+            <HouseholdForm saved={saved} />
+          </>
         ) : (
           <p className="error" role="alert">
             The household settings row is missing. Check that the latest database migration has been

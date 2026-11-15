@@ -163,12 +163,6 @@ export function PreferenceRow({ preference }: { preference: PreferenceItem }) {
   );
 }
 
-const localDate = (): string => {
-  const now = new Date();
-  const pad = (value: number) => String(value).padStart(2, '0');
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-};
-
 /** Add a temporary note for this week or next week. */
 export function NoteForm() {
   const [state, action, pending] = useActionState(addNote, idleState);
@@ -177,15 +171,7 @@ export function NoteForm() {
   const chosen = textValue(state, 'expiry', 'this_week');
 
   return (
-    <form
-      // Send the browser's local date, because the server does not know the time zone.
-      action={(formData) => {
-        formData.set('today', localDate());
-        return action(formData);
-      }}
-      className="stack"
-      noValidate
-    >
+    <form action={action} className="stack" noValidate>
       <div className="field">
         <label htmlFor="note-text">Note</label>
         <textarea

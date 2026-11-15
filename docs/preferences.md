@@ -33,16 +33,17 @@ There is exactly one settings row. The migration creates it. You can change it, 
 
 A field left empty means "not set". The planner then applies no limit for that field.
 
-| Field                  | Meaning                                                                     | Default |
-| ---------------------- | --------------------------------------------------------------------------- | ------- |
-| `adults`               | How many adults the household cooks for. 0 or more.                         | Not set |
-| `children`             | How many children the household cooks for. 0 or more.                       | Not set |
-| `min_servings`         | The fewest servings a recipe should make. 1 or more.                        | Not set |
-| `active_minutes_limit` | The most hands-on minutes a recipe may need to be suggested. 1 or more.     | Not set |
-| `cooking_days`         | The weekdays you cook, as ISO numbers 1 (Monday) to 7 (Sunday). No repeats. | None    |
-| `planning_day`         | The weekday you plan the week, 1 to 7.                                      | Not set |
-| `option_count`         | How many choices any list of options shows. From 3 to 5.                    | 4       |
-| `recency_window_days`  | Recipes cooked within this many days rank lower. 1 or more.                 | 21      |
+| Field                  | Meaning                                                                         | Default       |
+| ---------------------- | ------------------------------------------------------------------------------- | ------------- |
+| `adults`               | How many adults the household cooks for. 0 or more.                             | Not set       |
+| `children`             | How many children the household cooks for. 0 or more.                           | Not set       |
+| `min_servings`         | The fewest servings a recipe should make. 1 or more.                            | Not set       |
+| `active_minutes_limit` | The most hands-on minutes a recipe may need to be suggested. 1 or more.         | Not set       |
+| `cooking_days`         | The weekdays you cook, as ISO numbers 1 (Monday) to 7 (Sunday). No repeats.     | None          |
+| `planning_day`         | The weekday you plan the week, 1 to 7.                                          | Not set       |
+| `timezone`             | The household's time zone, as an `Area/City` name. See [Time zone](#time-zone). | Not set (UTC) |
+| `option_count`         | How many choices any list of options shows. From 3 to 5.                        | 4             |
+| `recency_window_days`  | Recipes cooked within this many days rank lower. 1 or more.                     | 21            |
 
 `option_count` and `recency_window_days` always have a value. The form asks for them and does not accept an empty field.
 
@@ -72,6 +73,34 @@ You do not type the date. You choose "This week" or "Next week", and the app wor
 
 The `active_preference_notes` view lists only notes that have not expired. A note is active while its expiry date is today or later. Expired notes stay in the table until someone deletes them. The planner and the agent should read the view, not the table. The pages also read the view, so expired notes do not show.
 
+## Time zone
+
+The household has one time zone. It decides what "today" means. A day starts and ends at midnight in that zone.
+
+- Set it on the Household page. Type a name in the form `Area/City`, or pick one from the list. The button "Use this device's time zone" fills in the zone your browser reports. It needs JavaScript. The form works without it.
+- Leave it empty to use UTC.
+- The database accepts only real time zone names. The page also checks the name against the list the browser knows. If either one refuses the name, nothing is saved and you see a message under the field.
+- Only admins and editors can read or change it.
+
+Today, the time zone affects temporary notes:
+
+- When you add a note, the server works out today's date in the household's time zone. It then works out the expiry date from that.
+- The `active_preference_notes` view hides a note once its expiry date is before today in the household's time zone.
+
+So a note lasts until the end of its last day, as the household lives it. It does not drop off early or late because of UTC.
+
+Changing the time zone moves "today" at once. A note that expires today may show or hide right away, depending on the new zone.
+
+Later features that need a date, such as meal plans and the cooked log, should use the same rule. In the database, call `public.household_today()`. In the web app, call `localDate` from `@beryl/core`.
+
+### How the database finds today
+
+`public.household_today()` returns the current date in the household's time zone. It returns the UTC date when no zone is set.
+
+It runs as the caller. So it can only read the settings row if the caller may read it. Admins and editors can. Any other caller gets the UTC date. This matters little today, because only admins and editors reach the notes. Keep it in mind when you call it from a new place.
+
+Only signed-in users and the secret key can run it. Signed-out requests cannot.
+
 ## When a note expires
 
 A week ends on a weekday. The rule is:
@@ -86,15 +115,18 @@ Then:
 - **This week** expires on the last day of the current week. If today is the last day, the note expires today.
 - **Next week** expires seven days after that.
 
-The date is a plain calendar date. The code does no time zone maths. The browser sends the date as the person sees it, and the server checks that it is within one day of its own UTC date.
+The date is a plain calendar date, such as `2026-11-22`. "Today" is the date in the household's time zone, or in UTC if none is set. See [Time zone](#time-zone). The browser does not send a date.
 
-The database decides which notes are active using its own date, which is UTC on Supabase. So a note can drop off a few hours early or late for people far from UTC. A future setting for the household's time zone would fix this.
-
-The code for this rule is `noteExpiry` and `weekEndsOnFor` in `packages/core/src/preferences/note-expiry.ts`.
+The code for this rule is `noteExpiry` and `weekEndsOnFor` in `packages/core/src/preferences/note-expiry.ts`. The code that finds today's date is `localDate` in `packages/core/src/preferences/local-date.ts`.
 
 ## For developers
 
 - The migration is `supabase/migrations/20261115030000_settings_preferences.sql`. Its tests are in `packages/db/src/preferences.test.ts`.
+- The time zone is in `supabase/migrations/20261115060000_household_timezone.sql`. It adds the `timezone` column, a trigger that checks the name, `household_today()`, and the new `active_preference_notes` view. Its tests are in `packages/db/src/household-timezone.test.ts`.
+- A check constraint cannot read the list of time zones, because that list is system data and not immutable. So a trigger checks the name against `pg_catalog.pg_timezone_names`. Two plain check constraints also keep the value non-blank and at most 64 characters.
+- The trigger does not re-check a value that did not change. A time zone that a later database version drops cannot block edits to other settings.
+- PGlite cannot set the clock. The tests pin the time by installing a copy of the real `household_today()` body with `now()` replaced by a fixed time.
+- `localDate` uses `Intl`. It accepts any name `Intl` knows. The form checks names against `Intl.supportedValuesOf('timeZone')` plus `UTC`. That list holds canonical names only, so it has `Asia/Calcutta` and not `Asia/Kolkata`. The database accepts both.
 - `household_settings` has no insert or delete policy and no insert or delete grant. A boolean key with a check keeps it to one row.
 - `created_by` is not writable through the API. It always records the caller.
 - The row types in `apps/web/lib/supabase/types/preferences.ts` are temporary. Delete them once the generated database types include these tables.

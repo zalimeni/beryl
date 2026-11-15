@@ -27,6 +27,7 @@ const validHousehold = {
   activeMinutesLimit: '30',
   cookingDays: ['1', '3'],
   planningDay: '7',
+  timezone: 'Pacific/Auckland',
   optionCount: '4',
   recencyWindowDays: '14',
 };
@@ -42,6 +43,7 @@ describe('parseHouseholdForm', () => {
         activeMinutesLimit: 30,
         cookingDays: [1, 3],
         planningDay: 7,
+        timezone: 'Pacific/Auckland',
         optionCount: 4,
         recencyWindowDays: 14,
       },
@@ -57,6 +59,7 @@ describe('parseHouseholdForm', () => {
         minServings: '',
         activeMinutesLimit: '',
         planningDay: '',
+        timezone: '  ',
         cookingDays: [],
       }),
     );
@@ -69,6 +72,7 @@ describe('parseHouseholdForm', () => {
         activeMinutesLimit: null,
         cookingDays: [],
         planningDay: null,
+        timezone: null,
         optionCount: 4,
         recencyWindowDays: 14,
       },
@@ -86,6 +90,7 @@ describe('parseHouseholdForm', () => {
         activeMinutesLimit: null,
         cookingDays: [],
         planningDay: null,
+        timezone: null,
         optionCount: 3,
         recencyWindowDays: 7,
       },
@@ -97,6 +102,32 @@ describe('parseHouseholdForm', () => {
       form({ ...validHousehold, cookingDays: ['5', '2', '5', '7'] }),
     );
     expect(result).toMatchObject({ ok: true, data: { cookingDays: [2, 5, 7] } });
+  });
+
+  it.each([
+    ['UTC', 'UTC'],
+    ['America/New_York', 'America/New_York'],
+    ['  Europe/London  ', 'Europe/London'],
+    ['', null],
+    ['   ', null],
+  ])('reads the time zone %j as %j', (value, expected) => {
+    expect(parseHouseholdForm(form({ ...validHousehold, timezone: value }))).toMatchObject({
+      ok: true,
+      data: { timezone: expected },
+    });
+  });
+
+  it.each([
+    ['a made-up name', 'Mars/Olympus_Mons'],
+    ['a different case', 'america/new_york'],
+    ['a UTC offset', '+05:00'],
+    ['text that looks like SQL', `UTC'; drop table x; --`],
+    ['a very long string', 'x'.repeat(5000)],
+  ])('rejects the time zone given as %s', (_name, value) => {
+    expect(parseHouseholdForm(form({ ...validHousehold, timezone: value }))).toEqual({
+      ok: false,
+      errors: { timezone: 'Choose a time zone from the list, or leave it empty for UTC.' },
+    });
   });
 
   it('accepts zero adults and children', () => {
@@ -293,19 +324,17 @@ describe('parseIdForm', () => {
 
 describe('parseNoteForm', () => {
   it.each(['this_week', 'next_week'] as const)('parses a note for %s', (expiry) => {
-    expect(
-      parseNoteForm(form({ noteText: '  Short on time  ', expiry, today: '2026-11-16' })),
-    ).toEqual({
+    expect(parseNoteForm(form({ noteText: '  Short on time  ', expiry }))).toEqual({
       ok: true,
-      data: { noteText: 'Short on time', expiry, today: '2026-11-16' },
+      data: { noteText: 'Short on time', expiry },
     });
   });
 
-  it('treats a missing date as null', () => {
-    expect(parseNoteForm(form({ noteText: 'Note', expiry: 'this_week' }))).toMatchObject({
-      ok: true,
-      data: { today: null },
-    });
+  it('does not accept a date from the browser', () => {
+    // The server works out today from the household time zone.
+    expect(
+      parseNoteForm(form({ noteText: 'Note', expiry: 'this_week', today: '2026-11-16' })),
+    ).toEqual({ ok: true, data: { noteText: 'Note', expiry: 'this_week' } });
   });
 
   it.each([
@@ -331,7 +360,7 @@ describe('parseNoteForm', () => {
     );
     expect(result).toEqual({
       ok: true,
-      data: { noteText: 'Note', expiry: 'this_week', today: null },
+      data: { noteText: 'Note', expiry: 'this_week' },
     });
   });
 });

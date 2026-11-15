@@ -7,3 +7,9 @@ export {
   type IsoWeekday,
   type NoteExpiryChoice,
 } from './note-expiry';
+export {
+  FALLBACK_TIME_ZONE,
+  isSupportedTimeZone,
+  localDate,
+  supportedTimeZones,
+} from './local-date';
