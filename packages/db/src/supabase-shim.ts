@@ -26,8 +26,11 @@
  *   as one), but as the migration role (`postgres`) on the platform, which
  *   is not a superuser. A definer function that needs a privilege the
  *   migration role lacks would pass here and fail there.
- * - `auth.users` has only an `id` column, and `auth.uid()` and
- *   `auth.jwt()` are simplified versions of Supabase's.
+ * - `auth.users` has only the columns the migrations read (`id`,
+ *   `email`, `email_confirmed_at`, `is_anonymous`, `deleted_at`), with the
+ *   platform's names and types. It has none of the platform's indexes or
+ *   unique constraints, so tests can create two users with one email.
+ * - `auth.uid()` and `auth.jwt()` are simplified versions of Supabase's.
  */
 export const supabaseShimSql = `
 create role anon nologin noinherit;
@@ -38,7 +41,11 @@ create schema auth;
 grant usage on schema auth to anon, authenticated, service_role;
 
 create table auth.users (
-  id uuid primary key
+  id uuid primary key,
+  email varchar(255),
+  email_confirmed_at timestamptz,
+  is_anonymous boolean not null default false,
+  deleted_at timestamptz
 );
 
 create function auth.uid() returns uuid

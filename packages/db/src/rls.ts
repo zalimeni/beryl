@@ -67,8 +67,28 @@ export async function queryAs<T = Record<string, unknown>>(
   return asActor(db, actor, (tx) => tx.query<T>(sql, params));
 }
 
+/** Optional columns for a test user in the shim's auth.users. */
+export interface AuthUserOptions {
+  /** Stored as given. Supabase stores emails in lower case. */
+  readonly email?: string;
+  /** Whether the email is confirmed. Defaults to true when an email is set. */
+  readonly confirmed?: boolean;
+  readonly isAnonymous?: boolean;
+  readonly deleted?: boolean;
+}
+
 /** Insert a row into the shim's auth.users and return its id. */
-export async function createAuthUser(db: PGlite, id: string = randomUUID()): Promise<string> {
-  await db.query('insert into auth.users (id) values ($1)', [id]);
+export async function createAuthUser(
+  db: PGlite,
+  id: string = randomUUID(),
+  options: AuthUserOptions = {},
+): Promise<string> {
+  const email = options.email ?? null;
+  const confirmed = email !== null && (options.confirmed ?? true);
+  await db.query(
+    `insert into auth.users (id, email, email_confirmed_at, is_anonymous, deleted_at)
+     values ($1, $2, case when $3 then now() end, $4, case when $5 then now() end)`,
+    [id, email, confirmed, options.isAnonymous ?? false, options.deleted ?? false],
+  );
   return id;
 }
