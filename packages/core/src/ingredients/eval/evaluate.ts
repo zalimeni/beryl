@@ -13,7 +13,10 @@ export interface LineOutcome {
 
 export interface SetOutcome {
   set: FixtureSet;
+  /** Lines with a confident label. Every headline number is computed from these. */
   outcomes: LineOutcome[];
+  /** Lines the labeller marked `uncertain`. Reported on their own, never in the headline. */
+  uncertain: LineOutcome[];
 }
 
 export function evaluateFixtures(fixtures: readonly Fixture[]): LineOutcome[] {
@@ -30,7 +33,12 @@ export function evaluateFixtures(fixtures: readonly Fixture[]): LineOutcome[] {
 }
 
 export function evaluateSet(set: FixtureSet): SetOutcome {
-  return { set, outcomes: evaluateFixtures(loadFixtures(set.name)) };
+  const all = evaluateFixtures(loadFixtures(set.name));
+  return {
+    set,
+    outcomes: all.filter((o) => !o.fixture.uncertain),
+    uncertain: all.filter((o) => o.fixture.uncertain),
+  };
 }
 
 const count = (outcomes: readonly LineOutcome[], pick: (o: LineOutcome) => boolean): number =>
