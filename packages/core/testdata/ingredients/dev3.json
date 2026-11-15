@@ -3032,5 +3032,32 @@
     "item": "chives",
     "note": "snipped",
     "shape": "prep-leading"
+  },
+  {
+    "id": "f327",
+    "raw": "1\" piece fresh ginger, peeled",
+    "quantity": 1,
+    "unit": "piece",
+    "item": "fresh ginger",
+    "note": "1 inch, peeled",
+    "shape": "dimension"
+  },
+  {
+    "id": "f328",
+    "raw": "2 tbsp butter + 1 tbsp olive oil",
+    "quantity": 2,
+    "unit": "tbsp",
+    "item": "butter",
+    "note": "+ 1 tbsp olive oil",
+    "shape": "compound"
+  },
+  {
+    "id": "f329",
+    "raw": "1 cup flour plus 2 tbsp cornstarch",
+    "quantity": 1,
+    "unit": "cup",
+    "item": "flour",
+    "note": "plus 2 tbsp cornstarch",
+    "shape": "compound"
   }
 ]

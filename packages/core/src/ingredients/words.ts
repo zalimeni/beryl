@@ -31,6 +31,11 @@ export const SIZE_WORDS: ReadonlySet<string> = new Set([
   'good-sized',
   'thumb-sized',
   'sized',
+  // Short forms seen on older recipe cards: "1 lg onion", "2 med carrots".
+  'lg',
+  'lge',
+  'med',
+  'sm',
 ]);
 
 /**
@@ -142,7 +147,30 @@ export const PREPARATION_WORDS: ReadonlySet<string> = new Set([
   'warm',
   'good-quality',
   'high-quality',
+  // Cooking steps that a recipe line names before the item: "4 poached eggs".
+  'steamed',
+  'boiled',
+  'poached',
+  'sauteed',
+  'sautéed',
+  'shaved',
+  'snipped',
+  'soaked',
+  'strained',
+  'bruised',
+  'charred',
+  'spiralized',
+  'segmented',
 ]);
+
+/**
+ * A preparation word that names how an oil was made, so it stays in the
+ * item when the item ends in "oil": "toasted sesame oil" is a product, and
+ * a cook does not toast oil. Before anything else it is a note: "toasted
+ * pecans" are pecans. Other preparation words before an oil stay notes:
+ * "melted coconut oil".
+ */
+export const OIL_PROCESS_WORDS: ReadonlySet<string> = new Set(['toasted']);
 
 /**
  * "hot" before an item is a note ("hot water") unless the next word makes it
@@ -243,6 +271,82 @@ export const SHARED_HEAD_MODIFIERS: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * Adjectives that can stand before a second adjective with a comma between
+ * them, right after the amount: "1/2 cup dry, unoaked white wine", "1 cup
+ * dry, fruity red wine". Such a comma does not end the item. Nouns such as
+ * "chicken" are not here, because "1 lb chicken, cut into strips" ends the
+ * item at the comma.
+ */
+export const COORDINATE_ADJECTIVES: ReadonlySet<string> = new Set([
+  'red',
+  'green',
+  'yellow',
+  'white',
+  'black',
+  'brown',
+  'orange',
+  'purple',
+  'golden',
+  'dry',
+  'sweet',
+  'mild',
+  'spicy',
+  'light',
+  'dark',
+  'plain',
+  'fresh',
+  'crisp',
+  'crispy',
+  'fruity',
+  'firm',
+  'soft',
+  'waxy',
+  'floury',
+  'starchy',
+  'lean',
+  'raw',
+  'young',
+  'mature',
+  'aged',
+  'sharp',
+]);
+
+/** Words that start a note after a comma, so the comma ends the item: "2 cups white, divided". */
+export const NOTE_STARTERS: ReadonlySet<string> = new Set([
+  'or',
+  'and',
+  'plus',
+  'for',
+  'to',
+  'such',
+  'see',
+  'cut',
+  'divided',
+  'optional',
+  'at',
+  'if',
+  'as',
+  'like',
+  'preferably',
+  'from',
+  'with',
+  'each',
+  'about',
+  'room',
+  'use',
+  'any',
+  'into',
+  'in',
+  'then',
+  'not',
+  'no',
+  'more',
+  'extra',
+  'store-bought',
+  'homemade',
+]);
+
+/**
  * Units that may come after the item: "5 garlic cloves", "3 thyme sprigs".
  * The key is the unit key. The value lists words that show the unit word is
  * part of a product name: "ground cloves" is a spice, and "baby back ribs"
@@ -255,6 +359,10 @@ export const UNIT_AFTER_ITEM: ReadonlyMap<string, ReadonlySet<string>> = new Map
   ['stalk', new Set<string>()],
   ['rib', new Set(['pork', 'beef', 'lamb', 'spare', 'back', 'baby', 'short', 'prime', 'standing'])],
   ['stick', new Set(['fish', 'cheese', 'mozzarella', 'chicken', 'pretzel', 'bread'])],
+  ['slice', new Set<string>()],
+  ['rasher', new Set<string>()],
+  ['head', new Set(['fish'])],
+  ['bulb', new Set<string>()],
 ]);
 
 /**
@@ -283,6 +391,9 @@ export const VAGUE_PHRASES: readonly { words: readonly string[]; note: string }[
   { words: ['several'], note: 'several' },
   { words: ['some'], note: 'some' },
   { words: ['enough'], note: 'enough' },
+  // "More parsley, to serve" and "Additional flour for dusting": an extra amount with no number.
+  { words: ['more'], note: 'more' },
+  { words: ['additional'], note: 'additional' },
 ];
 
 /**
@@ -440,6 +551,7 @@ export const PRODUCT_PARTICIPLES: ReadonlySet<string> = new Set([
   'malted',
   'marinated',
   'mixed',
+  'oaked',
   'packaged',
   'pasteurized',
   'pearled',
@@ -464,6 +576,7 @@ export const PRODUCT_PARTICIPLES: ReadonlySet<string> = new Set([
   'tinned',
   'unbleached',
   'unfiltered',
+  'unoaked',
   'unflavored',
   'unflavoured',
   'unrefined',

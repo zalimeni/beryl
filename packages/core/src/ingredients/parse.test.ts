@@ -239,7 +239,10 @@ describe('parseIngredientLine', () => {
       ['1 cup flour', []],
       ['butter or olive oil', ['alternative']],
       ['butter or oil', []],
-      ['2 tbsp finely snipped chives', ['leftover-words']],
+      ['2 tbsp finely slivered chives', ['leftover-words']],
+      ['2 tbsp toasted sesame oil', []],
+      ['1/2 of a lemon', []],
+      ['1 lg onion', []],
       ['1 cup flour sifted twice', ['leftover-words']],
       ['1 cup spinach wilted', ['leftover-words']],
       ['1 bunch of carrots', []],
@@ -290,6 +293,56 @@ describe('parseIngredientLine', () => {
 
   it('keeps the original text exactly', () => {
     expect(parseIngredientLine('  2 Cups  Sugar ').originalText).toBe('  2 Cups  Sugar ');
+  });
+});
+
+describe('round 4 shapes', () => {
+  const rows4: Row[] = [
+    ['2 Roma or plum tomatoes', 2, null, null, 'roma tomato', 'or plum tomatoes'],
+    [
+      '1 tsp Dijon or whole grain mustard',
+      1,
+      null,
+      'tsp',
+      'dijon mustard',
+      'or whole grain mustard',
+    ],
+    ['2 tbsp Honey Or Maple Syrup', 2, null, 'tbsp', 'honey', 'or Maple Syrup'],
+    ['Honey or maple syrup', null, null, null, 'honey', 'or maple syrup'],
+    ['1 tbsp toasted sesame oil', 1, null, 'tbsp', 'toasted sesame oil', null],
+    ['1 cup toasted pecans', 1, null, 'cup', 'pecan', 'toasted'],
+    ['2 tbsp melted coconut oil', 2, null, 'tbsp', 'coconut oil', 'melted'],
+    ['1/2 of a red onion', 0.5, null, null, 'red onion', null],
+    ['1/2 of a 15-ounce can black beans', 0.5, null, 'can', 'black bean', null],
+    ['1 T. olive oil', 1, null, 'tbsp', 'olive oil', null],
+    ['2 t salt', 2, null, 'tsp', 'salt', null],
+    ['1 med onion', 1, null, null, 'onion', 'med'],
+    ['4 bacon slices', 4, null, 'slice', 'bacon', null],
+    ['1 fennel bulb', 1, null, 'bulb', 'fennel', null],
+    ['More parsley, to serve', null, null, null, 'parsley', 'more, to serve'],
+    ['optional - chili flakes', null, null, null, 'chili flake', 'optional'],
+    ['salt + pepper', null, null, null, 'salt and pepper', null],
+    ['1 cup + 2 tbsp flour', 1, null, 'cup', 'flour', '+ 2 tbsp'],
+    ['1/2 cup dry, unoaked white wine', 0.5, null, 'cup', 'dry unoaked white wine', null],
+    ['1 lb chicken, cut into strips', 1, null, 'lb', 'chicken', 'cut into strips'],
+    ['2 cups white, divided', 2, null, 'cup', 'white', 'divided'],
+    ['1 tsp heaped cumin', 1, null, 'tsp', 'cumin', 'heaped'],
+    ['4 poached eggs', 4, null, null, 'egg', 'poached'],
+    ['1" piece ginger, grated', 1, null, 'piece', 'ginger', '1 inch, grated'],
+    ['2 tbsp butter + 1 tbsp oil', 2, null, 'tbsp', 'butter', '+ 1 tbsp oil'],
+  ];
+
+  it.each(rows4)('parses %j', (raw, quantity, quantityMax, unit, item, note) => {
+    expect(parseIngredientLine(raw)).toMatchObject({ quantity, quantityMax, unit, item, note });
+  });
+
+  it('keeps a comma list behind a label when a comma joins two adjectives', () => {
+    expect(parseIngredientLine('optional: 1/2 cup dry, unoaked white wine')).toMatchObject({
+      quantity: 0.5,
+      unit: 'cup',
+      item: 'dry unoaked white wine',
+      note: 'optional',
+    });
   });
 });
 

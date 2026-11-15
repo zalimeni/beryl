@@ -75,6 +75,7 @@ function dropSlashMeasures(text: string): string {
  * - Drops an alternative measure after a slash: "25 g/1 oz" becomes "25 g".
  * - Flattens nested parentheses and removes stray punctuation inside them.
  * - Reads a semicolon as a comma, and drops commas that stand alone.
+ * - Reads an inch mark after a number as a word: `1" piece` is "1 inch piece".
  * - Puts a space between a number and a unit ("250g") and around range dashes ("2-3").
  * - Drops trailing dots, colons, semicolons, and stars.
  *
@@ -96,6 +97,7 @@ export function cleanLine(raw: string): string {
   text = text.replace(/(?<![\d/])(\d+)-(\d+\/\d+)/g, '$1 $2');
   text = text.replace(/(\d+) and (\d+\/\d+)/g, '$1 $2');
   text = text.replace(/(\d),(\d{3})\b/g, '$1$2');
+  text = text.replace(/(\d)\s*["″”](?=\s|$)/g, '$1 inch');
   text = text.replace(/(\d)([a-z])/gi, '$1 $2');
   text = dropSlashMeasures(text);
   text = text.replace(/(\d)\s*-\s*(?=[\d.])/g, '$1 - ');

@@ -65,10 +65,24 @@ export function parseMeasure(text: string): Measure | null {
   return { quantity: amount.value.quantity, unit, range: amount.value.quantityMax !== null };
 }
 
+/**
+ * Older US recipes write a tablespoon as a capital "T" and a teaspoon as a
+ * small "t". Case decides, so these are read before the case-blind table,
+ * and only when a word follows ("1 T butter").
+ */
+const CASE_UNITS: ReadonlyMap<string, string> = new Map([
+  ['T', 'tbsp'],
+  ['T.', 'tbsp'],
+  ['t', 'tsp'],
+  ['t.', 'tsp'],
+]);
+
 /** Read a unit at `tokens[i]`. Tries a two-word unit ("fl oz") first. */
 export function readUnit(tokens: readonly string[], i: number): Read<string> | null {
   const token = tokens[i];
   if (token === undefined || isParen(token)) return null;
+  const byCase = CASE_UNITS.get(token);
+  if (byCase !== undefined && tokens[i + 1] !== undefined) return { value: byCase, next: i + 1 };
   const two = tokens[i + 1] === undefined ? null : normalizeUnit(`${token} ${tokens[i + 1]}`);
   if (two) return { value: two, next: i + 2 };
   const one = normalizeUnit(token);
