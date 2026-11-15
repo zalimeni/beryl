@@ -9,11 +9,11 @@ function form(values: Record<string, string>): FormData {
   return data;
 }
 
-describe('parseForm invite', () => {
-  it('normalizes a valid invite', () => {
+describe('parseForm addMember', () => {
+  it('normalizes a valid entry', () => {
     expect(
       parseForm(
-        'invite',
+        'addMember',
         form({ email: '  Person@Example.COM ', displayName: ' Test Name ', role: 'editor' }),
       ),
     ).toEqual({
@@ -22,34 +22,42 @@ describe('parseForm invite', () => {
     });
   });
 
+  it.each<Record<string, string>>([{}, { displayName: '' }, { displayName: '   ' }])(
+    'treats a missing or blank name as none (%j)',
+    (extra) => {
+      expect(
+        parseForm('addMember', form({ email: 'a@example.com', role: 'groceries', ...extra })),
+      ).toEqual({
+        ok: true,
+        data: { email: 'a@example.com', displayName: null, role: 'groceries' },
+      });
+    },
+  );
+
   it.each([
-    [{ email: 'not-an-email', displayName: 'Test Name', role: 'editor' }, ['email']],
-    [{ email: '', displayName: 'Test Name', role: 'editor' }, ['email']],
-    [{ email: `${'a'.repeat(250)}@x.io`, displayName: 'Test Name', role: 'editor' }, ['email']],
-    [{ email: 'a@example.com', displayName: '   ', role: 'editor' }, ['displayName']],
+    [{ email: 'not-an-email', role: 'editor' }, ['email']],
+    [{ email: '', role: 'editor' }, ['email']],
+    [{ email: `${'a'.repeat(250)}@x.io`, role: 'editor' }, ['email']],
     [{ email: 'a@example.com', displayName: 'x'.repeat(81), role: 'editor' }, ['displayName']],
-    [{ email: 'a@example.com', displayName: 'Test Name', role: 'owner' }, ['role']],
-    [{ email: 'a@example.com', displayName: 'Test Name' }, ['role']],
-    [{}, ['email', 'displayName', 'role']],
+    [{ email: 'a@example.com', role: 'owner' }, ['role']],
+    [{ email: 'a@example.com' }, ['role']],
+    [{}, ['email', 'role']],
   ])('rejects %j', (values, fields) => {
-    expect(parseForm('invite', form(values as Record<string, string>))).toEqual({
+    expect(parseForm('addMember', form(values as Record<string, string>))).toEqual({
       ok: false,
       fields,
     });
   });
 
   it('rejects a file where text is expected', () => {
-    const data = form({ displayName: 'Test Name', role: 'editor' });
+    const data = form({ role: 'editor' });
     data.set('email', new Blob(['a@example.com']), 'email.txt');
-    expect(parseForm('invite', data)).toEqual({ ok: false, fields: ['email'] });
+    expect(parseForm('addMember', data)).toEqual({ ok: false, fields: ['email'] });
   });
 
   it('never echoes input in the result', () => {
     const marker = 'secret-marker@@';
-    const result = parseForm(
-      'invite',
-      form({ email: marker, displayName: 'Test Name', role: 'x' }),
-    );
+    const result = parseForm('addMember', form({ email: marker, role: 'x' }));
     expect(JSON.stringify(result)).not.toContain(marker);
   });
 });
@@ -88,14 +96,14 @@ describe('parseForm verifyCode', () => {
 });
 
 describe('parseForm confirm', () => {
-  it.each(['email', 'magiclink', 'invite'])('accepts type %s', (type) => {
+  it.each(['email', 'magiclink'])('accepts type %s', (type) => {
     expect(parseForm('confirm', { tokenHash: 'abc', type })).toEqual({
       ok: true,
       data: { tokenHash: 'abc', type },
     });
   });
 
-  it.each(['recovery', 'signup', 'email_change', ''])('rejects type %j', (type) => {
+  it.each(['invite', 'recovery', 'signup', 'email_change', ''])('rejects type %j', (type) => {
     expect(parseForm('confirm', { tokenHash: 'abc', type })).toEqual({
       ok: false,
       fields: ['type'],

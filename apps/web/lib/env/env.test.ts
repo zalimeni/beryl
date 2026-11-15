@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { parseClientEnv } from './client';
 import { EnvError } from './parse';
-import { parseServerEnv, requireSecretKey } from './server';
+import { parseServerEnv } from './server';
 
 const validClient = {
   NEXT_PUBLIC_SUPABASE_URL: 'https://example.invalid',
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'fake-publishable-value',
 };
-const fakeSecret = 'fake-secret-value';
+const fakeServerOnly = 'fake-server-only-value';
 
 describe('parseClientEnv', () => {
   it('parses a valid set', () => {
@@ -50,41 +50,25 @@ describe('parseClientEnv', () => {
     expect(run).not.toThrow(bad);
   });
 
-  it('never contains server-only names or values', () => {
-    const result = parseClientEnv({ ...validClient, SUPABASE_SECRET_KEY: fakeSecret });
-    expect(Object.keys(result)).not.toContain('SUPABASE_SECRET_KEY');
-    expect(JSON.stringify(result)).not.toContain(fakeSecret);
+  it('drops every variable it does not know', () => {
+    const result = parseClientEnv({ ...validClient, SERVER_ONLY_EXAMPLE: fakeServerOnly });
+    expect(Object.keys(result)).not.toContain('SERVER_ONLY_EXAMPLE');
+    expect(JSON.stringify(result)).not.toContain(fakeServerOnly);
   });
 });
 
 describe('parseServerEnv', () => {
-  it('parses a valid set without the optional secret key', () => {
+  it('parses a valid set', () => {
     expect(parseServerEnv(validClient)).toEqual(validClient);
   });
 
-  it('includes the secret key when set', () => {
-    expect(parseServerEnv({ ...validClient, SUPABASE_SECRET_KEY: fakeSecret })).toEqual({
-      ...validClient,
-      SUPABASE_SECRET_KEY: fakeSecret,
-    });
+  it('keeps only the variables it knows', () => {
+    expect(parseServerEnv({ ...validClient, SERVER_ONLY_EXAMPLE: fakeServerOnly })).toEqual(
+      validClient,
+    );
   });
 
   it('still requires the client variables', () => {
-    expect(() => parseServerEnv({ SUPABASE_SECRET_KEY: fakeSecret })).toThrow(
-      'NEXT_PUBLIC_SUPABASE_URL',
-    );
-  });
-});
-
-describe('requireSecretKey', () => {
-  it('returns the key when set', () => {
-    const env = parseServerEnv({ ...validClient, SUPABASE_SECRET_KEY: fakeSecret });
-    expect(requireSecretKey(env)).toBe(fakeSecret);
-  });
-
-  it('throws an EnvError that names the key when it is unset', () => {
-    const env = parseServerEnv(validClient);
-    expect(() => requireSecretKey(env)).toThrow(EnvError);
-    expect(() => requireSecretKey(env)).toThrow('SUPABASE_SECRET_KEY is missing');
+    expect(() => parseServerEnv({})).toThrow('NEXT_PUBLIC_SUPABASE_URL');
   });
 });

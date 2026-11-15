@@ -8,9 +8,8 @@ import { decideAccess, isMemberRole, MEMBER_ROLES, type MemberRole, type Viewer 
 //
 // IMPORTANT: these checks are a convenience. They decide what to render and
 // where to redirect. Row-level security in the database enforces access on
-// every query, whatever the UI does. The one exception is code that uses the
-// secret key (lib/supabase/admin.ts): RLS does not apply there, so the
-// requireRole() call before it is the real check.
+// every query, whatever the UI does. The app uses only the publishable key,
+// so every query runs as the signed-in user.
 
 /**
  * Load the viewer for this request: signed out, signed in without a member

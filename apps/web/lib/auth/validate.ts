@@ -13,21 +13,27 @@ const otpCode = z
   .transform((value) => value.replace(/\s+/g, ''))
   .pipe(z.string().regex(/^\d{6,10}$/));
 
-const displayName = z.string().trim().min(1).max(80);
+// Optional on the add-member form. Blank means no name.
+const optionalDisplayName = z
+  .string()
+  .trim()
+  .max(80)
+  .optional()
+  .transform((value) => (value ? value : null));
 
 const userId = z.uuid();
 
 const role = z.enum(MEMBER_ROLES);
 
 // Token hash from a Supabase email link. Only the types this app sends.
-const confirmType = z.enum(['email', 'magiclink', 'invite']);
+const confirmType = z.enum(['email', 'magiclink']);
 const tokenHash = z.string().min(1).max(1024);
 
 export const schemas = {
   sendCode: z.object({ email }),
   verifyCode: z.object({ email, code: otpCode }),
   confirm: z.object({ tokenHash, type: confirmType }),
-  invite: z.object({ email, displayName, role }),
+  addMember: z.object({ email, role, displayName: optionalDisplayName }),
   changeRole: z.object({ userId, role }),
   removeMember: z.object({ userId }),
 } as const;
