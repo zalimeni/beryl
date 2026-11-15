@@ -30,13 +30,30 @@ export interface UnitDefinition {
 }
 
 export const UNIT_TABLE: readonly UnitDefinition[] = [
-  { key: 'tsp', kind: 'volume', aliases: ['tsp', 'tsps', 'tspn', 'teaspoon', 'teaspoons'] },
+  {
+    key: 'tsp',
+    kind: 'volume',
+    aliases: ['tsp', 'tsps', 'tspn', 'teaspoon', 'teaspoons', 'teaspoonful', 'teaspoonfuls'],
+  },
   {
     key: 'tbsp',
     kind: 'volume',
-    aliases: ['tbsp', 'tbsps', 'tbs', 'tbl', 'tbls', 'tablespoon', 'tablespoons'],
+    aliases: [
+      'tbsp',
+      'tbsps',
+      'tbs',
+      'tbl',
+      'tbls',
+      'tblsp',
+      'tblspn',
+      'tbspn',
+      'tablespoon',
+      'tablespoons',
+      'tablespoonful',
+      'tablespoonfuls',
+    ],
   },
-  { key: 'cup', kind: 'volume', aliases: ['cup', 'cups', 'c'] },
+  { key: 'cup', kind: 'volume', aliases: ['cup', 'cups', 'c', 'cupful', 'cupfuls'] },
   {
     key: 'fl oz',
     kind: 'volume',
@@ -73,7 +90,7 @@ export const UNIT_TABLE: readonly UnitDefinition[] = [
 
   { key: 'oz', kind: 'weight', aliases: ['oz', 'ounce', 'ounces'] },
   { key: 'lb', kind: 'weight', aliases: ['lb', 'lbs', 'pound', 'pounds'] },
-  { key: 'g', kind: 'weight', aliases: ['g', 'gm', 'gms', 'grm', 'grms', 'gram', 'grams'] },
+  { key: 'g', kind: 'weight', aliases: ['g', 'gm', 'gms', 'gr', 'grm', 'grms', 'gram', 'grams'] },
   {
     key: 'kg',
     kind: 'weight',
@@ -148,6 +165,8 @@ export const UNIT_TABLE: readonly UnitDefinition[] = [
   { key: 'bunch', kind: 'other', aliases: ['bunch', 'bunches', 'bundle', 'bundles'] },
   { key: 'scoop', kind: 'other', aliases: ['scoop', 'scoops'] },
   { key: 'knob', kind: 'other', impliesOne: true, aliases: ['knob', 'knobs'] },
+  { key: 'nub', kind: 'other', impliesOne: true, aliases: ['nub', 'nubs'] },
+  { key: 'dab', kind: 'other', impliesOne: true, aliases: ['dab', 'dabs'] },
   { key: 'pinch', kind: 'other', impliesOne: true, aliases: ['pinch', 'pinches'] },
   { key: 'dash', kind: 'other', impliesOne: true, aliases: ['dash', 'dashes'] },
   { key: 'handful', kind: 'other', impliesOne: true, aliases: ['handful', 'handfuls'] },
