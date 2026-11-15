@@ -59,6 +59,27 @@ export function describePasswordSignInError(code: string | undefined): Described
 }
 
 // ---------------------------------------------------------------------
+// Changing a password
+// ---------------------------------------------------------------------
+
+const CHANGE_PASSWORD_MESSAGES: Readonly<Record<string, string>> = {
+  same_password: 'That is your current password. Choose a new one.',
+  weak_password: 'Choose a stronger password. Make it longer, or mix letters, digits, and symbols.',
+  // Supabase's "secure password change" setting asks for a recent sign-in.
+  reauthentication_needed: 'For safety, sign out and sign in again, then change your password.',
+  reauth_nonce_missing: 'For safety, sign out and sign in again, then change your password.',
+  session_not_found: 'Your session has ended. Sign in again, then change your password.',
+  over_request_rate_limit: 'Too many attempts. Wait a minute, then try again.',
+};
+
+export function describeChangePasswordError(code: string | undefined): Described {
+  const message = code === undefined ? undefined : CHANGE_PASSWORD_MESSAGES[code];
+  return message === undefined
+    ? { message: 'Could not change your password. Try again.', expected: false }
+    : { message, expected: true };
+}
+
+// ---------------------------------------------------------------------
 // Member management
 // ---------------------------------------------------------------------
 

@@ -84,6 +84,41 @@ describe('parseForm signInPassword', () => {
   });
 });
 
+describe('parseForm changePassword', () => {
+  it.each(['eight888', 'a'.repeat(72), 'é'.repeat(36), 'with spaces  '])(
+    'accepts %j when both fields match',
+    (password) => {
+      expect(parseForm('changePassword', { password, confirm: password })).toEqual({
+        ok: true,
+        data: { password, confirm: password },
+      });
+    },
+  );
+
+  it.each([
+    ['too short', 'seven77', ['password']],
+    ['over 72 bytes', 'a'.repeat(73), ['password']],
+    ['over 72 bytes in multibyte characters', 'é'.repeat(37), ['password']],
+  ])('rejects a password that is %s', (_name, password, fields) => {
+    expect(parseForm('changePassword', { password, confirm: password })).toEqual({
+      ok: false,
+      fields,
+    });
+  });
+
+  it('rejects a confirmation that does not match', () => {
+    expect(
+      parseForm('changePassword', { password: 'long enough', confirm: 'long enougH' }),
+    ).toEqual({ ok: false, fields: ['confirm'] });
+  });
+
+  it('rejects a missing confirmation', () => {
+    expect(parseForm('changePassword', { password: 'long enough' })).toMatchObject({
+      ok: false,
+    });
+  });
+});
+
 describe('parseForm changeRole and removeMember', () => {
   it('accepts a uuid and a role', () => {
     expect(parseForm('changeRole', { userId: uuid, role: 'groceries' })).toEqual({

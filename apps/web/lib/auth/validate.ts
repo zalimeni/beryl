@@ -29,6 +29,15 @@ const role = z.enum(MEMBER_ROLES);
 // stops oversized input; Supabase checks the password itself.
 const currentPassword = z.string().min(1).max(1024);
 
+// Supabase hashes passwords with bcrypt, which reads at most 72 bytes, and
+// rejects longer ones. Count bytes, not characters.
+export const PASSWORD_MIN_LENGTH = 8;
+export const PASSWORD_MAX_BYTES = 72;
+const newPassword = z
+  .string()
+  .min(PASSWORD_MIN_LENGTH)
+  .refine((value) => new TextEncoder().encode(value).length <= PASSWORD_MAX_BYTES);
+
 // Token hash from a Supabase email link. Only the types this app sends.
 const confirmType = z.enum(['email', 'magiclink']);
 const tokenHash = z.string().min(1).max(1024);
@@ -38,6 +47,9 @@ export const schemas = {
   verifyCode: z.object({ email, code: otpCode }),
   confirm: z.object({ tokenHash, type: confirmType }),
   signInPassword: z.object({ email, password: currentPassword }),
+  changePassword: z
+    .object({ password: newPassword, confirm: z.string() })
+    .refine((value) => value.password === value.confirm, { path: ['confirm'] }),
   addMember: z.object({ email, role, displayName: optionalDisplayName }),
   changeRole: z.object({ userId, role }),
   removeMember: z.object({ userId }),

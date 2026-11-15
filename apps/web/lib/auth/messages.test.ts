@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  describeChangePasswordError,
   describeMemberError,
   describePasswordSignInError,
   signInNoticeText,
@@ -44,6 +45,25 @@ describe('describePasswordSignInError', () => {
       message: 'Could not sign in. Try again.',
       expected: false,
     });
+  });
+});
+
+describe('describeChangePasswordError', () => {
+  it.each([
+    ['same_password', 'current password'],
+    ['weak_password', 'stronger'],
+    ['reauthentication_needed', 'sign in again'],
+    ['reauth_nonce_missing', 'sign in again'],
+    ['session_not_found', 'Sign in again'],
+  ])('explains %s', (code, text) => {
+    expect(describeChangePasswordError(code)).toEqual({
+      message: expect.stringContaining(text),
+      expected: true,
+    });
+  });
+
+  it.each([undefined, 'unexpected_failure'])('flags %s as unexpected', (code) => {
+    expect(describeChangePasswordError(code).expected).toBe(false);
   });
 });
 
