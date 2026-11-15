@@ -17,6 +17,9 @@ const TEXT_PAIRS: readonly (readonly [string, string])[] = [
   ['muted', 'surface'],
   ['muted', 'band'],
   ['on-accent', 'accent'],
+  // The app bar's primary button (on-accent on accent, above) and its pressed
+  // and hover fill. Its edge against the band is the accent boundary pair below.
+  ['on-accent', 'accent-tint-text'],
   ['accent', 'ground'],
   ['accent', 'surface'],
   ['accent', 'band'],
