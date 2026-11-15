@@ -172,7 +172,22 @@ describe('markup and hidden characters', () => {
   });
 
   it('leaves no tag, control, or hidden character in any text', () => {
-    const unsafe = /[<>\u0000-\u0008\u000e-\u001f\u007f-\u009f​-‏‪-‮⁠⁦-⁩﻿]/;
+    const isUnsafe = (text: string): boolean =>
+      [...text].some((char) => {
+        const code = char.codePointAt(0) ?? 0;
+        return (
+          char === '<' ||
+          char === '>' ||
+          code <= 0x08 ||
+          (code >= 0x0e && code <= 0x1f) ||
+          (code >= 0x7f && code <= 0x9f) ||
+          (code >= 0x200b && code <= 0x200f) ||
+          (code >= 0x202a && code <= 0x202e) ||
+          code === 0x2060 ||
+          (code >= 0x2066 && code <= 0x2069) ||
+          code === 0xfeff
+        );
+      });
     for (const value of Object.values(fixtures.ALL_RECIPE_FIXTURES)) {
       const { draft } = paprikaToRecipeDraft(value);
       if (draft === null) continue;
@@ -183,7 +198,7 @@ describe('markup and hidden characters', () => {
         ...draft.ingredients,
         ...draft.steps,
       ];
-      for (const text of texts) expect(text).not.toMatch(unsafe);
+      for (const text of texts) expect(isUnsafe(text)).toBe(false);
     }
   });
 });

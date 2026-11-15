@@ -7,14 +7,15 @@ export const PAPRIKA_LIMITS = {
   /**
    * Characters kept from a short field (name, source, address, times,
    * servings) before it is read. Longer text is cut. This bounds the work.
+   * The raw limits together keep one recipe small enough to send in a batch.
    */
   rawShort: 2000,
   /** Characters kept from the description before it is read. */
-  rawDescription: 20_000,
+  rawDescription: 10_000,
   /** Characters kept from notes before they are read. */
-  rawNotes: 50_000,
+  rawNotes: 30_000,
   /** Characters kept from the ingredients or the directions before they are read. */
-  rawLines: 100_000,
+  rawLines: 60_000,
   /** Notes in the editor: up to this many characters. Same as the editor's limit. */
   notes: 10_000,
   /** All ingredient lines together, as the editor's box holds them. */
