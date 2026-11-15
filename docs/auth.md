@@ -77,19 +77,25 @@ The web app uses only the publishable key. It never uses the secret key, so ever
 
 "Rows" means the operation works on every row. "None" means reads return no rows and writes change nothing or fail. "Denied" means the role has no privilege at all, so the request fails.
 
-| Table                   | Operation | admin | editor  | groceries | Signed in, no row | anon   |
-| ----------------------- | --------- | ----- | ------- | --------- | ----------------- | ------ |
-| `recipes`               | all four  | Rows  | Rows    | None      | None              | Denied |
-| `recipe_ingredients`    | all four  | Rows  | Rows    | None      | None              | Denied |
-| `canonical_ingredients` | all four  | Rows  | Rows    | None      | None              | Denied |
-| `ingredient_aliases`    | all four  | Rows  | Rows    | None      | None              | Denied |
-| `attention_items`       | all four  | Rows  | Rows    | None      | None              | Denied |
-| `members`               | select    | Rows  | Own row | Own row   | None              | Denied |
-| `members`               | insert    | Yes   | None    | None      | None              | Denied |
-| `members`               | update    | Rows  | None    | None      | None              | Denied |
-| `members`               | delete    | Rows  | None    | None      | None              | Denied |
+| Table                   | Operation              | admin | editor  | groceries | Signed in, no row | anon   |
+| ----------------------- | ---------------------- | ----- | ------- | --------- | ----------------- | ------ |
+| `recipes`               | all four               | Rows  | Rows    | None      | None              | Denied |
+| `recipe_ingredients`    | all four               | Rows  | Rows    | None      | None              | Denied |
+| `canonical_ingredients` | all four               | Rows  | Rows    | None      | None              | Denied |
+| `ingredient_aliases`    | all four               | Rows  | Rows    | None      | None              | Denied |
+| `attention_items`       | all four               | Rows  | Rows    | None      | None              | Denied |
+| `members`               | select                 | Rows  | Own row | Own row   | None              | Denied |
+| `members`               | insert                 | Yes   | None    | None      | None              | Denied |
+| `members`               | update                 | Rows  | None    | None      | None              | Denied |
+| `members`               | delete                 | Rows  | None    | None      | None              | Denied |
+| `grocery_devices`       | select, insert, update | Rows  | None    | None      | None              | Denied |
+| `grocery_list_items`    | select                 | Rows  | Rows    | Rows      | None              | Denied |
+| `grocery_purchases`     | select                 | Rows  | Rows    | Rows      | None              | Denied |
+| `grocery_queue`         | select, insert, delete | Rows  | Rows    | Rows      | None              | Denied |
 
 "All four" means select, insert, update, and delete.
+
+The grocery tables have more rules, such as a token hash that nobody can read and a queue delete that works only on pending items. See [Grocery sync](grocery-sync.md#what-beryl-stores).
 
 Extra rules on `members`:
 
