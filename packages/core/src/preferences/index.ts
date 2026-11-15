@@ -8,6 +8,7 @@ export {
   type NoteExpiryChoice,
 } from './note-expiry';
 export {
+  canonicalTimeZone,
   FALLBACK_TIME_ZONE,
   isSupportedTimeZone,
   localDate,

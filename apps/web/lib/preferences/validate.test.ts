@@ -110,6 +110,10 @@ describe('parseHouseholdForm', () => {
     ['  Europe/London  ', 'Europe/London'],
     ['', null],
     ['   ', null],
+    ['america/new_york', 'America/New_York'],
+    ['Asia/Kolkata', 'Asia/Calcutta'],
+    ['US/Pacific', 'America/Los_Angeles'],
+    ['Etc/UTC', 'UTC'],
   ])('reads the time zone %j as %j', (value, expected) => {
     expect(parseHouseholdForm(form({ ...validHousehold, timezone: value }))).toMatchObject({
       ok: true,
@@ -119,7 +123,6 @@ describe('parseHouseholdForm', () => {
 
   it.each([
     ['a made-up name', 'Mars/Olympus_Mons'],
-    ['a different case', 'america/new_york'],
     ['a UTC offset', '+05:00'],
     ['text that looks like SQL', `UTC'; drop table x; --`],
     ['a very long string', 'x'.repeat(5000)],

@@ -310,7 +310,11 @@ Admins and editors can bring a whole Paprika collection into Beryl in one go. No
 4. Choose a status for the whole batch: Keep or To try. The default is Keep.
 5. Tick "Keep these recipes' lines out of shared test data" if you want that. See [The privacy checkbox](#the-privacy-checkbox-for-a-batch).
 6. Press "Import recipes". The page shows "Reading file", then "Importing 40 of 312". Press "Cancel import" to stop sending more.
-7. A summary shows what was imported, skipped, and failed.
+7. A summary shows what was imported, skipped, and failed. It also says how many imported recipes had warnings, such as no readable time.
+
+While an import runs, the page asks the device to keep the screen on (the Screen Wake Lock API). The lock is given up when the import finishes or fails, and asked for again if the page is hidden and then shown. Where the browser does not support it, nothing changes, and the page still says to run the import again if the screen sleeps.
+
+The file picker has no `accept` list. iOS often does not know the `.paprikarecipes` type, and a list of unknown extensions can grey the file out in the Files picker. The file is checked when it is read, so a wrong file gets a plain message instead.
 
 You can also choose a single `.paprikarecipe` file. Paprika's own help says one recipe is shared as a `.paprikarecipes` file. A bare `.paprikarecipe` is one entry taken out of such a file. We read both. The file type is found from the first bytes in the file, not from its name.
 
@@ -325,7 +329,7 @@ We checked the format against public sources. Details are in [Sources](#sources)
 - The JSON has fields such as `name`, `ingredients` (one text with line breaks), `directions`, `notes`, `description`, `servings`, `prep_time`, `cook_time`, `total_time`, `source`, `source_url`, `categories`, `rating`, `difficulty`, `nutritional_info`, `uid`, `created`, and `hash`. Photos are `photo`, `photo_data`, and `photo_large`. The photo data is base64 text inside the JSON, so a file can be tens of megabytes.
 - Zip entries may be stored or deflated. We read both.
 
-We did not have a real export to test with. The tests use small archives made in code, from invented recipes.
+We did not have a real export to test with, and the file picker has not been tried on an iPhone yet (issue #105). The tests use small archives made in code, from invented recipes.
 
 ### How the file is read
 
@@ -362,7 +366,7 @@ Every imported recipe has the role "either". Unattended minutes is left empty, a
 
 Paprika times are free text. The reader accepts "15 min", "1 hr 20 mins", "1 hour", "1.5 hours", "1 1/2 hours", "30-40 minutes" (the larger end), "about 20 minutes", "an hour", `PT20M`, and a plain number (which means minutes). It rejects anything else, such as "overnight", "20 min 1 hr", or more than 7 days. A time of zero counts as missing.
 
-If no time can be read, the mapper adds a warning. Warnings are not stored. The summary does not list them. Check the times when you open a recipe.
+If no time can be read, the mapper adds a warning. Warnings are not stored, and the summary does not list them. It only counts the imported recipes that had at least one warning. Check the times when you open a recipe.
 
 #### What is not read
 
