@@ -39,6 +39,9 @@ export default async function RecipesPage({
           <Link href="/recipes/new" className="button primary">
             Add recipe
           </Link>
+          <Link href="/recipes/import" className="button">
+            Import from web
+          </Link>
         </div>
 
         <form method="get" action="/recipes" className="filters" role="search">

@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Lentil Stew - Example Pantry</title>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "Organization",
+            "@id": "https://pantry.example/#organization",
+            "name": "Example Pantry",
+            "url": "https://pantry.example/"
+          },
+          {
+            "@type": "WebSite",
+            "@id": "https://pantry.example/#website",
+            "url": "https://pantry.example/",
+            "name": "Example Pantry Site"
+          },
+          {
+            "@type": "WebPage",
+            "@id": "https://pantry.example/lentil-stew/#webpage",
+            "url": "https://pantry.example/lentil-stew/",
+            "isPartOf": { "@id": "https://pantry.example/#website" }
+          },
+          {
+            "@type": "Person",
+            "@id": "https://pantry.example/#/schema/person/1",
+            "name": "Sample Author"
+          },
+          {
+            "@type": "Recipe",
+            "@id": "https://pantry.example/lentil-stew/#recipe",
+            "name": "Lentil Stew",
+            "author": { "@id": "https://pantry.example/#/schema/person/1" },
+            "publisher": { "@id": "https://pantry.example/#organization" },
+            "mainEntityOfPage": { "@id": "https://pantry.example/lentil-stew/#webpage" },
+            "prepTime": "PT15M",
+            "cookTime": "PT40M",
+            "recipeYield": ["6", "6 servings"],
+            "recipeIngredient": [
+              "1 cup brown lentils, rinsed",
+              "1 carrot, chopped",
+              "1 celery stalk, chopped",
+              "4 cups water",
+              "1 bay leaf"
+            ],
+            "recipeInstructions": [
+              { "@type": "HowToStep", "text": "Put everything in a large pot." },
+              {
+                "@type": "HowToStep",
+                "text": "Simmer until the lentils are tender, about 40 minutes."
+              }
+            ]
+          }
+        ]
+      }
+    </script>
+  </head>
+  <body>
+    <h1>Lentil Stew</h1>
+  </body>
+</html>

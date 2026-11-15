@@ -1,0 +1,28 @@
+<!doctype html>
+<html>
+  <head>
+    <title>Markup in values</title>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "Recipe",
+        "name": "Pea Soup <script>alert(1)<\/script><img src=x onerror=alert(2)>",
+        "publisher": {
+          "@type": "Organization",
+          "name": "<b onmouseover=alert(3)>Hostile</b> Kitchen"
+        },
+        "recipeYield": "4",
+        "recipeIngredient": [
+          "<a href=\"javascript:alert(4)\" onclick=\"steal()\">1 cup</a> split peas",
+          "<svg onload=alert(5)>2 carrots</svg>",
+          "<<b>script>alert(6)<\/script> 1 onion"
+        ],
+        "recipeInstructions": [
+          "<iframe src=\"//evil.example/\"></iframe>Boil the peas.",
+          { "@type": "HowToStep", "text": "<p style=\"x\" onfocus=\"y()\">Blend.</p>" }
+        ]
+      }
+    </script>
+  </head>
+  <body></body>
+</html>
