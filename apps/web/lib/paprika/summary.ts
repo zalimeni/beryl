@@ -8,6 +8,8 @@ export interface BatchResult {
   failed: number;
   /** Imported recipes that have at least one ingredient line to check. */
   needCheck: number;
+  /** Imported recipes with a warning, such as no readable time. */
+  withWarnings: number;
 }
 
 export interface Totals extends BatchResult {
@@ -26,6 +28,7 @@ export const emptyTotals = (total: number): Totals => ({
   skipped: 0,
   failed: 0,
   needCheck: 0,
+  withWarnings: 0,
 });
 
 /** Add one answered batch of `size` recipes. */
@@ -37,6 +40,7 @@ export function addBatchResult(totals: Totals, result: BatchResult, size: number
     skipped: totals.skipped + result.skipped,
     failed: totals.failed + result.failed,
     needCheck: totals.needCheck + result.needCheck,
+    withWarnings: totals.withWarnings + result.withWarnings,
   };
 }
 
@@ -72,6 +76,9 @@ export function summaryLines(totals: Totals): string[] {
   }
   if (totals.needCheck > 0) {
     lines.push(`${recipes(totals.needCheck)} imported with ingredient lines to check.`);
+  }
+  if (totals.withWarnings > 0) {
+    lines.push(`${recipes(totals.withWarnings)} had warnings, such as no readable time.`);
   }
   const unseen = totals.total - totals.processed;
   if (unseen > 0)
