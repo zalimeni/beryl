@@ -1,0 +1,88 @@
+import { readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { MEMBER_ROLES, type MemberRole } from '../auth/access';
+import { BAR_ACTIONS, barActionFor } from './bar-actions';
+
+const ID = '3f2b8c1e-5d4a-4e7b-9a60-1c2d3e4f5a6b';
+const segments = (path: string) => path.split('/').filter(Boolean);
+
+type Expected = Partial<Record<MemberRole, string>> | null;
+
+/**
+ * Every page of the signed-in app, and the action it shows in the app bar for
+ * each role: `label -> href`. A role that is missing, or a page with `null`,
+ * shows no action. A new page must be added here, so each page gets a decision.
+ */
+const PAGES: readonly (readonly [route: string, expected: Expected])[] = [
+  ['/', null],
+  ['/attention', null],
+  ['/groceries', null],
+  ['/import', null],
+  ['/plan', null],
+  ['/recipes', { admin: 'Add recipe -> /recipes/new', editor: 'Add recipe -> /recipes/new' }],
+  [
+    `/recipes/${ID}`,
+    {
+      admin: `Edit -> /recipes/${ID}/edit`,
+      editor: `Edit -> /recipes/${ID}/edit`,
+    },
+  ],
+  [`/recipes/${ID}/edit`, null],
+  ['/recipes/import', null],
+  ['/recipes/new', null],
+  ['/settings', null],
+  ['/settings/account', null],
+  ['/settings/appearance', null],
+  ['/settings/household', null],
+  ['/settings/members', null],
+  ['/settings/preferences', null],
+];
+
+const CASES = PAGES.flatMap(([route, expected]) =>
+  MEMBER_ROLES.map((role) => [route, role, expected?.[role] ?? null] as const),
+);
+
+describe('barActionFor', () => {
+  it.each(CASES)('%s for %s shows %j', (route, role, expected) => {
+    const action = barActionFor(segments(route), role);
+    expect(action === null ? null : `${action.label} -> ${action.href}`).toBe(expected);
+  });
+
+  it('shows no action to a viewer with no role', () => {
+    expect(barActionFor(segments('/recipes'), undefined)).toBeNull();
+  });
+
+  it.each(['/recipes/new', '/recipes/import', '/recipes/not-an-id', '/recipes/123'])(
+    'does not treat %s as a recipe id',
+    (route) => {
+      expect(barActionFor(segments(route), 'admin')?.label).not.toBe('Edit');
+    },
+  );
+
+  it('ignores a trailing slash', () => {
+    expect(barActionFor(segments('/recipes/'), 'editor')?.label).toBe('Add recipe');
+  });
+
+  it('has one rule for each page, so a page has at most one action', () => {
+    const routes = BAR_ACTIONS.map((rule) => rule.route);
+    expect(new Set(routes).size).toBe(routes.length);
+  });
+});
+
+describe('the list of pages in this test', () => {
+  const appDir = join(__dirname, '../../app/(app)');
+
+  /** The path of every `page.tsx` in the group, with `[id]` filled in. */
+  function pageRoutes(): string[] {
+    return readdirSync(appDir, { recursive: true, encoding: 'utf8' })
+      .map((file) => file.split('\\').join('/'))
+      .filter((file) => file.endsWith('page.tsx') && !file.startsWith('@'))
+      .map((file) => file.replace(/(^|\/)page\.tsx$/, ''))
+      .map((dir) => `/${dir.replace(/\[id\]/g, ID)}`);
+  }
+
+  it('names every page, so each one has a decision', () => {
+    expect(PAGES.map(([route]) => route).sort()).toEqual(pageRoutes().sort());
+  });
+});
