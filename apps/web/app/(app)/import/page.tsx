@@ -8,6 +8,7 @@ import { TO_FIX_ID } from '../../../lib/nav/redirects';
 import { TAB_ROLES } from '../../../lib/nav/tabs';
 import '../recipes/recipes.css';
 import { ImportForm } from './import-form';
+import { PaprikaSection } from './paprika-section';
 import { ToFixSection } from './to-fix/to-fix-section';
 
 export const metadata: Metadata = { title: 'Import · Beryl' };
@@ -33,6 +34,8 @@ export default async function ImportPage({
         {/* The key makes a new `?url=` start a fresh field, not keep the old one. */}
         <ImportForm key={prefillUrl} initialUrl={prefillUrl} />
       </section>
+
+      <PaprikaSection />
 
       <section id={TO_FIX_ID} aria-labelledby="to-fix-heading" className="to-fix">
         <h2 id="to-fix-heading">To fix</h2>
