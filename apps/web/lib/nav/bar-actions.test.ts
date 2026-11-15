@@ -2,7 +2,7 @@ import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { MEMBER_ROLES, type MemberRole } from '../auth/access';
-import { BAR_ACTIONS, barActionFor } from './bar-actions';
+import { BAR_ACTIONS, barActionFor, resolveBarAction, type RecipeExists } from './bar-actions';
 
 const ID = '3f2b8c1e-5d4a-4e7b-9a60-1c2d3e4f5a6b';
 const segments = (path: string) => path.split('/').filter(Boolean);
@@ -67,6 +67,52 @@ describe('barActionFor', () => {
   it('has one rule for each page, so a page has at most one action', () => {
     const routes = BAR_ACTIONS.map((rule) => rule.route);
     expect(new Set(routes).size).toBe(routes.length);
+  });
+});
+
+describe('resolveBarAction', () => {
+  const edit = barActionFor(segments(`/recipes/${ID}`), 'admin');
+  const add = barActionFor(segments('/recipes'), 'admin');
+
+  /** A lookup that records the ids it was asked about. */
+  function lookup(answer: boolean | Error) {
+    const asked: string[] = [];
+    const exists: RecipeExists = (id) => {
+      asked.push(id);
+      return answer instanceof Error ? Promise.reject(answer) : Promise.resolve(answer);
+    };
+    return { asked, exists };
+  }
+
+  it.each([
+    ['the recipe exists', true, 'Edit -> /recipes/' + ID + '/edit'],
+    ['the recipe is missing or hidden', false, null],
+    ['the lookup fails', new Error('database down'), null],
+  ])('for a recipe action, when %s, shows %j', async (_label, answer, expected) => {
+    const { asked, exists } = lookup(answer);
+    const action = await resolveBarAction(edit, exists);
+    expect(action === null ? null : `${action.label} -> ${action.href}`).toBe(expected);
+    expect(asked).toEqual([ID]);
+  });
+
+  it('keeps an action that is not for a recipe, with no lookup', async () => {
+    const { asked, exists } = lookup(false);
+    expect(await resolveBarAction(add, exists)).toEqual(add);
+    expect(asked).toEqual([]);
+  });
+
+  it('keeps no action as no action, with no lookup', async () => {
+    const { asked, exists } = lookup(true);
+    expect(await resolveBarAction(null, exists)).toBeNull();
+    expect(asked).toEqual([]);
+  });
+
+  it.each([
+    ['/recipes', null],
+    [`/recipes/${ID}`, ID],
+    [`/recipes/${ID}/edit`, null],
+  ])('names the recipe an action is for: %s -> %j', (route, expected) => {
+    expect(barActionFor(segments(route), 'admin')?.recipeId ?? null).toBe(expected);
   });
 });
 
