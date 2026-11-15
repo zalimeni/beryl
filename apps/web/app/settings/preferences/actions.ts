@@ -1,11 +1,10 @@
 'use server';
 
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { noteExpiry, weekEndsOnFor } from '@beryl/core';
+import { localDate, noteExpiry, weekEndsOnFor } from '@beryl/core';
 import { revalidatePath } from 'next/cache';
 import { requireRole } from '../../../lib/auth/session';
 import { createPreferencesClient } from '../../../lib/preferences/client';
-import { resolveToday } from '../../../lib/preferences/dates';
 import { describeDbError } from '../../../lib/preferences/errors';
 import { errorState, successState, type PrefFormState } from '../../../lib/preferences/state';
 import {
@@ -183,8 +182,9 @@ export async function deletePreference(
 
 /**
  * Add a temporary note. The expiry comes from the household's planning day
- * and the browser's local date, never from the form: a week ends on the day
- * before the planning day, or on Sunday when none is set.
+ * and the household's local date, never from the form: a week ends on the day
+ * before the planning day, or on Sunday when none is set. The local date
+ * uses the household time zone, or UTC when none is set.
  */
 export async function addNote(_prev: PrefFormState, formData: FormData): Promise<PrefFormState> {
   await requireRole(ALLOWED);
@@ -194,14 +194,14 @@ export async function addNote(_prev: PrefFormState, formData: FormData): Promise
   const supabase = await createPreferencesClient();
   const { data: settings, error: settingsError } = await supabase
     .from('household_settings')
-    .select('planning_day')
+    .select('planning_day, timezone')
     .maybeSingle();
   if (settingsError) {
-    console.error('load planning day failed', { code: settingsError.code });
+    console.error('load household settings failed', { code: settingsError.code });
     return errorState(describeDbError(settingsError));
   }
 
-  const today = resolveToday(parsed.data.today, new Date());
+  const today = localDate(new Date(), settings?.timezone);
   const expiresOn = noteExpiry(parsed.data.expiry, today, weekEndsOnFor(settings?.planning_day));
 
   const { error } = await supabase

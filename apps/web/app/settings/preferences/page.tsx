@@ -91,7 +91,8 @@ export default async function PreferencesPage() {
           <h2 id="notes-heading">Temporary notes</h2>
           <p>
             A note applies until the end of this week or next week, then drops off by itself. A week
-            ends the day before your planning day, or on Sunday if none is set.
+            ends the day before your planning day, or on Sunday if none is set. Dates follow the
+            time zone in your household settings, or UTC if none is set.
           </p>
           {notes.data.length === 0 ? (
             <p>No active notes.</p>

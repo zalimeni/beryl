@@ -15,6 +15,8 @@ export type HouseholdSettingsRow = {
   active_minutes_limit: number | null;
   cooking_days: number[];
   planning_day: number | null;
+  /** IANA time zone name. Null means UTC. */
+  timezone: string | null;
   option_count: number;
   recency_window_days: number;
   created_at: string;
