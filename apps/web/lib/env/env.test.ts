@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseClientEnv } from './client';
+import { parseClientEnv, parseGoogleEnabled } from './client';
 import { EnvError } from './parse';
 import { parseServerEnv } from './server';
 
@@ -9,9 +9,34 @@ const validClient = {
 };
 const fakeServerOnly = 'fake-server-only-value';
 
+const withFlagOff = { ...validClient, NEXT_PUBLIC_AUTH_GOOGLE_ENABLED: false };
+
+describe('parseGoogleEnabled', () => {
+  it.each([
+    ['true', true],
+    [undefined, false],
+    ['', false],
+    ['false', false],
+    ['TRUE', false],
+    ['True', false],
+    ['1', false],
+    ['yes', false],
+    [' true', false],
+  ])('reads %j as %s', (value, expected) => {
+    expect(parseGoogleEnabled(value)).toBe(expected);
+  });
+});
+
 describe('parseClientEnv', () => {
-  it('parses a valid set', () => {
-    expect(parseClientEnv(validClient)).toEqual(validClient);
+  it('parses a valid set, with Google off by default', () => {
+    expect(parseClientEnv(validClient)).toEqual(withFlagOff);
+  });
+
+  it('turns Google on only for the exact value true', () => {
+    const on = parseClientEnv({ ...validClient, NEXT_PUBLIC_AUTH_GOOGLE_ENABLED: 'true' });
+    expect(on.NEXT_PUBLIC_AUTH_GOOGLE_ENABLED).toBe(true);
+    const other = parseClientEnv({ ...validClient, NEXT_PUBLIC_AUTH_GOOGLE_ENABLED: '1' });
+    expect(other.NEXT_PUBLIC_AUTH_GOOGLE_ENABLED).toBe(false);
   });
 
   it.each(['NEXT_PUBLIC_SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY'])(
@@ -59,12 +84,12 @@ describe('parseClientEnv', () => {
 
 describe('parseServerEnv', () => {
   it('parses a valid set', () => {
-    expect(parseServerEnv(validClient)).toEqual(validClient);
+    expect(parseServerEnv(validClient)).toEqual(withFlagOff);
   });
 
   it('keeps only the variables it knows', () => {
     expect(parseServerEnv({ ...validClient, SERVER_ONLY_EXAMPLE: fakeServerOnly })).toEqual(
-      validClient,
+      withFlagOff,
     );
   });
 
