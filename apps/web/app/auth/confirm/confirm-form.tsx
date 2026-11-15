@@ -18,11 +18,13 @@ export function ConfirmForm(props: { tokenHash: string; type: string; next: stri
             {state.message}
           </p>
           <p>
-            <Link href="/sign-in">Go to sign in</Link>
+            <Link href="/sign-in" className="link-block">
+              Go to sign in
+            </Link>
           </p>
         </>
       ) : (
-        <button type="submit" disabled={pending}>
+        <button type="submit" className="btn btn-primary" disabled={pending}>
           {pending ? 'Signing in…' : 'Continue'}
         </button>
       )}

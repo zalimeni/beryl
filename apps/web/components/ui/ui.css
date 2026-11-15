@@ -507,3 +507,18 @@ button.btn-danger:enabled:active {
   font-size: var(--text-small);
   font-weight: 700;
 }
+
+/* Disclosure -------------------------------------------------------------- *
+   A `details` panel on its own, such as an optional form or a danger zone. */
+
+.disclosure {
+  margin: var(--space-4) 0;
+  padding: 0 var(--space-4);
+  border: var(--outline-width) solid var(--outline);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.disclosure-body {
+  padding-bottom: var(--space-4);
+}

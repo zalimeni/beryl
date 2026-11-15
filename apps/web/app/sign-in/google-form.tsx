@@ -5,7 +5,9 @@ export function GoogleForm({ next }: { next: string }) {
   return (
     <form action={signInWithGoogle} className="stack">
       <input type="hidden" name="next" value={next} />
-      <button type="submit">Continue with Google</button>
+      <button type="submit" className="btn btn-secondary">
+        Continue with Google
+      </button>
     </form>
   );
 }
