@@ -5,19 +5,20 @@ import { cx } from '../../lib/ui/cx';
  * The Beryl logo mark: a small picture, with no name beside it. The app bar
  * puts it at the left of every page.
  *
- * When `public/logo.svg` or `public/logo.png` exists (SVG first), the mark is that image. When it does not, it
- * is a placeholder: the heavy "B" of the install icons on a small tile, drawn
- * inline as SVG with the colour tokens, so it follows the theme. It is not a
- * text wordmark. To change the logo, add the file. No code change is needed.
- * `next.config.ts` checks for the file at build time and passes its address in
- * `NEXT_PUBLIC_LOGO_SRC`.
+ * The mark is `public/logo-mark.svg` or `logo-mark.png` (SVG first), else the
+ * full badge `logo.svg` or `logo.png`. When none exists, it is a placeholder:
+ * the heavy "B" of the install icons on a small tile, drawn inline as SVG
+ * with the colour tokens, so it follows the theme. It is not a text wordmark.
+ * To change the logo, add the file. No code change is needed.
+ * `next.config.ts` checks for the files at build time (`lib/brand/logo-file.ts`)
+ * and passes the mark's address in `NEXT_PUBLIC_LOGO_MARK_SRC`.
  *
  * The mark has no alt text. It is decoration inside a link, and the link
  * carries the name ("Beryl, home").
  */
 export function LogoMark({
   className,
-  src = process.env.NEXT_PUBLIC_LOGO_SRC,
+  src = process.env.NEXT_PUBLIC_LOGO_MARK_SRC,
 }: {
   className?: string;
   /** The image address. It defaults to the build-time setting. Empty means no image. */
@@ -44,4 +45,26 @@ export function LogoMark({
       />
     </svg>
   );
+}
+
+/**
+ * The full Beryl badge, for a large place such as the top of the sign-in
+ * page. Use `LogoMark` for anything under about 64px: the badge has fine
+ * detail that is lost when small.
+ *
+ * It is the file `public/logo.svg` or `logo.png`, else the mark. When there is
+ * no image it draws nothing, because the app bar already shows the placeholder.
+ * The picture is decoration: the page names the app, so the alt text is empty.
+ */
+export function LogoBadge({
+  className,
+  src = process.env.NEXT_PUBLIC_LOGO_SRC,
+}: {
+  className?: string;
+  /** The image address. It defaults to the build-time setting. Empty means no image. */
+  src?: string;
+}) {
+  if (!src) return null;
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src={src} alt="" className={cx('logo-badge', className)} width={112} height={112} />;
 }

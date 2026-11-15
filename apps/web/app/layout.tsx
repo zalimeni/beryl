@@ -3,6 +3,7 @@ import { Nunito } from 'next/font/google';
 import type { ReactNode } from 'react';
 import { getAppearance } from '../lib/appearance/server';
 import { BRAND_COLORS } from '../lib/brand/colors';
+import { appleTouchLinks, faviconLinks } from '../lib/brand/icons';
 import './tokens.css';
 import './globals.css';
 import '../components/ui/ui.css';
@@ -21,6 +22,8 @@ export const metadata: Metadata = {
   description: 'Family meal planner and grocery manager',
   // Lets the app open from the iPhone Home Screen with no browser bars.
   appleWebApp: { capable: true, title: 'Beryl', statusBarStyle: 'default' },
+  // Built at build time from the logo mark, under /pwa-icons (see docs/install.md).
+  icons: { icon: faviconLinks(), apple: appleTouchLinks() },
 };
 
 export const viewport: Viewport = {

@@ -4,6 +4,7 @@ import { signInNoticeText } from '../../lib/auth/messages';
 import { signInLayout } from '../../lib/auth/methods';
 import { isGoogleSignInEnabled } from '../../lib/env';
 import { AppBar } from '../../components/app-bar';
+import { LogoBadge } from '../../components/ui/logo';
 import { Page } from '../../components/ui/page';
 import { GoogleForm } from './google-form';
 import { PasswordForm } from './password-form';
@@ -31,7 +32,7 @@ export default async function SignInPage({
   return (
     <>
       <AppBar showName />
-      <Page title="Sign in">
+      <Page title="Sign in" lead={<LogoBadge />}>
         {notice ? (
           <p className="error" role="alert">
             {notice}

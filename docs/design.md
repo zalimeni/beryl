@@ -153,7 +153,34 @@ All buttons are at least 44px tall, weight 800. Use a real `button` for an actio
 
 **Loading skeleton.** `<PageSkeleton>` and the blocks in `components/ui/skeleton.tsx` draw a page's frame while its data loads: a placeholder for the back link and for a title that comes from data (`titlePlaceholder`), and flat token-coloured blocks for cards, rows, and fields. A fixed title is in the bar, so the frame has no heading for it and no duplicate placeholder. The frame never includes the app bar, which stays in place. The bar draws the new page's fixed title from the path, and its action slot is empty while the page loads. Each route has a `loading.tsx` built from them. The blocks pulse slowly only when the device allows motion, and the frame carries a "Loading" status for screen readers.
 
-**Logo mark.** `<LogoMark />` is a small picture with no name beside it. It is at the left of the app bar. When `public/logo.svg` or `public/logo.png` exists, the mark is that image. If both exist, the SVG is used. A PNG should be square, with a transparent background. When neither exists, the mark is a placeholder: the heavy B of the install icons on a small surface tile with an outline. It is drawn inline as SVG with the colour tokens, so it follows the theme, and it is not a text wordmark. The mark has no alt text, because it sits in a link that carries the name "Beryl, home". To change the logo, add the file. `next.config.ts` checks for it at build time, through `lib/brand/logo-file.ts`.
+**Logo mark.** `<LogoMark />` is a small picture with no name beside it. It is at the left of the app bar, and it is the picture for every small use (under about 64px). It is `public/logo-mark.svg` or `logo-mark.png`, SVG first. With neither, it falls back to the full badge `logo.svg` or `logo.png`. With none of the four, it is a placeholder: the heavy B of the install icons on a small surface tile with an outline, drawn inline as SVG with the colour tokens so it follows the theme. It is not a text wordmark. The mark has no alt text, because it sits in a link that carries the name "Beryl, home". `next.config.ts` checks for the files at build time, through `lib/brand/logo-file.ts`.
+
+**Logo badge.** `<LogoBadge />` is the full picture, 112px square, for the top of the sign-in, confirm, and no-access pages. It is above the heading, inside the page heading block, and it has an empty alt, because the page already names the app. It is `public/logo.svg` or `logo.png`, SVG first, and falls back to the mark. With no image it draws nothing, because the bar already shows the placeholder. Do not use the badge small: its fine detail is lost.
+
+### Logo files
+
+To change the logo, add files to `apps/web/public/`. No code change is needed.
+
+| File                      | Size and shape                                                                     | Used for                                                                  |
+| ------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `logo-mark.svg` or `.png` | Square. A PNG is at least 256px. Transparent outside the picture. Readable at 24px | The app bar, the browser tab icons, and every install icon                |
+| `logo.svg` or `.png`      | Square. A PNG is at least 512px. Transparent background                            | The sign-in, confirm, and no-access pages. The mark when there is no mark |
+
+- If both an SVG and a PNG exist for a name, the SVG is used.
+- The mark should be simple and fill its square, such as a head in a circle, so it reads at 24px. A picture with parts that stick out past the edge (such as a rolling pin) belongs in the full badge, not the mark.
+- Either file alone is enough. With only `logo.*`, the small uses show the full badge. With only `logo-mark.*`, the sign-in pages show the mark.
+- A PNG is used at the size it has. A 256px mark is enlarged for the 512px install icon and looks soft there. For sharp large icons, supply an SVG, or a mark PNG of 512px or more.
+
+The install and tab icons are built from the mark at build time, in `app/pwa-icons/[file]/route.tsx`, using `sharp`. They are static files and nothing is drawn per request. The sizing rules are pure code in `lib/brand/icons.ts`, with tests. With no logo file, the same files are the placeholder B.
+
+| Icon                                   | Built as                                                                         |
+| -------------------------------------- | -------------------------------------------------------------------------------- |
+| `favicon-16.png`, `-32.png`, `-48.png` | The mark alone, transparent                                                      |
+| `icon-192.png`, `icon-512.png` (any)   | The mark filling the icon, on the cream ground colour                            |
+| `icon-maskable-512.png` (maskable)     | The mark scaled to the central 80 percent, on the aqua band colour               |
+| `apple-touch-icon.png` (180px)         | The mark filling the icon, on the cream ground colour, with no transparent pixel |
+
+The maskable icon keeps the mark inside the safe zone, a circle with a radius of 40 percent of the width, because a phone may crop it to a circle or a rounded square. The Apple icon has no transparency, because iOS fills transparent pixels with black. A phone keeps the icon it was given when the app was added, so after the logo changes, remove the Home Screen app and add it again (see [Install](install.md)).
 
 ## Navigation
 
@@ -203,7 +230,7 @@ Open them at `/settings/appearance`. They are stored per device, in cookies. The
 Beryl can be added to a phone's Home Screen. It then opens with no browser bars. See [Install](install.md).
 
 - The web app manifest is `apps/web/app/manifest.ts`. Its colours are the light `--ground` and `--band` tokens, and a test checks them against `tokens.css`. `lib/brand/colors.ts` repeats those values for code that cannot read CSS.
-- The icons are a neutral placeholder drawn in code: a heavy B in the accent colour with a charcoal outline on the band colour, with no mascot. They are made by `app/icon.tsx`, `app/apple-icon.tsx`, and `app/pwa-icons/`. The B is a path, so no font file is needed. When a logo is supplied, replace them. Making the install icons from the logo file is a later step.
+- The icons are built from the logo mark at build time (see "Logo files"), by `app/pwa-icons/`. The page head links them: the tab icons and the Apple touch icon come from `metadata.icons` in the root layout. With no logo file they are a neutral placeholder drawn in code: a heavy B in the accent colour with a charcoal outline on the band colour. The B is a path, so no font file is needed.
 - The browser theme colour is the band colour, for the device's light and dark setting.
 - The shell pads for the safe area, stops the page bouncing at its ends (`overscroll-behavior`), and uses a soft accent flash for taps.
 - There is no service worker and no offline mode.
