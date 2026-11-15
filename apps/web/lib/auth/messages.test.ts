@@ -1,5 +1,51 @@
 import { describe, expect, it } from 'vitest';
-import { describeMemberError } from './messages';
+import {
+  describeMemberError,
+  describePasswordSignInError,
+  signInNoticeText,
+  WRONG_CREDENTIALS,
+} from './messages';
+
+describe('signInNoticeText', () => {
+  it.each(['no-account', 'google', ['google', 'x']])('has text for %j', (flag) => {
+    expect(signInNoticeText(flag)).toEqual(expect.any(String));
+  });
+
+  it.each([undefined, '', 'other', '<script>', 'toString', '__proto__', 42, []])(
+    'has no text for %j',
+    (flag) => {
+      expect(signInNoticeText(flag)).toBeNull();
+    },
+  );
+});
+
+describe('describePasswordSignInError', () => {
+  // These must read the same, so the form does not reveal whether the
+  // account exists, has a password, or has a confirmed email.
+  it.each(['invalid_credentials', 'email_not_confirmed', 'user_not_found', 'user_banned'])(
+    'gives %s the generic message',
+    (code) => {
+      expect(describePasswordSignInError(code)).toEqual({
+        message: WRONG_CREDENTIALS,
+        expected: true,
+      });
+    },
+  );
+
+  it('asks the person to wait when rate limited', () => {
+    expect(describePasswordSignInError('over_request_rate_limit')).toEqual({
+      message: expect.stringContaining('Wait'),
+      expected: true,
+    });
+  });
+
+  it.each([undefined, 'unexpected_failure'])('flags %s as unexpected', (code) => {
+    expect(describePasswordSignInError(code)).toEqual({
+      message: 'Could not sign in. Try again.',
+      expected: false,
+    });
+  });
+});
 
 describe('describeMemberError', () => {
   it.each([

@@ -25,6 +25,10 @@ const userId = z.uuid();
 
 const role = z.enum(MEMBER_ROLES);
 
+// Never trimmed: spaces can be part of a password. The upper bound only
+// stops oversized input; Supabase checks the password itself.
+const currentPassword = z.string().min(1).max(1024);
+
 // Token hash from a Supabase email link. Only the types this app sends.
 const confirmType = z.enum(['email', 'magiclink']);
 const tokenHash = z.string().min(1).max(1024);
@@ -33,6 +37,7 @@ export const schemas = {
   sendCode: z.object({ email }),
   verifyCode: z.object({ email, code: otpCode }),
   confirm: z.object({ tokenHash, type: confirmType }),
+  signInPassword: z.object({ email, password: currentPassword }),
   addMember: z.object({ email, role, displayName: optionalDisplayName }),
   changeRole: z.object({ userId, role }),
   removeMember: z.object({ userId }),

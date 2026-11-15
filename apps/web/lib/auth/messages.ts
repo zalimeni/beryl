@@ -9,6 +9,56 @@
 export type Described = { readonly message: string; readonly expected: boolean };
 
 // ---------------------------------------------------------------------
+// Notices on the sign-in page, chosen by the `error` query parameter
+// ---------------------------------------------------------------------
+
+const SIGN_IN_NOTICES = {
+  'no-account':
+    'That Google account has no Beryl account. Ask the person who runs Beryl to create one for its email, then try again.',
+  google: 'Google sign-in did not finish. Try again, or sign in another way.',
+} as const;
+
+export type SignInNotice = keyof typeof SIGN_IN_NOTICES;
+
+export function isSignInNotice(value: unknown): value is SignInNotice {
+  return typeof value === 'string' && Object.hasOwn(SIGN_IN_NOTICES, value);
+}
+
+/** The text for an `error` query value, or null. Never echoes the value. */
+export function signInNoticeText(raw: unknown): string | null {
+  const value = Array.isArray(raw) ? raw[0] : raw;
+  return isSignInNotice(value) ? SIGN_IN_NOTICES[value] : null;
+}
+
+// ---------------------------------------------------------------------
+// Email and password sign-in
+// ---------------------------------------------------------------------
+
+const RATE_LIMIT_CODES = new Set(['over_request_rate_limit', 'over_email_send_rate_limit']);
+
+// Every one of these gets the same message, so the form does not reveal
+// whether the email has an account, a password, or a confirmed address.
+const WRONG_CREDENTIALS_CODES = new Set([
+  'invalid_credentials',
+  'email_not_confirmed',
+  'user_not_found',
+  'user_banned',
+  'validation_failed',
+]);
+
+export const WRONG_CREDENTIALS = 'That email and password did not work. Check them and try again.';
+
+export function describePasswordSignInError(code: string | undefined): Described {
+  if (code !== undefined && RATE_LIMIT_CODES.has(code)) {
+    return { message: 'Too many attempts. Wait a minute, then try again.', expected: true };
+  }
+  if (code !== undefined && WRONG_CREDENTIALS_CODES.has(code)) {
+    return { message: WRONG_CREDENTIALS, expected: true };
+  }
+  return { message: 'Could not sign in. Try again.', expected: false };
+}
+
+// ---------------------------------------------------------------------
 // Member management
 // ---------------------------------------------------------------------
 

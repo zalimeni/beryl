@@ -63,11 +63,14 @@ describe('isPublicPath', () => {
     ['/sign-in', true],
     ['/sign-in/', true],
     ['/auth/confirm', true],
+    ['/auth/callback', true],
     ['/', false],
     ['/no-access', false],
     ['/settings/members', false],
     ['/sign-in-admin', false],
     ['/auth/confirmed', false],
+    ['/auth/callbacks', false],
+    ['/settings/account', false],
   ])('%s -> %s', (path, expected) => {
     expect(isPublicPath(path)).toBe(expected);
   });
@@ -85,6 +88,8 @@ describe('proxyRedirect', () => {
     ['/no-access', '?a=1', false, { pathname: '/sign-in', search: '?next=%2Fno-access%3Fa%3D1' }],
     ['/sign-in', '', false, null],
     ['/auth/confirm', '?token_hash=x', false, null],
+    ['/auth/callback', '?code=x', false, null],
+    ['/auth/callback', '?code=x', true, null],
     ['/sign-in', '', true, { pathname: '/', search: '' }],
     ['/', '', true, null],
     ['/settings/members', '', true, null],

@@ -62,6 +62,28 @@ describe('parseForm addMember', () => {
   });
 });
 
+describe('parseForm signInPassword', () => {
+  it('normalizes the email and keeps the password exactly', () => {
+    expect(
+      parseForm('signInPassword', { email: ' A@Example.com ', password: '  spaced pass  ' }),
+    ).toEqual({ ok: true, data: { email: 'a@example.com', password: '  spaced pass  ' } });
+  });
+
+  it.each([
+    [{ email: 'a@example.com', password: '' }, ['password']],
+    [{ email: 'a@example.com', password: 'x'.repeat(1025) }, ['password']],
+    [{ email: 'nope', password: 'whatever' }, ['email']],
+    [{}, ['email', 'password']],
+  ])('rejects %j', (values, fields) => {
+    expect(parseForm('signInPassword', values)).toEqual({ ok: false, fields });
+  });
+
+  it('never echoes the password', () => {
+    const result = parseForm('signInPassword', { email: 'nope', password: 'hunter2-marker' });
+    expect(JSON.stringify(result)).not.toContain('hunter2-marker');
+  });
+});
+
 describe('parseForm changeRole and removeMember', () => {
   it('accepts a uuid and a role', () => {
     expect(parseForm('changeRole', { userId: uuid, role: 'groceries' })).toEqual({
