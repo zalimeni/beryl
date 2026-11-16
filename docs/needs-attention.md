@@ -72,8 +72,25 @@ This calls the database function `match_ingredient_line`. In one transaction it:
 2. clears the flag
 3. records `matched_ingredient`
 4. adds an alias, if "Remember this wording" is on
+5. matches the other lines with the same wording, when the wording is now an alias of this ingredient
 
 If any step fails, nothing changes.
+
+### Other lines with the same wording
+
+A wording often turns up in many recipes. When "Remember this wording" adds the alias, or the alias was already on this ingredient, the same call also matches every other line that:
+
+- has the same item, as the parser read it (lowercase, spaces collapsed)
+- has no ingredient yet
+- has not been fixed by a person (`fixed_at` is null)
+
+Each of those lines gets the ingredient. Its flag is cleared only when the missing match was its only reason to be checked (`flag_only_unmatched`) and it was not reported wrong. A line with another reason, such as an alternative ("honey or maple syrup") or a bad amount, stays in the list with its match filled in.
+
+These lines are matched by the system, not by a person. They get no `fixed_at` and no correction record. Only the line you acted on gets both. So the next save of their recipe reads them again, and the alias matches them there too.
+
+Nothing else is matched when the wording was not remembered: when "Remember this wording" is off, when the wording is the ingredient's own name, or when it already points to another ingredient.
+
+The item is stored by `save_recipe` (the `item` column). Lines saved before it existed have no item, so they are not matched this way. Saving the recipe again fills it.
 
 "Remember this wording" is on by default. The alias is the item the parser read from the line, such as `scallion`. Next time a recipe uses that word, it matches by itself.
 
@@ -86,13 +103,15 @@ No alias is added when the item is the ingredient's own name, when the parser fo
 | It already points to another ingredient | “scallion” was not remembered, because it already points to another ingredient. |
 | Nothing to remember                     | Nothing.                                                                        |
 
+When other lines were matched too, the first sentence counts them: "Matched this and 14 other lines to salt." or "Matched this and 1 other line to salt." "New ingredient" says "Added salt and matched this and 14 other lines to it."
+
 A fixed line leaves the list at once, and its form goes with it. So a success message shows above the list, and stays until the next action. An error stays next to its form.
 
 ### New ingredient
 
 Use this when no known ingredient fits. Enter a name, a food group, and how long it keeps. The name is lowercase and singular. It starts as the item the parser read. The food group starts as "Other". How long it keeps starts as "Keeps for weeks". These are neutral choices. They claim nothing.
 
-This calls `create_ingredient_for_line`. In one transaction it creates the ingredient and fixes the line, as for "Match to ingredient". The record is `new_ingredient`. If the name already existed, the record is `matched_ingredient`. If any step fails, no ingredient is left behind.
+This calls `create_ingredient_for_line`. In one transaction it creates the ingredient and fixes the line, as for "Match to ingredient", other lines with the same wording included. The record is `new_ingredient`. If the name already existed, the record is `matched_ingredient`. If any step fails, no ingredient is left behind.
 
 If the name already exists as an ingredient or an alias, nothing new is created. The line is matched to the one that exists. So it is safe to try again.
 
