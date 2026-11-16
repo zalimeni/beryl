@@ -18,6 +18,7 @@ import {
   PREFERENCE_FIELDS,
 } from '../../../../lib/preferences/validate';
 import type { PreferencesDatabase } from '../../../../lib/supabase/types/preferences';
+import { VOICE } from '../../../../lib/voice/phrases';
 
 // Every action starts with requireRole, which is a convenience: it decides
 // where to redirect. Row-level security is what refuses a request from the
@@ -95,7 +96,7 @@ export async function addPreference(
     return errorState(describeDbError(error));
   }
   revalidatePath(PATH);
-  return successState('Preference added.');
+  return successState(`${VOICE.noted} Preference added.`);
 }
 
 export async function updatePreference(
@@ -127,7 +128,7 @@ export async function updatePreference(
     return errorState('That preference was not found, or you cannot change it.');
   }
   revalidatePath(PATH);
-  return successState('Preference saved.');
+  return successState(`${VOICE.thereWeAre} Preference saved.`);
 }
 
 export async function togglePreference(
@@ -212,7 +213,7 @@ export async function addNote(_prev: PrefFormState, formData: FormData): Promise
     return errorState(describeDbError(error));
   }
   revalidatePath(PATH);
-  return successState('Note added.');
+  return successState(`${VOICE.noted} Note added.`);
 }
 
 export async function deleteNote(_prev: PrefFormState, formData: FormData): Promise<PrefFormState> {

@@ -7,6 +7,7 @@ import { TIMES_REMINDER } from '../../../lib/recipes/import/messages';
 import { idleImportForm } from '../../../lib/recipes/import/state';
 import { RecipeForm } from '../recipes/recipe-form';
 import { importRecipeAction } from './actions';
+import { VOICE } from '../../../lib/voice/phrases';
 
 interface ImportFormProps {
   /** A checked address to start the field with, such as from `?url=`. It is not sent. */
@@ -83,8 +84,8 @@ export function ImportForm({ initialUrl = '' }: ImportFormProps) {
 
           <Notice role="status">
             <p>
-              Read from {state.host}. <strong>Nothing is saved yet.</strong> Check every field, then
-              save.
+              {VOICE.nearlyThere} Read from {state.host}. <strong>Nothing is saved yet.</strong>{' '}
+              Check every field, then save.
             </p>
             <p>{TIMES_REMINDER}</p>
             {state.warnings.length > 0 ? (
