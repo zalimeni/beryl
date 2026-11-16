@@ -1,0 +1,231 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { RecipeRole, RecipeStatus } from '../supabase/types/recipes';
+import {
+  filtersToQuery,
+  listPaging,
+  MAX_LIMIT,
+  PAGE_SIZE,
+  parseFilters,
+  type SearchParamsInput,
+} from './filters';
+
+vi.mock('server-only', () => ({}));
+
+interface FakeRow {
+  id: string;
+  title: string;
+  status: RecipeStatus;
+  role: RecipeRole;
+  rating: number | null;
+  active_minutes: number | null;
+  unattended_minutes: number | null;
+  needs_review: boolean;
+  reviewed_at: string | null;
+  updated_at: string;
+}
+
+// The server's row cap per request, as on PostgREST by default.
+const SERVER_MAX_ROWS = 1000;
+
+let table: FakeRow[] = [];
+let requests: { from: number; to: number }[] = [];
+
+/** An `ilike` pattern as a regular expression. `\` escapes `%` and `_`. */
+function likeToRegExp(pattern: string): RegExp {
+  let source = '';
+  for (let n = 0; n < pattern.length; n += 1) {
+    const char = pattern[n]!;
+    if (char === '\\') source += pattern[++n]!.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    else if (char === '%') source += '.*';
+    else if (char === '_') source += '.';
+    else source += char.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
+  return new RegExp(`^${source}$`, 'is');
+}
+
+type Order = { column: keyof FakeRow; ascending: boolean };
+
+/** A stand-in for the parts of the query builder that `listRecipes` uses. */
+class FakeQuery {
+  private readonly tests: ((row: FakeRow) => boolean)[] = [];
+  private readonly orders: Order[] = [];
+  private window: { from: number; to: number } | null = null;
+
+  select() {
+    return this;
+  }
+  in(column: keyof FakeRow, values: unknown[]) {
+    this.tests.push((row) => values.includes(row[column]));
+    return this;
+  }
+  lte(column: keyof FakeRow, value: number) {
+    this.tests.push((row) => row[column] !== null && (row[column] as number) <= value);
+    return this;
+  }
+  is(column: keyof FakeRow, value: null) {
+    this.tests.push((row) => row[column] === value);
+    return this;
+  }
+  not(column: keyof FakeRow, operator: 'is', value: null) {
+    this.tests.push((row) => row[column] !== value);
+    return this;
+  }
+  ilike(column: keyof FakeRow, pattern: string) {
+    const regExp = likeToRegExp(pattern);
+    this.tests.push((row) => regExp.test(String(row[column])));
+    return this;
+  }
+  order(column: keyof FakeRow, options: { ascending?: boolean } = {}) {
+    this.orders.push({ column, ascending: options.ascending ?? true });
+    return this;
+  }
+  range(from: number, to: number) {
+    this.window = { from, to };
+    return this;
+  }
+  overrideTypes() {
+    return this;
+  }
+  then<T>(resolve: (value: { data: FakeRow[]; error: null }) => T) {
+    const { from, to } = this.window ?? { from: 0, to: SERVER_MAX_ROWS - 1 };
+    requests.push({ from, to });
+    const rows = table
+      .filter((row) => this.tests.every((test) => test(row)))
+      .sort((a, b) => compareBy(this.orders, a, b))
+      .slice(from, Math.min(to + 1, from + SERVER_MAX_ROWS));
+    return Promise.resolve({ data: rows, error: null }).then(resolve);
+  }
+}
+
+function compareBy(orders: Order[], a: FakeRow, b: FakeRow): number {
+  for (const { column, ascending } of orders) {
+    const left = String(a[column]);
+    const right = String(b[column]);
+    if (left !== right) return (left < right ? -1 : 1) * (ascending ? 1 : -1);
+  }
+  return 0;
+}
+
+vi.mock('./db', () => ({
+  createRecipesClient: () => Promise.resolve({ from: () => new FakeQuery() }),
+}));
+
+const { listRecipes } = await import('./queries');
+
+const STATUSES: RecipeStatus[] = ['to_try', 'keep', 'retired'];
+const ROLES: RecipeRole[] = ['quick', 'prep', 'either'];
+const WORDS = ['Soup', 'Stew', 'Bake', 'Salad', 'Curry'];
+
+/**
+ * Made-up recipes. Many share an `updated_at`, as after an import, so the
+ * order rests on the id as well.
+ */
+function makeRecipes(count: number): FakeRow[] {
+  return Array.from({ length: count }, (_, n) => ({
+    id: `00000000-0000-4000-8000-${String((n * 7919) % 1_000_000_007).padStart(12, '0')}`,
+    title: `${WORDS[n % WORDS.length]} ${n}`,
+    status: STATUSES[n % STATUSES.length]!,
+    role: ROLES[Math.floor(n / 3) % ROLES.length]!,
+    rating: null,
+    active_minutes: n % 4 === 0 ? null : (n % 90) + 5,
+    unattended_minutes: null,
+    needs_review: n % 5 === 0,
+    reviewed_at: n % 2 === 0 ? null : '2026-11-01T00:00:00Z',
+    updated_at: `2026-11-${String(1 + (n % 9)).padStart(2, '0')}T00:00:00Z`,
+  }));
+}
+
+/** Page through the list by following "Load more", as a person would. */
+async function pageThrough(params: SearchParamsInput) {
+  let filters = parseFilters(params);
+  const pages: string[][] = [];
+  for (;;) {
+    const { items, hasMore } = await listRecipes(filters);
+    pages.push(items.map((item) => item.id));
+    const paging = listPaging(filters, hasMore);
+    if (paging.kind !== 'more') return { pages, last: paging.kind };
+    const next = new URLSearchParams(filtersToQuery(filters, { limit: paging.limit }));
+    filters = parseFilters(Object.fromEntries(next));
+  }
+}
+
+beforeEach(() => {
+  requests = [];
+});
+
+describe('listRecipes paging', () => {
+  it.each([
+    ['no filters', 450, {}],
+    ['all statuses', 450, { status: 'all' }],
+    ['a search', 450, { q: 'soup', status: 'all' }],
+    ['role and active time', 450, { role: 'quick', maxActive: '60' }],
+    ['not reviewed', 450, { reviewed: 'no', status: 'all' }],
+    [
+      'search and every filter',
+      450,
+      { q: 'a', status: 'all', role: 'quick', maxActive: '90', reviewed: 'yes' },
+    ],
+    ['250 recipes', 250, { status: 'all' }],
+  ])('with %s over %i recipes, reaches every match once in order', async (_, count, params) => {
+    table = makeRecipes(count);
+    const filters = parseFilters(params);
+    const expected = (await listRecipes({ ...filters, limit: MAX_LIMIT })).items.map(
+      (item) => item.id,
+    );
+    expect(expected.length).toBeGreaterThan(2 * PAGE_SIZE);
+    expect(expected.length).toBeLessThan(MAX_LIMIT);
+
+    const { pages, last } = await pageThrough(params);
+
+    expect(last).toBe('end');
+    const final = pages.at(-1)!;
+    expect(final).toEqual(expected);
+    expect(new Set(final).size).toBe(final.length);
+    pages.forEach((page, n) => {
+      expect(page).toEqual(final.slice(0, page.length));
+      if (n > 0) expect(page.length).toBeGreaterThan(pages[n - 1]!.length);
+    });
+  });
+
+  it('with 250 recipes, eleven "Load more" taps show 240 rows', async () => {
+    table = makeRecipes(250);
+    const { pages } = await pageThrough({ status: 'all' });
+    expect(pages[11]).toHaveLength(240);
+    expect(pages.map((page) => page.length)).toEqual([
+      20, 40, 60, 80, 100, 120, 140, 160, 180, 200, 220, 240, 250,
+    ]);
+  });
+
+  it('matches the full sort order: newest updated first, then id', async () => {
+    table = makeRecipes(450);
+    const { items } = await listRecipes(parseFilters({ status: 'all', limit: '450' }));
+    const sorted = [...table].sort(
+      (a, b) =>
+        (a.updated_at < b.updated_at ? 1 : a.updated_at > b.updated_at ? -1 : 0) ||
+        (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+    );
+    expect(items.map((item) => item.id)).toEqual(sorted.map((row) => row.id));
+  });
+
+  it.each([
+    [1100, true, 'cap'],
+    [MAX_LIMIT, false, 'end'],
+  ])('with %i recipes at the cap, has more %s and ends with %s', async (count, hasMore, last) => {
+    table = makeRecipes(count);
+    const filters = parseFilters({ status: 'all', limit: String(MAX_LIMIT) });
+    const list = await listRecipes(filters);
+    expect(list.items).toHaveLength(MAX_LIMIT);
+    expect(list.hasMore).toBe(hasMore);
+    expect(listPaging(filters, list.hasMore).kind).toBe(last);
+    expect(requests).toEqual([
+      { from: 0, to: SERVER_MAX_ROWS - 1 },
+      { from: SERVER_MAX_ROWS, to: MAX_LIMIT },
+    ]);
+  });
+
+  it('asks for one extra row in a single request below the cap', async () => {
+    table = makeRecipes(450);
+    await listRecipes(parseFilters({ limit: '220' }));
+    expect(requests).toEqual([{ from: 0, to: 220 }]);
+  });
+});

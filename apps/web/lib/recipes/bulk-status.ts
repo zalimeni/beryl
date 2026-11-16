@@ -2,14 +2,13 @@
 
 import { z } from 'zod';
 import type { RecipeStatus } from '../supabase/types/recipes';
-import { MAX_LIMIT } from './filters';
 import { RECIPE_STATUSES, STATUS_LABELS } from './options';
 
 /**
- * The most recipes one change may hold. The list shows at most this many, and
- * the database function refuses more.
+ * The most recipes one change may hold. The database function refuses more.
+ * The list can show more than this, so a person ticks at most this many.
  */
-export const MAX_BULK_RECIPES = MAX_LIMIT;
+export const MAX_BULK_RECIPES = 200;
 
 const schema = z.object({
   ids: z.array(z.uuid()).min(1).max(MAX_BULK_RECIPES),

@@ -3,6 +3,7 @@ import {
   escapeLikePattern,
   filtersToQuery,
   hasActiveFilters,
+  listPaging,
   MAX_LIMIT,
   MAX_QUERY_LENGTH,
   PAGE_SIZE,
@@ -65,7 +66,13 @@ describe('parseFilters', () => {
     [{ maxActive: '99999' }, { maxActive: null }],
     [{ maxActive: '0' }, { maxActive: 0 }],
     [{ limit: '5' }, { limit: PAGE_SIZE }],
-    [{ limit: String(MAX_LIMIT + 1) }, { limit: PAGE_SIZE }],
+    [{ limit: '220' }, { limit: 220 }],
+    [{ limit: '5000' }, { limit: MAX_LIMIT }],
+    [{ limit: '99999999999999999999' }, { limit: MAX_LIMIT }],
+    [{ limit: 'abc' }, { limit: PAGE_SIZE }],
+    [{ limit: '-40' }, { limit: PAGE_SIZE }],
+    [{ limit: '1.5' }, { limit: PAGE_SIZE }],
+    [{ limit: String(MAX_LIMIT + 1) }, { limit: MAX_LIMIT }],
     [{ limit: String(MAX_LIMIT) }, { limit: MAX_LIMIT }],
     [{ limit: 'many' }, { limit: PAGE_SIZE }],
     [{ reviewed: 'yes' }, { reviewed: 'yes' }],
@@ -215,4 +222,35 @@ describe('searchKey', () => {
       expect(searchKey({ ...defaults, ...change })).not.toBe(base);
     }
   });
+});
+
+describe('listPaging', () => {
+  it.each([
+    [PAGE_SIZE, true, { kind: 'more', limit: PAGE_SIZE * 2 }],
+    [200, true, { kind: 'more', limit: 220 }],
+    [MAX_LIMIT - PAGE_SIZE, true, { kind: 'more', limit: MAX_LIMIT }],
+    [MAX_LIMIT - 5, true, { kind: 'more', limit: MAX_LIMIT }],
+    [MAX_LIMIT, true, { kind: 'cap' }],
+    [PAGE_SIZE, false, { kind: 'end' }],
+    [MAX_LIMIT, false, { kind: 'end' }],
+  ])('at limit %i with more %s gives %j', (limit, hasMore, expected) => {
+    expect(listPaging({ ...defaults, limit }, hasMore)).toEqual(expected);
+  });
+
+  it.each([[201], [250], [450]])(
+    'with %i recipes, every "Load more" link parses to a larger page until all show',
+    (total) => {
+      let filters = parseFilters({});
+      const shown = [filters.limit];
+      for (;;) {
+        const paging = listPaging(filters, total > filters.limit);
+        if (paging.kind !== 'more') break;
+        const query = new URLSearchParams(filtersToQuery(filters, { limit: paging.limit }));
+        filters = parseFilters(Object.fromEntries(query));
+        shown.push(filters.limit);
+      }
+      expect(shown.every((limit, n) => n === 0 || limit > shown[n - 1]!)).toBe(true);
+      expect(filters.limit).toBeGreaterThanOrEqual(total);
+    },
+  );
 });

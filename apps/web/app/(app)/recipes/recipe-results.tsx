@@ -7,7 +7,8 @@ import { getAppearance } from '../../../lib/appearance/server';
 import {
   filtersToQuery,
   hasActiveFilters,
-  PAGE_SIZE,
+  listPaging,
+  MAX_LIMIT,
   type RecipeFilters,
 } from '../../../lib/recipes/filters';
 import { formatRating, formatTimes } from '../../../lib/recipes/format';
@@ -58,6 +59,28 @@ function SelectToggle({ filters }: { filters: RecipeFilters }) {
         scroll={false}
       >
         {filters.select ? 'Done' : 'Select'}
+      </Link>
+    </p>
+  );
+}
+
+/** "Load more" below the list, or a note when the list is at its cap. */
+function ListPaging({ filters, hasMore }: { filters: RecipeFilters; hasMore: boolean }) {
+  const paging = listPaging(filters, hasMore);
+  if (paging.kind === 'end') return null;
+  if (paging.kind === 'cap') {
+    return (
+      <p className="load-more">Showing the first {MAX_LIMIT}. Search or filter to see others.</p>
+    );
+  }
+  return (
+    <p className="load-more">
+      <Link
+        href={`/recipes${filtersToQuery(filters, { limit: paging.limit })}`}
+        className="btn btn-secondary"
+        scroll={false}
+      >
+        Load more
       </Link>
     </p>
   );
@@ -132,17 +155,7 @@ export async function RecipeResults({ filters }: { filters: RecipeFilters }) {
         </ul>
       )}
 
-      {hasMore ? (
-        <p className="load-more">
-          <Link
-            href={`/recipes${filtersToQuery(filters, { limit: filters.limit + PAGE_SIZE })}`}
-            className="btn btn-secondary"
-            scroll={false}
-          >
-            Load more
-          </Link>
-        </p>
-      ) : null}
+      <ListPaging filters={filters} hasMore={hasMore} />
     </>
   );
 }

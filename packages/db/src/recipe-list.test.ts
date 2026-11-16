@@ -208,3 +208,80 @@ describe('set_recipes_status()', () => {
     ]);
   });
 });
+
+describe('recipe_list paging', () => {
+  // The list's own query: newest updated first, then id, one extra row.
+  const ORDER = 'order by updated_at desc, id';
+
+  /**
+   * 450 made-up recipes in three batches. Each batch shares one
+   * `updated_at`, as after an import, so the id breaks the ties.
+   */
+  async function addRecipes() {
+    await db.exec('truncate public.recipes cascade');
+    for (const [batch, day] of [
+      [0, '2026-11-01'],
+      [1, '2026-11-02'],
+      [2, '2026-11-03'],
+    ] as const) {
+      await db.query(
+        `insert into public.recipes (title, status, role, active_minutes, reviewed_at, updated_at)
+         select
+           (array['Soup', 'Stew', 'Bake', 'Salad', 'Curry'])[1 + n % 5] || ' ' || n,
+           (array['to_try', 'keep', 'retired'])[1 + n % 3]::public.recipe_status,
+           (array['quick', 'prep', 'either'])[1 + (n / 3) % 3]::public.recipe_role,
+           case when n % 4 = 0 then null else n % 90 + 5 end,
+           case when n % 2 = 0 then null else timestamptz '2026-10-01' end,
+           $1::timestamptz
+         from generate_series($2::int, $2::int + 149) as n`,
+        [day, batch * 150],
+      );
+    }
+  }
+
+  async function page(where: string, params: unknown[], limit: number) {
+    const { rows } = await queryAs<{ id: string }>(
+      db,
+      actors.editor,
+      `select id from public.recipe_list where ${where} ${ORDER} limit ${limit + 1}`,
+      params,
+    );
+    return rows.map((row) => row.id);
+  }
+
+  it.each([
+    ['no filters', `status in ('to_try', 'keep')`, [], 300],
+    ['all statuses', 'true', [], 450],
+    ['a search', `title ilike $1`, ['%soup%'], 90],
+    [
+      'search and every filter',
+      `title ilike $1 and role in ('quick', 'either') and active_minutes <= 90
+       and reviewed_at is not null`,
+      ['%a%'],
+      null,
+    ],
+  ])('with %s, "Load more" reaches every match once in order', async (_, where, params, count) => {
+    await addRecipes();
+    const { rows } = await queryAs<{ id: string }>(
+      db,
+      actors.editor,
+      `select id from public.recipe_list where ${where} ${ORDER}`,
+      params,
+    );
+    const all = rows.map((row) => row.id);
+    expect(all.length).toBeGreaterThan(40);
+    if (count !== null) expect(all).toHaveLength(count);
+
+    let previous: string[] = [];
+    for (let limit = 20; ; limit += 20) {
+      const ids = await page(where, params, limit);
+      const shown = ids.slice(0, limit);
+      expect(shown).toEqual(all.slice(0, shown.length));
+      expect(shown.slice(0, previous.length)).toEqual(previous);
+      previous = shown;
+      if (ids.length <= limit) break;
+    }
+    expect(previous).toEqual(all);
+    expect(new Set(previous).size).toBe(previous.length);
+  });
+});
