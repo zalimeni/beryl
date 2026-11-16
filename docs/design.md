@@ -2,6 +2,8 @@
 
 This page is the specification for how Beryl looks and behaves. Build new screens to it. The direction is playful shapes, a warm palette, and beryl teal highlights. The tone is playful but calm.
 
+The words follow [Voice](voice.md): a warm northern English house cook, used lightly, in empty states, intros, and confirmations. Labels, errors, and security text stay plain.
+
 There are no gradients, no emoji, and no decorative animation. A short colour change on press is fine, and so is the slow pulse on a loading skeleton. Both stop when the device asks for reduced motion.
 
 Where this page and the code disagree, fix the code, or change this page on purpose.
