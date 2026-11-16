@@ -16,6 +16,10 @@ export const PAPRIKA_LIMITS = {
   rawNotes: 30_000,
   /** Characters kept from the ingredients or the directions before they are read. */
   rawLines: 60_000,
+  /** Categories kept from a recipe before they are read. Later ones are dropped. */
+  rawCategories: 50,
+  /** Characters kept from one category before it is read. */
+  rawCategory: 200,
   /** Notes in the editor: up to this many characters. Same as the editor's limit. */
   notes: 10_000,
   /** All ingredient lines together, as the editor's box holds them. */

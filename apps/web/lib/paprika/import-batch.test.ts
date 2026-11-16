@@ -26,6 +26,7 @@ const fields = (over: Partial<PaprikaFields> = {}): PaprikaFields => ({
   source: 'Example Kitchen',
   source_url: 'https://recipes.example/soup',
   rating: 0,
+  categories: null,
   ...over,
 });
 
@@ -88,6 +89,24 @@ describe('importPaprikaBatch', () => {
       steps: 'Boil.',
       excludeFromFixtures: false,
     });
+  });
+
+  it.each<[string, string[] | null, string[], number]>([
+    ['no categories', null, [], 0],
+    ['clean categories', ['Soup', 'Weeknight'], ['soup', 'weeknight'], 0],
+    ['repeats', ['Soup', 'SOUP', ' soup '], ['soup'], 0],
+    ['one that cannot be a tag', ['Soup', 'x'.repeat(41)], ['soup'], 1],
+    [
+      'too many',
+      Array.from({ length: 22 }, (_, n) => `Group ${n}`),
+      Array.from({ length: 20 }, (_, n) => `group ${n}`),
+      1,
+    ],
+  ])('saves categories as tags with %s', async (_name, categories, tags, withWarnings) => {
+    const { full, saved } = deps();
+    const result = await importPaprikaBatch(batch({}, fields({ categories })), full);
+    expect(result).toMatchObject({ imported: 1, failed: 0, withWarnings });
+    expect(saved[0]!.tags).toEqual(tags);
   });
 
   it('loads the catalog and runs one saved-recipes lookup per batch', async () => {
@@ -284,7 +303,11 @@ describe('draftToFormValues', () => {
       sourceName: null,
       sourceUrl: null,
       rating: 3,
+      tags: ['soup', 'main dish'],
     };
+    expect(draftToFormValues(draft, { status: 'keep', excludeFromFixtures: false }).tags).toBe(
+      'soup, main dish',
+    );
     expect(draftToFormValues(draft, { status: 'keep', excludeFromFixtures: true })).toMatchObject({
       excludeFromFixtures: 'on',
       rating: '3',

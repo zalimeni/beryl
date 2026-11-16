@@ -71,6 +71,8 @@ export async function saveRecipe(
     role: input.role,
     status: input.status,
     rating: input.rating,
+    // Always sent, so clearing the field removes the tags.
+    tags: input.tags,
     reviewed: options.reviewed ?? true,
     // Always sent, so an unticked box turns the switch off.
     exclude_from_fixtures: input.excludeFromFixtures,

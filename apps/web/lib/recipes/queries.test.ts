@@ -23,6 +23,7 @@ interface FakeRow {
   reviewed_at: string | null;
   updated_at: string;
   search_text: string;
+  tags: string[];
 }
 
 // The server's row cap per request, as on PostgREST by default.
@@ -32,6 +33,18 @@ let table: FakeRow[] = [];
 let requests: { from: number; to: number }[] = [];
 /** The `ilike` patterns on `search_text` of each request, in order. */
 let searches: string[][] = [];
+/** The `contains` values on `tags` of each request, as sent. */
+let tagFilters: string[][][] = [];
+
+/**
+ * Read one array literal element as Postgres does: a quoted element with
+ * `\` escapes, or a bare one. A bare `null` is SQL null.
+ */
+function readElement(element: string): string | null {
+  const quoted = /^"((?:[^"\\]|\\.)*)"$/.exec(element);
+  if (quoted) return quoted[1]!.replace(/\\(.)/g, '$1');
+  return element.toLowerCase() === 'null' ? null : element.trim();
+}
 
 /** An `ilike` pattern as a regular expression. `\` escapes `%` and `_`. */
 function likeToRegExp(pattern: string): RegExp {
@@ -53,6 +66,7 @@ class FakeQuery {
   private readonly tests: ((row: FakeRow) => boolean)[] = [];
   private readonly orders: Order[] = [];
   private readonly searchPatterns: string[] = [];
+  private readonly tagValues: string[][] = [];
   private window: { from: number; to: number } | null = null;
 
   select() {
@@ -80,6 +94,15 @@ class FakeQuery {
     this.tests.push((row) => regExp.test(String(row[column])));
     return this;
   }
+  contains(column: keyof FakeRow, values: string[]) {
+    if (column === 'tags') this.tagValues.push(values);
+    // The builder joins the values with commas inside braces.
+    const wanted = values.join(',').split(',').map(readElement);
+    this.tests.push((row) =>
+      wanted.every((tag) => tag !== null && (row[column] as string[]).includes(tag)),
+    );
+    return this;
+  }
   order(column: keyof FakeRow, options: { ascending?: boolean } = {}) {
     this.orders.push({ column, ascending: options.ascending ?? true });
     return this;
@@ -95,6 +118,7 @@ class FakeQuery {
     const { from, to } = this.window ?? { from: 0, to: SERVER_MAX_ROWS - 1 };
     requests.push({ from, to });
     searches.push(this.searchPatterns);
+    tagFilters.push(this.tagValues);
     const rows = table
       .filter((row) => this.tests.every((test) => test(row)))
       .sort((a, b) => compareBy(this.orders, a, b))
@@ -143,6 +167,11 @@ function makeRecipes(count: number): FakeRow[] {
     needs_review: n % 5 === 0,
     reviewed_at: n % 2 === 0 ? null : '2026-11-01T00:00:00Z',
     updated_at: `2026-11-${String(1 + (n % 9)).padStart(2, '0')}T00:00:00Z`,
+    tags: [
+      ...(n % 3 === 0 ? ['soup'] : []),
+      ...(n % 4 === 0 ? ['null'] : []),
+      ...(n % 6 === 0 ? ['say "when"'] : []),
+    ],
   }));
 }
 
@@ -163,6 +192,7 @@ async function pageThrough(params: SearchParamsInput) {
 beforeEach(() => {
   requests = [];
   searches = [];
+  tagFilters = [];
 });
 
 describe('listRecipes paging', () => {
@@ -184,6 +214,13 @@ describe('listRecipes paging', () => {
       'an ingredient search and every filter',
       3000,
       { q: 'Chicken RICE', status: 'all', role: 'quick', maxActive: '90', reviewed: 'yes' },
+    ],
+    ['a tag', 450, { tag: 'soup', status: 'all' }],
+    ['a tag and a search', 1500, { tag: 'Soup', q: 'chicken', status: 'all' }],
+    [
+      'a tag, a search, and every filter',
+      8000,
+      { tag: 'soup', q: 'rice', status: 'all', role: 'quick', maxActive: '90', reviewed: 'yes' },
     ],
   ])('with %s over %i recipes, reaches every match once in order', async (_, count, params) => {
     table = makeRecipes(count);
@@ -296,5 +333,56 @@ describe('listRecipes search', () => {
   it('sends no search filter for an empty search', async () => {
     await listRecipes(parseFilters({ q: '   ', status: 'all' }));
     expect(searches).toEqual([[]]);
+  });
+});
+
+describe('listRecipes tag filter', () => {
+  beforeEach(() => {
+    table = makeRecipes(120);
+  });
+
+  it.each<[string, string, string]>([
+    ['a plain tag', 'soup', 'soup'],
+    ['a tag in capitals', 'SOUP', 'soup'],
+    ['the word null', 'null', 'null'],
+    ['a tag with quotes', 'say "when"', 'say "when"'],
+  ])('finds recipes with %s', async (_name, raw, tag) => {
+    const { items } = await listRecipes(parseFilters({ tag: raw, status: 'all', limit: '200' }));
+    const expected = table.filter((row) => row.tags.includes(tag)).map((row) => row.id);
+    expect(expected.length).toBeGreaterThan(0);
+    expect(new Set(items.map((item) => item.id))).toEqual(new Set(expected));
+  });
+
+  it('sends the tag quoted, so it is read as text', async () => {
+    await listRecipes(parseFilters({ tag: 'say "when"' }));
+    expect(tagFilters).toEqual([[['"say \\"when\\""']]]);
+  });
+
+  it.each<[string, Record<string, string>]>([
+    ['no tag', {}],
+    ['a tag that cannot be a tag', { tag: 'a'.repeat(41) }],
+    ['a blank tag', { tag: '   ' }],
+  ])('sends no tag filter for %s', async (_name, params) => {
+    await listRecipes(parseFilters(params));
+    expect(tagFilters).toEqual([[]]);
+  });
+
+  it('applies the tag and the search to every request at the cap', async () => {
+    table = makeRecipes(12_000);
+    const filters = parseFilters({
+      tag: 'soup',
+      q: 'rice',
+      status: 'all',
+      limit: String(MAX_LIMIT),
+    });
+    const list = await listRecipes(filters);
+    expect(list.items).toHaveLength(MAX_LIMIT);
+    expect(list.hasMore).toBe(true);
+    expect(requests).toHaveLength(2);
+    expect(tagFilters).toEqual([[['"soup"']], [['"soup"']]]);
+    expect(searches).toEqual([['%rice%'], ['%rice%']]);
+    for (const item of list.items) {
+      expect(table.find((row) => row.id === item.id)!.tags).toContain('soup');
+    }
   });
 });

@@ -4,6 +4,7 @@
 // when the form in the page looks safe. Errors are short sentences meant to
 // be shown next to the field.
 
+import { normalizeTag, splitTagText, TAG_LIMITS } from '@beryl/core';
 import { z } from 'zod';
 import type { RecipeRole, RecipeStatus } from '../supabase/types/recipes';
 import { DEFAULT_ROLE, DEFAULT_STATUS, RECIPE_ROLES, RECIPE_STATUSES } from './options';
@@ -18,6 +19,7 @@ export const LIMITS = {
   stepsText: 20_000,
   servings: 1000,
   minutes: 10_080,
+  tagsText: 1000,
 } as const;
 
 /** Names of the form fields, as used in `name` attributes and error maps. */
@@ -34,6 +36,7 @@ export const FIELD_NAMES = [
   'notes',
   'ingredients',
   'steps',
+  'tags',
   'excludeFromFixtures',
 ] as const;
 export type FieldName = (typeof FIELD_NAMES)[number];
@@ -62,6 +65,8 @@ export interface RecipeInput {
   ingredients: string;
   /** The steps textarea, as typed. */
   steps: string;
+  /** Cleaned tags: lowercase, no repeats, in the order typed. */
+  tags: string[];
   /** Keep this recipe's lines out of shared test data. */
   excludeFromFixtures: boolean;
 }
@@ -79,6 +84,7 @@ export const emptyValues: RecipeFormValues = {
   notes: '',
   ingredients: '',
   steps: '',
+  tags: '',
   excludeFromFixtures: '',
 };
 
@@ -145,6 +151,37 @@ const sourceUrl = z
     return value;
   });
 
+/**
+ * The tags field: tags separated by commas. Each is cleaned with the shared
+ * tag rules (lowercase, single spaces). Repeats are merged. A tag that is
+ * too long, or too many tags, is an error rather than being dropped, because
+ * the person can fix it.
+ */
+const tags = z
+  .string()
+  .max(LIMITS.tagsText, `The tags must be ${LIMITS.tagsText} characters or fewer.`)
+  .transform((text, ctx) => {
+    const cleaned: string[] = [];
+    for (const part of splitTagText(text)) {
+      const tag = normalizeTag(part);
+      if (tag === null) {
+        // A tag is refused for its length, or for a control character,
+        // which a person cannot type in the field.
+        ctx.addIssue({
+          code: 'custom',
+          message: `Keep each tag to ${TAG_LIMITS.length} characters or fewer.`,
+        });
+        return z.NEVER;
+      }
+      if (!cleaned.includes(tag)) cleaned.push(tag);
+    }
+    if (cleaned.length > TAG_LIMITS.tags) {
+      ctx.addIssue({ code: 'custom', message: `Use at most ${TAG_LIMITS.tags} tags.` });
+      return z.NEVER;
+    }
+    return cleaned;
+  });
+
 const schema = z.object({
   title: z
     .string()
@@ -182,6 +219,7 @@ const schema = z.object({
   steps: z
     .string()
     .max(LIMITS.stepsText, `The steps must be ${LIMITS.stepsText} characters or fewer.`),
+  tags,
   // A ticked checkbox posts "on". Anything else, including no value, is off.
   excludeFromFixtures: z.string().transform((value) => value === 'on'),
 });

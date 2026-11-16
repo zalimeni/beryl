@@ -1,3 +1,4 @@
+import { joinTags } from '@beryl/core';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { Page } from '../../../../../components/ui/page';
@@ -36,6 +37,7 @@ export default async function EditRecipePage({ params }: { params: Promise<{ id:
     notes: recipe.notes ?? '',
     ingredients: ingredientsToText(ingredients),
     steps: joinSteps(recipe.steps),
+    tags: joinTags(recipe.tags),
     excludeFromFixtures: recipe.exclude_from_fixtures ? 'on' : '',
   };
 

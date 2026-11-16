@@ -28,6 +28,10 @@ interface RecipeSearchFormProps {
   role: RecipeRole | null;
   maxActive: number | null;
   reviewed: ReviewFilter | null;
+  /** The tag the list is filtered by, or null. A new search keeps it. */
+  tag: string | null;
+  /** The list with the same filters but no tag. */
+  clearTagHref: string;
   /** True in select mode. A new search stays in it. */
   select: boolean;
   /** True when a filter differs from the default, so "Clear filters" shows. */
@@ -51,6 +55,8 @@ export function RecipeSearchForm({
   role,
   maxActive,
   reviewed,
+  tag,
+  clearTagHref,
   select,
   filtered,
 }: RecipeSearchFormProps) {
@@ -88,6 +94,16 @@ export function RecipeSearchForm({
         <input id="q" name="q" type="search" defaultValue={values.q} autoComplete="off" />
       </div>
       {select ? <input type="hidden" name="select" value="1" /> : null}
+      {tag !== null ? (
+        <div className="pill-row tag-filter">
+          <input type="hidden" name="tag" value={tag} />
+          <span>Tag</span>
+          <span className="pill pill-plain">{tag}</span>
+          <Link href={clearTagHref} className="link-block">
+            Remove tag filter
+          </Link>
+        </div>
+      ) : null}
       <div className="field-row">
         <div className="field">
           <label htmlFor="status">Status</label>

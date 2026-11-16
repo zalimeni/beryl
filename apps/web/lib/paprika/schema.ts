@@ -2,16 +2,31 @@
 // every field is checked here, with a size limit, and anything unknown is
 // refused. Pure.
 
-import { PAPRIKA_FIELD_MAX, PAPRIKA_FIELD_NAMES, type PaprikaFields } from '@beryl/core';
+import {
+  PAPRIKA_FIELD_MAX,
+  PAPRIKA_FIELD_NAMES,
+  PAPRIKA_LIMITS,
+  type PaprikaFields,
+  type PaprikaTextFields,
+} from '@beryl/core';
 import { z } from 'zod';
 import { SERVER_BATCH_RECIPES_MAX } from './limits';
 import { READ_FAILURES, type ReadFailure } from './messages';
 
 const fieldValue = (max: number) => z.union([z.string().max(max), z.number(), z.null()]);
 
-const fieldsShape = Object.fromEntries(
+const textShape = Object.fromEntries(
   PAPRIKA_FIELD_NAMES.map((name) => [name, fieldValue(PAPRIKA_FIELD_MAX[name])]),
-) as Record<keyof PaprikaFields, ReturnType<typeof fieldValue>>;
+) as Record<keyof PaprikaTextFields, ReturnType<typeof fieldValue>>;
+
+// Categories are text only, with the limits the browser applies. They are
+// cleaned into tags on the server by the core mapper.
+const categories = z
+  .array(z.string().max(PAPRIKA_LIMITS.rawCategory))
+  .max(PAPRIKA_LIMITS.rawCategories)
+  .nullable();
+
+const fieldsShape = { ...textShape, categories };
 
 const position = z.number().int().min(1).max(100_000);
 

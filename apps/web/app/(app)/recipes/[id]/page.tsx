@@ -16,6 +16,7 @@ import {
   sourceLabel,
 } from '../../../../lib/recipes/format';
 import { groupBySection } from '../../../../lib/recipes/ingredients-text';
+import { tagHref } from '../../../../lib/recipes/filters';
 import { getRecipe } from '../../../../lib/recipes/queries';
 import { describeFlag } from '../../../../lib/recipes/review';
 import { recipeFixHref } from '../../../../lib/nav/redirects';
@@ -89,6 +90,20 @@ export default async function RecipePage({ params }: { params: Promise<{ id: str
           </div>
         ) : null}
       </dl>
+
+      {recipe.tags.length > 0 ? (
+        <nav aria-label="Tags">
+          <ul className="pill-row tag-list" role="list">
+            {recipe.tags.map((tag) => (
+              <li key={tag}>
+                <Link href={tagHref(tag)} className="pill pill-plain tag-pill">
+                  {tag}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      ) : null}
 
       <QuickActions recipeId={recipe.id} status={recipe.status} rating={recipe.rating} />
 

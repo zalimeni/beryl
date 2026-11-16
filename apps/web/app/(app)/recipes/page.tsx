@@ -7,7 +7,9 @@ import { SkeletonRecipeList } from '../../../components/ui/skeleton';
 import { requireRole } from '../../../lib/auth/session';
 import { RECIPE_EDITOR_ROLES } from '../../../lib/recipes/access';
 import {
+  filtersToQuery,
   hasActiveFilters,
+  PAGE_SIZE,
   parseFilters,
   searchKey,
   type SearchParamsInput,
@@ -33,6 +35,8 @@ export default async function RecipesPage({
           role={filters.role}
           maxActive={filters.maxActive}
           reviewed={filters.reviewed}
+          tag={filters.tag}
+          clearTagHref={`/recipes${filtersToQuery(filters, { tag: null, limit: PAGE_SIZE })}`}
           select={filters.select}
           filtered={hasActiveFilters(filters)}
         />

@@ -8,6 +8,7 @@ const defaults: RecipeFilters = {
   role: null,
   maxActive: null,
   reviewed: null,
+  tag: null,
   select: false,
   limit: PAGE_SIZE,
 };

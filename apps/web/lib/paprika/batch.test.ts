@@ -15,6 +15,7 @@ const fields = (notes = ''): PaprikaFields => ({
   source: null,
   source_url: null,
   rating: null,
+  categories: null,
 });
 const item = (position: number, notes = ''): BatchItem => ({ position, fields: fields(notes) });
 
