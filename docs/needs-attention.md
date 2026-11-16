@@ -53,7 +53,7 @@ They come from the view `unmatched_wordings`. A line is a new wording when all o
 
 Each row has "Match to ingredient" and "New ingredient". They are the same forms as for a line. They act on one line with that wording, and always remember the wording, so the same call matches every other line with it (see [Other lines with the same wording](#other-lines-with-the-same-wording)). The wording then leaves the list.
 
-One gap: when the ingredient's name is the wording itself, such as "New ingredient" with the name left as it starts, nothing is remembered, so only that one line is matched. Issue #174 tracks this.
+This also works when the ingredient's name is the wording itself, such as "New ingredient" with the name left as it starts. Nothing is remembered then, but every line with that wording is matched.
 
 Every flagged line is in exactly one of the two lists.
 
@@ -92,13 +92,13 @@ This calls the database function `match_ingredient_line`. In one transaction it:
 2. clears the flag
 3. records `matched_ingredient`
 4. adds an alias, if "Remember this wording" is on
-5. matches the other lines with the same wording, when the wording is now an alias of this ingredient
+5. matches the other lines with the same wording, when the wording is the ingredient's name or now an alias of it
 
 If any step fails, nothing changes.
 
 ### Other lines with the same wording
 
-A wording often turns up in many recipes. When "Remember this wording" adds the alias, or the alias was already on this ingredient, the same call also matches every other line that:
+A wording often turns up in many recipes. When "Remember this wording" is on and the wording is the ingredient's own name, or the call adds the alias, or the alias was already on this ingredient, the same call also matches every other line that:
 
 - has the same item, as the parser read it (lowercase, spaces collapsed)
 - has no ingredient yet
@@ -108,7 +108,7 @@ Each of those lines gets the ingredient. Its flag is cleared only when the missi
 
 These lines are matched by the system, not by a person. They get no `fixed_at` and no correction record. Only the line you acted on gets both. So the next save of their recipe reads them again, and the alias matches them there too.
 
-Nothing else is matched when the wording was not remembered: when "Remember this wording" is off, when the wording is the ingredient's own name, or when it already points to another ingredient.
+Nothing else is matched when "Remember this wording" is off, when the wording already points to another ingredient, or when the wording is the name of another ingredient. In the last case, the alias may still be added, but those lines name the other ingredient, so they are left alone.
 
 The item is stored by `save_recipe` (the `item` column). Lines saved before it existed have no item, so they are not matched this way. Saving the recipe again fills it.
 
@@ -193,7 +193,7 @@ It acts as the signed-in user. A server job with no user, such as a sync, should
 
 ## Database
 
-The migration is `20261115070000_needs_attention.sql`. `20261116220000_new_ingredient_wordings.sql` adds the two views for the lists and the fourth count. The correction functions are in `20261115080000_parse_corrections.sql` and `20261115120000_corrections_gaps.sql`.
+The migration is `20261115070000_needs_attention.sql`. `20261116220000_new_ingredient_wordings.sql` adds the two views for the lists and the fourth count. `20261116230000_match_name_wording.sql` matches the other lines when the wording is the ingredient's name. The correction functions are in `20261115080000_parse_corrections.sql` and `20261115120000_corrections_gaps.sql`.
 
 | Object                         | What it is                                                                |
 | ------------------------------ | ------------------------------------------------------------------------- |
