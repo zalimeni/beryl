@@ -477,13 +477,10 @@ describe('match_ingredient_line with the same wording elsewhere', () => {
     expect((await state(other))[0]?.canonical_ingredient_id).toBe(counted ? salt : null);
   });
 
-  it.each([
-    ['no wording', null],
-    ['the ingredient name itself', 'salt'],
-  ])('with %s, matches no other line', async (_label, alias) => {
+  it('with no wording, matches no other line', async () => {
     await db.query(`update public.recipe_ingredients set item = 'salt' where id = $1`, [chosen]);
     await addLine(other, otherRecipe, 0, { item: 'salt' });
-    const { rows: out } = await match(actors.editor, chosen, salt, alias);
+    const { rows: out } = await match(actors.editor, chosen, salt, null);
     expect(out[0]?.result).toEqual({ alias: 'none', also_matched: 0 });
     expect((await state(other))[0]?.canonical_ingredient_id).toBeNull();
   });
@@ -579,6 +576,131 @@ describe('match_ingredient_line with the same wording elsewhere', () => {
       expect(fn!.comment).toContain('also_matched');
     },
   );
+});
+
+// ---------------------------------------------------------------------
+// match_ingredient_line: the wording is the ingredient's name (issue #174)
+// ---------------------------------------------------------------------
+
+describe('match_ingredient_line when the wording is a name', () => {
+  const salt = '20000000-0000-4000-8000-000000000003';
+  const otherRecipe = '10000000-0000-4000-8000-000000000003';
+  const chosen = '50000000-0000-4000-8000-000000000020';
+  const others = ['50000000-0000-4000-8000-000000000021', '50000000-0000-4000-8000-000000000022'];
+
+  async function addLine(id: string, recipe: string, position: number, item: string) {
+    await db.query(
+      `insert into public.recipe_ingredients
+         (id, recipe_id, position, original_text, item, flag_only_unmatched, needs_review)
+       values ($1, $2, $3, '1 tsp ' || $4, $4, true, true)`,
+      [id, recipe, position, item],
+    );
+  }
+
+  const state = (id: string) =>
+    rows<{ canonical_ingredient_id: string | null; needs_review: boolean; fixed: boolean }>(
+      `select canonical_ingredient_id, needs_review, fixed_at is not null as fixed
+       from public.recipe_ingredients where id = $1`,
+      [id],
+    );
+  const wordings = () =>
+    rows<{ item: string; lines: number }>(
+      `select item, lines from public.unmatched_wordings order by item`,
+    );
+
+  async function addWording(item: string) {
+    await db.query(`insert into public.recipes (id, title) values ($1, 'Other recipe')`, [
+      otherRecipe,
+    ]);
+    await addLine(chosen, ids.recipe, 10, item);
+    await addLine(others[0]!, otherRecipe, 0, item);
+    await addLine(others[1]!, ids.privateRecipe, 5, item);
+  }
+
+  // [label, how the line is matched]
+  it.each<[string, (lineId: string) => Promise<{ alias: unknown; also_matched: unknown }>]>([
+    [
+      '"New ingredient" with the name left as the wording',
+      async (lineId) =>
+        (await create(actors.editor, lineId, { name: 'Sumac' }, 'sumac')).rows[0]!.result as {
+          alias: unknown;
+          also_matched: unknown;
+        },
+    ],
+    [
+      '"Match to ingredient" to the ingredient named as the wording',
+      async (lineId) => {
+        await db.query(`insert into public.canonical_ingredients (name) values ('sumac')`);
+        const [found] = await rows<{ id: string }>(
+          `select id from public.canonical_ingredients where name = 'sumac'`,
+        );
+        return (await match(actors.editor, lineId, found!.id, ' Sumac ')).rows[0]!.result;
+      },
+    ],
+  ])('%s matches every line with it', async (_label, act) => {
+    await addWording('sumac');
+    expect(await wordings()).toEqual([{ item: 'sumac', lines: 3 }]);
+    const result = await act(chosen);
+    expect(result).toMatchObject({ alias: 'none', also_matched: 2 });
+    const [found] = await rows<{ id: string }>(
+      `select id from public.canonical_ingredients where name = 'sumac'`,
+    );
+    const sumac = found!.id;
+    expect(await state(chosen)).toEqual([
+      { canonical_ingredient_id: sumac, needs_review: false, fixed: true },
+    ]);
+    for (const id of others) {
+      expect(await state(id)).toEqual([
+        { canonical_ingredient_id: sumac, needs_review: false, fixed: false },
+      ]);
+    }
+    // No alias for the name itself, one record, and the wording is gone.
+    expect(await aliases()).toEqual([]);
+    expect(await corrections()).toHaveLength(1);
+    expect(await wordings()).toEqual([]);
+  });
+
+  // [label, alias already on the chosen ingredient, expected alias result]
+  it.each([
+    ['added as an alias', false, 'added'],
+    ['already an alias', true, 'kept'],
+  ] as const)(
+    'a wording that names another ingredient, %s, matches only the chosen line',
+    async (_label, existing, expected) => {
+      await db.query(`insert into public.canonical_ingredients (id, name) values ($1, 'salt')`, [
+        salt,
+      ]);
+      if (existing) {
+        await db.query(
+          `insert into public.ingredient_aliases (canonical_ingredient_id, alias)
+           values ($1, 'onion')`,
+          [salt],
+        );
+      }
+      await addWording('onion');
+      const { rows: out } = await match(actors.editor, chosen, salt, 'onion');
+      expect(out[0]?.result).toEqual({ alias: expected, also_matched: 0 });
+      expect((await state(chosen))[0]?.canonical_ingredient_id).toBe(salt);
+      for (const id of others) {
+        expect(await state(id)).toEqual([
+          { canonical_ingredient_id: null, needs_review: true, fixed: false },
+        ]);
+      }
+      expect(await wordings()).toEqual([{ item: 'onion', lines: 2 }]);
+    },
+  );
+
+  it('matches the rest to the ingredient whose name is the wording', async () => {
+    await db.query(`insert into public.canonical_ingredients (id, name) values ($1, 'salt')`, [
+      salt,
+    ]);
+    await addWording('onion');
+    const { rows: out } = await match(actors.editor, chosen, ids.onion, 'onion');
+    expect(out[0]?.result).toEqual({ alias: 'none', also_matched: 2 });
+    for (const id of others) {
+      expect((await state(id))[0]?.canonical_ingredient_id).toBe(ids.onion);
+    }
+  });
 });
 
 // ---------------------------------------------------------------------
