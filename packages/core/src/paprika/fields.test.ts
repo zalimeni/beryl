@@ -1,13 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import * as fixtures from './fixtures';
-import { PAPRIKA_FIELD_MAX, PAPRIKA_FIELD_NAMES, pickPaprikaFields } from './fields';
+import {
+  PAPRIKA_FIELD_MAX,
+  PAPRIKA_FIELD_NAMES,
+  pickCategories,
+  pickPaprikaFields,
+} from './fields';
+import { PAPRIKA_LIMITS } from './limits';
 
 describe('pickPaprikaFields', () => {
-  it('keeps only the twelve fields this import reads', () => {
+  it('keeps only the thirteen fields this import reads', () => {
     const picked = pickPaprikaFields(fixtures.full);
     expect(picked).not.toBeNull();
-    expect(Object.keys(picked!).sort()).toEqual([...PAPRIKA_FIELD_NAMES].sort());
+    expect(Object.keys(picked!).sort()).toEqual([...PAPRIKA_FIELD_NAMES, 'categories'].sort());
     expect(PAPRIKA_FIELD_NAMES).toHaveLength(12);
+    expect(picked!.categories).toEqual(['Soup', 'Weeknight']);
   });
 
   it('drops every photo field', () => {
@@ -70,5 +77,31 @@ describe('pickPaprikaFields', () => {
 
   it.each(fixtures.notObjects.map((value) => [value]))('returns null for %j', (value) => {
     expect(pickPaprikaFields(value)).toBeNull();
+  });
+});
+
+describe('pickCategories', () => {
+  it.each<[string, unknown, string[] | null]>([
+    ['a list of text', ['Soup', 'Weeknight'], ['Soup', 'Weeknight']],
+    ['an empty list', [], []],
+    ['text, not a list', 'Soup', null],
+    ['an object', { 0: 'Soup' }, null],
+    ['null', null, null],
+    ['entries that are not text', ['Soup', 1, null, ['x'], { a: 1 }], ['Soup']],
+  ])('reads %s', (_name, value, expected) => {
+    expect(pickCategories(value)).toEqual(expected);
+  });
+
+  it('keeps at most the raw limit, each cut to its length', () => {
+    const many = Array.from({ length: PAPRIKA_LIMITS.rawCategories + 10 }, () =>
+      'c'.repeat(PAPRIKA_LIMITS.rawCategory + 50),
+    );
+    const picked = pickCategories(many)!;
+    expect(picked).toHaveLength(PAPRIKA_LIMITS.rawCategories);
+    expect(picked.every((item) => item.length === PAPRIKA_LIMITS.rawCategory)).toBe(true);
+  });
+
+  it('is null when the recipe has no categories key', () => {
+    expect(pickPaprikaFields({ name: 'A' })!.categories).toBeNull();
   });
 });

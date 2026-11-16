@@ -1,8 +1,9 @@
 // The part of a Paprika recipe this import reads. Pure.
 //
-// A Paprika export holds much more: photos as base64 text, categories,
-// nutrition, a hash, and more. The browser keeps only these twelve fields and
-// drops the rest as soon as an entry is parsed. So a photo never goes on to
+// A Paprika export holds much more: photos as base64 text, nutrition, a
+// hash, and more. The browser keeps only these thirteen fields (twelve text
+// fields and the list of categories) and drops the rest as soon as an entry
+// is parsed. So a photo never goes on to
 // memory-heavy steps, and never goes to the server.
 
 import { PAPRIKA_LIMITS } from './limits';
@@ -10,8 +11,8 @@ import { PAPRIKA_LIMITS } from './limits';
 /** A value this import accepts: text, a number, or nothing. */
 export type PaprikaValue = string | number | null;
 
-/** The fields read from a Paprika recipe. The names are Paprika's own. */
-export interface PaprikaFields {
+/** The text fields read from a Paprika recipe. The names are Paprika's own. */
+export interface PaprikaTextFields {
   name: PaprikaValue;
   ingredients: PaprikaValue;
   directions: PaprikaValue;
@@ -26,8 +27,14 @@ export interface PaprikaFields {
   rating: PaprikaValue;
 }
 
+/** The fields read from a Paprika recipe: the text fields and the categories. */
+export interface PaprikaFields extends PaprikaTextFields {
+  /** Paprika's categories, as text. Null when the recipe has no list. */
+  categories: string[] | null;
+}
+
 /** The longest text kept for each field. Longer text is cut. */
-export const PAPRIKA_FIELD_MAX: Readonly<Record<keyof PaprikaFields, number>> = {
+export const PAPRIKA_FIELD_MAX: Readonly<Record<keyof PaprikaTextFields, number>> = {
   name: PAPRIKA_LIMITS.rawShort,
   ingredients: PAPRIKA_LIMITS.rawLines,
   directions: PAPRIKA_LIMITS.rawLines,
@@ -42,7 +49,8 @@ export const PAPRIKA_FIELD_MAX: Readonly<Record<keyof PaprikaFields, number>> = 
   rating: PAPRIKA_LIMITS.rawShort,
 };
 
-export const PAPRIKA_FIELD_NAMES = Object.keys(PAPRIKA_FIELD_MAX) as (keyof PaprikaFields)[];
+/** The names of the text fields. */
+export const PAPRIKA_FIELD_NAMES = Object.keys(PAPRIKA_FIELD_MAX) as (keyof PaprikaTextFields)[];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -63,6 +71,19 @@ export function pickValue(value: unknown, max: number): PaprikaValue {
 }
 
 /**
+ * Read the categories: a list, keeping only text entries, at most
+ * `PAPRIKA_LIMITS.rawCategories` of them, each cut to
+ * `PAPRIKA_LIMITS.rawCategory`. Anything but a list is null.
+ */
+export function pickCategories(value: unknown): string[] | null {
+  if (!Array.isArray(value)) return null;
+  return value
+    .filter((item): item is string => typeof item === 'string')
+    .slice(0, PAPRIKA_LIMITS.rawCategories)
+    .map((item) => clip(item, PAPRIKA_LIMITS.rawCategory));
+}
+
+/**
  * Keep only the fields this import reads. Returns null when the value is not
  * a plain object. Each field is read only if the object has it itself, so a
  * hostile `__proto__` key has no effect. Text is cut to its limit. A value of
@@ -70,11 +91,14 @@ export function pickValue(value: unknown, max: number): PaprikaValue {
  */
 export function pickPaprikaFields(value: unknown): PaprikaFields | null {
   if (!isRecord(value)) return null;
-  const fields = {} as Record<keyof PaprikaFields, PaprikaValue>;
+  const fields = {} as Record<keyof PaprikaTextFields, PaprikaValue>;
   for (const name of PAPRIKA_FIELD_NAMES) {
     fields[name] = Object.hasOwn(value, name)
       ? pickValue(value[name], PAPRIKA_FIELD_MAX[name])
       : null;
   }
-  return fields;
+  return {
+    ...fields,
+    categories: Object.hasOwn(value, 'categories') ? pickCategories(value.categories) : null,
+  };
 }

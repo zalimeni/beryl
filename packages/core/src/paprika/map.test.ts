@@ -35,6 +35,7 @@ describe('a full recipe', () => {
       sourceName: 'Example Kitchen',
       sourceUrl: 'https://recipes.example/lemon-barley-soup',
       rating: 4,
+      tags: ['soup', 'weeknight'],
     });
   });
 
@@ -54,6 +55,7 @@ describe('a full recipe', () => {
         'sourceName',
         'sourceUrl',
         'steps',
+        'tags',
         'title',
       ].sort(),
     );
@@ -73,6 +75,7 @@ describe('missing fields', () => {
       sourceName: null,
       sourceUrl: null,
       rating: null,
+      tags: [],
     });
     expect(warnings).toEqual(['No steps found.', 'No servings found.', 'No time was found.']);
   });
@@ -410,5 +413,29 @@ describe('hostile values', () => {
     const input = structuredClone(fixtures.withHtml);
     paprikaToRecipeDraft(input);
     expect(input).toEqual(fixtures.withHtml);
+  });
+});
+
+describe('categories as tags', () => {
+  const tooLong = 'x'.repeat(41);
+  const many = Array.from({ length: 25 }, (_, n) => `Group ${n}`);
+
+  it.each<[string, unknown, string[], RegExp | null]>([
+    ['no categories', undefined, [], null],
+    ['an empty list', [], [], null],
+    ['not a list', 'Soup', [], null],
+    ['capitals and spaces', ['  Main   Dish ', 'SOUP'], ['main dish', 'soup'], null],
+    ['repeats after cleaning', ['Soup', 'soup', ' SOUP '], ['soup'], null],
+    ['markup and a character reference', ['<b>Soups &amp; Stews</b>'], ['soups & stews'], null],
+    ['entries that are not text', ['Soup', 4, null, { a: 1 }], ['soup'], null],
+    ['blank entries', ['', '   ', 'Soup'], ['soup'], null],
+    ['one too long', ['Soup', tooLong], ['soup'], /^1 category was left out\./],
+    ['a comma', ['Soups, Stews', 'Soup'], ['soup'], /^1 category was left out\./],
+    ['more than 20', many, many.slice(0, 20).map((tag) => tag.toLowerCase()), /^5 categories/],
+  ])('with %s', (_name, categories, tags, warning) => {
+    const { draft, warnings } = mapped({ ...fixtures.full, categories });
+    expect(draft.tags).toEqual(tags);
+    if (warning === null) expect(warnings).toEqual([]);
+    else expect(warnings).toEqual([expect.stringMatching(warning)]);
   });
 });

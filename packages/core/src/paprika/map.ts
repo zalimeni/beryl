@@ -14,6 +14,7 @@ import { splitSteps } from '../recipe-import/split-steps';
 import { parseLooseDuration } from './duration';
 import { pickPaprikaFields, type PaprikaValue } from './fields';
 import { PAPRIKA_LIMITS } from './limits';
+import { cleanTags, TAG_LIMITS } from './tags';
 
 /** A recipe ready for the Beryl editor's fields. */
 export interface PaprikaDraft {
@@ -35,6 +36,8 @@ export interface PaprikaDraft {
   sourceUrl: string | null;
   /** 1 to 5, or null. Paprika's 0 means "not rated". */
   rating: number | null;
+  /** Paprika's categories as tags: cleaned, with no repeats, at most 20. */
+  tags: string[];
 }
 
 export interface PaprikaMapResult {
@@ -123,6 +126,26 @@ function readActiveMinutes(
 }
 
 /**
+ * Paprika's categories as tags. Each is read as plain text, then cleaned with
+ * the tag rules. A category that breaks a rule is left out with a warning,
+ * and so are those past the limit. It never fails the recipe.
+ */
+function readTags(categories: readonly string[] | null, warnings: string[]): string[] {
+  if (categories === null) return [];
+  const { tags, dropped } = cleanTags(categories.map((category) => htmlToText(category)));
+  if (dropped === 1) {
+    warnings.push(
+      `1 category was left out. A tag has at most ${TAG_LIMITS.length} characters and no comma, and a recipe has at most ${TAG_LIMITS.tags} tags.`,
+    );
+  } else if (dropped > 1) {
+    warnings.push(
+      `${dropped} categories were left out. A tag has at most ${TAG_LIMITS.length} characters and no comma, and a recipe has at most ${TAG_LIMITS.tags} tags.`,
+    );
+  }
+  return tags;
+}
+
+/**
  * Map a Paprika recipe (the parsed JSON of one `.paprikarecipe`) to a draft.
  *
  * - `name` is the title. It is cut at 200 characters.
@@ -136,6 +159,8 @@ function readActiveMinutes(
  * - `rating` is 1 to 5. Paprika's 0 means "not rated", so it is null.
  * - `source` is the source name. `source_url` is the source address when it
  *   is an http or https address.
+ * - `categories` become tags, cleaned with the tag rules. One that cannot be
+ *   a tag is left out with a warning.
  *
  * Any other field is ignored, so a photo is never read. Never throws.
  */
@@ -228,6 +253,7 @@ export function paprikaToRecipeDraft(value: unknown): PaprikaMapResult {
       sourceName: sourceName?.text ?? null,
       sourceUrl,
       rating: readRating(fields.rating, warnings),
+      tags: readTags(fields.categories, warnings),
     },
     warnings,
   };
