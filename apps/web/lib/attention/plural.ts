@@ -12,7 +12,12 @@ export interface AttentionSummary {
   recipesWithFlaggedLines: number;
   flaggedLines: number;
   openItems: number;
-  /** What the navigation badge shows: recipes to check plus open items. */
+  /** Wordings not in the catalog yet. Not in the badge. */
+  unmatchedWordings: number;
+  /**
+   * What the navigation badge shows: recipes with lines to check plus open
+   * items. New wordings are left out, so a big import does not make it loud.
+   */
   badgeCount: number;
 }
 
@@ -21,6 +26,7 @@ export function toAttentionSummary(row: AttentionSummaryRow): AttentionSummary {
     recipesWithFlaggedLines: row.recipes_with_flagged_lines,
     flaggedLines: row.flagged_lines,
     openItems: row.open_items,
+    unmatchedWordings: row.unmatched_wordings,
     badgeCount: row.recipes_with_flagged_lines + row.open_items,
   };
 }

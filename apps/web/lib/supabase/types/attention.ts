@@ -24,6 +24,16 @@ export interface AttentionSummaryRow {
   recipes_with_flagged_lines: number;
   flagged_lines: number;
   open_items: number;
+  /** Wordings not in the catalog yet. Added in 20261116220000. */
+  unmatched_wordings: number;
+}
+
+/** One row of the `unmatched_wordings` view (20261116220000). */
+export interface UnmatchedWordingRow {
+  item: string;
+  lines: number;
+  recipes: number;
+  line_id: string;
 }
 
 export type FoodGroup =

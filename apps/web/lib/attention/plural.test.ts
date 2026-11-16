@@ -24,11 +24,30 @@ describe('badgeLabel', () => {
 });
 
 describe('toAttentionSummary', () => {
-  it('counts recipes with flagged lines plus open items in the badge, not lines', () => {
-    expect(
-      toAttentionSummary({ recipes_with_flagged_lines: 2, flagged_lines: 9, open_items: 3 }),
-    ).toEqual({ recipesWithFlaggedLines: 2, flaggedLines: 9, openItems: 3, badgeCount: 5 });
-  });
+  it.each([
+    [2, 9, 3, 0, 5],
+    [0, 0, 0, 40, 0],
+    [1, 1, 0, 12, 1],
+    [0, 0, 2, 7, 2],
+  ])(
+    '%i recipes, %i lines, %i items, and %i new wordings give a badge of %i',
+    (recipes, lines, items, wordings, badge) => {
+      expect(
+        toAttentionSummary({
+          recipes_with_flagged_lines: recipes,
+          flagged_lines: lines,
+          open_items: items,
+          unmatched_wordings: wordings,
+        }),
+      ).toEqual({
+        recipesWithFlaggedLines: recipes,
+        flaggedLines: lines,
+        openItems: items,
+        unmatchedWordings: wordings,
+        badgeCount: badge,
+      });
+    },
+  );
 });
 
 describe('summarySentence', () => {
@@ -37,6 +56,7 @@ describe('summarySentence', () => {
       recipes_with_flagged_lines: recipes,
       flagged_lines: lines,
       open_items: items,
+      unmatched_wordings: 0,
     });
 
   it.each([
