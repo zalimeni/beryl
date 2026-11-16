@@ -174,7 +174,7 @@ describe('recipe_list search_text', () => {
     return rows.map((row) => row.id);
   }
 
-  it('keeps the earlier columns in order and adds search_text last', async () => {
+  it('keeps the earlier columns in order, then search_text and tags', async () => {
     const { rows } = await db.query<{ column_name: string }>(
       `select column_name from information_schema.columns
        where table_schema = 'public' and table_name = 'recipe_list' order by ordinal_position`,
@@ -191,6 +191,7 @@ describe('recipe_list search_text', () => {
       'updated_at',
       'needs_review',
       'search_text',
+      'tags',
     ]);
   });
 
