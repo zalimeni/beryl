@@ -73,6 +73,14 @@
   padding: 0;
 }
 
+/* The last thing in a card or a notice adds no space of its own, so the
+   padding is the same on all four sides. */
+.card > :last-child,
+.notice > :last-child,
+.disclosure-body > :last-child {
+  margin-bottom: 0;
+}
+
 .card-list,
 .row-list {
   margin: 0;
@@ -198,7 +206,13 @@
 
 .list-row-title {
   display: block;
+  line-height: 1.3;
   overflow-wrap: anywhere;
+}
+
+/* A status pill or a button at the end of a row keeps its own width. */
+.list-row > :where(.pill, .btn, form) {
+  flex: none;
 }
 
 .list-row-summary {
@@ -307,9 +321,15 @@
 /* The compact button for the app bar. It is still 44px tall, so the touch
    target is kept, but it has less padding and smaller text. */
 .btn-bar {
-  padding: 0 var(--space-4);
+  padding: 0 var(--space-3);
   font-size: 0.9375rem;
   white-space: nowrap;
+}
+
+@media (min-width: 45rem) {
+  .btn-bar {
+    padding: 0 var(--space-4);
+  }
 }
 
 @media (hover: hover) {
@@ -361,7 +381,8 @@ button.btn-danger:enabled:active {
 }
 
 .choice-btn {
-  flex: 1 1 4rem;
+  flex: 1 1 3rem;
+  padding: 0 var(--space-3);
 }
 
 .choice-btn[aria-pressed='true'] {
@@ -382,7 +403,12 @@ button.btn-danger:enabled:active {
 .form {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--space-5);
+}
+
+/* A form's own message sits with the button below it. */
+:is(.stack, .form) > :is(.error, .success) {
+  margin: 0;
 }
 
 .stack {
@@ -392,14 +418,30 @@ button.btn-danger:enabled:active {
 .field {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: var(--space-2);
   min-width: 0;
+}
+
+.field > label,
+.field > legend {
+  line-height: 1.3;
+}
+
+/* Help text sits close under its control, nearer than the next field. */
+.field > :is(.hint, .hint-list, .error) {
+  margin-top: calc(var(--space-1) * -1);
+}
+
+/* A fieldset is not a flex box in every browser, so it spaces its legend
+   by hand. */
+fieldset > legend {
+  margin-bottom: var(--space-1);
 }
 
 .field-row {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-4);
+  gap: var(--space-5) var(--space-4);
 }
 
 .field-row > .field {
@@ -435,16 +477,47 @@ button.btn-danger:enabled:active {
 .choices {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-1) var(--space-4);
+  gap: 0 var(--space-5);
 }
 
-/* A checkbox or radio with its label. */
+/* A checkbox or radio with its label. A long label wraps beside the box,
+   and the box stays level with the first line. */
 .check {
   display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
+  align-items: flex-start;
+  gap: var(--space-3);
   min-height: var(--tap-min);
+  padding-block: calc((var(--tap-min) - 1.5rem) / 2);
   font-weight: 700;
+  line-height: 1.5rem;
+  cursor: pointer;
+}
+
+/* Help text that is a paragraph of its own, outside a field, keeps clear of
+   what follows it. */
+:where(.page-body, section, .card) > p.hint:not(:last-child) {
+  margin-bottom: var(--space-3);
+}
+
+/* Empty state --------------------------------------------------------------- *
+   What a list shows when it has nothing: a quiet dashed panel with a line of
+   text and, where there is one, the action that fills it. */
+
+.empty {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: center;
+  margin: 0 0 var(--space-4);
+  padding: var(--space-6) var(--space-4);
+  border: var(--outline-width) dashed var(--hairline);
+  border-radius: var(--radius-card);
+  color: var(--muted);
+  font-weight: 700;
+  text-align: center;
+}
+
+.empty p {
+  margin: 0;
 }
 
 /* Definition tile ----------------------------------------------------------- */
@@ -517,6 +590,17 @@ button.btn-danger:enabled:active {
   border: var(--outline-width) solid var(--outline);
   border-radius: var(--radius-card);
   background: var(--surface);
+}
+
+.disclosure > summary {
+  min-height: var(--row-min);
+}
+
+/* The focus ring follows the panel's corners when it is closed. */
+.disclosure > summary:focus-visible {
+  margin-inline: calc(var(--space-4) * -1);
+  padding-inline: var(--space-4);
+  border-radius: var(--radius-card);
 }
 
 .disclosure-body {
