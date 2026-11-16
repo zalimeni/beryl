@@ -84,7 +84,7 @@ export function RecipeSearchForm({
       }}
     >
       <div className="field">
-        <label htmlFor="q">Search titles</label>
+        <label htmlFor="q">Search titles and ingredients</label>
         <input id="q" name="q" type="search" defaultValue={values.q} autoComplete="off" />
       </div>
       {select ? <input type="hidden" name="select" value="1" /> : null}

@@ -12,7 +12,7 @@ Admins and editors can see and change recipes. The groceries role cannot. The da
 
 | Page                 | What it does                                                                                                                                                           |
 | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/recipes`           | The list. Search by title and filter by status, role, review, and active time. Change the status of many recipes at once.                                              |
+| `/recipes`           | The list. Search by title or ingredient and filter by status, role, review, and active time. Change the status of many recipes at once.                                |
 | `/recipes/new`       | Add a recipe.                                                                                                                                                          |
 | `/import`            | Add a recipe from a web address or a Paprika file, and fix flagged items. See [Import from a URL](#import-from-a-url) and [Import from Paprika](#import-from-paprika). |
 | `/recipes/[id]`      | Read a recipe. Change its status and rating with one tap.                                                                                                              |
@@ -161,7 +161,7 @@ The list is sorted by last change, newest first. The filters live in the web add
 
 | Filter             | Query string | Notes                                                                                              |
 | ------------------ | ------------ | -------------------------------------------------------------------------------------------------- |
-| Search             | `q`          | Matches part of the title. Case does not matter.                                                   |
+| Search             | `q`          | Matches words in the title, source, notes, or ingredient lines. Case does not matter. See below.   |
 | Status             | `status`     | `to_try`, `keep`, `retired`, or `all`. The default shows to try and keep.                          |
 | Role               | `role`       | `prep`, `quick`, or `either`. `prep` and `quick` also show `either`. See [Roles](#roles).          |
 | Max active minutes | `maxActive`  | Shows recipes with at most this many active minutes. Recipes with no active time set are left out. |
@@ -171,9 +171,11 @@ The list is sorted by last change, newest first. The filters live in the web add
 
 The search form is a `next/form` GET form to `/recipes`. Without JavaScript it is a plain form that reloads the page. With JavaScript, pressing Enter or **Search**, or choosing a status or role, is a client navigation: the app bar and tab bar stay, and the list shows a loading skeleton (marked `aria-busy`, with a "Loading recipes" status) until the new results arrive. Typing alone does not search. The parameter names above are the same either way. A new search is a new `Suspense` boundary keyed by the filters without `limit` (`searchKey`), so "Load more" keeps the list on screen. The key leaves out `select` too, so entering select mode keeps the list on screen.
 
+Search splits the text on spaces and uses the first 5 words. A recipe must match every word, each as part of a word anywhere in its title, source name, notes, or ingredient lines, so "chicken rice" finds a recipe with chicken in one line and rice in another. Steps are not searched. Each word is one `ilike` filter on the view's `search_text` column, with `%`, `_`, and `\` escaped so they match literally (`searchPatterns`). The words go through the query builder as values, so commas and brackets in a search are plain text. The field is labelled "Search titles and ingredients".
+
 At 1000, with more recipes left, "Load more" gives way to "Showing the first 1000. Search or filter to see others."
 
-The list is one query, except at 1000: that page needs 1001 rows, one more than PostgREST returns per request, so it takes two requests. The order is newest updated first, then by id, so a longer page always starts with the shorter one. It reads the view `recipe_list`, which has the columns the list shows and a `needs_review` marker that is true when any ingredient line of the recipe is flagged. The view is `security_invoker`, so it runs with the caller's rights and row-level security on `recipes` and `recipe_ingredients` applies. Only `authenticated` can read it.
+The list is one query, except at 1000: that page needs 1001 rows, one more than PostgREST returns per request, so it takes two requests. The order is newest updated first, then by id, so a longer page always starts with the shorter one. It reads the view `recipe_list`, which has the columns the list shows and a `needs_review` marker that is true when any ingredient line of the recipe is flagged. It also has `search_text`, the lowercase title, source name, notes, and ingredient lines in order, joined by spaces; the list filters on it but does not read it. The view is `security_invoker`, so it runs with the caller's rights and row-level security on `recipes` and `recipe_ingredients` applies. Only `authenticated` can read it.
 
 A recipe is reviewed once a person saves it in the editor or sets its status in select mode. A recipe from a Paprika import starts not reviewed.
 
@@ -484,4 +486,4 @@ The official Paprika pages for macOS and iOS show only headings for the export s
 - Paprika photos, categories, and nutrition. See [Not read](#what-is-not-read).
 - Scaling servings
 - A cook view
-- A search index on the title. Search uses `ilike`, which scans the table. That is fine for a household collection. Add a trigram index if the list grows large.
+- A search index. Search uses `ilike` on `search_text`, which scans every recipe and its lines (#73). That is fine for a household collection. Add a trigram index if the list grows large.
