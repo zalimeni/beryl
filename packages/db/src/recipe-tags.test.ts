@@ -301,6 +301,18 @@ describe('recipe_list tags', () => {
     expect(previous).toEqual(all);
   });
 
+  it.each<[string, string, string]>([
+    ['the word null', 'null', '{"null"}'],
+    ['quotes', 'say "when"', '{"say \\"when\\""}'],
+    ['braces and a backslash', '{a}\\b', '{"{a}\\\\b"}'],
+  ])('matches a tag with %s when the element is quoted', async (_name, tag, literal) => {
+    const { rows } = await db.query<{ id: string }>(
+      `insert into public.recipes (title, tags) values ('Odd', $1::text[]) returning id`,
+      [[tag]],
+    );
+    expect(await list(`tags @> $1::text::text[]`, [literal])).toEqual([rows[0]!.id]);
+  });
+
   it('shows the groceries role nothing', async () => {
     await addRecipes();
     const { rows } = await queryAs(

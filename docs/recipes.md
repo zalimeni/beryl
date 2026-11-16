@@ -2,7 +2,7 @@
 
 This page explains how recipes work in Beryl: the pages, the fields, how ingredient lines are typed and read, and how saving works.
 
-Issues: #11, #15, #91. The code is in `apps/web/app/recipes/` and `apps/web/lib/recipes/`.
+Issues: #11, #15, #91, #141. The code is in `apps/web/app/recipes/` and `apps/web/lib/recipes/`.
 
 ## Who can use it
 
@@ -12,10 +12,10 @@ Admins and editors can see and change recipes. The groceries role cannot. The da
 
 | Page                 | What it does                                                                                                                                                           |
 | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/recipes`           | The list. Search by title or ingredient and filter by status, role, review, and active time. Change the status of many recipes at once.                                |
+| `/recipes`           | The list. Search by title or ingredient and filter by status, role, review, active time, and tag. Change the status of many recipes at once.                           |
 | `/recipes/new`       | Add a recipe.                                                                                                                                                          |
 | `/import`            | Add a recipe from a web address or a Paprika file, and fix flagged items. See [Import from a URL](#import-from-a-url) and [Import from Paprika](#import-from-paprika). |
-| `/recipes/[id]`      | Read a recipe. Change its status and rating with one tap.                                                                                                              |
+| `/recipes/[id]`      | Read a recipe. Change its status and rating with one tap. Each tag links to the list filtered by it.                                                                   |
 | `/recipes/[id]/edit` | Change any field. Delete the recipe here, after a second confirmation.                                                                                                 |
 
 The home page `/` sends admins and editors to `/recipes`. The groceries role stays on the home page, because it has no recipe access.
@@ -34,6 +34,7 @@ The home page `/` sends admins and editors to `/recipes`. The groceries role sta
 | Ingredients           | One ingredient per line. See [Typing ingredients](#typing-ingredients).                                                                                 |
 | Steps                 | One step per line. See [Typing steps](#typing-steps).                                                                                                   |
 | Notes                 | Free text. Optional.                                                                                                                                    |
+| Tags                  | Separated by commas, such as `soup, weeknight`. Optional. See [Tags](#tags).                                                                            |
 | Source name           | Where the recipe came from, such as a book or site name. Optional.                                                                                      |
 | Source web address    | Must start with `http://` or `https://`. Optional.                                                                                                      |
 | Keep out of test data | A checkbox. Off by default. When on, this recipe's line fixes are never shared as test data. See [corrections.md](corrections.md#the-privacy-checkbox). |
@@ -41,6 +42,19 @@ The home page `/` sends admins and editors to `/recipes`. The groceries role sta
 Active time and unattended time are separate on purpose. A slow braise may need 20 active minutes and 3 unattended hours. The list shows both.
 
 If a field is wrong, the form shows a short message next to it and keeps everything you typed.
+
+## Tags
+
+A tag is a short label that groups recipes, such as `soup` or `weeknight`. The editor has one Tags field: type the tags with commas between them.
+
+- Tags are stored in lowercase, with runs of spaces made one space and none at either end. `Main  Dish` becomes `main dish`.
+- A repeated tag is kept once. Empty parts, such as a trailing comma, are ignored.
+- A tag has at most 40 characters. A recipe has at most 20 tags. Over either limit, the form shows a message and saves nothing.
+- A tag cannot hold a comma, because the comma separates tags.
+
+The recipe page shows the tags as pills. Each pill links to the list filtered by that tag (`/recipes?tag=soup`). There is no screen to rename or delete a tag. Edit the recipes instead.
+
+The rules are in `packages/core/src/paprika/tags.ts` (`normalizeTag`, `cleanTags`). The database checks the same rules with `public.is_tag_set(text[])`, in the check constraint `recipes_tags_valid`: at most 20 elements, each 1 to 40 characters, lowercase, no space at either end, no comma, no control character, and no repeats. The column is `recipes.tags text[] not null default '{}'`, with a GIN index for the filter.
 
 ## Typing ingredients
 
@@ -166,6 +180,7 @@ The list is sorted by last change, newest first. The filters live in the web add
 | Role               | `role`       | `prep`, `quick`, or `either`. `prep` and `quick` also show `either`. See [Roles](#roles).          |
 | Max active minutes | `maxActive`  | Shows recipes with at most this many active minutes. Recipes with no active time set are left out. |
 | Review             | `reviewed`   | `no` shows recipes not reviewed yet (`reviewed_at` is empty). `yes` shows the rest.                |
+| Tag                | `tag`        | Shows recipes with this tag. It is cleaned with the tag rules, so `Soup` finds `soup`. See below.  |
 | Select mode        | `select`     | `1` turns on select mode. See [Change many at once](#change-many-at-once). It is not a filter.     |
 | Page size          | `limit`      | Starts at 20. "Load more" adds 20, up to 1000. A larger value is cut to 1000.                      |
 
@@ -173,9 +188,11 @@ The search form is a `next/form` GET form to `/recipes`. Without JavaScript it i
 
 Search splits the text on spaces and uses the first 5 words. A recipe must match every word, each as part of a word anywhere in its title, source name, notes, or ingredient lines, so "chicken rice" finds a recipe with chicken in one line and rice in another. Steps are not searched. Each word is one `ilike` filter on the view's `search_text` column, with `%`, `_`, and `\` escaped so they match literally (`searchPatterns`). The words go through the query builder as values, so commas and brackets in a search are plain text. The field is labelled "Search titles and ingredients".
 
+The tag filter has no field. It comes from a tag pill on a recipe page. While it is on, the search card shows "Tag" and the tag, with a "Remove tag filter" link that keeps the other filters. The form carries the tag in a hidden field, so a new search keeps it. "Clear filters" removes it too. A tag that breaks the tag rules is ignored. The list asks for `tags` to contain the tag with the query builder's `contains`. The builder writes the array without quotes, so the tag is sent quoted, with `"` and `\` escaped (`tagArrayElement`), and a tag such as `null` stays text. Searching does not look at tags.
+
 At 1000, with more recipes left, "Load more" gives way to "Showing the first 1000. Search or filter to see others."
 
-The list is one query, except at 1000: that page needs 1001 rows, one more than PostgREST returns per request, so it takes two requests. The order is newest updated first, then by id, so a longer page always starts with the shorter one. It reads the view `recipe_list`, which has the columns the list shows and a `needs_review` marker that is true when any ingredient line of the recipe is flagged. It also has `search_text`, the lowercase title, source name, notes, and ingredient lines in order, joined by spaces; the list filters on it but does not read it. The view is `security_invoker`, so it runs with the caller's rights and row-level security on `recipes` and `recipe_ingredients` applies. Only `authenticated` can read it.
+The list is one query, except at 1000: that page needs 1001 rows, one more than PostgREST returns per request, so it takes two requests. The order is newest updated first, then by id, so a longer page always starts with the shorter one. It reads the view `recipe_list`, which has the columns the list shows and a `needs_review` marker that is true when any ingredient line of the recipe is flagged. It also has `search_text`, the lowercase title, source name, notes, and ingredient lines in order, joined by spaces; the list filters on it but does not read it. Its last column is `tags`, for the tag filter. The view is `security_invoker`, so it runs with the caller's rights and row-level security on `recipes` and `recipe_ingredients` applies. Only `authenticated` can read it.
 
 A recipe is reviewed once a person saves it in the editor or sets its status in select mode. A recipe from a Paprika import starts not reviewed.
 
@@ -216,7 +233,8 @@ Saving a recipe replaces all of its ingredient lines. That must be all or nothin
 
 - It runs as the caller (`security invoker`), so row-level security applies. Only admins and editors can use it. Only `authenticated` can run it. Signed-out requests cannot.
 - If `recipe` has no `id`, it creates a recipe. If it has an `id`, it updates that recipe. If no row is updated, it raises `recipe not found`. This also covers a recipe that row-level security hides.
-- A missing field clears that field on update. The exceptions are `role`, `status`, `steps`, and `exclude_from_fixtures`, which keep their current values.
+- A missing field clears that field on update. The exceptions are `role`, `status`, `steps`, `exclude_from_fixtures`, and `tags`, which keep their current values.
+- `tags` is an array of text. A missing or null key keeps the current tags on update and gives none on a new recipe. The editor always sends it, so clearing the field removes the tags. A tag that breaks the rules fails the save (`recipes_tags_valid`).
 - `"exclude_from_fixtures": true` keeps the recipe's line fixes out of shared test data. A missing key means false on a new recipe. The editor always sends it.
 - `"reviewed": true` sets `reviewed_at` to now. The editor sends it on every save, because a person just looked at the recipe. Without it, `reviewed_at` does not change.
 - `ingredients` must be a JSON array. A `null` is refused, so a mistake cannot wipe a recipe's lines. Each element may have `position`, `section`, `original_text`, `quantity`, `quantity_max`, `unit`, `canonical_ingredient_id`, `note`, `needs_review`, `item`, and `flag_only_unmatched`. A missing `position` uses the place in the array. Other keys are ignored.
@@ -337,7 +355,7 @@ A fetched page is untrusted. Imported text is data, not instructions.
 
 Issue: #14. The code is in `apps/web/app/(app)/import/` (`paprika-*`), `apps/web/lib/paprika/`, and `packages/core/src/paprika/`.
 
-Admins and editors can bring a whole Paprika collection into Beryl in one go. No AI is used. No database change was needed.
+Admins and editors can bring a whole Paprika collection into Beryl in one go. No AI is used.
 
 ### How to import
 
@@ -374,7 +392,7 @@ The file never goes to the server whole. A server request body is limited to a f
 
 1. The browser reads the file in slices. It finds the zip directory at the end of the file. It never loads the whole file into memory.
 2. It reads one entry at a time. It unpacks the entry with the browser's `DecompressionStream`, then parses the JSON.
-3. It keeps twelve fields and drops the rest at once. Photos are dropped here. They never reach the server.
+3. It keeps twelve text fields and the categories, and drops the rest at once. Photos are dropped here. They never reach the server.
 4. It sends the recipes to the server in small batches. A batch has at most 15 recipes and about 200,000 characters. The server accepts at most 20 recipes in a batch.
 5. The server checks the batch, maps each recipe, skips duplicates, and saves the rest. Then the browser sends the next batch.
 
@@ -396,6 +414,7 @@ If you cancel, or the phone sleeps, or the network stops, no further batches are
 | `source`                    | Source name                                                                                                      |
 | `source_url`                | Source web address. Only `http` and `https`. A user name, password, and `#fragment` are removed                  |
 | `rating`                    | Rating. Paprika uses 0 to 5. 0 means "not rated", so it becomes none                                             |
+| `categories`                | Tags. See below                                                                                                  |
 
 Every imported recipe has the role "either". Unattended minutes is left empty, as in the [time rule](#the-time-rule) for web pages. The status is the one you chose. Each recipe is saved as "not yet reviewed" (`reviewed: false`), so it can be found later.
 
@@ -405,9 +424,13 @@ Paprika times are free text. The reader accepts "15 min", "1 hr 20 mins", "1 hou
 
 If no time can be read, the mapper adds a warning. Warnings are not stored, and the summary does not list them. It only counts the imported recipes that had at least one warning. Check the times when you open a recipe.
 
+#### Categories
+
+Paprika's `categories` is a list of names. Each one becomes a tag with the [tag rules](#tags): markup is removed, then it is made lowercase with single spaces, and repeats are merged. The file is untrusted, so the browser keeps at most 50 categories, each cut to 200 characters, and the server checks those limits again. A category that cannot be a tag (over 40 characters, or with a comma) is left out, and so are those past 20. The import does not fail. The mapper adds a warning such as "2 categories were left out.", so the recipe counts in the summary's "had warnings" line.
+
 #### What is not read
 
-Photos, categories, nutrition, difficulty, and everything else in the file are ignored. Mapping categories to tags, and importing photos and nutrition, are later work.
+Photos, nutrition, difficulty, and everything else in the file are ignored. Importing photos and nutrition is later work.
 
 ### Duplicates
 
@@ -460,7 +483,7 @@ A Paprika file is untrusted, like a fetched web page. Imported text is data, not
 - The file is read in the browser, one entry at a time. A size cap applies at each step. The cap is checked on the bytes as they come out, so a hostile file cannot unpack more than the cap before it is stopped.
 - Unpacking stops on a bad ratio (a zip bomb), too much data in total, or JSON nested too deep.
 - The zip reader refuses a directory that is damaged, uses zip64, is encrypted, or lists entries whose data overlap. Entry names are never used as file names.
-- JSON is read with `JSON.parse`. Only twelve named properties of an object are read, and only if the object has them itself. A key such as `__proto__` has no effect. A value of the wrong type is treated as missing.
+- JSON is read with `JSON.parse`. Only thirteen named properties of an object are read (twelve text fields and `categories`, a list in which only text entries are kept), and only if the object has them itself. A key such as `__proto__` has no effect. A value of the wrong type is treated as missing.
 - Text becomes plain text. Tags are removed. Character references are decoded once. Control, zero-width, direction-changing, and tag characters are removed. Text is made NFC.
 - A source address is kept only when it is an `http` or `https` address. A user name and password in it are removed.
 - The server does not trust the browser. It checks every batch with `zod`. It refuses unknown keys, so a photo cannot be sent. It limits every field. It maps every recipe again with the same core function, and then it applies the editor's own form rules. Only then does it save.
@@ -483,7 +506,7 @@ The official Paprika pages for macOS and iOS show only headings for the export s
 ## Not done yet
 
 - Import from pages with no schema.org data, and from apps other than Paprika
-- Paprika photos, categories, and nutrition. See [Not read](#what-is-not-read).
+- Paprika photos and nutrition. See [Not read](#what-is-not-read).
 - Scaling servings
 - A cook view
 - A search index. Search uses `ilike` on `search_text`, which scans every recipe and its lines (#73). That is fine for a household collection. Add a trigram index if the list grows large.
