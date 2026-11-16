@@ -13,6 +13,8 @@ import {
   searchKey,
   searchPatterns,
   statusesFor,
+  tagArrayElement,
+  tagHref,
   type RecipeFilters,
 } from './filters';
 
@@ -22,6 +24,7 @@ const defaults: RecipeFilters = {
   role: null,
   maxActive: null,
   reviewed: null,
+  tag: null,
   select: false,
   limit: PAGE_SIZE,
 };
@@ -39,6 +42,7 @@ describe('parseFilters', () => {
         role: 'quick',
         maxActive: '30',
         reviewed: 'no',
+        tag: ' Main  Dish ',
         select: '1',
         limit: '60',
       }),
@@ -48,6 +52,7 @@ describe('parseFilters', () => {
       role: 'quick',
       maxActive: 30,
       reviewed: 'no',
+      tag: 'main dish',
       select: true,
       limit: 60,
     });
@@ -78,6 +83,12 @@ describe('parseFilters', () => {
     [{ limit: 'many' }, { limit: PAGE_SIZE }],
     [{ reviewed: 'yes' }, { reviewed: 'yes' }],
     [{ reviewed: 'maybe' }, { reviewed: null }],
+    [{ tag: 'Soup' }, { tag: 'soup' }],
+    [{ tag: '' }, { tag: null }],
+    [{ tag: '   ' }, { tag: null }],
+    [{ tag: 'a'.repeat(41) }, { tag: null }],
+    [{ tag: 'soup,stew' }, { tag: null }],
+    [{ tag: ['stew', 'soup'] }, { tag: 'stew' }],
     [{ reviewed: '' }, { reviewed: null }],
     [{ select: 'true' }, { select: false }],
     [{ select: '' }, { select: false }],
@@ -131,10 +142,13 @@ describe('filtersToQuery', () => {
         role: 'prep',
         maxActive: 20,
         reviewed: 'no',
+        tag: 'main & side',
         select: true,
         limit: 40,
       }),
-    ).toBe('?q=soup+%26+stew&status=all&role=prep&maxActive=20&reviewed=no&select=1&limit=40');
+    ).toBe(
+      '?q=soup+%26+stew&status=all&role=prep&maxActive=20&reviewed=no&tag=main+%26+side&select=1&limit=40',
+    );
   });
 
   it('applies overrides', () => {
@@ -148,6 +162,7 @@ describe('filtersToQuery', () => {
       role: 'either',
       maxActive: 15,
       reviewed: 'yes',
+      tag: 'say "when" & more',
       select: true,
       limit: 80,
     };
@@ -169,8 +184,33 @@ describe('hasActiveFilters', () => {
     { role: 'quick' as const },
     { maxActive: 0 },
     { reviewed: 'no' as const },
+    { tag: 'soup' },
   ])('is true for %j', (change) => {
     expect(hasActiveFilters({ ...defaults, ...change })).toBe(true);
+  });
+});
+
+describe('tagHref', () => {
+  it.each([
+    ['soup', '/recipes?tag=soup'],
+    ['main dish', '/recipes?tag=main+dish'],
+    ['a&b=c?#d', '/recipes?tag=a%26b%3Dc%3F%23d'],
+  ])('links %j to the list filtered by it', (tag, href) => {
+    expect(tagHref(tag)).toBe(href);
+    const params = new URLSearchParams(href.split('?')[1]);
+    expect(parseFilters(Object.fromEntries(params)).tag).toBe(tag);
+  });
+});
+
+describe('tagArrayElement', () => {
+  it.each([
+    ['soup', '"soup"'],
+    ['null', '"null"'],
+    ['say "when"', '"say \\"when\\""'],
+    ['back\\slash', '"back\\\\slash"'],
+    ['{braces}', '"{braces}"'],
+  ])('quotes %j', (tag, expected) => {
+    expect(tagArrayElement(tag)).toBe(expected);
   });
 });
 
@@ -236,6 +276,7 @@ describe('searchKey', () => {
       { role: 'prep' },
       { maxActive: 0 },
       { reviewed: 'no' },
+      { tag: 'soup' },
     ] as const) {
       expect(searchKey({ ...defaults, ...change })).not.toBe(base);
     }

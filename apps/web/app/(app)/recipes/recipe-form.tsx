@@ -184,6 +184,21 @@ export function RecipeForm({ recipeId, initialValues, cancelHref }: RecipeFormPr
       </div>
 
       <div className="field">
+        <label htmlFor="tags">Tags</label>
+        <input
+          {...fieldProps('tags', true)}
+          type="text"
+          defaultValue={values.tags}
+          autoComplete="off"
+          autoCapitalize="none"
+        />
+        <p id="tags-hint" className="hint">
+          Separate tags with commas, for example &ldquo;soup, weeknight&rdquo;. Up to 20 tags.
+        </p>
+        {fieldError('tags')}
+      </div>
+
+      <div className="field">
         <label htmlFor="sourceName">Source name</label>
         <input
           {...fieldProps('sourceName')}

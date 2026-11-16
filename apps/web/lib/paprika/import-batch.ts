@@ -6,7 +6,7 @@
 // mapper (which strips markup and hidden characters, and applies the
 // limits), and then checked with the same rules as the editor form.
 
-import { paprikaToRecipeDraft, type CatalogIndex, type PaprikaDraft } from '@beryl/core';
+import { joinTags, paprikaToRecipeDraft, type CatalogIndex, type PaprikaDraft } from '@beryl/core';
 import type { AttentionInput } from '../attention/validate';
 import { buildIngredientRows, countFlagged, type RecipeIngredientRow } from '../recipes/build-rows';
 import { DEFAULT_ROLE } from '../recipes/options';
@@ -51,6 +51,7 @@ export function draftToFormValues(
     notes: draft.notes ?? '',
     ingredients: draft.ingredients.join('\n'),
     steps: draft.steps.join('\n'),
+    tags: joinTags(draft.tags),
     excludeFromFixtures: options.excludeFromFixtures ? 'on' : '',
   };
 }

@@ -59,6 +59,19 @@
   margin-bottom: var(--space-4);
 }
 
+/* Tags: each pill is a link to the list filtered by it, with a full-size
+   touch target. */
+.tag-list {
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  list-style: none;
+}
+
+.tag-pill {
+  min-height: 2.75rem;
+  text-decoration: underline;
+}
+
 .facts {
   display: flex;
   flex-wrap: wrap;
@@ -296,4 +309,9 @@
   .bulk-bar {
     bottom: 0;
   }
+}
+
+/* The active tag filter on the list. */
+.tag-filter {
+  align-items: center;
 }

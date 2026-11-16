@@ -58,6 +58,7 @@ describe('parseRecipeForm', () => {
         notes: null,
         ingredients: '',
         steps: '',
+        tags: [],
         excludeFromFixtures: false,
       },
     });
@@ -91,6 +92,7 @@ describe('parseRecipeForm', () => {
         notes: 'Good on day two.',
         ingredients: '1 onion\n2 tbsp oil',
         steps: 'Chop.\nSimmer.',
+        tags: [],
         excludeFromFixtures: false,
       },
     });
@@ -190,5 +192,46 @@ describe('parseRecipeForm', () => {
 
   it('allows flagged-looking ingredients: no ingredient text is rejected', () => {
     expect(parseRecipeForm({ ...valid, ingredients: '???\n1/0 cup\nor or or' }).ok).toBe(true);
+  });
+
+  it.each<[string, string, string[]]>([
+    ['nothing', '', []],
+    ['one tag', 'soup', ['soup']],
+    [
+      'tags with commas and spaces',
+      ' Soup ,  Main   Dish,weeknight ',
+      ['soup', 'main dish', 'weeknight'],
+    ],
+    ['repeats', 'soup, Soup, SOUP', ['soup']],
+    ['empty parts', ',, soup ,,', ['soup']],
+    ['40 characters', 'a'.repeat(40), ['a'.repeat(40)]],
+    [
+      '20 tags',
+      Array.from({ length: 20 }, (_, n) => `t${n}`).join(','),
+      Array.from({ length: 20 }, (_, n) => `t${n}`),
+    ],
+  ])('reads tags from %s', (_name, text, expected) => {
+    const result = parseRecipeForm({ ...valid, tags: text });
+    expect(result.ok && result.data.tags).toEqual(expected);
+  });
+
+  it.each<[string, string, string]>([
+    [
+      'a tag over 40 characters',
+      `soup, ${'a'.repeat(41)}`,
+      'Keep each tag to 40 characters or fewer.',
+    ],
+    ['a control character', 'soup\u0007', 'Keep each tag to 40 characters or fewer.'],
+    ['21 tags', Array.from({ length: 21 }, (_, n) => `t${n}`).join(','), 'Use at most 20 tags.'],
+    [
+      'a field over 1000 characters',
+      'a,'.repeat(501),
+      'The tags must be 1000 characters or fewer.',
+    ],
+  ])('refuses %s', (_name, text, message) => {
+    expect(parseRecipeForm({ ...valid, tags: text })).toEqual({
+      ok: false,
+      errors: { tags: message },
+    });
   });
 });

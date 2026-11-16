@@ -8,7 +8,13 @@ import type {
   RecipeRow,
 } from '../supabase/types/recipes';
 import { createRecipesClient } from './db';
-import { rolesFor, searchPatterns, statusesFor, type RecipeFilters } from './filters';
+import {
+  rolesFor,
+  searchPatterns,
+  statusesFor,
+  tagArrayElement,
+  type RecipeFilters,
+} from './filters';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -42,8 +48,9 @@ const MAX_ROWS_PER_REQUEST = 1000;
  * a longer page starts with the shorter one. It reads the `recipe_list`
  * view, which carries the flagged-line marker and runs with the caller's
  * rights, so row-level security applies. A search matches the view's
- * `search_text`: titles, sources, notes, and ingredient lines. Fetches one extra row to know if
- * more remain. A page larger than the server's row cap is fetched in parts.
+ * `search_text`: titles, sources, notes, and ingredient lines. A tag filter
+ * matches recipes whose `tags` contain it. Every filter applies to every
+ * request. Fetches one extra row to know if more remain. A page larger than the server's row cap is fetched in parts.
  */
 export async function listRecipes(filters: RecipeFilters): Promise<RecipeList> {
   const supabase = await createRecipesClient();
@@ -77,6 +84,8 @@ function listQuery(supabase: SupabaseClient, filters: RecipeFilters) {
   // One ilike per word, so every word must match. The builder sends each
   // pattern as a value, so commas and brackets in a search stay text.
   for (const pattern of searchPatterns(filters.q)) query = query.ilike('search_text', pattern);
+  // tags @> {tag}. The element is quoted, so the tag is read as text.
+  if (filters.tag !== null) query = query.contains('tags', [tagArrayElement(filters.tag)]);
   return query;
 }
 

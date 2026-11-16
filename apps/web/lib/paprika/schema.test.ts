@@ -1,4 +1,4 @@
-import { PAPRIKA_FIELD_MAX } from '@beryl/core';
+import { PAPRIKA_FIELD_MAX, PAPRIKA_LIMITS } from '@beryl/core';
 import { describe, expect, it } from 'vitest';
 import { parsePaprikaBatch } from './schema';
 
@@ -15,6 +15,7 @@ const fields = {
   source: null,
   source_url: null,
   rating: 0,
+  categories: null as string[] | null,
 };
 const good = { status: 'keep', excludeFromFixtures: false, items: [{ position: 1, fields }] };
 
@@ -24,6 +25,17 @@ describe('parsePaprikaBatch', () => {
     expect(
       parsePaprikaBatch({ ...good, status: 'to_try', excludeFromFixtures: true }),
     ).not.toBeNull();
+  });
+
+  it.each<[string, string[] | null]>([
+    ['no categories', null],
+    ['an empty list', []],
+    ['a list of text', ['Soup', 'Weeknight']],
+    ['the most categories', Array.from({ length: PAPRIKA_LIMITS.rawCategories }, () => 'c')],
+    ['the longest category', ['c'.repeat(PAPRIKA_LIMITS.rawCategory)]],
+  ])('accepts %s', (_label, categories) => {
+    const input = { ...good, items: [{ position: 1, fields: { ...fields, categories } }] };
+    expect(parsePaprikaBatch(input)).toEqual(input);
   });
 
   it('accepts a read failure item', () => {
@@ -75,6 +87,17 @@ describe('parsePaprikaBatch', () => {
       { ...good, items: [{ position: 1, fields: { ...fields, rating: Number.NaN } }] },
     ],
   ])('refuses %s', (_label, input) => {
+    expect(parsePaprikaBatch(input)).toBeNull();
+  });
+
+  it.each<[string, unknown]>([
+    ['categories that are text', 'Soup'],
+    ['a category that is not text', ['Soup', 4]],
+    ['too many categories', Array.from({ length: PAPRIKA_LIMITS.rawCategories + 1 }, () => 'c')],
+    ['a category over the limit', ['c'.repeat(PAPRIKA_LIMITS.rawCategory + 1)]],
+    ['no categories key', undefined],
+  ])('refuses %s', (_label, categories) => {
+    const input = { ...good, items: [{ position: 1, fields: { ...fields, categories } }] };
     expect(parsePaprikaBatch(input)).toBeNull();
   });
 });

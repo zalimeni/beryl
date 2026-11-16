@@ -1,5 +1,6 @@
 // Read and write the recipe list's query string. Pure.
 
+import { normalizeTag } from '@beryl/core';
 import type { RecipeRole, RecipeStatus } from '../supabase/types/recipes';
 import { isRecipeRole } from './options';
 
@@ -53,6 +54,8 @@ export interface RecipeFilters {
   maxActive: number | null;
   /** Show only recipes not reviewed (`no`) or reviewed (`yes`). Null means any. */
   reviewed: ReviewFilter | null;
+  /** Show only recipes with this tag, cleaned with the tag rules. Null means any. */
+  tag: string | null;
   /** True in select mode, where rows are checkboxes for a bulk status change. */
   select: boolean;
   /** How many recipes to show. Grows by PAGE_SIZE with "Load more", up to MAX_LIMIT. */
@@ -120,6 +123,7 @@ export function parseFilters(params: SearchParamsInput): RecipeFilters {
     reviewed: (REVIEW_FILTERS as readonly string[]).includes(reviewedRaw)
       ? (reviewedRaw as ReviewFilter)
       : null,
+    tag: normalizeTag(first(params.tag)),
     select: first(params.select) === '1',
     limit: pageLimit(first(params.limit)),
   };
@@ -144,7 +148,8 @@ export function hasActiveFilters(filters: RecipeFilters): boolean {
     filters.status !== 'active' ||
     filters.role !== null ||
     filters.maxActive !== null ||
-    filters.reviewed !== null
+    filters.reviewed !== null ||
+    filters.tag !== null
   );
 }
 
@@ -163,10 +168,28 @@ export function filtersToQuery(
   if (merged.role !== null) params.set('role', merged.role);
   if (merged.maxActive !== null) params.set('maxActive', String(merged.maxActive));
   if (merged.reviewed !== null) params.set('reviewed', merged.reviewed);
+  if (merged.tag !== null) params.set('tag', merged.tag);
   if (merged.select) params.set('select', '1');
   if (merged.limit !== PAGE_SIZE) params.set('limit', String(merged.limit));
   const query = params.toString();
   return query === '' ? '' : `?${query}`;
+}
+
+/** The list filtered by one tag, with every other filter at its default. */
+export function tagHref(tag: string): string {
+  const params = new URLSearchParams({ tag });
+  return `/recipes?${params.toString()}`;
+}
+
+/**
+ * A tag as one element of a Postgres array literal, for the list's
+ * `contains` filter. The query builder joins the elements into `{...}`
+ * without quoting them, so a tag such as `null`, or one with a quote, a
+ * brace, or a backslash, would be read wrongly. Quoting it, with `"` and
+ * `\` escaped, makes it plain text.
+ */
+export function tagArrayElement(tag: string): string {
+  return `"${tag.replace(/["\\]/g, (char) => `\\${char}`)}"`;
 }
 
 /**
