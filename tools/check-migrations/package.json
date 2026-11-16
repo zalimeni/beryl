@@ -1,0 +1,18 @@
+{
+  "name": "@beryl/check-migrations",
+  "version": "0.0.0",
+  "private": true,
+  "description": "CI check that migrations are ordered and that merged migrations never change",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "check": "tsx src/cli.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "tsx": "^4.23.15",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.0"
+  }
+}

@@ -43,6 +43,31 @@ jobs:
         env:
           NEXT_TELEMETRY_DISABLED: '1'
 
+  migrations:
+    name: Migration order
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    env:
+      BASE_REF: ${{ github.base_ref }}
+    steps:
+      # Full history, so the base branch is available to compare against.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Check migration order and immutability
+        run: pnpm --filter @beryl/check-migrations check "origin/${BASE_REF}"
+
   secret-scan:
     name: Secret scan
     runs-on: ubuntu-latest
