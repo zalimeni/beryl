@@ -24,10 +24,6 @@
   margin: var(--space-1) 0;
 }
 
-.to-fix .empty {
-  padding: var(--space-4) 0;
-}
-
 .to-fix .inline-heading {
   display: inline;
   margin: 0;
@@ -111,8 +107,44 @@
 .line-actions {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
-  margin-top: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+/* The three ways to fix a line are rows of one list, with hairlines. */
+.line-actions > details {
+  border-top: var(--outline-width) solid var(--hairline);
+}
+
+.line-actions > .action-row {
+  margin-bottom: var(--space-3);
+}
+
+.line-actions > details > summary {
+  min-height: var(--tap-min);
+}
+
+.line-actions > details[open] {
+  padding-bottom: var(--space-3);
+}
+
+.to-fix .line:last-child {
+  padding-bottom: 0;
+}
+
+.to-fix .line:first-child {
+  padding-top: var(--space-2);
+}
+
+.to-fix .items > li {
+  margin: 0;
+}
+
+.to-fix .item > form {
+  margin-top: var(--space-3);
+}
+
+.to-fix details.disclosure .items {
+  padding-bottom: var(--space-4);
 }
 
 .action-row {

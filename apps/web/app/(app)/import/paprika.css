@@ -44,3 +44,38 @@
 .paprika-summary .form-actions {
   margin-top: var(--space-2);
 }
+
+/* The export steps: numbered markers like the steps of a recipe. */
+#paprika-heading ~ ol {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  list-style: none;
+  counter-reset: paprika-step;
+}
+
+#paprika-heading ~ ol > li {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr);
+  gap: var(--space-3);
+  margin: 0;
+  counter-increment: paprika-step;
+}
+
+#paprika-heading ~ ol > li::before {
+  content: counter(paprika-step);
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border: var(--outline-width) solid var(--outline);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  font-size: var(--text-small);
+  font-weight: 800;
+}
+
+#paprika-heading ~ .hint {
+  margin-bottom: var(--space-4);
+}
