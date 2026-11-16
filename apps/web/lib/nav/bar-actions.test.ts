@@ -51,6 +51,15 @@ describe('barActionFor', () => {
     expect(action === null ? null : `${action.label} -> ${action.href}`).toBe(expected);
   });
 
+  it.each(['/nope', '/recipes/new/extra', '/settings/unknown/deep', '/import/unknown'])(
+    'shows no action, primary or secondary, on the unknown route %s',
+    (route) => {
+      for (const role of MEMBER_ROLES) {
+        expect(barActionFor(segments(route), role)).toBeNull();
+      }
+    },
+  );
+
   it('shows no action to a viewer with no role', () => {
     expect(barActionFor(segments('/recipes'), undefined)).toBeNull();
   });
@@ -98,12 +107,15 @@ describe('the secondary action', () => {
     });
   });
 
-  it('never stands alone: it is part of a primary action', () => {
+  it('never stands alone: only a primary action carries one', () => {
     for (const [route] of PAGES) {
       for (const role of MEMBER_ROLES) {
         const action = barActionFor(segments(route), role);
-        if (action === null) continue;
-        expect(action.label).not.toBe('');
+        if (action === null) {
+          expect(barActionFor(segments(route), role)?.secondary ?? null).toBeNull();
+        } else {
+          expect(action.label).not.toBe('');
+        }
       }
     }
     expect(barActionFor(segments('/recipes'), 'groceries')).toBeNull();
