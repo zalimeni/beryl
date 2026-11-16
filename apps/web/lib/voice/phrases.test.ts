@@ -7,7 +7,7 @@ import { join, relative, sep } from 'node:path';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 import { ENDEARMENTS, VOICE } from './phrases';
-import { endearmentsIn, plainProblems, voiceProblems } from './rules';
+import { endearmentsIn, plainProblems, voiceProblems, type PlainKind } from './rules';
 
 const WEB = join(__dirname, '../..');
 const REPO = join(WEB, '../..');
@@ -38,14 +38,18 @@ const ERROR_CALLS = new Set(['failure', 'errorState']);
 const PLAIN_KEYS = new Set(['error', 'label', 'pendingLabel']);
 /** JSX attributes that are labels. */
 const LABEL_ATTRIBUTES = new Set(['aria-label', 'label', 'placeholder', 'alt', 'pendingLabel']);
-/** JSX elements whose text is a label. */
+/** JSX elements whose text is a label. Components named `…Button` or `…Link` count too. */
 const LABEL_ELEMENTS = new Set(['button', 'label', 'legend', 'option', 'summary', 'a', 'Link']);
+/** Class names for text that only screen readers hear. */
+const HIDDEN_CLASSES = new Set(['visually-hidden']);
+/** The end of an `id` that a field points to with `aria-describedby`. */
+const DESCRIBED_ID = /-(hint|help|error)\b/;
 
 interface Found {
   file: string;
   text: string;
-  /** A label or an error message, which must stay plain. */
-  plain: boolean;
+  /** A label or an error message, which must stay plain; null for other text. */
+  plain: PlainKind | null;
   /** Uses a `VOICE` phrase. */
   voiced: boolean;
 }
@@ -60,37 +64,66 @@ function sourceFiles(dir: string): string[] {
   });
 }
 
-function jsxTagName(node: ts.Node): string | null {
-  if (ts.isJsxElement(node)) return node.openingElement.tagName.getText();
-  return null;
-}
+const isLabelElement = (tag: string): boolean =>
+  LABEL_ELEMENTS.has(tag) || /^[A-Z]\w*(Button|Link)$/.test(tag);
 
+/**
+ * The source text of a JSX attribute's value, without quotes or braces:
+ * `"x"`, `{'x'}`, and `` {`x-${y}`} `` all work. Null when it is absent.
+ */
 function attributeValue(element: ts.JsxElement, name: string): string | null {
   for (const attribute of element.openingElement.attributes.properties) {
     if (!ts.isJsxAttribute(attribute) || attribute.name.getText() !== name) continue;
     const init = attribute.initializer;
-    if (init && ts.isStringLiteral(init)) return init.text;
+    if (!init) return '';
+    if (ts.isStringLiteral(init)) return init.text;
+    if (ts.isJsxExpression(init) && init.expression) {
+      const expression = init.expression;
+      if (ts.isStringLiteralLike(expression)) return expression.text;
+      return expression.getText();
+    }
   }
   return null;
 }
 
-/** Whether the node sits where text must be plain. */
-function inPlainContext(node: ts.Node): boolean {
+const classesOf = (element: ts.JsxElement): string[] =>
+  (attributeValue(element, 'className') ?? '').split(/\s+/);
+
+/** Whether the element's own text must be plain, and as what. */
+function elementKind(element: ts.JsxElement): PlainKind | null {
+  const classes = classesOf(element);
+  if (attributeValue(element, 'role') === 'alert') return 'error';
+  if (classes.some((name) => name === 'error' || name.endsWith('-error'))) return 'error';
+  if (/-error\b/.test(attributeValue(element, 'id') ?? '')) return 'error';
+  if (isLabelElement(element.openingElement.tagName.getText())) return 'label';
+  // Live status text, hidden text, and hints that a field points to.
+  if (attributeValue(element, 'aria-live') !== null) return 'label';
+  if (classes.some((name) => HIDDEN_CLASSES.has(name))) return 'label';
+  if (DESCRIBED_ID.test(attributeValue(element, 'id') ?? '')) return 'label';
+  return null;
+}
+
+/** Whether the node sits where text must be plain, and as what. */
+function plainContext(node: ts.Node): PlainKind | null {
   for (let current = node.parent; current; current = current.parent) {
-    if (ts.isCallExpression(current) && ERROR_CALLS.has(current.expression.getText())) return true;
-    if (ts.isPropertyAssignment(current) && PLAIN_KEYS.has(current.name.getText())) return true;
-    if (ts.isJsxAttribute(current) && LABEL_ATTRIBUTES.has(current.name.getText())) return true;
-    if (ts.isJsxElement(current)) {
-      const tag = jsxTagName(current) ?? '';
-      if (LABEL_ELEMENTS.has(tag)) return true;
-      if (attributeValue(current, 'role') === 'alert') return true;
-      if ((attributeValue(current, 'className') ?? '').split(' ').includes('error')) return true;
-      // Text in a paragraph is not a label, even inside a form.
-      if (tag === 'p') return false;
+    if (ts.isCallExpression(current) && ERROR_CALLS.has(current.expression.getText())) {
+      return 'error';
     }
-    if (ts.isFunctionLike(current)) return false;
+    if (ts.isPropertyAssignment(current) && PLAIN_KEYS.has(current.name.getText())) {
+      return current.name.getText() === 'error' ? 'error' : 'label';
+    }
+    if (ts.isJsxAttribute(current) && LABEL_ATTRIBUTES.has(current.name.getText())) {
+      return 'label';
+    }
+    if (ts.isJsxElement(current)) {
+      const kind = elementKind(current);
+      if (kind) return kind;
+      // Text in a paragraph is not a label, even inside a form.
+      if (current.openingElement.tagName.getText() === 'p') return null;
+    }
+    if (ts.isFunctionLike(current)) return null;
   }
-  return false;
+  return null;
 }
 
 function stringsIn(path: string): Found[] {
@@ -101,7 +134,7 @@ function stringsIn(path: string): Found[] {
     ts.ScriptTarget.Latest,
     true,
   );
-  const wholeFilePlain = PLAIN_FILES.includes(file);
+  const wholeFile: PlainKind | null = PLAIN_FILES.includes(file) ? 'error' : null;
   const found: Found[] = [];
   const visit = (node: ts.Node): void => {
     const isText =
@@ -114,7 +147,7 @@ function stringsIn(path: string): Found[] {
     const isVoiceUse = ts.isPropertyAccessExpression(node) && node.expression.getText() === 'VOICE';
     if (isText || isVoiceUse) {
       const text = isText ? (node as ts.LiteralLikeNode).text : node.getText();
-      const plain = wholeFilePlain || inPlainContext(node);
+      const plain = wholeFile ?? plainContext(node);
       // An import path or a module name is not shown to anyone.
       if (!ts.isImportDeclaration(node.parent) && !ts.isExportDeclaration(node.parent)) {
         found.push({ file, text, plain, voiced: isVoiceUse });
@@ -155,7 +188,8 @@ describe('the shared phrases', () => {
 describe('strings in the web app', () => {
   it('finds the strings to check', () => {
     expect(strings.length).toBeGreaterThan(500);
-    expect(strings.some((entry) => entry.plain)).toBe(true);
+    expect(strings.some((entry) => entry.plain === 'label')).toBe(true);
+    expect(strings.some((entry) => entry.plain === 'error')).toBe(true);
   });
 
   it('use an endearment only in the shared phrases', () => {
@@ -172,13 +206,16 @@ describe('strings in the web app', () => {
 
   it('keep labels and error messages plain', () => {
     const bad = strings.filter(
-      (entry) => entry.plain && !entry.voiced && plainProblems(entry.text).length,
+      (entry) => entry.plain && !entry.voiced && plainProblems(entry.text, entry.plain).length,
     );
     expect(show(bad)).toEqual([]);
   });
 
   it('never put a shared voiced phrase in a label or an error', () => {
-    const bad = strings.filter((entry) => entry.plain && entry.voiced);
+    // "Not to worry." may open an error where nothing is lost.
+    const allowed = (entry: Found): boolean =>
+      entry.plain === 'error' && entry.text === 'VOICE.notToWorry';
+    const bad = strings.filter((entry) => entry.plain && entry.voiced && !allowed(entry));
     expect(show(bad)).toEqual([]);
   });
 });
@@ -187,10 +224,13 @@ describe('text outside the web app', () => {
   // packages/core and the grocery-sync summaries ("Beryl: …") stay plain.
   const roots = [join(REPO, 'packages/core/src'), join(REPO, 'supabase/functions')];
 
-  it.each(roots)('has no endearments under %s', (root) => {
-    const found = sourceFiles(root)
-      .flatMap(stringsIn)
-      .filter((entry) => endearmentsIn(entry.text).length > 0);
-    expect(show(found)).toEqual([]);
+  it.each(roots)('is plain under %s', (root) => {
+    const found = sourceFiles(root).flatMap(stringsIn);
+    expect(found.length).toBeGreaterThan(0);
+    // Strings here include regular expressions and markup, where "!" is code.
+    const problems = (text: string): string[] =>
+      plainProblems(text).filter((problem) => problem !== 'exclamation mark');
+    const bad = found.filter((entry) => problems(entry.text).length > 0);
+    expect(show(bad)).toEqual([]);
   });
 });

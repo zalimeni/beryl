@@ -1,6 +1,6 @@
 // What text in the app must not contain. See docs/voice.md. Pure.
 
-import { ENDEARMENTS } from './phrases';
+import { ENDEARMENTS, VOICE } from './phrases';
 
 /** Dialect words and other endearments the guide rules out. */
 export const BANNED_WORDS = [
@@ -33,6 +33,20 @@ const BANNED_PHRASES = ['ey up', 'our kid', 'by gum', 'her indoors'] as const;
 /** Dropped letters and phonetic spelling, such as "nothin'", "'appen", "o' the", "t' kitchen". */
 const PHONETIC = [/\b[a-z]+in'(?![a-z])/i, /(^|[\s("])'[a-z]/i, /\b[ot]'\s/i];
 
+/**
+ * The warm lead-ins that open a voiced line. Plain text never opens with one,
+ * except that an error where nothing is lost may open with "Not to worry.".
+ */
+export const LEAD_INS = [
+  VOICE.thereWeAre,
+  'Right you are.',
+  'All done.',
+  VOICE.nearlyThere,
+  VOICE.noted,
+  'No rush.',
+  VOICE.notToWorry,
+] as const;
+
 const wordPattern = (word: string): RegExp => new RegExp(`\\b${word}\\b`, 'i');
 
 /** The endearments in `text`, in order. */
@@ -55,14 +69,22 @@ export function voiceProblems(text: string): string[] {
   return problems;
 }
 
+/** What a plain string is: a label, or an error message. */
+export type PlainKind = 'label' | 'error';
+
 /**
  * Why `text` is not plain enough for a label or an error, or an empty list.
- * Plain text has no endearment, no exclamation mark, and none of the problems
- * above.
+ * Plain text has no endearment, no exclamation mark, no lead-in, and none of
+ * the problems above. Only an error may open with "Not to worry.".
  */
-export function plainProblems(text: string): string[] {
+export function plainProblems(text: string, kind: PlainKind = 'label'): string[] {
   const problems = voiceProblems(text);
   for (const word of endearmentsIn(text)) problems.push(`endearment "${word}"`);
   if (text.includes('!')) problems.push('exclamation mark');
+  const start = text.trimStart().toLowerCase();
+  for (const leadIn of LEAD_INS) {
+    if (kind === 'error' && leadIn === VOICE.notToWorry) continue;
+    if (start.startsWith(leadIn.toLowerCase())) problems.push(`lead-in "${leadIn}"`);
+  }
   return problems;
 }

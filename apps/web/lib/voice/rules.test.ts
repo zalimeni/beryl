@@ -33,16 +33,29 @@ describe('plainProblems', () => {
     ['Nothing here, love.', 'endearment "love"'],
     ['Try again, dearie.', 'endearment "dearie"'],
     ['Saved!', 'exclamation mark'],
+    ['There we are. Saved.', 'lead-in "There we are."'],
+    ['Nearly there.', 'lead-in "Nearly there."'],
+    ['Not to worry. Try again.', 'lead-in "Not to worry."'],
   ])('flags %j', (text, problem) => {
     expect(plainProblems(text)).toContain(problem);
   });
 
-  it.each(['Enter a valid email address.', 'Delete this recipe', 'Gloves off: not a match.'])(
-    'accepts %j',
-    (text) => {
-      expect(plainProblems(text)).toEqual([]);
-    },
-  );
+  it.each([
+    ['Not to worry. That stopped part way. Run it again.', 'error', []],
+    ['Not to worry. That stopped part way.', 'label', ['lead-in "Not to worry."']],
+    ['There we are. Saved.', 'error', ['lead-in "There we are."']],
+  ] as const)('checks %j as a %s', (text, kind, expected) => {
+    expect(plainProblems(text, kind)).toEqual(expected);
+  });
+
+  it.each([
+    'Enter a valid email address.',
+    'Delete this recipe',
+    'Gloves off: not a match.',
+    'Noted lines are kept',
+  ])('accepts %j', (text) => {
+    expect(plainProblems(text)).toEqual([]);
+  });
 });
 
 describe('endearmentsIn', () => {

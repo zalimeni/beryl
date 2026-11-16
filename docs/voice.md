@@ -97,6 +97,6 @@ Shared phrases are in `apps/web/lib/voice/phrases.ts`:
 `apps/web/lib/voice/rules.ts` describes what plain text must not contain. Two tests guard the limits:
 
 - `rules.test.ts` checks the rules on examples.
-- `phrases.test.ts` reads every string in the web app's source. It fails if an endearment appears outside `phrases.ts`, if any string has dialect or a dropped letter, if a label or an error message is not plain, or if a label or an error uses a `VOICE` phrase. It also checks that each shared phrase has at most one endearment and that few of them have one.
+- `phrases.test.ts` reads every string in the web app's source. It fails if an endearment appears outside `phrases.ts`, if any string has dialect or a dropped letter, if a label or an error message is not plain, or if a label or an error uses a `VOICE` phrase. Plain means no endearment, no exclamation mark, and no lead-in; only an error may open with "Not to worry.". Labels and errors include buttons, links, legends, field attributes, `role="alert"` and `error` text, live (`aria-live`) and visually hidden text, and hints whose `id` ends in `-hint`, `-help`, or `-error`. It also checks that each shared phrase has at most one endearment and that few of them have one, and that text in `packages/core` and `supabase/functions` is plain.
 
 When you write a new screen, read this page first. Write the labels and errors plain, then decide whether the screen has one line that her voice would improve. Often it does not.
