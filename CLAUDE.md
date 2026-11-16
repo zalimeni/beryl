@@ -43,6 +43,7 @@ beryl/
 ├── tools/
 │   ├── check-migrations/     # CI check for migration order and immutability (@beryl/check-migrations)
 │   ├── corrections-export/   # turns parse corrections into fixtures (@beryl/corrections-export)
+│   ├── db-types/             # generates database types from the migrations (@beryl/db-types)
 │   └── fixture-capture/      # collects anonymized fixture lines (@beryl/fixture-capture)
 ├── spikes/                   # frozen code from past investigations
 ├── supabase/
@@ -71,7 +72,7 @@ Tests catch some of these mistakes. They do not catch all of them. Follow each r
 1. **Blind fixture sets.** Never read or print these sets line by line: `real`, `real2-blind`, `holdout`, `holdout2`, `holdout3`, `holdout4`, and `corrections-blind`. They live in `packages/core/testdata/ingredients/`. Look at counts only.
 2. **Parser version.** Raise `PARSER_VERSION` in `packages/core/src/ingredients/version.ts` when parse output or the flag rule can change.
 3. **Vendored copies.** `supabase/functions/grocery-sync/core/` is generated. Do not edit it by hand. After you change a file listed in `packages/core/src/groceries/vendor/vendor.ts`, run `pnpm --filter @beryl/core vendor:functions`.
-4. **Migrations.** Name each file `<YYYYMMDDHHMMSS>_<snake_case_description>.sql`. Get the timestamp from `date -u +%Y%m%d%H%M%S`. If it does not sort after every migration already on `main`, use the last stamp plus one second. Never edit, rename, or delete a migration that has merged. Add a new one. CI checks this. See `supabase/README.md`.
+4. **Migrations.** Name each file `<YYYYMMDDHHMMSS>_<snake_case_description>.sql`. Get the timestamp from `date -u +%Y%m%d%H%M%S`. If it does not sort after every migration already on `main`, use the last stamp plus one second. Never edit, rename, or delete a migration that has merged. Add a new one. CI checks this. See `supabase/README.md`. Run `pnpm db:types` after adding a migration.
 5. **SQL function grants.** In each new SQL function, revoke execute from `public` and `anon`. Then grant execute to the roles that need it. Do this in the same migration.
 
 ## TypeScript conventions

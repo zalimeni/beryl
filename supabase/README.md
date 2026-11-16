@@ -69,3 +69,52 @@ Each call returns a fresh, isolated database. Starting one takes a
 couple of seconds, so share one per test file and clear the tables
 between tests. Files that are not `.sql` (such as `README.md`) are
 ignored.
+
+## Database types
+
+`apps/web/lib/supabase/database.types.ts` is generated from the
+migrations. Do not edit it by hand. After you add a migration, run:
+
+```bash
+pnpm db:types
+```
+
+and commit the result. The command needs no network and no Supabase
+CLI: `tools/db-types` applies every migration with `createMigratedDb()`,
+reads the `public` schema from the system catalogs, and writes the file
+in the shape that `supabase gen types --lang typescript` produces. A test
+in `tools/db-types` fails in `pnpm test` while the committed file is
+stale.
+
+What it covers:
+
+- `Tables` with `Row`, `Insert`, and `Update`. Columns with a default,
+  nullable columns, and identity columns are optional in `Insert`.
+  Generated columns and `generated always` identity columns are `never`.
+- `Relationships` from foreign keys, and through views that expose the
+  key columns, as PostgREST infers them, so embeds such as
+  `recipes -> lines_to_fix` type-check.
+- `Views`, with every column nullable. Updatable views also get
+  `Insert` and `Update`.
+- `Functions` with `Args` (arguments with a default are optional) and
+  `Returns`. Trigger functions are left out.
+- `Enums`, `CompositeTypes`, the `Json` type, the `Tables`,
+  `TablesInsert`, `TablesUpdate`, `Enums`, and `CompositeTypes` helpers,
+  and `Constants`.
+
+Known differences from `supabase gen types`:
+
+- There is no `__InternalSupabase.PostgrestVersion`. The PostgREST
+  version of production cannot be read offline, so the client is typed
+  as PostgREST 12 (no `maxAffected`, no spread on to-many embeds).
+- Functions get no `SetofOptions`, and tables no `ComputedFields`.
+  Nothing in the schema needs them yet.
+- The helper types cover `public` only. They have no `{ schema }` form.
+- Keys are sorted by code point, not by locale.
+- A function with an unnamed argument is left out, unless it has exactly
+  one, of type `json`, `jsonb`, `text`, `xml`, or `bytea`.
+- Functions that `authenticated` may not execute (the grocery sync
+  functions) are included, as `supabase gen types` includes them. A call
+  as a signed-in user still fails with a permission error.
+- The schema comes from PGlite, which is a newer Postgres than
+  production. Catalog details could differ.
