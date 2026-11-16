@@ -25,6 +25,8 @@ describe('toRecipeIngredientRows', () => {
         canonical_ingredient_id: 'butter-id',
         note: 'melted',
         needs_review: false,
+        item: 'butter',
+        flag_only_unmatched: false,
       },
       {
         position: 1,
@@ -36,6 +38,8 @@ describe('toRecipeIngredientRows', () => {
         canonical_ingredient_id: null,
         note: null,
         needs_review: true,
+        item: 'milk',
+        flag_only_unmatched: true,
       },
     ]);
   });
@@ -45,6 +49,8 @@ describe('toRecipeIngredientRows', () => {
     expect(Object.keys(row ?? {}).sort()).toEqual(
       [
         'canonical_ingredient_id',
+        'flag_only_unmatched',
+        'item',
         'needs_review',
         'note',
         'original_text',
@@ -87,6 +93,27 @@ describe('toRecipeIngredientRows', () => {
       unit: null,
       needs_review: false,
     });
+  });
+
+  it.each<[string, string, CanonicalMatch, string | null, boolean]>([
+    ['an unmatched item', '1 cup flour', unmatched, 'flour', true],
+    ['a matched item', '1 cup flour', matched, 'flour', false],
+    ['a second flag reason', 'honey or maple syrup', unmatched, 'honey', false],
+    ['a flag reason but a match', 'honey or maple syrup', matched, 'honey', false],
+    ['no item', '2 cups', unmatched, null, false],
+    ['an amount the database rejects', '0 cups flour', unmatched, 'flour', false],
+  ])('stores item and flag_only_unmatched for %s', (_label, text, match, item, only) => {
+    const [row] = toRecipeIngredientRows([parseIngredientLine(text)], [match]);
+    expect(row).toMatchObject({ item, flag_only_unmatched: only });
+  });
+
+  it.each([
+    ['Kosher   Salt', 'kosher salt'],
+    ['  Salt ', 'salt'],
+    ['   ', null],
+  ])('stores the item %j as %j', (item, expected) => {
+    const line = { ...parseIngredientLine('1 tsp salt'), item };
+    expect(toRecipeIngredientRows([line], [matched])[0]?.item).toBe(expected);
   });
 
   it('throws when the arrays differ in length', () => {
