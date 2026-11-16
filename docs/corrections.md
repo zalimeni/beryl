@@ -2,7 +2,7 @@
 
 This page explains how Beryl records the fixes people make to ingredient lines. Every fix is a test case for the parser. We keep the line, what the parser read, and what the person changed it to.
 
-Issues: #84, #95. The code is in `apps/web/app/(app)/corrections/`, `apps/web/lib/corrections/`, and `packages/core/src/ingredients/` (`version.ts`, `reading.ts`). The migrations are `20261115080000_parse_corrections.sql` and `20261115120000_corrections_gaps.sql`.
+Issues: #84, #95, #121, #171. The code is in `apps/web/app/(app)/corrections/`, `apps/web/lib/corrections/`, and `packages/core/src/ingredients/` (`version.ts`, `reading.ts`). The migrations are `20261115080000_parse_corrections.sql`, `20261115120000_corrections_gaps.sql`, `20261116190000_keep_line_fixes.sql`, and `20261116200000_keep_reported_lines_flagged.sql`.
 
 A weekly workflow exports the shareable records as test fixtures and opens a pull request. See [Corrections export](corrections-export.md). Until the owner sets up its login, the records only sit in the database.
 
@@ -23,12 +23,14 @@ Each row of `parse_corrections` holds:
 | `kind`                 | What the person did. See the table below.                                                        |
 | `flag_reasons`         | The flag reasons the line had at the time. Empty for a line with no flag.                        |
 | `recipe_id`            | The recipe, while it exists. It is empty after the recipe is deleted.                            |
-| `recipe_ingredient_id` | The line, while it exists. A recipe save replaces every line, so this is often empty.            |
+| `recipe_ingredient_id` | The line, while it exists. A recipe save gives every line a new id, so this is often empty.      |
 | `created_by`           | The person who made the correction. Always the signed-in user.                                   |
 | `created_at`           | When.                                                                                            |
 | `exportable`           | Whether this record may be shared. See [The privacy checkbox](#the-privacy-checkbox).            |
 
 A record stands alone. It keeps its text and readings after its line or recipe is gone.
+
+A recipe save keeps the reading of a fixed line whose text is unchanged. See [The `save_recipe` function](recipes.md#the-save_recipe-function). But it still deletes every line and inserts new ones, so each line gets a new id. A record keeps its text, readings, and recipe, and its `recipe_ingredient_id` becomes empty.
 
 | Kind                 | When it is recorded                                                                          |
 | -------------------- | -------------------------------------------------------------------------------------------- |
@@ -55,7 +57,7 @@ All of these are in the "To fix" section of the Import page. "Fix reading" and "
 - **Match to ingredient.** Calls `match_ingredient_line`. In one transaction it points the line at the ingredient, clears the flag, records `matched_ingredient`, and remembers the wording if asked. If any step fails, nothing changes. It returns what happened to the wording: `none`, `added`, `kept` (already on this ingredient), or `taken` (already on another ingredient, so left alone).
 - **New ingredient.** Calls `create_ingredient_for_line`. In one transaction it finds the ingredient by name or alias, or creates it, then does what `match_ingredient_line` does. The record is `new_ingredient` when it was created and `matched_ingredient` when it existed. If any step fails, no ingredient is left behind.
 - **Fix reading.** Calls `fix_ingredient_line`. In one transaction it updates the amount, upper amount, unit, note, and ingredient, clears the flag, and records `fixed_reading`. If the database rejects a value, nothing changes and nothing is recorded.
-- **Report wrong reading.** Calls `record_line_correction` with `reported_wrong`. The same call sets the flag, so the line shows up in "To fix". The app then confirms and links to the fix.
+- **Report wrong reading.** Calls `record_line_correction` with `reported_wrong`. The same call sets the flag and clears `fixed_at`, so the line shows up in "To fix". The app then confirms and links to the fix. A later save reads the line again but keeps the flag, as long as its text is unchanged and the report is its latest correction.
 
 ### Fix reading
 
@@ -77,7 +79,7 @@ The worst errors are the ones no flag catches. On the recipe page, each line has
 
 ### Edited lines
 
-A recipe save replaces every line. So before an update, the server reads the stored lines and compares their text with the new lines (`lib/corrections/line-edits.ts`). It lines them up by the longest run of unchanged lines. Between two unchanged lines, an old line that is gone pairs with a new line that was added, in order. Each pair is one rewritten line. A line that was only removed, added, or moved is not an edit. Spacing alone is not an edit.
+A recipe save deletes every line and inserts new ones. So before an update, the server reads the stored lines and compares their text with the new lines (`lib/corrections/line-edits.ts`). It lines them up by the longest run of unchanged lines. Between two unchanged lines, an old line that is gone pairs with a new line that was added, in order. Each pair is one rewritten line. A line that was only removed, added, or moved is not an edit. Spacing alone is not an edit.
 
 When there are rewritten lines, the save calls `save_recipe_recording_edits` instead of `save_recipe`. In one transaction it records each rewritten line as `line_edited`, then calls `save_recipe`. If the save fails, nothing is recorded. If a record fails, nothing is saved.
 
@@ -85,7 +87,7 @@ The record holds the old text and what the current parser reads from it. It has 
 
 The database skips an edit, with no error, when its line is gone, belongs to another recipe, has other text now (another save came first), or when the new lines still hold its text. The save goes ahead.
 
-A new recipe and a Paprika import have no old lines, so they call `save_recipe` as before. `save_recipe` itself is unchanged.
+A new recipe and a Paprika import have no old lines, so they call `save_recipe` as before. `save_recipe` keeps the readings of fixed lines and the flags of reported lines whose text is unchanged. See [recipes.md](recipes.md#the-save_recipe-function).
 
 ## The privacy checkbox
 
