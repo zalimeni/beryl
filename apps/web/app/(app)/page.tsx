@@ -3,6 +3,7 @@ import { Page } from '../../components/ui/page';
 import { ROLE_LABELS } from '../../lib/auth/access';
 import { requireMember } from '../../lib/auth/session';
 import { canManageRecipes } from '../../lib/recipes/access';
+import { VOICE } from '../../lib/voice/phrases';
 
 export default async function HomePage() {
   const member = await requireMember();
@@ -11,7 +12,7 @@ export default async function HomePage() {
   if (canManageRecipes(member.role)) redirect('/recipes');
   return (
     <Page>
-      <p>Meal planning and grocery management for the family.</p>
+      <p>{VOICE.welcome}</p>
       <p>
         {member.displayName ? `Signed in as ${member.displayName}. ` : ''}
         Your role is {ROLE_LABELS[member.role]}.

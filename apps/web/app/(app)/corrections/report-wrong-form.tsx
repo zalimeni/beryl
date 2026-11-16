@@ -4,6 +4,7 @@ import Link from 'next/link';
 import type { ReportState } from '../../../lib/corrections/fix-reading';
 import { recipeFixHref } from '../../../lib/nav/redirects';
 import './corrections.css';
+import { VOICE } from '../../../lib/voice/phrases';
 
 /**
  * "Report wrong reading" for a line that no flag caught. It sits inside a
@@ -28,7 +29,7 @@ export function ReportWrongForm({
   if (state.status === 'reported') {
     return (
       <p role="status" className="success">
-        Thanks. The line is marked to check.{' '}
+        {VOICE.noted} The line is marked to check.{' '}
         <Link href={recipeFixHref(recipeId)}>Fix it now in the Import tab</Link>
       </p>
     );

@@ -1,5 +1,7 @@
 // Counts and sentences for a Paprika import. Pure.
 
+import { VOICE } from '../voice/phrases';
+
 /** What the server reports for one batch. */
 export interface BatchResult {
   imported: number;
@@ -51,15 +53,15 @@ export function progressText(done: number, total: number): string {
   return `Importing ${done} of ${total}`;
 }
 
-/** The headline of the finished summary. This is the warm voice. */
+/** The headline of the finished summary, in the house voice (docs/voice.md). */
 export function headline(outcome: Outcome): string {
   switch (outcome) {
     case 'done':
-      return 'All done, love. Your recipes are on the shelf.';
+      return VOICE.importDone;
     case 'cancelled':
       return 'Stopped, just as you asked. What came across is kept.';
     case 'interrupted':
-      return 'That stopped before the end, dearie. What came across is kept. Run it again to finish, and nothing will be saved twice.';
+      return `${VOICE.notToWorry} That stopped before the end, but what came across is kept. Run it again to finish, and nothing will be saved twice.`;
   }
 }
 

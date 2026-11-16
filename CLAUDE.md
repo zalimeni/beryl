@@ -80,6 +80,7 @@ Resist the urge to fix things while you are in there. Scope creep derails beads.
 2. Keep secrets out of the repo. This includes tokens, project references, URLs, and public keys. Read them from the environment or the Supabase secret store.
 3. Keep personal details out of the repo. This covers code, issues, seed data, and fixtures. The project may be open-sourced.
 4. Run everything that needs no AI on Supabase or Vercel. Do not add other infrastructure.
+5. In-app prose speaks lightly in the voice of a warm northern English house cook. Labels, errors, and security text stay plain. Follow `docs/voice.md`.
 
 ## GitHub rules
 

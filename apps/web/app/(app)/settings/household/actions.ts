@@ -11,6 +11,7 @@ import {
   parseHouseholdForm,
   TIME_ZONE_MESSAGE,
 } from '../../../../lib/preferences/validate';
+import { VOICE } from '../../../../lib/voice/phrases';
 
 const PATH = '/settings/household';
 
@@ -68,5 +69,5 @@ export async function saveHousehold(
   }
 
   revalidatePath(PATH);
-  return successState('Household settings saved.');
+  return successState(`${VOICE.thereWeAre} Household settings saved.`);
 }

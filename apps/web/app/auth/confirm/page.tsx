@@ -5,6 +5,7 @@ import { AppBar } from '../../../components/app-bar';
 import { LogoBadge } from '../../../components/ui/logo';
 import { Page } from '../../../components/ui/page';
 import { ConfirmForm } from './confirm-form';
+import { VOICE } from '../../../lib/voice/phrases';
 
 // The URL holds a one-time token. Do not send it to any other site.
 export const metadata: Metadata = { title: 'Confirm · Beryl', referrer: 'no-referrer' };
@@ -35,7 +36,7 @@ export default async function ConfirmPage({
       <Page title="Welcome to Beryl" lead={<LogoBadge />}>
         {tokenHash && type ? (
           <>
-            <p>Press Continue to finish signing in on this device.</p>
+            <p>{VOICE.nearlyThere} Press Continue to finish signing in on this device.</p>
             <ConfirmForm
               tokenHash={tokenHash}
               type={type}

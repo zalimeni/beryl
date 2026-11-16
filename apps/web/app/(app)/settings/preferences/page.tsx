@@ -10,6 +10,7 @@ import {
   PreferenceForm,
   PreferenceRow,
 } from './preferences-forms';
+import { VOICE } from '../../../../lib/voice/phrases';
 
 export const metadata: Metadata = { title: 'Preferences · Beryl' };
 
@@ -56,7 +57,7 @@ export default async function PreferencesPage() {
           list.
         </p>
         {preferences.data.length === 0 ? (
-          <p>No preferences yet.</p>
+          <p>{VOICE.noneWrittenDown}</p>
         ) : (
           <ul className="settings-list">
             {preferences.data.map((row) => (
@@ -87,7 +88,7 @@ export default async function PreferencesPage() {
           zone in your household settings, or UTC if none is set.
         </p>
         {notes.data.length === 0 ? (
-          <p>No active notes.</p>
+          <p>No notes for now.</p>
         ) : (
           <ul className="settings-list">
             {notes.data.map((row) => (
