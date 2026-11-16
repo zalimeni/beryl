@@ -145,6 +145,97 @@ describe('recipe_list view', () => {
   });
 });
 
+describe('recipe_list search_text', () => {
+  const searchable = '10000000-0000-4000-8000-000000000004';
+
+  beforeEach(async () => {
+    // A made-up recipe whose title has none of the words searched for.
+    await db.query(
+      `insert into public.recipes (id, title, source_name, notes, steps)
+       values ($1, 'Weeknight Bowl', 'A Shelf Cookbook', 'Double the Garlic', array['Add saffron'])`,
+      [searchable],
+    );
+    await db.query(
+      `insert into public.recipe_ingredients (recipe_id, position, original_text)
+       values ($1, 1, '1 lb Chicken thighs'), ($1, 0, '2 cups cooked rice')`,
+      [searchable],
+    );
+  });
+
+  /** The ids a search finds, as the list asks: one ilike per word. */
+  async function search(actor: Actor, words: string[]) {
+    const where = words.map((_, n) => `search_text ilike $${n + 1}`).join(' and ');
+    const { rows } = await queryAs<{ id: string }>(
+      db,
+      actor,
+      `select id from public.recipe_list where ${where} order by id`,
+      words.map((word) => `%${word}%`),
+    );
+    return rows.map((row) => row.id);
+  }
+
+  it('keeps the earlier columns in order and adds search_text last', async () => {
+    const { rows } = await db.query<{ column_name: string }>(
+      `select column_name from information_schema.columns
+       where table_schema = 'public' and table_name = 'recipe_list' order by ordinal_position`,
+    );
+    expect(rows.map((row) => row.column_name)).toEqual([
+      'id',
+      'title',
+      'status',
+      'role',
+      'rating',
+      'active_minutes',
+      'unattended_minutes',
+      'reviewed_at',
+      'updated_at',
+      'needs_review',
+      'search_text',
+    ]);
+  });
+
+  it('joins the title, source, notes, and lines in order, in lowercase', async () => {
+    const { rows } = await queryAs<{ search_text: string }>(
+      db,
+      actors.editor,
+      'select search_text from public.recipe_list where id = $1',
+      [searchable],
+    );
+    expect(rows[0]!.search_text).toBe(
+      'weeknight bowl a shelf cookbook double the garlic 2 cups cooked rice 1 lb chicken thighs',
+    );
+  });
+
+  it('gives a recipe with no lines and no notes its title', async () => {
+    const { rows } = await queryAs<{ search_text: string }>(
+      db,
+      actors.editor,
+      'select search_text from public.recipe_list where id = $1',
+      [ids.empty],
+    );
+    expect(rows[0]!.search_text.trim()).toBe('empty');
+  });
+
+  it.each([
+    ['two ingredient words', ['chicken', 'rice'], [searchable]],
+    ['a notes word', ['garlic'], [searchable]],
+    ['a source word', ['cookbook'], [searchable]],
+    ['a title word', ['bowl'], [searchable]],
+    ['capitals', ['CHICKEN'], [searchable]],
+    ['a word in another recipe line', ['line'], [ids.flagged, ids.clean]],
+    ['one word that matches nothing', ['chicken', 'beef'], []],
+    ['a word only in the steps', ['saffron'], []],
+  ])('finds by %s', async (_name, words, expected) => {
+    expect(await search(actors.editor, words)).toEqual(expected);
+  });
+
+  it.each(['groceries', 'outsider'] as const)('finds nothing for %s', async (name) => {
+    expect(await search(actors[name], ['chicken'])).toEqual([]);
+    const { rows } = await queryAs(db, actors[name], 'select id from public.recipe_list');
+    expect(rows).toEqual([]);
+  });
+});
+
 describe('set_recipes_status()', () => {
   it.each(['admin', 'editor'] as const)('lets %s change many recipes at once', async (name) => {
     const changed = await setStatus(actors[name], [ids.flagged, ids.clean], 'keep');

@@ -11,6 +11,7 @@ import {
   ROLE_FILTER_LABELS,
   rolesFor,
   searchKey,
+  searchPatterns,
   statusesFor,
   type RecipeFilters,
 } from './filters';
@@ -182,6 +183,23 @@ describe('escapeLikePattern', () => {
     ['%_\\', '\\%\\_\\\\'],
   ])('escapes %j', (text, expected) => {
     expect(escapeLikePattern(text)).toBe(expected);
+  });
+});
+
+describe('searchPatterns', () => {
+  it.each([
+    ['empty text', '', []],
+    ['only spaces', '   ', []],
+    ['one word', 'chicken', ['%chicken%']],
+    ['two words', 'chicken rice', ['%chicken%', '%rice%']],
+    ['extra spaces and tabs', '  chicken \t  rice  ', ['%chicken%', '%rice%']],
+    ['five words', 'a b c d e', ['%a%', '%b%', '%c%', '%d%', '%e%']],
+    ['more than five words', 'a b c d e f g', ['%a%', '%b%', '%c%', '%d%', '%e%']],
+    ['a percent sign', '100%', ['%100\\%%']],
+    ['an underscore', 'a_b', ['%a\\_b%']],
+    ['filter syntax', 'a,b (c) d.e', ['%a,b%', '%(c)%', '%d.e%']],
+  ])('splits %s', (_name, q, expected) => {
+    expect(searchPatterns(q)).toEqual(expected);
   });
 });
 

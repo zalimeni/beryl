@@ -22,6 +22,7 @@ interface FakeRow {
   needs_review: boolean;
   reviewed_at: string | null;
   updated_at: string;
+  search_text: string;
 }
 
 // The server's row cap per request, as on PostgREST by default.
@@ -29,6 +30,8 @@ const SERVER_MAX_ROWS = 1000;
 
 let table: FakeRow[] = [];
 let requests: { from: number; to: number }[] = [];
+/** The `ilike` patterns on `search_text` of each request, in order. */
+let searches: string[][] = [];
 
 /** An `ilike` pattern as a regular expression. `\` escapes `%` and `_`. */
 function likeToRegExp(pattern: string): RegExp {
@@ -49,6 +52,7 @@ type Order = { column: keyof FakeRow; ascending: boolean };
 class FakeQuery {
   private readonly tests: ((row: FakeRow) => boolean)[] = [];
   private readonly orders: Order[] = [];
+  private readonly searchPatterns: string[] = [];
   private window: { from: number; to: number } | null = null;
 
   select() {
@@ -71,6 +75,7 @@ class FakeQuery {
     return this;
   }
   ilike(column: keyof FakeRow, pattern: string) {
+    if (column === 'search_text') this.searchPatterns.push(pattern);
     const regExp = likeToRegExp(pattern);
     this.tests.push((row) => regExp.test(String(row[column])));
     return this;
@@ -89,6 +94,7 @@ class FakeQuery {
   then<T>(resolve: (value: { data: FakeRow[]; error: null }) => T) {
     const { from, to } = this.window ?? { from: 0, to: SERVER_MAX_ROWS - 1 };
     requests.push({ from, to });
+    searches.push(this.searchPatterns);
     const rows = table
       .filter((row) => this.tests.every((test) => test(row)))
       .sort((a, b) => compareBy(this.orders, a, b))
@@ -115,6 +121,8 @@ const { listRecipes } = await import('./queries');
 const STATUSES: RecipeStatus[] = ['to_try', 'keep', 'retired'];
 const ROLES: RecipeRole[] = ['quick', 'prep', 'either'];
 const WORDS = ['Soup', 'Stew', 'Bake', 'Salad', 'Curry'];
+const MAINS = ['chicken', 'beef', 'tofu'];
+const SIDES = ['rice', 'noodles'];
 
 /**
  * Made-up recipes. Many share an `updated_at`, as after an import, so the
@@ -124,6 +132,9 @@ function makeRecipes(count: number): FakeRow[] {
   return Array.from({ length: count }, (_, n) => ({
     id: `00000000-0000-4000-8000-${String((n * 7919) % 1_000_000_007).padStart(12, '0')}`,
     title: `${WORDS[n % WORDS.length]} ${n}`,
+    // As the view builds it: title, then the ingredient lines, lowercase.
+    search_text:
+      `${WORDS[n % WORDS.length]} ${n} 1 lb ${MAINS[Math.floor(n / 2) % MAINS.length]} 2 cups ${SIDES[Math.floor(n / 7) % SIDES.length]}`.toLowerCase(),
     status: STATUSES[n % STATUSES.length]!,
     role: ROLES[Math.floor(n / 3) % ROLES.length]!,
     rating: null,
@@ -151,6 +162,7 @@ async function pageThrough(params: SearchParamsInput) {
 
 beforeEach(() => {
   requests = [];
+  searches = [];
 });
 
 describe('listRecipes paging', () => {
@@ -166,6 +178,13 @@ describe('listRecipes paging', () => {
       { q: 'a', status: 'all', role: 'quick', maxActive: '90', reviewed: 'yes' },
     ],
     ['250 recipes', 250, { status: 'all' }],
+    ['an ingredient search', 450, { q: 'chicken rice', status: 'all' }],
+    ['an ingredient search past 200', 1500, { q: 'chicken rice', status: 'all' }],
+    [
+      'an ingredient search and every filter',
+      3000,
+      { q: 'Chicken RICE', status: 'all', role: 'quick', maxActive: '90', reviewed: 'yes' },
+    ],
   ])('with %s over %i recipes, reaches every match once in order', async (_, count, params) => {
     table = makeRecipes(count);
     const filters = parseFilters(params);
@@ -227,5 +246,55 @@ describe('listRecipes paging', () => {
     table = makeRecipes(450);
     await listRecipes(parseFilters({ limit: '220' }));
     expect(requests).toEqual([{ from: 0, to: 220 }]);
+  });
+
+  it('applies the search to every request at the cap', async () => {
+    table = makeRecipes(8000);
+    const filters = parseFilters({ q: 'chicken rice', status: 'all', limit: String(MAX_LIMIT) });
+    const list = await listRecipes(filters);
+    expect(list.items).toHaveLength(MAX_LIMIT);
+    expect(list.hasMore).toBe(true);
+    expect(requests).toHaveLength(2);
+    expect(searches).toEqual([
+      ['%chicken%', '%rice%'],
+      ['%chicken%', '%rice%'],
+    ]);
+  });
+});
+
+describe('listRecipes search', () => {
+  beforeEach(() => {
+    table = makeRecipes(60);
+  });
+
+  it('finds a recipe by ingredient words that are not in its title', async () => {
+    const { items } = await listRecipes(parseFilters({ q: 'chicken rice', status: 'all' }));
+    expect(items.length).toBeGreaterThan(0);
+    for (const item of items) {
+      expect(item.title.toLowerCase()).not.toMatch(/chicken|rice/);
+      const row = table.find((recipe) => recipe.id === item.id)!;
+      expect(row.search_text).toMatch(/chicken.*rice/);
+    }
+  });
+
+  it.each([
+    ['every word must match', 'chicken noodles', (text: string) => /chicken.*noodles/.test(text)],
+    ['a title word', 'soup', (text: string) => text.startsWith('soup ')],
+    ['a word that matches nothing', 'lamb', () => false],
+    [
+      'words past the fifth are ignored',
+      'chicken 1 lb 2 cups lamb',
+      (text: string) => text.includes('chicken'),
+    ],
+  ])('%s', async (_name, q, matches) => {
+    const { items } = await listRecipes(parseFilters({ q, status: 'all' }));
+    const expected = table.filter((row) => matches(row.search_text)).map((row) => row.id);
+    expect(new Set(items.map((item) => item.id))).toEqual(new Set(expected));
+    expect(searches[0]).toHaveLength(Math.min(q.split(' ').length, 5));
+  });
+
+  it('sends no search filter for an empty search', async () => {
+    await listRecipes(parseFilters({ q: '   ', status: 'all' }));
+    expect(searches).toEqual([[]]);
   });
 });
