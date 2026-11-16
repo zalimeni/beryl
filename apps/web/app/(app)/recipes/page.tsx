@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { Suspense } from 'react';
 import { RecipeSearchForm } from '../../../components/recipe-search-form';
 import { Card } from '../../../components/ui/card';
@@ -27,12 +26,6 @@ export default async function RecipesPage({
 
   return (
     <Page>
-      <p>
-        <Link href="/import" className="btn btn-secondary">
-          Import from web
-        </Link>
-      </p>
-
       <Card className="filters">
         <RecipeSearchForm
           q={filters.q}

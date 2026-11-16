@@ -114,6 +114,22 @@ export function SkeletonRecipeCards({ count = 4 }: { count?: number }) {
 }
 
 /**
+ * The recipe search card: the search box, then the four filters. It has the
+ * shape of the real card, so the list below does not jump when it arrives.
+ */
+export function SkeletonFilters() {
+  return (
+    <Card>
+      <div className="skeleton-filters">
+        {Array.from({ length: 5 }, (_, index) => (
+          <span key={index} className="skeleton-block skeleton-field" />
+        ))}
+      </div>
+    </Card>
+  );
+}
+
+/**
  * A recipe list that matches the density setting. The server does not know it
  * here, so both lists are drawn and CSS shows the one that matches
  * `data-density` on the page. That keeps the frame prefetchable.
@@ -121,6 +137,8 @@ export function SkeletonRecipeCards({ count = 4 }: { count?: number }) {
 export function SkeletonRecipeList() {
   return (
     <>
+      {/* The Select button above the list. */}
+      <span className="skeleton-block skeleton-action skeleton-toggle" />
       <div className="skeleton-roomy">
         <SkeletonRecipeCards />
       </div>

@@ -24,9 +24,10 @@ interface AppBarProps {
  * 1. the logo mark, always at the left, linked to home;
  * 2. the page title, which is the page's `h1` when the title is fixed;
  * 3. on a wide screen, the navigation links;
- * 4. the current page's one primary action, at the right.
+ * 4. the current page's one primary action, at the right, with at most one
+ *    secondary action, an icon button, before it.
  *
- * Nothing else goes in it: no back link, no secondary action, no account or
+ * Nothing else goes in it: no back link, no third action, no account or
  * settings icon. The signed-in bar does not repeat the name Beryl as text.
  *
  * Pages outside the app shell (sign-in, confirm, no access) use it with no

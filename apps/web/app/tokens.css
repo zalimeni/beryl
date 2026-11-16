@@ -40,7 +40,9 @@
 
   /* Type. Nunito comes from next/font in the root layout. */
   --font-body: var(--font-nunito), system-ui, sans-serif;
-  --text-title: 2.25rem;
+  /* The page title is 28px on a phone and 36px from 45rem up, so a long
+     recipe name takes three lines, not five. */
+  --text-title: 1.75rem;
   --text-section: 1.5rem;
   --text-card-title: 1.125rem;
   --text-body: 1rem;
@@ -156,6 +158,7 @@
 
 @media (min-width: 45rem) {
   :root {
+    --text-title: 2.25rem;
     --page-padding: var(--space-7);
   }
 }
