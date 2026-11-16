@@ -546,6 +546,257 @@ describe('attention_summary', () => {
 });
 
 // ---------------------------------------------------------------------
+// New wordings apart from lines to fix (issue #129)
+// ---------------------------------------------------------------------
+
+describe('unmatched_wordings and lines_to_fix', () => {
+  const second = '10000000-0000-4000-8000-000000000002';
+  const third = '10000000-0000-4000-8000-000000000003';
+  const lineIds = {
+    sumacA: '51000000-0000-4000-8000-000000000001',
+    sumacB: '51000000-0000-4000-8000-000000000002',
+    sumacC: '51000000-0000-4000-8000-000000000003',
+    zaatar: '51000000-0000-4000-8000-000000000004',
+  };
+
+  interface Line {
+    id?: string;
+    recipe?: string;
+    text: string;
+    item?: string | null;
+    onlyUnmatched?: boolean;
+    canonical?: string | null;
+    fixedAt?: boolean;
+    needsReview?: boolean;
+  }
+
+  async function addLines(lines: Line[]): Promise<void> {
+    for (const [index, line] of lines.entries()) {
+      await db.query(
+        `insert into public.recipe_ingredients (
+           id, recipe_id, position, original_text, item, flag_only_unmatched,
+           canonical_ingredient_id, fixed_at, needs_review)
+         values (coalesce($1, gen_random_uuid()), $2, $3, $4, $5, $6, $7,
+                 case when $8 then now() end, $9)`,
+        [
+          line.id ?? null,
+          line.recipe ?? second,
+          10 + index,
+          line.text,
+          line.item === undefined ? line.text : line.item,
+          line.onlyUnmatched ?? true,
+          line.canonical ?? null,
+          line.fixedAt ?? false,
+          line.needsReview ?? true,
+        ],
+      );
+    }
+  }
+
+  async function report(lineId: string): Promise<void> {
+    await db.query(
+      `insert into public.parse_corrections (recipe_ingredient_id, parser_version, parsed, corrected, kind)
+       values ($1, '2', '{"item": "x"}'::jsonb, null, 'reported_wrong')`,
+      [lineId],
+    );
+  }
+
+  const wordings = async (actor: Actor = actors.admin) =>
+    (
+      await queryAs<{ item: string; lines: number; recipes: number }>(
+        db,
+        actor,
+        'select item, lines, recipes from public.unmatched_wordings order by item',
+      )
+    ).rows;
+
+  const toFix = async (actor: Actor = actors.admin) =>
+    (
+      await queryAs<{ original_text: string }>(
+        db,
+        actor,
+        'select original_text from public.lines_to_fix order by original_text',
+      )
+    ).rows.map((row) => row.original_text);
+
+  const summary = async (actor: Actor = actors.admin) =>
+    (
+      await queryAs<{
+        recipes_with_flagged_lines: number;
+        flagged_lines: number;
+        open_items: number;
+        unmatched_wordings: number;
+      }>(db, actor, 'select * from public.attention_summary')
+    ).rows[0]!;
+
+  beforeEach(async () => {
+    await db.query(`insert into public.recipes (id, title) values ($1, 'Second'), ($2, 'Third')`, [
+      second,
+      third,
+    ]);
+  });
+
+  it('lists each wording once, with its lines and recipes', async () => {
+    await addLines([
+      { id: lineIds.sumacA, text: 'sumac' },
+      { id: lineIds.sumacB, text: 'sumac' },
+      { id: lineIds.sumacC, recipe: third, text: 'sumac' },
+      { id: lineIds.zaatar, text: 'zaatar' },
+    ]);
+    expect(await wordings()).toEqual([
+      { item: 'sumac', lines: 3, recipes: 2 },
+      { item: 'zaatar', lines: 1, recipes: 1 },
+    ]);
+    // The fixture's two lines have another reason, so they stay to fix.
+    expect(await toFix()).toEqual(['a few sprigs thyme', 'tomatos or onions']);
+  });
+
+  it.each<[string, Line]>([
+    ['it has another reason too', { text: 'sumac or salt', item: 'sumac', onlyUnmatched: false }],
+    ['it already has an ingredient', { text: 'sumac', canonical: ids.canonical }],
+    ['it has no item', { text: '2 of them', item: null }],
+    ['a person fixed it', { text: 'sumac', fixedAt: true }],
+  ])('puts a flagged line in To fix, not New ingredients, when %s', async (_, line) => {
+    await addLines([line]);
+    expect(await wordings()).toEqual([]);
+    expect(await toFix()).toContain(line.text);
+  });
+
+  it('leaves out a line that is not flagged', async () => {
+    await addLines([{ text: 'sumac', needsReview: false }]);
+    expect(await wordings()).toEqual([]);
+    expect(await toFix()).not.toContain('sumac');
+  });
+
+  it('puts a reported-wrong unmatched line in To fix, not New ingredients', async () => {
+    await addLines([
+      { id: lineIds.sumacA, text: 'sumac' },
+      { id: lineIds.sumacB, recipe: third, text: 'sumac' },
+    ]);
+    await report(lineIds.sumacB);
+    expect(await wordings()).toEqual([{ item: 'sumac', lines: 1, recipes: 1 }]);
+    expect(await toFix()).toContain('sumac');
+    expect(await summary()).toMatchObject({
+      recipes_with_flagged_lines: 2,
+      flagged_lines: 3,
+      unmatched_wordings: 1,
+    });
+  });
+
+  it('goes by the latest correction, so a line checked after a report is a new wording again', async () => {
+    await addLines([{ id: lineIds.sumacA, text: 'sumac' }]);
+    await report(lineIds.sumacA);
+    await db.query(
+      `insert into public.parse_corrections (recipe_ingredient_id, parser_version, parsed, corrected, kind, created_at)
+       values ($1, '2', '{"item": "x"}'::jsonb, '{"item": "x"}'::jsonb, 'confirmed_right', now() + interval '1 minute')`,
+      [lineIds.sumacA],
+    );
+    expect(await wordings()).toEqual([{ item: 'sumac', lines: 1, recipes: 1 }]);
+  });
+
+  it('puts every flagged line in exactly one of the two views', async () => {
+    await addLines([
+      { text: 'sumac' },
+      { text: 'sumac or salt', item: 'sumac', onlyUnmatched: false },
+      { text: 'zaatar' },
+    ]);
+    const flagged = await count('public.recipe_ingredients', 'needs_review');
+    const wordingLines = (await wordings()).reduce((sum, row) => sum + row.lines, 0);
+    expect((await toFix()).length + wordingLines).toBe(flagged);
+  });
+
+  it('leaves unmatched-only lines out of the badge counts', async () => {
+    await addLines([
+      { text: 'sumac' },
+      { recipe: third, text: 'sumac' },
+      { recipe: third, text: 'zaatar' },
+    ]);
+    // Only the fixture recipe has lines to fix.
+    expect(await summary()).toEqual({
+      recipes_with_flagged_lines: 1,
+      flagged_lines: 2,
+      open_items: 1,
+      unmatched_wordings: 2,
+    });
+  });
+
+  it('clears a wording with one match, when the wording is remembered', async () => {
+    await addLines([
+      { id: lineIds.sumacA, text: 'sumac' },
+      { id: lineIds.sumacB, text: 'sumac' },
+      { id: lineIds.sumacC, recipe: third, text: 'sumac' },
+      { id: lineIds.zaatar, text: 'zaatar' },
+    ]);
+    const { rows } = await queryAs<{ line_id: string }>(
+      db,
+      actors.editor,
+      `select line_id from public.unmatched_wordings where item = 'sumac'`,
+    );
+    await queryAs(
+      db,
+      actors.editor,
+      `select public.match_ingredient_line($1, $2, 'sumac', 'matched_ingredient', $3::jsonb)`,
+      [
+        rows[0]!.line_id,
+        ids.otherCanonical,
+        JSON.stringify({
+          parsed: { quantity: null, unit: null, item: 'sumac', flagReasons: ['unmatched-item'] },
+          parser_version: '2',
+          flag_reasons: ['unmatched-item'],
+        }),
+      ],
+    );
+    expect(await wordings()).toEqual([{ item: 'zaatar', lines: 1, recipes: 1 }]);
+    expect(await summary()).toMatchObject({ unmatched_wordings: 1, flagged_lines: 2 });
+  });
+
+  it.each(['groceries', 'outsider'] as const)('shows %s no rows', async (name) => {
+    await addLines([{ text: 'sumac' }]);
+    expect(await wordings(actors[name])).toEqual([]);
+    expect(await toFix(actors[name])).toEqual([]);
+    expect(await summary(actors[name])).toEqual({
+      recipes_with_flagged_lines: 0,
+      flagged_lines: 0,
+      open_items: 0,
+      unmatched_wordings: 0,
+    });
+  });
+
+  it.each(['public.unmatched_wordings', 'public.lines_to_fix'])(
+    '%s is denied to anon and service_role',
+    async (view) => {
+      expect(await attempt(anon, `select * from ${view}`)).toMatchObject(denied);
+      expect(await attempt(service, `select * from ${view}`)).toMatchObject(denied);
+    },
+  );
+
+  it.each(['public.unmatched_wordings', 'public.lines_to_fix'])(
+    '%s grants only select, and only to authenticated',
+    async (view) => {
+      const { rows } = await db.query<{ grantee: string; privilege_type: string }>(
+        `select grantee, privilege_type from information_schema.role_table_grants
+         where table_schema = 'public' and table_name = $1
+           and grantee in ('PUBLIC', 'anon', 'authenticated', 'service_role')
+         order by grantee, privilege_type`,
+        [view.replace('public.', '')],
+      );
+      expect(rows).toEqual([{ grantee: 'authenticated', privilege_type: 'SELECT' }]);
+    },
+  );
+
+  it.each(['public.unmatched_wordings', 'public.lines_to_fix', 'public.attention_summary'])(
+    '%s runs with the caller’s rights (security invoker)',
+    async (view) => {
+      const options = await scalar<string[] | null>(
+        `select reloptions as v from pg_class where oid = $1::regclass`,
+        [view],
+      );
+      expect(options).toContain('security_invoker=true');
+    },
+  );
+});
+
+// ---------------------------------------------------------------------
 // resolve_ingredient_line
 // ---------------------------------------------------------------------
 
