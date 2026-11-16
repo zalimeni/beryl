@@ -28,6 +28,10 @@ Issues: #82, #94, #98, #99.
 - A recipe action or heading needs the recipe. It shows only when the recipe exists and the viewer can see it, so a missing recipe has no Edit button, and the not-found page keeps one `h1`. The slots call `getRecipe`, the cached lookup the recipe page makes too, so the normal path adds no query. Not found is a normal answer. A failed lookup draws no action and the bar never throws. The page shows the error itself.
 - A test lists every page in `app/(app)/` with its action and its secondary action for each role, and its title. It fails when a new page is not in the list, so each new page gets a decision. It also reads each page and loading file to check where the `h1` lives.
 
+## When a page fails
+
+`app/(app)/error.tsx` catches an error thrown while a signed-in page loads, such as a failed query. It sits inside the group layout, so the bar and tabs stay. It shows one plain sentence, "Try again" (Next's `retry`, which fetches the page again), and a link to Recipes. It never shows the error's message. It logs only the `digest`, which matches the server log. It keeps one `h1`: where the bar holds the page's fixed title, the sentence is a paragraph, and elsewhere it is the `h1`. `app/global-error.tsx` shows the same content when the root layout fails, with its own document and the bar from the sign-in page. Queries still throw as before.
+
 ## Pages still check their own role
 
 A layout does not run again when a person moves between pages in it. So the layout is not a security check. Every page calls `requireRole` with its own roles, as before. The shell only chooses what to show. Row-level security enforces access.
