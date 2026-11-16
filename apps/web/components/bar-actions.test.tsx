@@ -38,6 +38,7 @@ describe('BarActions', () => {
     expect(html.indexOf('href="/import"')).toBeLessThan(html.indexOf('href="/recipes/new"'));
     expect(html.match(/btn-primary/g)).toHaveLength(1);
     expect(html).toContain('class="btn btn-secondary btn-bar btn-bar-secondary"');
+    expect(html).toContain('title="Import from web"');
   });
 
   it('keeps the label in the markup as the name, and hides the picture', () => {

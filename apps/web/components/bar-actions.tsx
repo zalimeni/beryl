@@ -13,8 +13,8 @@ const ICONS: Readonly<Record<BarActionIcon, ComponentType>> = {
  *
  * The secondary action is a compact button with a picture. Its label is
  * always in the markup, so it is the link's accessible name. CSS hides the
- * label from sight on a phone, where the bar has room for the picture only,
- * and shows it on a wide screen. The picture is decorative.
+ * label from sight, because the bar has room for the picture only. The same
+ * words are the link's tooltip for a pointer. The picture is decorative.
  */
 export function BarActions({ action }: { action: BarAction | null }) {
   if (!action) return null;
@@ -23,7 +23,11 @@ export function BarActions({ action }: { action: BarAction | null }) {
   return (
     <>
       {second && Icon ? (
-        <Link href={second.href} className="btn btn-secondary btn-bar btn-bar-secondary">
+        <Link
+          href={second.href}
+          className="btn btn-secondary btn-bar btn-bar-secondary"
+          title={second.label}
+        >
           <Icon />
           <span className="btn-bar-label">{second.label}</span>
         </Link>

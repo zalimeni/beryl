@@ -23,7 +23,7 @@
   align-items: center;
   gap: var(--space-2);
   min-height: var(--app-bar-height);
-  max-width: 64rem;
+  max-width: 72rem;
   margin: 0 auto;
   /* Never closer to the edge than the notch side of a landscape phone. */
   padding-left: max(var(--page-padding), env(safe-area-inset-left));
@@ -218,8 +218,12 @@
 
 /* Wide screens: the same bar, with the destinations in it. */
 @media (min-width: 45rem) {
+  /* Between a tablet and a desktop the bar is short of room. It keeps the
+     phone's side padding, and the links drop their icons (see below). */
   .app-bar-inner {
-    gap: var(--space-4);
+    gap: var(--space-3);
+    padding-left: max(var(--space-4), env(safe-area-inset-left));
+    padding-right: max(var(--space-4), env(safe-area-inset-right));
   }
 
   /* The title keeps room for a word beside the links. */
@@ -254,8 +258,7 @@
     font-size: var(--text-body);
   }
 
-  /* Between a tablet and a desktop the bar is short of room, so the links
-     drop their icons. The labels carry the meaning. */
+  /* The labels carry the meaning, so the icons can go. */
   .tab > .icon {
     display: none;
   }
@@ -286,9 +289,11 @@
   }
 }
 
-@media (min-width: 64rem) {
+@media (min-width: 72rem) {
   .app-bar-inner {
     gap: var(--space-6);
+    padding-left: max(var(--page-padding), env(safe-area-inset-left));
+    padding-right: max(var(--page-padding), env(safe-area-inset-right));
   }
 
   .tab {

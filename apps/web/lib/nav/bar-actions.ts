@@ -14,13 +14,13 @@ import { RECIPE_EDITOR_ROLES } from '../recipes/access';
 import { matchRoute, RECIPE_PARAM, type RecipeExists } from './route-match';
 import { TAB_ROLES } from './tabs';
 
-/** The pictures a secondary action can show. On a phone it is the picture alone. */
+/** The pictures a secondary action can show. */
 export type BarActionIcon = 'import';
 
 /**
  * A second, quieter action beside the primary one. It is a shortcut to a page
- * that has its own way in, such as a tab. On a phone it is an icon button
- * with `label` as its accessible name. On a wide screen the label shows too.
+ * that has its own way in, such as a tab. It is an icon button with `label`
+ * as its accessible name and tooltip.
  */
 export interface BarSecondaryAction {
   label: string;

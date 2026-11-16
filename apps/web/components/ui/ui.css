@@ -326,8 +326,9 @@
   white-space: nowrap;
 }
 
-/* The bar's secondary action. On a phone it is a square icon button: the
-   label is still there for screen readers. From 64rem up the label shows. */
+/* The bar's secondary action. It is a square icon button at every width,
+   because the bar has no room for a second label beside the links. The label
+   is still in the page, hidden from sight, as the button's name. */
 .btn-bar-secondary {
   min-width: var(--tap-min);
   padding: 0;
@@ -343,23 +344,8 @@
   white-space: nowrap;
 }
 
-@media (min-width: 64rem) {
-  .btn-bar-secondary {
-    padding: 0 var(--space-3);
-  }
-
-  .btn-bar-secondary > .btn-bar-label {
-    position: static;
-    width: auto;
-    height: auto;
-    margin: 0;
-    overflow: visible;
-    clip-path: none;
-  }
-}
-
 @media (min-width: 45rem) {
-  .btn-bar {
+  .btn-bar:not(.btn-bar-secondary) {
     padding: 0 var(--space-4);
   }
 }
@@ -489,6 +475,13 @@ fieldset > legend {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2) var(--space-3);
+}
+
+/* A text field in a line with its button takes the room that is left. */
+.inline > input:where(:not([type='checkbox'], [type='radio'], [type='hidden'])) {
+  flex: 1 1 10rem;
+  width: auto;
+  min-width: 0;
 }
 
 .hint-list {
@@ -669,6 +662,34 @@ fieldset > legend {
   width: 7rem;
   height: var(--tap-min);
   border-radius: var(--radius-button);
+}
+
+/* The recipe search card: one field with its button, then two lines of two
+   filters, as on a phone. */
+.skeleton-filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4) var(--space-3);
+}
+
+.skeleton-filters > :first-child {
+  grid-column: 1 / -1;
+}
+
+.skeleton-filters .skeleton-field {
+  margin-top: calc(var(--space-2) + 1.3rem);
+}
+
+@media (min-width: 45rem) {
+  .skeleton-filters {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* The Select button above the list, at the right. */
+.skeleton-toggle {
+  width: 5.5rem;
+  margin: 0 0 var(--space-3) auto;
 }
 
 .skeleton-back {
