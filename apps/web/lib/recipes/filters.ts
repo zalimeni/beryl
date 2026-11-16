@@ -45,7 +45,7 @@ export const MAX_QUERY_LENGTH = 100;
 export const MAX_ACTIVE_MINUTES_FILTER = 10_080;
 
 export interface RecipeFilters {
-  /** Title search text. Empty means no search. */
+  /** Search text, matched against titles, sources, notes, and ingredients. Empty means no search. */
   q: string;
   status: StatusFilter;
   role: RecipeRole | null;
@@ -175,6 +175,22 @@ export function filtersToQuery(
  */
 export function escapeLikePattern(text: string): string {
   return text.replace(/[\\%_]/g, (char) => `\\${char}`);
+}
+
+/** The most words of a search that the list matches on. Later words are ignored. */
+export const MAX_SEARCH_WORDS = 5;
+
+/**
+ * The `ilike` patterns for a search: one per word, split on white space,
+ * at most MAX_SEARCH_WORDS. A recipe must match every pattern. Each word
+ * is escaped, so `%` and `_` match literally.
+ */
+export function searchPatterns(q: string): string[] {
+  return q
+    .split(/\s+/)
+    .filter((word) => word !== '')
+    .slice(0, MAX_SEARCH_WORDS)
+    .map((word) => `%${escapeLikePattern(word)}%`);
 }
 
 /**

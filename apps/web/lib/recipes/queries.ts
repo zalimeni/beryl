@@ -8,7 +8,7 @@ import type {
   RecipeRow,
 } from '../supabase/types/recipes';
 import { createRecipesClient } from './db';
-import { escapeLikePattern, rolesFor, statusesFor, type RecipeFilters } from './filters';
+import { rolesFor, searchPatterns, statusesFor, type RecipeFilters } from './filters';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -41,7 +41,8 @@ const MAX_ROWS_PER_REQUEST = 1000;
  * List recipes, newest updated first, then by id, so the order is total and
  * a longer page starts with the shorter one. It reads the `recipe_list`
  * view, which carries the flagged-line marker and runs with the caller's
- * rights, so row-level security applies. Fetches one extra row to know if
+ * rights, so row-level security applies. A search matches the view's
+ * `search_text`: titles, sources, notes, and ingredient lines. Fetches one extra row to know if
  * more remain. A page larger than the server's row cap is fetched in parts.
  */
 export async function listRecipes(filters: RecipeFilters): Promise<RecipeList> {
@@ -73,7 +74,9 @@ function listQuery(supabase: SupabaseClient, filters: RecipeFilters) {
   if (filters.maxActive !== null) query = query.lte('active_minutes', filters.maxActive);
   if (filters.reviewed === 'no') query = query.is('reviewed_at', null);
   if (filters.reviewed === 'yes') query = query.not('reviewed_at', 'is', null);
-  if (filters.q !== '') query = query.ilike('title', `%${escapeLikePattern(filters.q)}%`);
+  // One ilike per word, so every word must match. The builder sends each
+  // pattern as a value, so commas and brackets in a search stay text.
+  for (const pattern of searchPatterns(filters.q)) query = query.ilike('search_text', pattern);
   return query;
 }
 
