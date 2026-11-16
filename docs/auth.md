@@ -129,6 +129,10 @@ This function adds an existing account as a member and returns its user id. It i
 - It never changes an existing member. Adding someone who is already a member fails, and their role stays the same. So it cannot demote the last admin.
 - Only `authenticated` can run it. `anon` and `service_role` cannot. The SQL editor in the dashboard runs it with no user, so it fails there with the admin error.
 
+## Historical comments in migrations
+
+The comment about invites in `supabase/migrations/20261114200148_member_roles_rls.sql` is historical. It is stale. Do not edit the file, because a merged migration never changes. Use this page for the current behavior.
+
 ## Before a migration pull request merges
 
 Each migration applies to production when its pull request merges.
