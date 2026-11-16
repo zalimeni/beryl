@@ -1,5 +1,6 @@
 import 'server-only';
 import { cache } from 'react';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import type { CatalogEntry } from '@beryl/core';
 import type {
   CanonicalIngredientWithAliases,
@@ -33,16 +34,39 @@ export interface RecipeList {
 const LIST_COLUMNS =
   'id, title, status, role, rating, active_minutes, unattended_minutes, needs_review';
 
+// PostgREST returns at most 1000 rows per request by default.
+const MAX_ROWS_PER_REQUEST = 1000;
+
 /**
- * List recipes, newest updated first, in one query. It reads the
- * `recipe_list` view, which carries the flagged-line marker and runs with
- * the caller's rights, so row-level security applies. Fetches one extra row
- * to know if more remain.
+ * List recipes, newest updated first, then by id, so the order is total and
+ * a longer page starts with the shorter one. It reads the `recipe_list`
+ * view, which carries the flagged-line marker and runs with the caller's
+ * rights, so row-level security applies. Fetches one extra row to know if
+ * more remain. A page larger than the server's row cap is fetched in parts.
  */
 export async function listRecipes(filters: RecipeFilters): Promise<RecipeList> {
   const supabase = await createRecipesClient();
-  let query = supabase.from('recipe_list').select(LIST_COLUMNS);
+  const wanted = filters.limit + 1;
+  const rows: RecipeListItem[] = [];
+  while (rows.length < wanted) {
+    const from = rows.length;
+    const to = Math.min(wanted, from + MAX_ROWS_PER_REQUEST) - 1;
+    const { data, error } = await listQuery(supabase, filters)
+      .order('updated_at', { ascending: false })
+      .order('id')
+      .range(from, to)
+      .overrideTypes<RecipeListItem[], { merge: false }>();
+    if (error) throw new Error('list recipes', { cause: error });
+    rows.push(...data);
+    if (data.length < to - from + 1) break;
+  }
 
+  return { items: rows.slice(0, filters.limit), hasMore: rows.length > filters.limit };
+}
+
+/** A query on `recipe_list` with the list's filters, not yet ordered or limited. */
+function listQuery(supabase: SupabaseClient, filters: RecipeFilters) {
+  let query = supabase.from('recipe_list').select(LIST_COLUMNS);
   const statuses = statusesFor(filters.status);
   if (statuses !== null) query = query.in('status', statuses);
   if (filters.role !== null) query = query.in('role', rolesFor(filters.role));
@@ -50,15 +74,7 @@ export async function listRecipes(filters: RecipeFilters): Promise<RecipeList> {
   if (filters.reviewed === 'no') query = query.is('reviewed_at', null);
   if (filters.reviewed === 'yes') query = query.not('reviewed_at', 'is', null);
   if (filters.q !== '') query = query.ilike('title', `%${escapeLikePattern(filters.q)}%`);
-
-  const { data, error } = await query
-    .order('updated_at', { ascending: false })
-    .order('id')
-    .limit(filters.limit + 1)
-    .overrideTypes<RecipeListItem[], { merge: false }>();
-  if (error) throw new Error('list recipes', { cause: error });
-
-  return { items: data.slice(0, filters.limit), hasMore: data.length > filters.limit };
+  return query;
 }
 
 export interface RecipeWithIngredients {
