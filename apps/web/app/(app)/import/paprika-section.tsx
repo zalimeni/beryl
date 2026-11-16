@@ -11,8 +11,8 @@ export function PaprikaSection() {
     <section aria-labelledby="paprika-heading">
       <h2 id="paprika-heading">From Paprika</h2>
       <p>
-        Got a shelf of recipes in Paprika, love? Bring the lot across in one go. Export them from
-        Paprika, then choose the file here.
+        Got a shelf of recipes in Paprika? Bring the lot across in one go. Export them from Paprika,
+        then choose the file here.
       </p>
       <ol>
         <li>
