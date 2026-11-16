@@ -113,7 +113,7 @@ const match = (
   kind = 'matched_ingredient',
   corr: unknown = context(),
 ) =>
-  queryAs<{ result: string }>(
+  queryAs<{ result: { alias: string; also_matched: number } }>(
     db,
     actor,
     `select public.match_ingredient_line($1, $2, $3, $4::public.correction_kind, $5::jsonb) as result`,
@@ -143,7 +143,7 @@ describe('match_ingredient_line', () => {
     'as %s fixes the line and records it in one call',
     async (name) => {
       const { rows: out } = await match(actors[name], ids.line, ids.tomato, 'tomatos');
-      expect(out[0]?.result).toBe('added');
+      expect(out[0]?.result).toEqual({ alias: 'added', also_matched: 0 });
       expect(await lineState(ids.line)).toEqual([
         { canonical_ingredient_id: ids.tomato, needs_review: false },
       ]);
@@ -180,7 +180,7 @@ describe('match_ingredient_line', () => {
       [ids.tomato, ids.onion],
     );
     const { rows: out } = await match(actors.editor, ids.line, ids.tomato, alias);
-    expect(out[0]?.result).toBe(expected);
+    expect(out[0]?.result).toEqual({ alias: expected, also_matched: 0 });
     // The line is fixed and recorded whatever happened to the wording.
     expect(await lineState(ids.line)).toEqual([
       { canonical_ingredient_id: ids.tomato, needs_review: false },
@@ -292,6 +292,7 @@ describe('create_ingredient_for_line', () => {
       name: 'onion',
       created: false,
       alias: 'none',
+      also_matched: 0,
     });
     expect((await corrections()).map((c) => c.kind)).toEqual(['matched_ingredient']);
     expect(await rows('select name from public.canonical_ingredients order by name')).toEqual([
@@ -354,6 +355,230 @@ describe('create_ingredient_for_line', () => {
       code: INSUFFICIENT_PRIVILEGE,
     });
   });
+});
+
+// ---------------------------------------------------------------------
+// match_ingredient_line: other lines with the same wording (issue #128)
+// ---------------------------------------------------------------------
+
+describe('match_ingredient_line with the same wording elsewhere', () => {
+  const salt = '20000000-0000-4000-8000-000000000003';
+  const otherRecipe = '10000000-0000-4000-8000-000000000003';
+  const chosen = '50000000-0000-4000-8000-000000000010';
+  const other = '50000000-0000-4000-8000-000000000011';
+
+  interface LineSpec {
+    item?: string | null;
+    flagOnlyUnmatched?: boolean;
+    canonical?: string | null;
+    needsReview?: boolean;
+    fixed?: boolean;
+  }
+
+  async function addLine(id: string, recipe: string, position: number, spec: LineSpec = {}) {
+    await db.query(
+      `insert into public.recipe_ingredients
+         (id, recipe_id, position, original_text, item, flag_only_unmatched,
+          canonical_ingredient_id, needs_review, fixed_at)
+       values ($1, $2, $3, '1 tsp Kosher Salt', $4, $5, $6, $7,
+               case when $8 then now() end)`,
+      [
+        id,
+        recipe,
+        position,
+        spec.item === undefined ? 'kosher salt' : spec.item,
+        spec.flagOnlyUnmatched ?? true,
+        spec.canonical ?? null,
+        spec.needsReview ?? true,
+        spec.fixed ?? false,
+      ],
+    );
+  }
+
+  const state = (id: string) =>
+    rows<{ canonical_ingredient_id: string | null; needs_review: boolean; fixed: boolean }>(
+      `select canonical_ingredient_id, needs_review, fixed_at is not null as fixed
+       from public.recipe_ingredients where id = $1`,
+      [id],
+    );
+
+  beforeEach(async () => {
+    await db.query(`insert into public.canonical_ingredients (id, name) values ($1, 'salt')`, [
+      salt,
+    ]);
+    await db.query(`insert into public.recipes (id, title) values ($1, 'Other recipe')`, [
+      otherRecipe,
+    ]);
+    await addLine(chosen, ids.recipe, 10);
+  });
+
+  it.each(['admin', 'editor'] as const)(
+    'as %s matches the same item in other recipes and counts them',
+    async (name) => {
+      await addLine(other, otherRecipe, 0);
+      await addLine('50000000-0000-4000-8000-000000000012', ids.privateRecipe, 5);
+      const { rows: out } = await match(actors[name], chosen, salt, 'kosher salt');
+      expect(out[0]?.result).toEqual({ alias: 'added', also_matched: 2 });
+      expect(await state(chosen)).toEqual([
+        { canonical_ingredient_id: salt, needs_review: false, fixed: true },
+      ]);
+      // Matched by the system, not a person: no fixed_at and no record.
+      for (const id of [other, '50000000-0000-4000-8000-000000000012']) {
+        expect(await state(id)).toEqual([
+          { canonical_ingredient_id: salt, needs_review: false, fixed: false },
+        ]);
+      }
+      expect(await corrections()).toHaveLength(1);
+    },
+  );
+
+  // [label, the other line, expected ingredient, expected flag, counted]
+  it.each<[string, LineSpec | 'reported', string | null, boolean, number]>([
+    ['the only flag reason is the missing match', {}, salt, false, 1],
+    ['a second flag reason', { flagOnlyUnmatched: false }, salt, true, 1],
+    ['a report as its latest correction', 'reported', salt, true, 1],
+    ['a different item', { item: 'sea salt' }, null, true, 0],
+    ['no stored item (saved before the column)', { item: null }, null, true, 0],
+    ['another ingredient already', { canonical: ids.onion }, ids.onion, true, 0],
+    ['a person fixed it', { fixed: true, needsReview: false }, null, false, 0],
+  ])('a line with %s', async (_label, spec, canonical, needsReview, counted) => {
+    await addLine(other, otherRecipe, 0, spec === 'reported' ? {} : spec);
+    if (spec === 'reported') {
+      await queryAs(
+        db,
+        actors.editor,
+        `select public.record_line_correction($1, 'reported_wrong', '{}'::jsonb, null, '4', '{}')`,
+        [other],
+      );
+    }
+    const { rows: out } = await match(actors.editor, chosen, salt, 'kosher salt');
+    expect(out[0]?.result).toEqual({ alias: 'added', also_matched: counted });
+    expect(await state(other)).toEqual([
+      {
+        canonical_ingredient_id: canonical,
+        needs_review: needsReview,
+        fixed: spec !== 'reported' && spec.fixed === true,
+      },
+    ]);
+  });
+
+  it.each([
+    ['kept', 'salt', 1],
+    ['taken', 'onion', 0],
+  ] as const)('with the wording %s, matches %i other lines', async (result, owner, counted) => {
+    await db.query(
+      `insert into public.ingredient_aliases (canonical_ingredient_id, alias)
+       select id, 'kosher salt' from public.canonical_ingredients where name = $1`,
+      [owner],
+    );
+    await addLine(other, otherRecipe, 0);
+    const { rows: out } = await match(actors.editor, chosen, salt, 'kosher salt');
+    expect(out[0]?.result).toEqual({ alias: result, also_matched: counted });
+    expect((await state(other))[0]?.canonical_ingredient_id).toBe(counted ? salt : null);
+  });
+
+  it.each([
+    ['no wording', null],
+    ['the ingredient name itself', 'salt'],
+  ])('with %s, matches no other line', async (_label, alias) => {
+    await db.query(`update public.recipe_ingredients set item = 'salt' where id = $1`, [chosen]);
+    await addLine(other, otherRecipe, 0, { item: 'salt' });
+    const { rows: out } = await match(actors.editor, chosen, salt, alias);
+    expect(out[0]?.result).toEqual({ alias: 'none', also_matched: 0 });
+    expect((await state(other))[0]?.canonical_ingredient_id).toBeNull();
+  });
+
+  it.each(['groceries', 'outsider'] as const)('as %s changes no line', async (name) => {
+    await addLine(other, otherRecipe, 0);
+    await expect(match(actors[name], chosen, salt, 'kosher salt')).rejects.toMatchObject({
+      code: NO_DATA_FOUND,
+    });
+    for (const id of [chosen, other]) {
+      expect(await state(id)).toEqual([
+        { canonical_ingredient_id: null, needs_review: true, fixed: false },
+      ]);
+    }
+  });
+
+  it('leaves a line that row-level security hides from the caller', async () => {
+    // Today every admin and editor sees every line, so no real policy hides
+    // one. A test-only restrictive policy shows the update runs under RLS.
+    await addLine(other, otherRecipe, 0);
+    await addLine('50000000-0000-4000-8000-000000000012', ids.privateRecipe, 5);
+    await db.query(
+      `create policy test_hide_other on public.recipe_ingredients as restrictive
+       for all to authenticated using (recipe_id <> '${otherRecipe}')`,
+    );
+    try {
+      const { rows: out } = await match(actors.editor, chosen, salt, 'kosher salt');
+      expect(out[0]?.result).toEqual({ alias: 'added', also_matched: 1 });
+    } finally {
+      await db.query(`drop policy test_hide_other on public.recipe_ingredients`);
+    }
+    expect(await state(other)).toEqual([
+      { canonical_ingredient_id: null, needs_review: true, fixed: false },
+    ]);
+  });
+
+  it('create_ingredient_for_line passes the count on', async () => {
+    await addLine(other, otherRecipe, 0);
+    const { rows: out } = await create(actors.editor, chosen, { name: 'Salt' }, 'kosher salt');
+    expect(out[0]!.result).toEqual({
+      ingredient_id: salt,
+      name: 'salt',
+      created: false,
+      alias: 'added',
+      also_matched: 1,
+    });
+    expect(await state(other)).toEqual([
+      { canonical_ingredient_id: salt, needs_review: false, fixed: false },
+    ]);
+  });
+
+  it('matches a line that a later save gave its item', async () => {
+    await addLine(other, otherRecipe, 0, { item: null, flagOnlyUnmatched: false });
+    await queryAs(db, actors.editor, `select public.save_recipe($1::jsonb, $2::jsonb)`, [
+      JSON.stringify({ id: otherRecipe, title: 'Other recipe' }),
+      JSON.stringify([
+        {
+          original_text: '1 tsp Kosher Salt',
+          quantity: 1,
+          unit: 'tsp',
+          needs_review: true,
+          item: ' Kosher   Salt ',
+          flag_only_unmatched: true,
+        },
+      ]),
+    ]);
+    const saved = await rows<{ id: string; item: string; flag_only_unmatched: boolean }>(
+      `select id, item, flag_only_unmatched from public.recipe_ingredients where recipe_id = $1`,
+      [otherRecipe],
+    );
+    expect(saved).toEqual([
+      { id: expect.any(String), item: 'kosher salt', flag_only_unmatched: true },
+    ]);
+    const { rows: out } = await match(actors.editor, chosen, salt, 'kosher salt');
+    expect(out[0]?.result).toEqual({ alias: 'added', also_matched: 1 });
+    expect(await state(saved[0]!.id)).toEqual([
+      { canonical_ingredient_id: salt, needs_review: false, fixed: false },
+    ]);
+  });
+
+  it.each(['match_ingredient_line', 'create_ingredient_for_line'])(
+    '%s keeps running as the caller with an empty search path and its grants',
+    async (name) => {
+      const [fn] = await rows<{ definer: boolean; config: string[]; acl: string; comment: string }>(
+        `select prosecdef as definer, proconfig as config, proacl::text as acl,
+                obj_description(oid, 'pg_proc') as comment
+         from pg_proc where proname = $1`,
+        [name],
+      );
+      expect(fn).toMatchObject({ definer: false, config: ['search_path=""'] });
+      expect(fn!.acl).toContain('authenticated=X');
+      expect(fn!.acl).not.toMatch(/(^|[{,])=X|anon=|service_role=/);
+      expect(fn!.comment).toContain('also_matched');
+    },
+  );
 });
 
 // ---------------------------------------------------------------------
