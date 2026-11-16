@@ -21,7 +21,7 @@
 .app-bar-inner {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-2);
   min-height: var(--app-bar-height);
   max-width: 64rem;
   margin: 0 auto;
@@ -108,12 +108,14 @@
   white-space: nowrap;
 }
 
-/* The one primary action. It stays at the right, on any width, and it never
-   shrinks. */
+/* The page's actions: the one primary action at the far right, with at most
+   one secondary action before it. They stay at the right, on any width, and
+   they never shrink. */
 .app-bar-action {
   display: flex;
   flex: none;
   align-items: center;
+  gap: var(--space-2);
   margin-left: auto;
 }
 
@@ -217,7 +219,12 @@
 /* Wide screens: the same bar, with the destinations in it. */
 @media (min-width: 45rem) {
   .app-bar-inner {
-    gap: var(--space-6);
+    gap: var(--space-4);
+  }
+
+  /* The title keeps room for a word beside the links. */
+  .app-bar-title-slot {
+    min-width: 6.5rem;
   }
 
   .main-nav {
@@ -242,9 +249,15 @@
     flex-direction: row;
     gap: var(--space-2);
     min-height: var(--tap-min);
-    padding: 0 var(--space-4);
+    padding: 0 var(--space-3);
     border-radius: var(--radius-pill);
     font-size: var(--text-body);
+  }
+
+  /* Between a tablet and a desktop the bar is short of room, so the links
+     drop their icons. The labels carry the meaning. */
+  .tab > .icon {
+    display: none;
   }
 
   /* The accent tint is almost the band colour, so on the bar the current
@@ -270,5 +283,19 @@
   .nav-badge {
     position: static;
     margin-left: var(--space-1);
+  }
+}
+
+@media (min-width: 64rem) {
+  .app-bar-inner {
+    gap: var(--space-6);
+  }
+
+  .tab {
+    padding: 0 var(--space-4);
+  }
+
+  .tab > .icon {
+    display: block;
   }
 }

@@ -326,6 +326,38 @@
   white-space: nowrap;
 }
 
+/* The bar's secondary action. On a phone it is a square icon button: the
+   label is still there for screen readers. From 64rem up the label shows. */
+.btn-bar-secondary {
+  min-width: var(--tap-min);
+  padding: 0;
+}
+
+.btn-bar-secondary > .btn-bar-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (min-width: 64rem) {
+  .btn-bar-secondary {
+    padding: 0 var(--space-3);
+  }
+
+  .btn-bar-secondary > .btn-bar-label {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    overflow: visible;
+    clip-path: none;
+  }
+}
+
 @media (min-width: 45rem) {
   .btn-bar {
     padding: 0 var(--space-4);
