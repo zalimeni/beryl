@@ -82,7 +82,7 @@ export async function RecipeResults({ filters }: { filters: RecipeFilters }) {
       {items.length > 0 ? <SelectToggle filters={filters} /> : null}
       {items.length === 0 ? (
         <div className="empty" role="status">
-          <p>{filtered ? 'No recipes match these filters.' : 'No recipes yet.'}</p>
+          <p>{filtered ? 'No recipes match these filters.' : 'No recipes in the book yet.'}</p>
           <Link href="/recipes/new" className="btn btn-dashed">
             Add recipe
           </Link>

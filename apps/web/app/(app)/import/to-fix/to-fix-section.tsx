@@ -21,6 +21,7 @@ import { ReopenItemForm, ResolveItemForm } from './item-actions';
 import { LineActions } from './line-actions';
 import { ToFixNotice } from './notice';
 import './to-fix.css';
+import { VOICE } from '../../../../lib/voice/phrases';
 
 const INGREDIENT_LIST_ID = 'attention-ingredients';
 
@@ -54,10 +55,10 @@ export async function ToFixSection({ limit, pinnedRecipeId }: ToFixSectionProps)
     <ToFixNotice>
       {sentence ? <p className="hint">{sentence}</p> : null}
       {nothing ? (
-        <p className="empty">Nothing needs attention.</p>
+        <p className="empty">{VOICE.allInOrder} Nothing needs attention.</p>
       ) : (
         <p className="hint">
-          Nothing here is urgent. Anything you leave stays saved and still works.
+          {VOICE.noRush} Nothing here is urgent. Anything you leave stays saved and still works.
         </p>
       )}
 

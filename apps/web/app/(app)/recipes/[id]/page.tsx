@@ -22,6 +22,7 @@ import { recipeFixHref } from '../../../../lib/nav/redirects';
 import { QuickActions } from '../quick-actions';
 import { IngredientDatalist } from '../../corrections/ingredient-datalist';
 import { LineCheck } from '../../corrections/line-check';
+import { VOICE } from '../../../../lib/voice/phrases';
 
 const INGREDIENT_LIST_ID = 'line-check-ingredients';
 
@@ -93,7 +94,7 @@ export default async function RecipePage({ params }: { params: Promise<{ id: str
 
       <section aria-labelledby="ingredients-heading">
         <h2 id="ingredients-heading">Ingredients</h2>
-        {groups.length === 0 ? <p className="hint">No ingredients yet.</p> : null}
+        {groups.length === 0 ? <p className="hint">{VOICE.noneWrittenDown}</p> : null}
         {groups.length > 0 ? (
           <Suspense fallback={null}>
             <IngredientDatalist id={INGREDIENT_LIST_ID} />
@@ -138,7 +139,7 @@ export default async function RecipePage({ params }: { params: Promise<{ id: str
 
       <section aria-labelledby="steps-heading">
         <h2 id="steps-heading">Steps</h2>
-        {recipe.steps.length === 0 ? <p className="hint">No steps yet.</p> : null}
+        {recipe.steps.length === 0 ? <p className="hint">{VOICE.noneWrittenDown}</p> : null}
         {/* role="list" keeps the list semantics that some screen readers drop
               when the numbers are drawn by CSS. */}
         <ol className="steps" role="list">

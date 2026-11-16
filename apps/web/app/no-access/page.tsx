@@ -8,6 +8,7 @@ import { Page } from '../../components/ui/page';
 import { requireSignedIn } from '../../lib/auth/session';
 import { createClient } from '../../lib/supabase/server';
 import { ClaimAdminForm } from './claim-admin-form';
+import { VOICE } from '../../lib/voice/phrases';
 
 export const metadata: Metadata = { title: 'No access · Beryl' };
 
@@ -29,7 +30,7 @@ export default async function NoAccessPage() {
     <>
       <AppBar showName />
       <Page title="No access yet" lead={<LogoBadge />}>
-        <p>You are signed in, but you are not a member of this household.</p>
+        <p>{VOICE.noAccess}</p>
         {canClaim === true ? (
           <ClaimAdminForm />
         ) : (

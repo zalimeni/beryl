@@ -19,12 +19,20 @@ export const VOICE = {
   noAccess: 'Hello, love. You are signed in, but you are not a member of this household yet.',
   /** The headline when a Paprika import finishes. */
   importDone: 'All done, love. Your recipes are on the shelf.',
-  /** An empty recipe page section: no ingredients or no steps. */
+  /** The home page, for a member who has no recipe access. */
+  welcome: 'Come in, love. Meal planning and grocery management for the family.',
+  /** An empty list or section: no ingredients, no steps, no preferences. */
   noneWrittenDown: 'None written down yet.',
+  /** An empty list of things that would only be shown after they happen. */
+  nothingHereYet: 'Nothing here yet.',
+  /** An empty list of things to fix. */
+  allInOrder: 'All in order.',
   // Lead-ins for a bigger confirmation. Follow one with the plain facts.
   thereWeAre: 'There we are.',
   noted: 'Noted.',
   nearlyThere: 'Nearly there.',
+  /** For something that can wait. */
+  noRush: 'No rush.',
   /** Only for a stop where nothing is lost. See docs/voice.md. */
   notToWorry: 'Not to worry.',
 } as const;

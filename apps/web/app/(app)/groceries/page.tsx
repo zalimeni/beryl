@@ -7,6 +7,7 @@ import { loadGroceries } from '../../../lib/groceries/queries';
 import { TAB_ROLES } from '../../../lib/nav/tabs';
 import { QueueItemForm, RemoveQueuedButton } from './grocery-forms';
 import './groceries.css';
+import { VOICE } from '../../../lib/voice/phrases';
 
 export const metadata: Metadata = { title: 'Groceries · Beryl' };
 
@@ -28,7 +29,7 @@ export default async function GroceriesPage() {
       <section aria-labelledby="open-heading">
         <h2 id="open-heading">On the list</h2>
         {view.open.length === 0 ? (
-          <p>The list is empty.</p>
+          <p>Nothing on the list just now.</p>
         ) : (
           <Card>
             <ul className="grocery-list">
@@ -62,7 +63,7 @@ export default async function GroceriesPage() {
       <section aria-labelledby="bought-heading">
         <h2 id="bought-heading">Recently bought</h2>
         {view.bought.length === 0 ? (
-          <p>Nothing yet.</p>
+          <p>{VOICE.nothingHereYet}</p>
         ) : (
           <ul className="grocery-list">
             {view.bought.map((item) => {
