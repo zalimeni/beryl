@@ -36,18 +36,42 @@ Run a command in one package with `pnpm --filter <name> <script>`. For example, 
 ```
 beryl/
 ├── apps/
-│   └── web/            # Next.js App Router app (@beryl/web)
+│   └── web/                  # Next.js App Router app (@beryl/web)
 ├── packages/
-│   └── core/           # pure domain logic: parsers, ranking (@beryl/core)
+│   ├── core/                 # pure domain logic: parsers, ranking (@beryl/core)
+│   └── db/                   # database tests on in-process Postgres (@beryl/db)
+├── tools/
+│   ├── corrections-export/   # turns parse corrections into fixtures (@beryl/corrections-export)
+│   └── fixture-capture/      # collects anonymized fixture lines (@beryl/fixture-capture)
+├── spikes/                   # frozen code from past investigations
 ├── supabase/
-│   ├── migrations/     # SQL migrations
-│   └── functions/      # Edge Functions and scheduled jobs
-├── docs/
-│   └── spikes/         # notes from time-boxed investigations
-└── .github/workflows/  # CI
+│   ├── migrations/           # SQL migrations
+│   └── functions/            # Edge Functions and scheduled jobs
+├── docs/                     # one page per feature; docs/README.md is the index
+└── .github/workflows/        # CI
 ```
 
-`pnpm-workspace.yaml` covers `apps/*` and `packages/*` only.
+`pnpm-workspace.yaml` covers `apps/*`, `packages/*`, and `tools/*`.
+
+`spikes/` is not in the workspace. It is frozen. Do not edit it. `docs/spikes/` holds the written notes for those investigations.
+
+## Where things go
+
+- Put a database rule in a migration. Test it in `packages/db`.
+- Put pure logic in `packages/core`.
+- Put query and mutation modules in `apps/web/lib/<feature>/`.
+- Put server actions in `apps/web/app/(app)/<feature>/actions.ts`.
+- Add a page to `docs/` for each feature. Link it from `docs/README.md`.
+
+## Rules that tests cannot fully guard
+
+Tests catch some of these mistakes. They do not catch all of them. Follow each rule every time.
+
+1. **Blind fixture sets.** Never read or print these sets line by line: `real`, `real2-blind`, `holdout`, `holdout2`, `holdout3`, `holdout4`, and `corrections-blind`. They live in `packages/core/testdata/ingredients/`. Look at counts only.
+2. **Parser version.** Raise `PARSER_VERSION` in `packages/core/src/ingredients/version.ts` when parse output or the flag rule can change.
+3. **Vendored copies.** `supabase/functions/grocery-sync/core/` is generated. Do not edit it by hand. After you change a file listed in `packages/core/src/groceries/vendor/vendor.ts`, run `pnpm --filter @beryl/core vendor:functions`.
+4. **Migrations.** Name each file `<YYYYMMDDHHMMSS>_<snake_case_description>.sql`. Make its timestamp later than every migration already on `main`. Never edit a migration that has merged. Add a new one. See `supabase/README.md`.
+5. **SQL function grants.** In each new SQL function, revoke execute from `public` and `anon`. Then grant execute to the roles that need it. Do this in the same migration.
 
 ## TypeScript conventions
 
@@ -80,7 +104,7 @@ Resist the urge to fix things while you are in there. Scope creep derails beads.
 2. Keep secrets out of the repo. This includes tokens, project references, URLs, and public keys. Read them from the environment or the Supabase secret store.
 3. Keep personal details out of the repo. This covers code, issues, seed data, and fixtures. The project may be open-sourced.
 4. Run everything that needs no AI on Supabase or Vercel. Do not add other infrastructure.
-5. In-app prose speaks lightly in the voice of a warm northern English house cook. Labels, errors, and security text stay plain. Follow `docs/voice.md`.
+5. In-app prose speaks lightly in the voice of a warm northern English house cook. Labels, errors, and security text stay plain. Follow `docs/voice.md` for all user-facing text.
 
 ## GitHub rules
 
