@@ -67,6 +67,8 @@ A header can be `For the sauce:` or just `Sauce:`. Blank lines are ignored. A he
 
 When you edit a recipe, the box shows each line's original text. Header lines are added where the section changes. Nothing you typed is lost. A section header may read slightly differently from how you first typed it (`For the sauce:` becomes `Sauce:`). It means the same section.
 
+When you save, every line is read again, except a line you fixed. A line you fixed with "Fix reading", "Match to ingredient", "New ingredient", or "Looks right" keeps its amount, unit, ingredient, note, and flag, as long as its text is exactly the same. So you can change the title, the steps, or other lines without losing your fixes. If you change the text of a fixed line, even by one letter, it is a new line and is read again. "Report wrong reading" undoes the fix, so the next save reads that line again.
+
 ## How lines are read
 
 When you save, each line is read by the parser in `@beryl/core`. See [ingredient-parsing.md](ingredient-parsing.md) for the rules. The parser finds:
@@ -203,7 +205,7 @@ Saving a recipe replaces all of its ingredient lines. That must be all or nothin
 2. The action reads the ingredients text with `parseIngredientBlock`.
 3. It loads the canonical ingredient list and aliases once, and matches each line.
 4. It builds the rows with `toRecipeIngredientRows`. A line that found no match gets `needs_review`.
-5. It calls the database function `save_recipe` once. The function creates or updates the recipe, deletes the old lines, and inserts the new ones, all in one transaction.
+5. It calls the database function `save_recipe` once. The function creates or updates the recipe, deletes the old lines, and inserts the new ones, all in one transaction. A line a person fixed keeps its reading when its text is unchanged.
 6. The browser goes to the recipe page.
 
 ### The `save_recipe` function
@@ -217,6 +219,10 @@ Saving a recipe replaces all of its ingredient lines. That must be all or nothin
 - `"reviewed": true` sets `reviewed_at` to now. The editor sends it on every save, because a person just looked at the recipe. Without it, `reviewed_at` does not change.
 - `ingredients` must be a JSON array. A `null` is refused, so a mistake cannot wipe a recipe's lines. Each element may have `position`, `section`, `original_text`, `quantity`, `quantity_max`, `unit`, `canonical_ingredient_id`, `note`, and `needs_review`. A missing `position` uses the place in the array. Other keys are ignored.
 - If any line breaks a rule, such as a repeated position or a blank `original_text`, the whole save is rolled back. The recipe and its old lines stay as they were.
+- A fixed line keeps its reading. A line is fixed when `fixed_at` is set. `fix_ingredient_line`, `resolve_ingredient_line` (and so `match_ingredient_line` and `create_ingredient_for_line`), and `record_line_correction` with `confirmed_right` set it to now. `record_line_correction` with `reported_wrong` clears it.
+- Before it deletes the old lines, the function keeps the fixed ones, keyed by `original_text` and occurrence. The occurrence is the line's place among all lines with that exact text, by position: the first `salt` is 1, the second is 2. A new line with the same key takes the old line's `quantity`, `quantity_max`, `unit`, `note`, `canonical_ingredient_id`, `needs_review`, and `fixed_at`, whatever the caller sent. Every other line takes what the caller sent. `section` and `position` always come from the caller.
+- The text is compared exactly, with no trimming or case folding. A line whose text changed takes the new reading.
+- Lines still get new ids on every save. A `parse_corrections` row stays, with its text, reading, and recipe, but its `recipe_ingredient_id` becomes null, as before. Attention items point to the recipe, not to a line, so a save does not touch them.
 
 Quick changes of status and rating on the recipe page are plain updates to the `recipes` row. They do not touch the ingredient lines or `reviewed_at`.
 

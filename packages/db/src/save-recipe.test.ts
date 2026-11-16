@@ -468,3 +468,281 @@ describe('save_recipe constraints and input', () => {
     expect(await lines(id)).toHaveLength(1);
   });
 });
+
+describe('save_recipe keeps line fixes', () => {
+  // What the app sends for a line it reads afresh: the parser's reading,
+  // unmatched and flagged. First save and later saves differ, so a line that
+  // took the new reading can be told from one that kept the old one.
+  const firstReading = { quantity: 2, unit: 'cup', needs_review: true };
+  const newReading = { quantity: 7, unit: 'g', needs_review: true };
+
+  const toLines = (texts: string[], reading: object): IngredientInput[] =>
+    texts.map((text, index) => ({ position: index, original_text: text, ...reading }));
+
+  const correction = JSON.stringify({ parsed: {}, parser_version: '4', flag_reasons: [] });
+
+  async function lineIds(recipeId: string): Promise<string[]> {
+    const { rows } = await db.query<{ id: string }>(
+      'select id from public.recipe_ingredients where recipe_id = $1 order by position',
+      [recipeId],
+    );
+    return rows.map((row) => row.id);
+  }
+
+  /** "Fix reading" on a line, with an amount that names the old position. */
+  async function fixReading(lineId: string, oldIndex: number): Promise<void> {
+    await queryAs(
+      db,
+      actors.editor,
+      'select public.fix_ingredient_line($1, $2::jsonb, $3::jsonb)',
+      [
+        lineId,
+        JSON.stringify({
+          quantity: oldIndex + 3,
+          unit: 'tbsp',
+          canonical_ingredient_id: ids.canonical,
+          note: `fixed ${oldIndex}`,
+        }),
+        correction,
+      ],
+    );
+  }
+
+  async function readings(recipeId: string) {
+    const { rows } = await db.query<{
+      original_text: string;
+      quantity: string | null;
+      unit: string | null;
+      note: string | null;
+      canonical_ingredient_id: string | null;
+      needs_review: boolean;
+      fixed: boolean;
+    }>(
+      `select original_text, quantity, unit, note, canonical_ingredient_id, needs_review,
+              fixed_at is not null as fixed
+       from public.recipe_ingredients where recipe_id = $1 order by position`,
+      [recipeId],
+    );
+    return rows;
+  }
+
+  const kept = (text: string, oldIndex: number) => ({
+    original_text: text,
+    quantity: String(oldIndex + 3),
+    unit: 'tbsp',
+    note: `fixed ${oldIndex}`,
+    canonical_ingredient_id: ids.canonical,
+    needs_review: false,
+    fixed: true,
+  });
+  const fresh = (text: string) => ({
+    original_text: text,
+    quantity: '7',
+    unit: 'g',
+    note: null,
+    canonical_ingredient_id: null,
+    needs_review: true,
+    fixed: false,
+  });
+
+  // [label, first lines, old positions fixed, recipe change, new lines,
+  //  expected: an old position whose fix the new line keeps, or "new"]
+  it.each<[string, string[], number[], object, string[], (number | 'new')[]]>([
+    [
+      'keeps a fixed line when the title changes',
+      ['1 onion', '2 cups flour'],
+      [1],
+      { title: 'New title' },
+      ['1 onion', '2 cups flour'],
+      ['new', 1],
+    ],
+    [
+      'keeps a fixed line when a line is added above it',
+      ['1 onion', '2 cups flour'],
+      [1],
+      {},
+      ['salt', '1 onion', '2 cups flour'],
+      ['new', 'new', 1],
+    ],
+    [
+      'drops a fixed line whose text changed',
+      ['1 onion', '2 cups flour'],
+      [1],
+      {},
+      ['1 onion', '3 cups flour'],
+      ['new', 'new'],
+    ],
+    [
+      'keeps the fixes of two lines with the same text in order',
+      ['salt', 'pepper', 'salt'],
+      [0, 2],
+      {},
+      ['salt', 'pepper', 'salt'],
+      [0, 'new', 2],
+    ],
+    [
+      'counts unfixed lines with the same text when matching',
+      ['salt', 'pepper', 'salt'],
+      [2],
+      {},
+      ['salt', 'salt'],
+      ['new', 2],
+    ],
+    [
+      'gives an unfixed line the new reading',
+      ['1 onion', '2 cups flour'],
+      [0],
+      {},
+      ['1 onion', '2 cups flour'],
+      [0, 'new'],
+    ],
+    [
+      'drops the fix of a removed duplicate from the end',
+      ['salt', 'salt'],
+      [0, 1],
+      {},
+      ['salt'],
+      [0],
+    ],
+  ])('%s', async (_label, first, fixed, change, next, expected) => {
+    const id = await save(actors.editor, { title: 'Soup' }, toLines(first, firstReading));
+    const oldIds = await lineIds(id);
+    for (const index of fixed) await fixReading(oldIds[index]!, index);
+
+    await save(actors.editor, { title: 'Soup', ...change, id }, toLines(next, newReading));
+
+    expect(await readings(id)).toEqual(
+      next.map((text, index) => {
+        const from = expected[index]!;
+        return from === 'new' ? fresh(text) : kept(text, from);
+      }),
+    );
+  });
+
+  it('keeps the fix through save_recipe_recording_edits', async () => {
+    const id = await save(actors.editor, { title: 'Soup' }, toLines(['a', 'b'], firstReading));
+    const [first, second] = await lineIds(id);
+    await fixReading(second!, 1);
+    await queryAs(
+      db,
+      actors.editor,
+      'select public.save_recipe_recording_edits($1::jsonb, $2::jsonb, $3::jsonb)',
+      [
+        JSON.stringify({ title: 'Soup', id }),
+        JSON.stringify(toLines(['a edited', 'b'], newReading)),
+        JSON.stringify([
+          { line_id: first, original_text: 'a', parsed: {}, parser_version: '4', flag_reasons: [] },
+        ]),
+      ],
+    );
+    expect(await readings(id)).toEqual([fresh('a edited'), kept('b', 1)]);
+  });
+
+  async function fixedAt(lineId: string): Promise<Date | null> {
+    const { rows } = await db.query<{ fixed_at: Date | null }>(
+      'select fixed_at from public.recipe_ingredients where id = $1',
+      [lineId],
+    );
+    return rows[0]!.fixed_at;
+  }
+
+  const recordSql = (kind: string) =>
+    `select public.record_line_correction($1, '${kind}', '{}'::jsonb, null, '4', '{}')`;
+
+  // [label, SQL run on a fresh line, fixed_at afterwards is set]
+  it.each<[string, string, unknown[], boolean]>([
+    [
+      'fix_ingredient_line sets it',
+      'select public.fix_ingredient_line($1, $2::jsonb, $3::jsonb)',
+      [JSON.stringify({ quantity: 1 }), correction],
+      true,
+    ],
+    [
+      'resolve_ingredient_line sets it',
+      'select public.resolve_ingredient_line($1, $2, null)',
+      [ids.canonical],
+      true,
+    ],
+    [
+      'match_ingredient_line sets it',
+      `select public.match_ingredient_line($1, $2, null, 'matched_ingredient', $3::jsonb)`,
+      [ids.canonical, correction],
+      true,
+    ],
+    ['confirmed_right sets it', recordSql('confirmed_right'), [], true],
+    ['reported_wrong leaves it null', recordSql('reported_wrong'), [], false],
+    ['fixed_reading alone leaves it null', recordSql('fixed_reading'), [], false],
+  ])('%s', async (_label, sql, params, isSet) => {
+    const id = await save(actors.editor, { title: 'Soup' }, toLines(['a'], firstReading));
+    const [line] = await lineIds(id);
+    expect(await fixedAt(line!)).toBeNull();
+    await queryAs(db, actors.editor, sql, [line, ...params]);
+    if (isSet) expect(await fixedAt(line!)).toBeInstanceOf(Date);
+    else expect(await fixedAt(line!)).toBeNull();
+  });
+
+  it('keeps a line marked "Looks right" and its cleared flag', async () => {
+    const id = await save(actors.editor, { title: 'Soup' }, toLines(['a'], firstReading));
+    const [line] = await lineIds(id);
+    await queryAs(db, actors.editor, recordSql('confirmed_right'), [line]);
+    await save(actors.editor, { title: 'Soup', id }, toLines(['a'], newReading));
+    expect(await readings(id)).toEqual([
+      {
+        original_text: 'a',
+        quantity: '2',
+        unit: 'cup',
+        note: null,
+        canonical_ingredient_id: null,
+        needs_review: false,
+        fixed: true,
+      },
+    ]);
+  });
+
+  it('clears the fix when a line is reported wrong, so the next save reads it afresh', async () => {
+    const id = await save(actors.editor, { title: 'Soup' }, toLines(['a'], firstReading));
+    const [line] = await lineIds(id);
+    await fixReading(line!, 0);
+    await queryAs(db, actors.editor, recordSql('reported_wrong'), [line]);
+    expect(await fixedAt(line!)).toBeNull();
+    await save(actors.editor, { title: 'Soup', id }, toLines(['a'], newReading));
+    expect(await readings(id)).toEqual([fresh('a')]);
+  });
+
+  it('keeps the correction record, unlinked, when the line is replaced', async () => {
+    const id = await save(actors.editor, { title: 'Soup' }, toLines(['a'], firstReading));
+    const [line] = await lineIds(id);
+    await fixReading(line!, 0);
+    await save(actors.editor, { title: 'Soup', id }, toLines(['a'], newReading));
+    const [newLine] = await lineIds(id);
+    expect(newLine).not.toBe(line);
+    const { rows } = await db.query(
+      'select recipe_id, recipe_ingredient_id, original_text, kind from public.parse_corrections',
+    );
+    expect(rows).toEqual([
+      { recipe_id: id, recipe_ingredient_id: null, original_text: 'a', kind: 'fixed_reading' },
+    ]);
+  });
+
+  it('leaves attention items on the recipe alone', async () => {
+    const id = await save(actors.editor, { title: 'Soup' }, toLines(['a'], firstReading));
+    await db.query(
+      `insert into public.attention_items (kind, summary, recipe_id) values ('other', 'Look', $1)`,
+      [id],
+    );
+    await save(actors.editor, { title: 'Soup', id }, toLines(['a'], newReading));
+    const { rows } = await db.query('select recipe_id from public.attention_items');
+    expect(rows).toEqual([{ recipe_id: id }]);
+  });
+
+  it('adds fixed_at as a nullable column with no default', async () => {
+    const { rows } = await db.query(
+      `select is_nullable, column_default, data_type from information_schema.columns
+       where table_schema = 'public' and table_name = 'recipe_ingredients'
+         and column_name = 'fixed_at'`,
+    );
+    expect(rows).toEqual([
+      { is_nullable: 'YES', column_default: null, data_type: 'timestamp with time zone' },
+    ]);
+  });
+});
