@@ -7,9 +7,24 @@ Database migrations, seed data, and Edge Functions.
 Migrations live in `supabase/migrations/`. Name each file
 `<YYYYMMDDHHMMSS>_<snake_case_description>.sql`, for example
 `20261114155249_core_schema.sql`. The timestamp is in UTC and sets the
-order in which files apply, so a new migration must sort after every
-existing one. Never edit a migration after it has been applied. Add a
-new one instead.
+order in which files apply.
+
+Rules:
+
+- Get the stamp from `date -u +%Y%m%d%H%M%S`.
+- A new migration must sort after every migration on `main`. If the
+  stamp from `date` does not, use the last stamp plus one second.
+- Never edit, rename, or delete a migration that has merged. The
+  Supabase GitHub integration applies it on merge, and production
+  refuses a migration whose stamp is earlier than one already applied.
+  Add a new migration instead.
+
+CI enforces this on pull requests with `tools/check-migrations`. It
+fails when a migration that is on the base branch changed or is gone,
+when a new stamp does not sort after the last one on the base branch,
+when a name does not match the pattern, or when a stamp is more than 24
+hours in the future. To run it locally, use
+`pnpm --filter @beryl/check-migrations check origin/main`.
 
 `supabase/seed.sql` holds generic seed data. It applies after all
 migrations and must contain nothing specific to any household.
