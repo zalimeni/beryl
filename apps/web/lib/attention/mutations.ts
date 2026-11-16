@@ -4,7 +4,7 @@ import { createRecipesClient, PG_INSUFFICIENT_PRIVILEGE, PG_NO_DATA_FOUND } from
 import type { FoodGroup, ShelfLifeClass } from '../supabase/types/attention';
 import { buildCorrectionContext } from '../corrections/context';
 import { loadLine, recordCorrection } from '../corrections/record';
-import { aliasToRemember, parseMatchOutcome, type AliasResult } from './alias';
+import { aliasToRemember, parseMatchOutcome, wordingToSend, type AliasResult } from './alias';
 
 export type Outcome<T = undefined> =
   { readonly ok: true; readonly value: T } | { readonly ok: false; readonly message: string };
@@ -60,7 +60,7 @@ export interface MatchResult {
   ingredient: IngredientRef;
   /** True when "New ingredient" made the ingredient. */
   created: boolean;
-  /** The wording sent to be remembered, or null for none. */
+  /** The wording to remember as an alias, or null for none. */
   alias: string | null;
   aliasResult: AliasResult;
   /** How many other lines with the same wording were matched too. */
@@ -73,8 +73,9 @@ const NOT_FOUND = 'That line was not found. It may have been changed or deleted.
  * "Match to ingredient", in one database call (`match_ingredient_line`): point
  * the line at the ingredient, clear its flag, record `matched_ingredient`,
  * and, with `remember`, add the item the parser read as an alias. When the
- * wording ends up as an alias of the ingredient, the database also matches
- * every other unmatched line with that item and reports how many. They
+ * wording is the ingredient's name or ends up as its alias, the database
+ * also matches every other unmatched line with that item and reports how
+ * many. They
  * succeed or fail together, so a fix never lacks its record.
  */
 export async function matchLine(
@@ -86,16 +87,13 @@ export async function matchLine(
   if (!loaded.ok) return { ok: false, message: describe(loaded.error, 'load line') };
   if (!loaded.line) return { ok: false, message: NOT_FOUND };
 
-  const alias = aliasToRemember(
-    remember,
-    parseIngredientLine(loaded.line.original_text).item,
-    ingredient.name,
-  );
+  const item = parseIngredientLine(loaded.line.original_text).item;
+  const alias = aliasToRemember(remember, item, ingredient.name);
   const supabase = await createRecipesClient();
   const { data, error } = await supabase.rpc('match_ingredient_line', {
     line_id: lineId,
     new_canonical_id: ingredient.id,
-    add_alias: alias,
+    add_alias: wordingToSend(remember, item),
     kind: 'matched_ingredient',
     correction: buildCorrectionContext(loaded.line),
   });
@@ -147,13 +145,10 @@ export async function createIngredientForLine(
   if (!loaded.ok) return { ok: false, message: describe(loaded.error, 'load line') };
   if (!loaded.line) return { ok: false, message: NOT_FOUND };
 
-  // The database also skips the wording when it is the name of the
-  // ingredient it ends up matching.
-  const alias = aliasToRemember(
-    remember,
-    parseIngredientLine(loaded.line.original_text).item,
-    input.name,
-  );
+  // The database adds no alias when the wording is the name of the
+  // ingredient it ends up matching, but still matches the other lines.
+  const item = parseIngredientLine(loaded.line.original_text).item;
+  const alias = aliasToRemember(remember, item, input.name);
   const supabase = await createRecipesClient();
   const { data, error } = await supabase.rpc('create_ingredient_for_line', {
     line_id: lineId,
@@ -162,7 +157,7 @@ export async function createIngredientForLine(
       food_group: input.foodGroup,
       shelf_life_class: input.shelfLife,
     },
-    add_alias: alias,
+    add_alias: wordingToSend(remember, item),
     correction: buildCorrectionContext(loaded.line),
   });
   if (error) return { ok: false, message: describe(error, 'create ingredient for line') };

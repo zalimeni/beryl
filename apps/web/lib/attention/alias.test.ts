@@ -8,6 +8,7 @@ import {
   parseAliasResult,
   parseMatchOutcome,
   withAliasSentence,
+  wordingToSend,
 } from './alias';
 
 describe('aliasToRemember', () => {
@@ -24,6 +25,23 @@ describe('aliasToRemember', () => {
     [true, 'x'.repeat(ALIAS_MAX + 1), 'y', null],
   ])('remember=%s, item=%j, ingredient=%j gives %j', (remember, item, name, expected) => {
     expect(aliasToRemember(remember, item, name)).toBe(expected);
+  });
+});
+
+describe('wordingToSend', () => {
+  // Unlike aliasToRemember, the ingredient's own name is still sent, so the
+  // database can match the other lines with that wording.
+  it.each([
+    [true, 'sumac', 'sumac'],
+    [true, '  Sumac  ', 'sumac'],
+    [true, '  Spring   Onion ', 'spring onion'],
+    [false, 'sumac', null],
+    [true, null, null],
+    [true, '   ', null],
+    [true, 'x'.repeat(ALIAS_MAX), 'x'.repeat(ALIAS_MAX)],
+    [true, 'x'.repeat(ALIAS_MAX + 1), null],
+  ])('remember=%s, item=%j gives %j', (remember, item, expected) => {
+    expect(wordingToSend(remember, item)).toBe(expected);
   });
 });
 

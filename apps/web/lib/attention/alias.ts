@@ -17,11 +17,23 @@ export function aliasToRemember(
   parsedItem: string | null,
   ingredientName: string,
 ): string | null {
-  if (!remember || parsedItem === null) return null;
-  const alias = parsedItem.replace(/\s+/g, ' ').trim().toLowerCase();
-  if (alias === '' || alias.length > ALIAS_MAX) return null;
-  if (alias === ingredientName.trim().toLowerCase()) return null;
+  const alias = wordingToSend(remember, parsedItem);
+  if (alias === null || alias === ingredientName.trim().toLowerCase()) return null;
   return alias;
+}
+
+/**
+ * The wording to send to `match_ingredient_line` as `add_alias`, or null for
+ * none. It is sent even when it is the ingredient's own name: the database
+ * adds no alias then, but still matches the other lines with that wording.
+ * Null when the person turned remembering off, the parser found no item, or
+ * it is too long.
+ */
+export function wordingToSend(remember: boolean, parsedItem: string | null): string | null {
+  if (!remember || parsedItem === null) return null;
+  const wording = parsedItem.replace(/\s+/g, ' ').trim().toLowerCase();
+  if (wording === '' || wording.length > ALIAS_MAX) return null;
+  return wording;
 }
 
 /**
