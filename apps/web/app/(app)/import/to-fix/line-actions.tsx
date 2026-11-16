@@ -97,15 +97,39 @@ function RememberChoice({
   );
 }
 
-function MatchForm({
+interface FormProps {
+  lineId: string;
+  /** The ingredient name the parser found, or null. */
+  item: string | null;
+  /**
+   * Always remember the wording, with no checkbox. For "New ingredients",
+   * where remembering it is what matches every line with that wording.
+   */
+  rememberAlways?: boolean;
+}
+
+/** The "Remember" checkbox, or a hidden "on" when it is not a choice. */
+function Remember({
+  always,
+  checked,
+  onChange,
+  item,
+}: {
+  always: boolean;
+  checked: boolean;
+  onChange: (next: boolean) => void;
+  item: string | null;
+}) {
+  if (always) return <input type="hidden" name="remember" value="on" />;
+  return <RememberChoice checked={checked} onChange={onChange} item={item} />;
+}
+
+export function MatchForm({
   lineId,
   item,
   listId,
-}: {
-  lineId: string;
-  item: string | null;
-  listId: string;
-}) {
+  rememberAlways = false,
+}: FormProps & { listId: string }) {
   const [state, action, pending] = useActionState(matchLineAction, idle);
   // Controlled, so a failed save keeps what the person typed.
   const [ingredient, setIngredient] = useState('');
@@ -132,7 +156,7 @@ function MatchForm({
             spellCheck={false}
           />
         </div>
-        <RememberChoice checked={remember} onChange={setRemember} item={item} />
+        <Remember always={rememberAlways} checked={remember} onChange={setRemember} item={item} />
         <button type="submit" className="btn btn-primary" disabled={pending}>
           Match
         </button>
@@ -142,7 +166,7 @@ function MatchForm({
   );
 }
 
-function NewIngredientForm({ lineId, item }: { lineId: string; item: string | null }) {
+export function NewIngredientForm({ lineId, item, rememberAlways = false }: FormProps) {
   const [state, action, pending] = useActionState(createIngredientAction, idle);
   const [name, setName] = useState(item ?? '');
   const [foodGroup, setFoodGroup] = useState<string>(DEFAULT_FOOD_GROUP);
@@ -205,7 +229,7 @@ function NewIngredientForm({ lineId, item }: { lineId: string; item: string | nu
             ))}
           </select>
         </div>
-        <RememberChoice checked={remember} onChange={setRemember} item={item} />
+        <Remember always={rememberAlways} checked={remember} onChange={setRemember} item={item} />
         <button type="submit" className="btn btn-primary" disabled={pending}>
           Add and match
         </button>

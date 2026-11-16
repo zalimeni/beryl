@@ -176,3 +176,8 @@
 .to-fix-notice:empty {
   display: none;
 }
+
+/* New ingredients: one card, one row per wording. */
+.wordings {
+  margin-bottom: var(--list-pad);
+}

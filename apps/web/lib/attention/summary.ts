@@ -17,7 +17,7 @@ export const getAttentionSummary = cache(async (): Promise<AttentionSummary | nu
     const supabase = await createRecipesClient();
     const { data, error } = await supabase
       .from('attention_summary')
-      .select('recipes_with_flagged_lines, flagged_lines, open_items')
+      .select('recipes_with_flagged_lines, flagged_lines, open_items, unmatched_wordings')
       .maybeSingle<AttentionSummaryRow>();
     if (error) {
       console.error('load attention summary failed', { code: error.code });

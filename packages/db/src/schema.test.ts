@@ -87,6 +87,7 @@ describe('migrations', () => {
       'grocery_queue',
       'household_settings',
       'ingredient_aliases',
+      'lines_to_fix',
       'members',
       'parse_corrections',
       'preference_notes',
@@ -94,6 +95,7 @@ describe('migrations', () => {
       'recipe_ingredients',
       'recipe_list',
       'recipes',
+      'unmatched_wordings',
     ]);
   });
 

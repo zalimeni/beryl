@@ -1,7 +1,7 @@
 import 'server-only';
 import { createPreferencesClient } from '../preferences/client';
 import { createRecipesClient } from '../recipes/db';
-import type { AttentionKind } from '../supabase/types/attention';
+import type { AttentionKind, UnmatchedWordingRow } from '../supabase/types/attention';
 import type { FlaggedLine } from './line-view';
 
 export interface FlaggedRecipe {
@@ -13,14 +13,15 @@ export interface FlaggedRecipe {
 interface RawFlaggedRecipe {
   id: string;
   title: string;
-  recipe_ingredients: (Omit<FlaggedLine, 'canonical_name'> & {
+  lines_to_fix: (Omit<FlaggedLine, 'canonical_name'> & {
     canonical_ingredients: { name: string } | null;
   })[];
 }
 
-// `!inner` plus a filter on the embedded table keeps only recipes that have a
-// flagged line, and only those lines inside each recipe.
-const FLAGGED_SELECT = `id, title, recipe_ingredients!inner(
+// `lines_to_fix` is a view of the flagged lines that need reading: it leaves
+// out new wordings (see `listUnmatchedWordings`) but keeps a line reported
+// wrong. `!inner` keeps only recipes that have such a line.
+const FLAGGED_SELECT = `id, title, lines_to_fix!inner(
   id, position, original_text, quantity, quantity_max, unit, note,
   canonical_ingredient_id, canonical_ingredients(name)
 )`;
@@ -29,7 +30,7 @@ function toFlaggedRecipe(raw: RawFlaggedRecipe): FlaggedRecipe {
   return {
     id: raw.id,
     title: raw.title,
-    lines: raw.recipe_ingredients.map(({ canonical_ingredients, ...line }) => ({
+    lines: raw.lines_to_fix.map(({ canonical_ingredients, ...line }) => ({
       ...line,
       canonical_name: canonical_ingredients?.name ?? null,
     })),
@@ -59,28 +60,57 @@ export async function listFlaggedRecipes(
       .from('recipes')
       .select(FLAGGED_SELECT)
       .eq('id', pinnedId)
-      .eq('recipe_ingredients.needs_review', true)
-      .order('position', { referencedTable: 'recipe_ingredients' })
+      .order('position', { referencedTable: 'lines_to_fix' })
       .maybeSingle<RawFlaggedRecipe>();
     if (error) throw new Error('load pinned flagged recipe', { cause: error });
     pinned = data ? toFlaggedRecipe(data) : null;
   }
 
-  let query = supabase
-    .from('recipes')
-    .select(FLAGGED_SELECT)
-    .eq('recipe_ingredients.needs_review', true);
+  let query = supabase.from('recipes').select(FLAGGED_SELECT);
   if (pinned !== null) query = query.neq('id', pinned.id);
   const { data, error } = await query
     .order('title')
     .order('id')
-    .order('position', { referencedTable: 'recipe_ingredients' })
+    .order('position', { referencedTable: 'lines_to_fix' })
     .limit(limit + 1)
     .overrideTypes<RawFlaggedRecipe[], { merge: false }>();
   if (error) throw new Error('load flagged recipes', { cause: error });
 
   const rows = data.slice(0, limit).map(toFlaggedRecipe);
   return { recipes: pinned ? [pinned, ...rows] : rows, hasMore: data.length > limit };
+}
+
+export interface UnmatchedWording {
+  /** The wording, as the parser read it: lowercase, spaces collapsed. */
+  item: string;
+  lines: number;
+  recipes: number;
+  /** One line with this wording. A match on it reaches the rest. */
+  lineId: string;
+}
+
+export const UNMATCHED_WORDINGS_LIMIT = 50;
+
+/**
+ * Wordings not in the catalog yet, the most used first. Fetches one extra row
+ * to know if more remain.
+ */
+export async function listUnmatchedWordings(
+  limit: number,
+): Promise<{ wordings: UnmatchedWording[]; hasMore: boolean }> {
+  const supabase = await createRecipesClient();
+  const { data, error } = await supabase
+    .from('unmatched_wordings')
+    .select('item, lines, recipes, line_id')
+    .order('lines', { ascending: false })
+    .order('item')
+    .limit(limit + 1)
+    .overrideTypes<UnmatchedWordingRow[], { merge: false }>();
+  if (error) throw new Error('load unmatched wordings', { cause: error });
+  return {
+    wordings: data.slice(0, limit).map(({ line_id, ...rest }) => ({ ...rest, lineId: line_id })),
+    hasMore: data.length > limit,
+  };
 }
 
 export interface AttentionListItem {

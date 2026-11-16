@@ -9,16 +9,19 @@ import {
   listFlaggedRecipes,
   listIngredientNames,
   listOpenItems,
+  listUnmatchedWordings,
   loadHouseholdTimeZone,
   listResolvedItems,
   OPEN_ITEMS_LIMIT,
+  UNMATCHED_WORDINGS_LIMIT,
   type AttentionListItem,
   type FlaggedRecipe,
+  type UnmatchedWording,
 } from '../../../../lib/attention/queries';
 import { getAttentionSummary } from '../../../../lib/attention/summary';
 import { showMoreHref } from '../../../../lib/nav/redirects';
 import { ReopenItemForm, ResolveItemForm } from './item-actions';
-import { LineActions } from './line-actions';
+import { LineActions, MatchForm, NewIngredientForm } from './line-actions';
 import { ToFixNotice } from './notice';
 import './to-fix.css';
 import { VOICE } from '../../../../lib/voice/phrases';
@@ -39,16 +42,22 @@ interface ToFixSectionProps {
  * already checked the role, and RLS returns no rows to any other role.
  */
 export async function ToFixSection({ limit, pinnedRecipeId }: ToFixSectionProps) {
-  const [flagged, open, resolved, ingredientNames, summary, timeZone] = await Promise.all([
-    listFlaggedRecipes(limit, pinnedRecipeId),
-    listOpenItems(),
-    listResolvedItems(),
-    listIngredientNames(),
-    getAttentionSummary(),
-    loadHouseholdTimeZone(),
-  ]);
+  const [flagged, unmatched, open, resolved, ingredientNames, summary, timeZone] =
+    await Promise.all([
+      listFlaggedRecipes(limit, pinnedRecipeId),
+      listUnmatchedWordings(UNMATCHED_WORDINGS_LIMIT),
+      listOpenItems(),
+      listResolvedItems(),
+      listIngredientNames(),
+      getAttentionSummary(),
+      loadHouseholdTimeZone(),
+    ]);
 
-  const nothing = flagged.recipes.length === 0 && open.items.length === 0;
+  const nothing =
+    flagged.recipes.length === 0 && unmatched.wordings.length === 0 && open.items.length === 0;
+  const needsNames = flagged.recipes.length > 0 || unmatched.wordings.length > 0;
+  // The count from the summary covers wordings past the limit too.
+  const wordingCount = summary?.unmatchedWordings ?? unmatched.wordings.length;
   const sentence = summary ? summarySentence(summary) : null;
 
   return (
@@ -62,14 +71,17 @@ export async function ToFixSection({ limit, pinnedRecipeId }: ToFixSectionProps)
         </p>
       )}
 
+      {needsNames ? (
+        <datalist id={INGREDIENT_LIST_ID}>
+          {ingredientNames.map((name) => (
+            <option key={name} value={name} />
+          ))}
+        </datalist>
+      ) : null}
+
       {flagged.recipes.length > 0 ? (
         <section aria-labelledby="lines-heading">
           <h3 id="lines-heading">Ingredient lines to check</h3>
-          <datalist id={INGREDIENT_LIST_ID}>
-            {ingredientNames.map((name) => (
-              <option key={name} value={name} />
-            ))}
-          </datalist>
           {flagged.recipes.map((recipe) => (
             <RecipeLines key={recipe.id} recipe={recipe} />
           ))}
@@ -82,6 +94,28 @@ export async function ToFixSection({ limit, pinnedRecipeId }: ToFixSectionProps)
               >
                 Show more recipes
               </Link>
+            </p>
+          ) : null}
+        </section>
+      ) : null}
+
+      {unmatched.wordings.length > 0 ? (
+        <section aria-labelledby="wordings-heading">
+          <h3 id="wordings-heading">New ingredients</h3>
+          <p className="hint">
+            {countPhrase(wordingCount, 'wording')} not in the catalog yet. Match each one once, and
+            every recipe that uses it is sorted.
+          </p>
+          <div className="wordings card">
+            <ul className="lines">
+              {unmatched.wordings.map((wording) => (
+                <WordingRow key={wording.item} wording={wording} />
+              ))}
+            </ul>
+          </div>
+          {unmatched.hasMore ? (
+            <p className="hint">
+              Showing the {UNMATCHED_WORDINGS_LIMIT} most used. Match some to see the rest.
             </p>
           ) : null}
         </section>
@@ -158,6 +192,27 @@ function RecipeLines({ recipe }: { recipe: FlaggedRecipe }) {
         })}
       </ul>
     </section>
+  );
+}
+
+/** One wording not in the catalog, with the two ways to add it. */
+function WordingRow({ wording }: { wording: UnmatchedWording }) {
+  return (
+    <li className="line">
+      <p className="original">{wording.item}</p>
+      <p className="hint">
+        {countPhrase(wording.lines, 'line')} in {countPhrase(wording.recipes, 'recipe')}
+      </p>
+      <div className="line-actions">
+        <MatchForm
+          lineId={wording.lineId}
+          item={wording.item}
+          listId={INGREDIENT_LIST_ID}
+          rememberAlways
+        />
+        <NewIngredientForm lineId={wording.lineId} item={wording.item} rememberAlways />
+      </div>
+    </li>
   );
 }
 

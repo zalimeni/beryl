@@ -2,7 +2,7 @@
 
 This page explains the needs-attention list. It shows problems that a person should look at. It shows them quietly.
 
-Issues: #16, #12, #57, #69, #82, #84, #95. The list is the "To fix" section of the Import page. The code is in `apps/web/app/(app)/import/to-fix/` and `apps/web/lib/attention/`.
+Issues: #16, #12, #57, #69, #82, #84, #95, #129. The list is the "To fix" section of the Import page. The code is in `apps/web/app/(app)/import/to-fix/` and `apps/web/lib/attention/`.
 
 ## The rule: visible but quiet
 
@@ -20,13 +20,15 @@ Admins and editors can see and change the list. The groceries role cannot. The d
 
 ## What appears in the list
 
-The list is the "To fix" section of the Import page, at `/import#to-fix`. The old address `/attention` redirects there, and keeps a `?recipe=` pin and a `?limit=` value. It has two parts under the "To fix" heading.
+The list is the "To fix" section of the Import page, at `/import#to-fix`. The old address `/attention` redirects there, and keeps a `?recipe=` pin and a `?limit=` value. It has three parts under the "To fix" heading.
 
 ### Ingredient lines to check
 
 These are recipe ingredient lines where the parser or the matcher was unsure. See [recipes.md](recipes.md#flagged-lines) for the reasons.
 
-The list reads them straight from `recipe_ingredients` (the `needs_review` column). It never copies them. When a line is fixed, it leaves the list at once.
+The list reads them from the view `lines_to_fix`. It holds every flagged line (`needs_review`) except the new wordings below. It never copies them. When a line is fixed, it leaves the list at once.
+
+A line that someone reported wrong always stays here, even when its only reason from the parser is the missing match. A person needs to read it.
 
 Lines are grouped by recipe. The recipe title links to the recipe. For each line you see:
 
@@ -36,6 +38,24 @@ Lines are grouped by recipe. The recipe title links to the recipe. For each line
 - the reason, in plain words
 
 The section shows 10 recipes at first. "Show more recipes" adds 10, up to 100.
+
+### New ingredients
+
+Most flags after an import are not doubts. The reading is fine, but the item is not in the catalog yet. These are listed apart, one row per wording, with how many lines and recipes use it. The most used come first, up to 50.
+
+They come from the view `unmatched_wordings`. A line is a new wording when all of these hold:
+
+- it is flagged, and the missing match is its only reason (`flag_only_unmatched`)
+- it has no ingredient yet
+- it has an item (`item`), as the parser read it
+- no person has fixed it (`fixed_at` is null)
+- its latest correction is not `reported_wrong`
+
+Each row has "Match to ingredient" and "New ingredient". They are the same forms as for a line. They act on one line with that wording, and always remember the wording, so the same call matches every other line with it (see [Other lines with the same wording](#other-lines-with-the-same-wording)). The wording then leaves the list.
+
+One gap: when the ingredient's name is the wording itself, such as "New ingredient" with the name left as it starts, nothing is remembered, so only that one line is matched. Issue #174 tracks this.
+
+Every flagged line is in exactly one of the two lists.
 
 ### Other items
 
@@ -141,7 +161,7 @@ Each item in "Recently resolved" has a "Reopen" button. It clears who resolved i
 
 ## The tab and its count
 
-The count is on the Import tab. See [Navigation](navigation.md) for how the tabs work. The tab is for admins and editors. It shows a small count: recipes with flagged lines, plus open items. There is no count when it is zero. The count has hidden text for screen readers, such as "3 items". It is not shown by colour alone.
+The count is on the Import tab. See [Navigation](navigation.md) for how the tabs work. The tab is for admins and editors. It shows a small count: recipes with lines to check, plus open items. New ingredients are not counted, so a big import does not make the tab loud. There is no count when it is zero. The count has hidden text for screen readers, such as "3 items". It is not shown by colour alone.
 
 The count loads behind `Suspense`, so it never holds up a page. It is in the shared layout, so it does not load again when you change tabs. An action that changes the count, such as saving or deleting a recipe, a failed import, or fixing a line, refreshes the layout. The count then updates. If the query fails, the tab shows no count and the page still loads.
 
@@ -173,7 +193,7 @@ It acts as the signed-in user. A server job with no user, such as a sync, should
 
 ## Database
 
-The migration is `20261115070000_needs_attention.sql`. The correction functions are in `20261115080000_parse_corrections.sql` and `20261115120000_corrections_gaps.sql`.
+The migration is `20261115070000_needs_attention.sql`. `20261116220000_new_ingredient_wordings.sql` adds the two views for the lists and the fourth count. The correction functions are in `20261115080000_parse_corrections.sql` and `20261115120000_corrections_gaps.sql`.
 
 | Object                         | What it is                                                                |
 | ------------------------------ | ------------------------------------------------------------------------- |
@@ -185,6 +205,8 @@ The migration is `20261115070000_needs_attention.sql`. The correction functions 
 | `fix_ingredient_line()`        | Corrects a line and records it in one step. See `corrections.md`.         |
 | `record_line_correction()`     | Records a correction. Also sets or clears the flag for two kinds.         |
 | `attention_summary`            | A view with one row of counts. Runs with the caller's rights.             |
+| `lines_to_fix`                 | A view of the flagged lines to check. Runs with the caller's rights.      |
+| `unmatched_wordings`           | A view of new wordings and their counts. Runs with the caller's rights.   |
 
 Access:
 
@@ -192,6 +214,8 @@ Access:
 | ------------------------- | ------ | ------ | --------- | ----------------- | ------ |
 | `attention_items`         | All    | All    | None      | None              | Denied |
 | `attention_summary`       | Counts | Counts | Zeros     | Zeros             | Denied |
+| `lines_to_fix`            | All    | All    | None      | None              | Denied |
+| `unmatched_wordings`      | All    | All    | None      | None              | Denied |
 | `resolve_ingredient_line` | Yes    | Yes    | Refused   | Refused           | Denied |
 
 "None" and "Zeros" mean row-level security hides the data. "Refused" means the function raises `ingredient line not found`, the same as for a line that does not exist. "Denied" means the role has no privilege at all.
@@ -213,4 +237,4 @@ A recipe page links to that recipe's flagged lines with `/import?recipe=<id>#rec
 - Calling `recordAttentionItem` from the import and sync code.
 - A short summary in the Shortcut endpoints, such as "saved, 2 lines need review".
 - The count in the agent's planning context.
-- Fixing many lines at once.
+- Fixing many lines at once, other than by wording.
