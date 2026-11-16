@@ -20,10 +20,13 @@ export type MemberFunctions = {
   add_member_by_email: { Args: AddMemberByEmailArgs; Returns: string };
 };
 
-/** The hand-written Database type plus the functions above. */
+/**
+ * The Database type with the functions above in place of the generated
+ * ones. The generated Args do not allow null for member_display_name.
+ */
 export type DatabaseWithMemberFunctions = Omit<Database, 'public'> & {
   public: Omit<PublicSchema, 'Functions'> & {
-    Functions: PublicSchema['Functions'] & MemberFunctions;
+    Functions: Omit<PublicSchema['Functions'], keyof MemberFunctions> & MemberFunctions;
   };
 };
 

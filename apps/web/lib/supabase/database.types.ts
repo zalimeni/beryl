@@ -1,54 +1,1090 @@
-// TEMPORARY HAND-WRITTEN TYPES. Replace this whole file with generated types.
+// GENERATED FILE. Do not edit by hand.
 //
-// The maintainer generates the real file from the remote project after the
-// migration is applied:
-//
-//   supabase gen types --lang typescript --linked > apps/web/lib/supabase/database.types.ts
-//
-// This file mirrors the shape that command produces, but covers only what the
-// app uses today. Keep every hand-written row type in this file so the
-// generated file can replace it without other changes.
+// Written by tools/db-types from supabase/migrations, in the shape that
+// `supabase gen types --lang typescript` produces. After you add a
+// migration, run `pnpm db:types` and commit the result. `pnpm test`
+// fails while this file is stale.
+
+export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
 export type Database = {
   public: {
     Tables: {
-      members: {
+      attention_items: {
         Row: {
-          user_id: string;
-          role: Database['public']['Enums']['member_role'];
-          display_name: string | null;
           created_at: string;
+          created_by: string | null;
+          detail: Json;
+          id: string;
+          kind: Database['public']['Enums']['attention_kind'];
+          recipe_id: string | null;
+          resolved_at: string | null;
+          resolved_by: string | null;
+          summary: string;
           updated_at: string;
         };
         Insert: {
-          user_id: string;
-          role: Database['public']['Enums']['member_role'];
-          display_name?: string | null;
           created_at?: string;
+          created_by?: string | null;
+          detail?: Json;
+          id?: string;
+          kind: Database['public']['Enums']['attention_kind'];
+          recipe_id?: string | null;
+          resolved_at?: string | null;
+          resolved_by?: string | null;
+          summary: string;
           updated_at?: string;
         };
         Update: {
-          user_id?: string;
-          role?: Database['public']['Enums']['member_role'];
-          display_name?: string | null;
           created_at?: string;
+          created_by?: string | null;
+          detail?: Json;
+          id?: string;
+          kind?: Database['public']['Enums']['attention_kind'];
+          recipe_id?: string | null;
+          resolved_at?: string | null;
+          resolved_by?: string | null;
+          summary?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'attention_items_created_by_fkey';
+            columns: ['created_by'];
+            isOneToOne: false;
+            referencedRelation: 'users';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'attention_items_recipe_id_fkey';
+            columns: ['recipe_id'];
+            isOneToOne: false;
+            referencedRelation: 'recipe_list';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'attention_items_recipe_id_fkey';
+            columns: ['recipe_id'];
+            isOneToOne: false;
+            referencedRelation: 'recipes';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'attention_items_resolved_by_fkey';
+            columns: ['resolved_by'];
+            isOneToOne: false;
+            referencedRelation: 'users';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      canonical_ingredients: {
+        Row: {
+          created_at: string;
+          food_group: Database['public']['Enums']['food_group'];
+          grams_per_unit: Json;
+          id: string;
+          name: string;
+          nutrient_ref: string | null;
+          shelf_life_class: Database['public']['Enums']['shelf_life_class'];
+          updated_at: string;
+        };
+        Insert: {
+          created_at?: string;
+          food_group?: Database['public']['Enums']['food_group'];
+          grams_per_unit?: Json;
+          id?: string;
+          name: string;
+          nutrient_ref?: string | null;
+          shelf_life_class?: Database['public']['Enums']['shelf_life_class'];
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          food_group?: Database['public']['Enums']['food_group'];
+          grams_per_unit?: Json;
+          id?: string;
+          name?: string;
+          nutrient_ref?: string | null;
+          shelf_life_class?: Database['public']['Enums']['shelf_life_class'];
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      grocery_devices: {
+        Row: {
+          created_at: string;
+          created_by: string | null;
+          id: string;
+          last_pull_at: string | null;
+          last_push_at: string | null;
+          last_used_at: string | null;
+          name: string;
+          revoked_at: string | null;
+          token_hash: string;
+          updated_at: string;
+        };
+        Insert: {
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          last_pull_at?: string | null;
+          last_push_at?: string | null;
+          last_used_at?: string | null;
+          name: string;
+          revoked_at?: string | null;
+          token_hash: string;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          last_pull_at?: string | null;
+          last_push_at?: string | null;
+          last_used_at?: string | null;
+          name?: string;
+          revoked_at?: string | null;
+          token_hash?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'grocery_devices_created_by_fkey';
+            columns: ['created_by'];
+            isOneToOne: false;
+            referencedRelation: 'users';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      grocery_list_items: {
+        Row: {
+          completed: boolean;
+          completed_at: string | null;
+          first_seen_at: string;
+          id: string;
+          item_key: string;
+          notes: string | null;
+          title: string;
+          title_norm: string;
+          updated_at: string;
+        };
+        Insert: {
+          completed?: boolean;
+          completed_at?: string | null;
+          first_seen_at?: string;
+          id?: string;
+          item_key: string;
+          notes?: string | null;
+          title: string;
+          title_norm: string;
+          updated_at?: string;
+        };
+        Update: {
+          completed?: boolean;
+          completed_at?: string | null;
+          first_seen_at?: string;
+          id?: string;
+          item_key?: string;
+          notes?: string | null;
+          title?: string;
+          title_norm?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      grocery_purchases: {
+        Row: {
+          completed_at: string;
+          completed_at_source: string;
+          device_id: string | null;
+          id: string;
+          item_key: string;
+          recorded_at: string;
+          title: string;
+        };
+        Insert: {
+          completed_at: string;
+          completed_at_source: string;
+          device_id?: string | null;
+          id?: string;
+          item_key: string;
+          recorded_at?: string;
+          title: string;
+        };
+        Update: {
+          completed_at?: string;
+          completed_at_source?: string;
+          device_id?: string | null;
+          id?: string;
+          item_key?: string;
+          recorded_at?: string;
+          title?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'grocery_purchases_device_id_fkey';
+            columns: ['device_id'];
+            isOneToOne: false;
+            referencedRelation: 'grocery_devices';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      grocery_queue: {
+        Row: {
+          created_at: string;
+          created_by: string | null;
+          delivered_at: string | null;
+          delivered_device_id: string | null;
+          id: string;
+          title: string;
+        };
+        Insert: {
+          created_at?: string;
+          created_by?: string | null;
+          delivered_at?: string | null;
+          delivered_device_id?: string | null;
+          id?: string;
+          title: string;
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string | null;
+          delivered_at?: string | null;
+          delivered_device_id?: string | null;
+          id?: string;
+          title?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'grocery_queue_created_by_fkey';
+            columns: ['created_by'];
+            isOneToOne: false;
+            referencedRelation: 'users';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'grocery_queue_delivered_device_id_fkey';
+            columns: ['delivered_device_id'];
+            isOneToOne: false;
+            referencedRelation: 'grocery_devices';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      household_settings: {
+        Row: {
+          active_minutes_limit: number | null;
+          adults: number | null;
+          children: number | null;
+          cooking_days: number[];
+          created_at: string;
+          id: boolean;
+          min_servings: number | null;
+          option_count: number;
+          planning_day: number | null;
+          recency_window_days: number;
+          timezone: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          active_minutes_limit?: number | null;
+          adults?: number | null;
+          children?: number | null;
+          cooking_days?: number[];
+          created_at?: string;
+          id?: boolean;
+          min_servings?: number | null;
+          option_count?: number;
+          planning_day?: number | null;
+          recency_window_days?: number;
+          timezone?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          active_minutes_limit?: number | null;
+          adults?: number | null;
+          children?: number | null;
+          cooking_days?: number[];
+          created_at?: string;
+          id?: boolean;
+          min_servings?: number | null;
+          option_count?: number;
+          planning_day?: number | null;
+          recency_window_days?: number;
+          timezone?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      ingredient_aliases: {
+        Row: {
+          alias: string;
+          canonical_ingredient_id: string;
+          created_at: string;
+          id: string;
+          updated_at: string;
+        };
+        Insert: {
+          alias: string;
+          canonical_ingredient_id: string;
+          created_at?: string;
+          id?: string;
+          updated_at?: string;
+        };
+        Update: {
+          alias?: string;
+          canonical_ingredient_id?: string;
+          created_at?: string;
+          id?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'ingredient_aliases_canonical_ingredient_id_fkey';
+            columns: ['canonical_ingredient_id'];
+            isOneToOne: false;
+            referencedRelation: 'canonical_ingredients';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      members: {
+        Row: {
+          created_at: string;
+          display_name: string | null;
+          role: Database['public']['Enums']['member_role'];
+          updated_at: string;
+          user_id: string;
+        };
+        Insert: {
+          created_at?: string;
+          display_name?: string | null;
+          role: Database['public']['Enums']['member_role'];
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          created_at?: string;
+          display_name?: string | null;
+          role?: Database['public']['Enums']['member_role'];
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'members_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: true;
+            referencedRelation: 'users';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      parse_corrections: {
+        Row: {
+          corrected: Json | null;
+          created_at: string;
+          created_by: string | null;
+          created_on: string | null;
+          exportable: boolean;
+          flag_reasons: string[];
+          id: string;
+          kind: Database['public']['Enums']['correction_kind'];
+          original_text: string;
+          parsed: Json;
+          parser_version: string;
+          recipe_id: string | null;
+          recipe_ingredient_id: string | null;
+        };
+        Insert: {
+          corrected?: Json | null;
+          created_at?: string;
+          created_by?: string | null;
+          created_on?: never;
+          exportable?: boolean;
+          flag_reasons?: string[];
+          id?: string;
+          kind: Database['public']['Enums']['correction_kind'];
+          original_text: string;
+          parsed: Json;
+          parser_version: string;
+          recipe_id?: string | null;
+          recipe_ingredient_id?: string | null;
+        };
+        Update: {
+          corrected?: Json | null;
+          created_at?: string;
+          created_by?: string | null;
+          created_on?: never;
+          exportable?: boolean;
+          flag_reasons?: string[];
+          id?: string;
+          kind?: Database['public']['Enums']['correction_kind'];
+          original_text?: string;
+          parsed?: Json;
+          parser_version?: string;
+          recipe_id?: string | null;
+          recipe_ingredient_id?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'parse_corrections_created_by_fkey';
+            columns: ['created_by'];
+            isOneToOne: false;
+            referencedRelation: 'users';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'parse_corrections_recipe_id_fkey';
+            columns: ['recipe_id'];
+            isOneToOne: false;
+            referencedRelation: 'recipe_list';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'parse_corrections_recipe_id_fkey';
+            columns: ['recipe_id'];
+            isOneToOne: false;
+            referencedRelation: 'recipes';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'parse_corrections_recipe_ingredient_id_fkey';
+            columns: ['recipe_ingredient_id'];
+            isOneToOne: false;
+            referencedRelation: 'lines_to_fix';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'parse_corrections_recipe_ingredient_id_fkey';
+            columns: ['recipe_ingredient_id'];
+            isOneToOne: false;
+            referencedRelation: 'recipe_ingredients';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      preference_notes: {
+        Row: {
+          created_at: string;
+          created_by: string | null;
+          expires_on: string;
+          id: string;
+          note_text: string;
+          updated_at: string;
+        };
+        Insert: {
+          created_at?: string;
+          created_by?: string | null;
+          expires_on: string;
+          id?: string;
+          note_text: string;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string | null;
+          expires_on?: string;
+          id?: string;
+          note_text?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'preference_notes_created_by_fkey';
+            columns: ['created_by'];
+            isOneToOne: false;
+            referencedRelation: 'users';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      preferences: {
+        Row: {
+          active: boolean;
+          canonical_ingredient_id: string | null;
+          created_at: string;
+          created_by: string | null;
+          id: string;
+          rule_text: string;
+          rule_type: Database['public']['Enums']['preference_rule_type'] | null;
+          updated_at: string;
+        };
+        Insert: {
+          active?: boolean;
+          canonical_ingredient_id?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          rule_text: string;
+          rule_type?: Database['public']['Enums']['preference_rule_type'] | null;
+          updated_at?: string;
+        };
+        Update: {
+          active?: boolean;
+          canonical_ingredient_id?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          rule_text?: string;
+          rule_type?: Database['public']['Enums']['preference_rule_type'] | null;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'preferences_canonical_ingredient_id_fkey';
+            columns: ['canonical_ingredient_id'];
+            isOneToOne: false;
+            referencedRelation: 'canonical_ingredients';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'preferences_created_by_fkey';
+            columns: ['created_by'];
+            isOneToOne: false;
+            referencedRelation: 'users';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      recipe_ingredients: {
+        Row: {
+          canonical_ingredient_id: string | null;
+          created_at: string;
+          fixed_at: string | null;
+          flag_only_unmatched: boolean;
+          id: string;
+          item: string | null;
+          needs_review: boolean;
+          note: string | null;
+          original_text: string;
+          position: number;
+          quantity: number | null;
+          quantity_max: number | null;
+          recipe_id: string;
+          section: string | null;
+          unit: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          canonical_ingredient_id?: string | null;
+          created_at?: string;
+          fixed_at?: string | null;
+          flag_only_unmatched?: boolean;
+          id?: string;
+          item?: string | null;
+          needs_review?: boolean;
+          note?: string | null;
+          original_text: string;
+          position: number;
+          quantity?: number | null;
+          quantity_max?: number | null;
+          recipe_id: string;
+          section?: string | null;
+          unit?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          canonical_ingredient_id?: string | null;
+          created_at?: string;
+          fixed_at?: string | null;
+          flag_only_unmatched?: boolean;
+          id?: string;
+          item?: string | null;
+          needs_review?: boolean;
+          note?: string | null;
+          original_text?: string;
+          position?: number;
+          quantity?: number | null;
+          quantity_max?: number | null;
+          recipe_id?: string;
+          section?: string | null;
+          unit?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'recipe_ingredients_canonical_ingredient_id_fkey';
+            columns: ['canonical_ingredient_id'];
+            isOneToOne: false;
+            referencedRelation: 'canonical_ingredients';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'recipe_ingredients_recipe_id_fkey';
+            columns: ['recipe_id'];
+            isOneToOne: false;
+            referencedRelation: 'recipe_list';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'recipe_ingredients_recipe_id_fkey';
+            columns: ['recipe_id'];
+            isOneToOne: false;
+            referencedRelation: 'recipes';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      recipes: {
+        Row: {
+          active_minutes: number | null;
+          created_at: string;
+          exclude_from_fixtures: boolean;
+          id: string;
+          notes: string | null;
+          rating: number | null;
+          reviewed_at: string | null;
+          role: Database['public']['Enums']['recipe_role'];
+          servings: number | null;
+          source_name: string | null;
+          source_url: string | null;
+          status: Database['public']['Enums']['recipe_status'];
+          steps: string[];
+          tags: string[];
+          title: string;
+          unattended_minutes: number | null;
+          updated_at: string;
+        };
+        Insert: {
+          active_minutes?: number | null;
+          created_at?: string;
+          exclude_from_fixtures?: boolean;
+          id?: string;
+          notes?: string | null;
+          rating?: number | null;
+          reviewed_at?: string | null;
+          role?: Database['public']['Enums']['recipe_role'];
+          servings?: number | null;
+          source_name?: string | null;
+          source_url?: string | null;
+          status?: Database['public']['Enums']['recipe_status'];
+          steps?: string[];
+          tags?: string[];
+          title: string;
+          unattended_minutes?: number | null;
+          updated_at?: string;
+        };
+        Update: {
+          active_minutes?: number | null;
+          created_at?: string;
+          exclude_from_fixtures?: boolean;
+          id?: string;
+          notes?: string | null;
+          rating?: number | null;
+          reviewed_at?: string | null;
+          role?: Database['public']['Enums']['recipe_role'];
+          servings?: number | null;
+          source_name?: string | null;
+          source_url?: string | null;
+          status?: Database['public']['Enums']['recipe_status'];
+          steps?: string[];
+          tags?: string[];
+          title?: string;
+          unattended_minutes?: number | null;
           updated_at?: string;
         };
         Relationships: [];
       };
     };
-    Views: { [_ in never]: never };
+    Views: {
+      active_preference_notes: {
+        Row: {
+          created_at: string | null;
+          created_by: string | null;
+          expires_on: string | null;
+          id: string | null;
+          note_text: string | null;
+          updated_at: string | null;
+        };
+        Insert: {
+          created_at?: string | null;
+          created_by?: string | null;
+          expires_on?: string | null;
+          id?: string | null;
+          note_text?: string | null;
+          updated_at?: string | null;
+        };
+        Update: {
+          created_at?: string | null;
+          created_by?: string | null;
+          expires_on?: string | null;
+          id?: string | null;
+          note_text?: string | null;
+          updated_at?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'preference_notes_created_by_fkey';
+            columns: ['created_by'];
+            isOneToOne: false;
+            referencedRelation: 'users';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      attention_summary: {
+        Row: {
+          flagged_lines: number | null;
+          open_items: number | null;
+          recipes_with_flagged_lines: number | null;
+          unmatched_wordings: number | null;
+        };
+        Relationships: [];
+      };
+      fixture_export_lines: {
+        Row: {
+          corrected: Json | null;
+          created_on: string | null;
+          flag_reasons: string[] | null;
+          kind: Database['public']['Enums']['correction_kind'] | null;
+          original_text: string | null;
+          parsed: Json | null;
+          parser_version: string | null;
+        };
+        Insert: {
+          corrected?: Json | null;
+          created_on?: string | null;
+          flag_reasons?: string[] | null;
+          kind?: Database['public']['Enums']['correction_kind'] | null;
+          original_text?: string | null;
+          parsed?: Json | null;
+          parser_version?: string | null;
+        };
+        Update: {
+          corrected?: Json | null;
+          created_on?: string | null;
+          flag_reasons?: string[] | null;
+          kind?: Database['public']['Enums']['correction_kind'] | null;
+          original_text?: string | null;
+          parsed?: Json | null;
+          parser_version?: string | null;
+        };
+        Relationships: [];
+      };
+      lines_to_fix: {
+        Row: {
+          canonical_ingredient_id: string | null;
+          id: string | null;
+          note: string | null;
+          original_text: string | null;
+          position: number | null;
+          quantity: number | null;
+          quantity_max: number | null;
+          recipe_id: string | null;
+          unit: string | null;
+        };
+        Insert: {
+          canonical_ingredient_id?: string | null;
+          id?: string | null;
+          note?: string | null;
+          original_text?: string | null;
+          position?: number | null;
+          quantity?: number | null;
+          quantity_max?: number | null;
+          recipe_id?: string | null;
+          unit?: string | null;
+        };
+        Update: {
+          canonical_ingredient_id?: string | null;
+          id?: string | null;
+          note?: string | null;
+          original_text?: string | null;
+          position?: number | null;
+          quantity?: number | null;
+          quantity_max?: number | null;
+          recipe_id?: string | null;
+          unit?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'recipe_ingredients_canonical_ingredient_id_fkey';
+            columns: ['canonical_ingredient_id'];
+            isOneToOne: false;
+            referencedRelation: 'canonical_ingredients';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'recipe_ingredients_recipe_id_fkey';
+            columns: ['recipe_id'];
+            isOneToOne: false;
+            referencedRelation: 'recipe_list';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'recipe_ingredients_recipe_id_fkey';
+            columns: ['recipe_id'];
+            isOneToOne: false;
+            referencedRelation: 'recipes';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      recipe_list: {
+        Row: {
+          active_minutes: number | null;
+          id: string | null;
+          needs_review: boolean | null;
+          rating: number | null;
+          reviewed_at: string | null;
+          role: Database['public']['Enums']['recipe_role'] | null;
+          search_text: string | null;
+          status: Database['public']['Enums']['recipe_status'] | null;
+          tags: string[] | null;
+          title: string | null;
+          unattended_minutes: number | null;
+          updated_at: string | null;
+        };
+        Insert: {
+          active_minutes?: number | null;
+          id?: string | null;
+          needs_review?: never;
+          rating?: number | null;
+          reviewed_at?: string | null;
+          role?: Database['public']['Enums']['recipe_role'] | null;
+          search_text?: never;
+          status?: Database['public']['Enums']['recipe_status'] | null;
+          tags?: string[] | null;
+          title?: string | null;
+          unattended_minutes?: number | null;
+          updated_at?: string | null;
+        };
+        Update: {
+          active_minutes?: number | null;
+          id?: string | null;
+          needs_review?: never;
+          rating?: number | null;
+          reviewed_at?: string | null;
+          role?: Database['public']['Enums']['recipe_role'] | null;
+          search_text?: never;
+          status?: Database['public']['Enums']['recipe_status'] | null;
+          tags?: string[] | null;
+          title?: string | null;
+          unattended_minutes?: number | null;
+          updated_at?: string | null;
+        };
+        Relationships: [];
+      };
+      unmatched_wordings: {
+        Row: {
+          item: string | null;
+          line_id: string | null;
+          lines: number | null;
+          recipes: number | null;
+        };
+        Relationships: [];
+      };
+    };
     Functions: {
+      add_member_by_email: {
+        Args: {
+          member_display_name?: string;
+          member_email: string;
+          member_role: Database['public']['Enums']['member_role'];
+        };
+        Returns: string;
+      };
       can_claim_first_admin: { Args: never; Returns: boolean };
       claim_first_admin: { Args: never; Returns: undefined };
-      current_member_role: {
-        Args: never;
-        Returns: Database['public']['Enums']['member_role'];
+      correction_context_reasons: {
+        Args: {
+          correction: Json;
+        };
+        Returns: string[];
+      };
+      create_ingredient_for_line: {
+        Args: {
+          add_alias: string;
+          correction: Json;
+          ingredient: Json;
+          line_id: string;
+        };
+        Returns: Json;
+      };
+      current_member_role: { Args: never; Returns: Database['public']['Enums']['member_role'] };
+      fix_ingredient_line: {
+        Args: {
+          correction: Json;
+          line_id: string;
+          reading: Json;
+        };
+        Returns: undefined;
+      };
+      grocery_last_sync: { Args: never; Returns: { last_pull_at: string; last_push_at: string }[] };
+      grocery_sync_device: {
+        Args: {
+          device_token_hash: string;
+        };
+        Returns: string;
+      };
+      grocery_sync_pull: {
+        Args: {
+          device_token_hash: string;
+          max_items?: number;
+        };
+        Returns: Json;
+      };
+      grocery_sync_push: {
+        Args: {
+          delivered?: string[];
+          device_token_hash: string;
+          entries: Json;
+        };
+        Returns: Json;
+      };
+      household_today: { Args: never; Returns: string };
+      is_tag_set: {
+        Args: {
+          tags: string[];
+        };
+        Returns: boolean;
+      };
+      is_weekday_set: {
+        Args: {
+          days: number[];
+        };
+        Returns: boolean;
+      };
+      match_ingredient_line: {
+        Args: {
+          add_alias: string;
+          correction: Json;
+          kind: Database['public']['Enums']['correction_kind'];
+          line_id: string;
+          new_canonical_id: string;
+        };
+        Returns: Json;
+      };
+      record_line_correction: {
+        Args: {
+          corrected: Json;
+          flag_reasons: string[];
+          kind: Database['public']['Enums']['correction_kind'];
+          line_id: string;
+          parsed: Json;
+          parser_version: string;
+        };
+        Returns: undefined;
+      };
+      resolve_ingredient_line: {
+        Args: {
+          add_alias?: string;
+          line_id: string;
+          new_canonical_id: string;
+        };
+        Returns: undefined;
+      };
+      save_recipe: {
+        Args: {
+          ingredients: Json;
+          recipe: Json;
+        };
+        Returns: string;
+      };
+      save_recipe_recording_edits: {
+        Args: {
+          edits: Json;
+          ingredients: Json;
+          recipe: Json;
+        };
+        Returns: string;
+      };
+      set_recipes_status: {
+        Args: {
+          new_status: Database['public']['Enums']['recipe_status'];
+          recipe_ids: string[];
+        };
+        Returns: number;
       };
     };
     Enums: {
+      attention_kind: 'import_failed' | 'capture_incomplete' | 'grocery_unmapped' | 'other';
+      correction_kind:
+        | 'confirmed_right'
+        | 'fixed_reading'
+        | 'matched_ingredient'
+        | 'new_ingredient'
+        | 'reported_wrong'
+        | 'line_edited';
+      food_group:
+        | 'vegetable'
+        | 'fruit'
+        | 'grain'
+        | 'protein'
+        | 'dairy'
+        | 'legume'
+        | 'nut_seed'
+        | 'fat_oil'
+        | 'herb_spice'
+        | 'sweetener'
+        | 'condiment'
+        | 'beverage'
+        | 'other';
       member_role: 'admin' | 'editor' | 'groceries';
+      preference_rule_type: 'reduce' | 'avoid_as_main';
+      recipe_role: 'prep' | 'quick' | 'either';
+      recipe_status: 'to_try' | 'keep' | 'retired';
+      shelf_life_class: 'staple' | 'long_life' | 'perishable';
     };
     CompositeTypes: { [_ in never]: never };
   };
 };
+
+type DatabaseWithoutInternals = Omit<Database, '__InternalSupabase'>;
+
+type DefaultSchema = DatabaseWithoutInternals['public'];
+
+export type Tables<TableName extends keyof (DefaultSchema['Tables'] & DefaultSchema['Views'])> =
+  (DefaultSchema['Tables'] & DefaultSchema['Views'])[TableName] extends { Row: infer R }
+    ? R
+    : never;
+
+export type TablesInsert<TableName extends keyof DefaultSchema['Tables']> =
+  DefaultSchema['Tables'][TableName] extends { Insert: infer I } ? I : never;
+
+export type TablesUpdate<TableName extends keyof DefaultSchema['Tables']> =
+  DefaultSchema['Tables'][TableName] extends { Update: infer U } ? U : never;
+
+export type Enums<EnumName extends keyof DefaultSchema['Enums']> = DefaultSchema['Enums'][EnumName];
+
+export type CompositeTypes<TypeName extends keyof DefaultSchema['CompositeTypes']> =
+  DefaultSchema['CompositeTypes'][TypeName];
+
+export const Constants = {
+  public: {
+    Enums: {
+      attention_kind: ['import_failed', 'capture_incomplete', 'grocery_unmapped', 'other'],
+      correction_kind: [
+        'confirmed_right',
+        'fixed_reading',
+        'matched_ingredient',
+        'new_ingredient',
+        'reported_wrong',
+        'line_edited',
+      ],
+      food_group: [
+        'vegetable',
+        'fruit',
+        'grain',
+        'protein',
+        'dairy',
+        'legume',
+        'nut_seed',
+        'fat_oil',
+        'herb_spice',
+        'sweetener',
+        'condiment',
+        'beverage',
+        'other',
+      ],
+      member_role: ['admin', 'editor', 'groceries'],
+      preference_rule_type: ['reduce', 'avoid_as_main'],
+      recipe_role: ['prep', 'quick', 'either'],
+      recipe_status: ['to_try', 'keep', 'retired'],
+      shelf_life_class: ['staple', 'long_life', 'perishable'],
+    },
+  },
+} as const;

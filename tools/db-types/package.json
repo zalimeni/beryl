@@ -1,0 +1,24 @@
+{
+  "name": "@beryl/db-types",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Generates the web app's database types from the migrations",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "generate": "tsx src/cli.ts"
+  },
+  "dependencies": {
+    "@beryl/db": "workspace:*",
+    "@electric-sql/pglite": "^0.5.16",
+    "prettier": "^3.10.1"
+  },
+  "devDependencies": {
+    "@supabase/supabase-js": "^2.119.0",
+    "@types/node": "^22.0.0",
+    "tsx": "^4.23.15",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.0"
+  }
+}
