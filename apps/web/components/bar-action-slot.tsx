@@ -1,11 +1,11 @@
-import Link from 'next/link';
 import { getViewer } from '../lib/auth/session';
 import { barActionFor, resolveBarAction } from '../lib/nav/bar-actions';
 import { getRecipe } from '../lib/recipes/queries';
+import { BarActions } from './bar-actions';
 
 /**
- * The current page's one primary action, drawn in the top-right slot of the
- * app bar. `path` is the path split on `/`, and it is empty for the home page.
+ * The current page's one primary action, and its secondary action if it has
+ * one, drawn in the top-right slot of the app bar. `path` is the path split on `/`, and it is empty for the home page.
  * `lib/nav/bar-actions.ts` says which pages have an action and for which
  * roles. `getViewer` is cached for the request, so this adds no query. It is
  * a convenience: the page checks its own roles and row-level security
@@ -20,10 +20,5 @@ export async function BarActionSlot({ path }: { path: readonly string[] }) {
   const viewer = await getViewer();
   const rule = barActionFor(path, viewer.kind === 'member' ? viewer.role : undefined);
   const action = await resolveBarAction(rule, async (id) => (await getRecipe(id)) !== null);
-  if (!action) return null;
-  return (
-    <Link href={action.href} className="btn btn-primary btn-bar">
-      {action.label}
-    </Link>
-  );
+  return <BarActions action={action} />;
 }

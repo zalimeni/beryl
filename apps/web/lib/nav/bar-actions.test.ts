@@ -51,6 +51,15 @@ describe('barActionFor', () => {
     expect(action === null ? null : `${action.label} -> ${action.href}`).toBe(expected);
   });
 
+  it.each(['/nope', '/recipes/new/extra', '/settings/unknown/deep', '/import/unknown'])(
+    'shows no action, primary or secondary, on the unknown route %s',
+    (route) => {
+      for (const role of MEMBER_ROLES) {
+        expect(barActionFor(segments(route), role)).toBeNull();
+      }
+    },
+  );
+
   it('shows no action to a viewer with no role', () => {
     expect(barActionFor(segments('/recipes'), undefined)).toBeNull();
   });
@@ -69,6 +78,65 @@ describe('barActionFor', () => {
   it('has one rule for each page, so a page has at most one action', () => {
     const routes = BAR_ACTIONS.map((rule) => rule.route);
     expect(new Set(routes).size).toBe(routes.length);
+  });
+});
+
+/**
+ * The secondary action each page shows beside its primary one, for each role:
+ * `label -> href`. A page that is not here shows none to anyone.
+ */
+const SECONDARY: Readonly<Record<string, Partial<Record<MemberRole, string>>>> = {
+  '/recipes': { admin: 'Import from web -> /import', editor: 'Import from web -> /import' },
+};
+
+const SECONDARY_CASES = PAGES.flatMap(([route]) =>
+  MEMBER_ROLES.map((role) => [route, role, SECONDARY[route]?.[role] ?? null] as const),
+);
+
+describe('the secondary action', () => {
+  it.each(SECONDARY_CASES)('%s for %s shows %j', (route, role, expected) => {
+    const second = barActionFor(segments(route), role)?.secondary ?? null;
+    expect(second === null ? null : `${second.label} -> ${second.href}`).toBe(expected);
+  });
+
+  it('leads to the Import tab from the recipe list, with the tab picture', () => {
+    expect(barActionFor(segments('/recipes'), 'editor')?.secondary).toEqual({
+      label: 'Import from web',
+      href: '/import',
+      icon: 'import',
+    });
+  });
+
+  it('never stands alone: only a primary action carries one', () => {
+    for (const [route] of PAGES) {
+      for (const role of MEMBER_ROLES) {
+        const action = barActionFor(segments(route), role);
+        if (action === null) {
+          expect(barActionFor(segments(route), role)?.secondary ?? null).toBeNull();
+        } else {
+          expect(action.label).not.toBe('');
+        }
+      }
+    }
+    expect(barActionFor(segments('/recipes'), 'groceries')).toBeNull();
+  });
+
+  it('is hidden from a role that sees the primary action but may not use it', () => {
+    const rule = BAR_ACTIONS.find((candidate) => candidate.secondary !== undefined);
+    expect(rule).toBeDefined();
+    // Every role that sees a secondary action is in that action's own list.
+    for (const role of MEMBER_ROLES) {
+      const second = barActionFor(segments('/recipes'), role)?.secondary ?? null;
+      expect(second !== null).toBe(
+        Boolean(rule?.roles.includes(role) && rule.secondary?.roles.includes(role)),
+      );
+    }
+  });
+
+  it('has a label, because the label is the name of an icon button', () => {
+    for (const rule of BAR_ACTIONS) {
+      if (rule.secondary) expect(rule.secondary.label.trim()).not.toBe('');
+    }
   });
 });
 

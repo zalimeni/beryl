@@ -21,9 +21,9 @@
 .app-bar-inner {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-2);
   min-height: var(--app-bar-height);
-  max-width: 64rem;
+  max-width: 72rem;
   margin: 0 auto;
   /* Never closer to the edge than the notch side of a landscape phone. */
   padding-left: max(var(--page-padding), env(safe-area-inset-left));
@@ -108,12 +108,14 @@
   white-space: nowrap;
 }
 
-/* The one primary action. It stays at the right, on any width, and it never
-   shrinks. */
+/* The page's actions: the one primary action at the far right, with at most
+   one secondary action before it. They stay at the right, on any width, and
+   they never shrink. */
 .app-bar-action {
   display: flex;
   flex: none;
   align-items: center;
+  gap: var(--space-2);
   margin-left: auto;
 }
 
@@ -216,8 +218,17 @@
 
 /* Wide screens: the same bar, with the destinations in it. */
 @media (min-width: 45rem) {
+  /* Between a tablet and a desktop the bar is short of room. It keeps the
+     phone's side padding, and the links drop their icons (see below). */
   .app-bar-inner {
-    gap: var(--space-6);
+    gap: var(--space-3);
+    padding-left: max(var(--space-4), env(safe-area-inset-left));
+    padding-right: max(var(--space-4), env(safe-area-inset-right));
+  }
+
+  /* The title keeps room for a word beside the links. */
+  .app-bar-title-slot {
+    min-width: 6.5rem;
   }
 
   .main-nav {
@@ -242,9 +253,14 @@
     flex-direction: row;
     gap: var(--space-2);
     min-height: var(--tap-min);
-    padding: 0 var(--space-4);
+    padding: 0 var(--space-3);
     border-radius: var(--radius-pill);
     font-size: var(--text-body);
+  }
+
+  /* The labels carry the meaning, so the icons can go. */
+  .tab > .icon {
+    display: none;
   }
 
   /* The accent tint is almost the band colour, so on the bar the current
@@ -270,5 +286,21 @@
   .nav-badge {
     position: static;
     margin-left: var(--space-1);
+  }
+}
+
+@media (min-width: 72rem) {
+  .app-bar-inner {
+    gap: var(--space-6);
+    padding-left: max(var(--page-padding), env(safe-area-inset-left));
+    padding-right: max(var(--page-padding), env(safe-area-inset-right));
+  }
+
+  .tab {
+    padding: 0 var(--space-4);
+  }
+
+  .tab > .icon {
+    display: block;
   }
 }

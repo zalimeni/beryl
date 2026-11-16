@@ -27,3 +27,37 @@
   flex-wrap: wrap;
   gap: var(--space-2);
 }
+
+/* A member: the name, then the role with its Save button on one line, then
+   Remove on its own line, apart from Save. */
+.member .inline {
+  flex-wrap: nowrap;
+}
+
+.member .inline > select {
+  flex: 1 1 8rem;
+  width: auto;
+  min-width: 0;
+}
+
+.member :is(.error, .success),
+.settings-item :is(.error, .success) {
+  margin: 0;
+}
+
+.member .btn-danger {
+  margin-top: var(--space-1);
+}
+
+/* The edit form opens inside its card, below the buttons. */
+.settings-item > details > summary {
+  margin-bottom: calc(var(--space-2) * -1);
+}
+
+.settings-item > details[open] > summary {
+  margin-bottom: var(--space-2);
+}
+
+.settings-item > .pill {
+  align-self: flex-start;
+}

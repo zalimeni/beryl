@@ -75,17 +75,17 @@ If you change a token, run the tests. If a pair fails, change the lighter or the
 
 ### Type
 
-| Use           | Size            | Weight     |
-| ------------- | --------------- | ---------- |
-| Page title    | 36px (2.25rem)  | 900        |
-| Bar title     | 24px (1.5rem)   | 900        |
-| Section title | 24px (1.5rem)   | 900        |
-| Card title    | 18px (1.125rem) | 800        |
-| Body          | 16px (1rem)     | 500 to 700 |
-| Small         | 13px            | 700        |
-| Minimum       | 12px            | any        |
+| Use           | Size                                                 | Weight     |
+| ------------- | ---------------------------------------------------- | ---------- |
+| Page title    | 28px (1.75rem) on a phone, 36px (2.25rem) from 720px | 900        |
+| Bar title     | 24px (1.5rem)                                        | 900        |
+| Section title | 24px (1.5rem)                                        | 900        |
+| Card title    | 18px (1.125rem)                                      | 800        |
+| Body          | 16px (1rem)                                          | 500 to 700 |
+| Small         | 13px                                                 | 700        |
+| Minimum       | 12px                                                 | any        |
 
-Small text covers meta lines, pills, counts, and help text. Nothing is smaller than 12px. Tab labels on a phone are 12px.
+The page title is smaller on a phone, so a long recipe name takes about three lines and not five. Small text covers meta lines, pills, counts, and help text. Nothing is smaller than 12px. Tab labels on a phone are 12px.
 
 ### Spacing and shape
 
@@ -96,6 +96,7 @@ Small text covers meta lines, pills, counts, and help text. Nothing is smaller t
 - Radius: 18px for cards, 16px for buttons, 14px for inputs, and 999px for pills.
 - Minimum touch target: 44px (`--tap-min`). Minimum row height: 56px (`--row-min`).
 - The app bar is at least 56px tall (`--app-bar-height`), plus the safe area at the top. It stays at the top while the page scrolls.
+- Vertical rhythm: a section title has 32px above it and 12px below. A card title has 20px above and 8px below. Fields in a form are 20px apart. A label is 8px above its control, and help text is 4px below it. The last element in a card, a notice, or a disclosure adds no margin, so the padding is even on all sides.
 
 ## Components
 
@@ -106,9 +107,9 @@ Each component is plain markup and CSS classes. None needs client JavaScript.
 1. The logo mark, always at the left. It links to the home page. Its accessible name is "Beryl, home".
 2. The page title. See "Bar title" below.
 3. On a wide screen, the navigation links.
-4. The current page's one primary action, such as "Add recipe" or "Edit", at the right. A page with no primary action leaves the right side empty.
+4. The current page's one primary action, such as "Add recipe" or "Edit", at the far right. A page with no primary action leaves the right side empty. A page may also show one secondary action, as an icon button just before the primary one (see "Bar button").
 
-The signed-in bar does not show the name Beryl as text beside the mark. Nothing else lives in the bar: no back link, no secondary action, and no account or settings icon (those are under More). The bar pads for `env(safe-area-inset-top)` and has an outline along its bottom edge. The sign-in, confirm, and no-access pages use the bar with the mark and the name "Beryl" as text, because they have no page title worth showing there. They keep their own `h1` in the page.
+The signed-in bar does not show the name Beryl as text beside the mark. Nothing else lives in the bar: no back link, no third action, and no account or settings icon (those are under More). The bar's content is at most 72rem wide, centred. The bar pads for `env(safe-area-inset-top)` and has an outline along its bottom edge. The sign-in, confirm, and no-access pages use the bar with the mark and the name "Beryl" as text, because they have no page title worth showing there. They keep their own `h1` in the page.
 
 **Sticky bar.** The bar is `position: sticky` at the top, on a phone and on a wide screen, so it stays while the page scrolls. Its band is opaque. Its layer (`z-index: 10`) is above the page and its sticky form buttons (1), and below the tab bar (20). A modal dialog opened with `showModal()` sits in the top layer, above all of these. The root `scroll-padding-top` is `--app-bar-offset` plus 8px, so a link to an anchor, such as `#to-fix`, and keyboard focus stop below the bar and not under it.
 
@@ -119,9 +120,11 @@ The signed-in bar does not show the name Beryl as text beside the mark. Nothing 
 
 Every page has exactly one `h1`. When a recipe is missing, the not-found page brings its own `h1`, so the bar shows "Edit recipe" as plain text there and not as a heading. A test lists every page and its title, and checks where each `h1` lives. A new page must be added to it.
 
-**How a page declares its title and action.** The bar is in the group layout, and a title or an action comes from a page, so each is a parallel route. The layout has an `@title` slot and an `@action` slot (`app/(app)/@title/` and `app/(app)/@action/`). Each has a catch-all page for every path below the root, a page for the root, a `default.tsx`, and a `loading.tsx`. The page asks `lib/nav/bar-title.ts` or `lib/nav/bar-actions.ts` for the current path, and draws the title or the action, or nothing. To give a page an action, add one line to `BAR_ACTIONS` with the page's path, the roles that see it, a label, and where it goes. Use the same roles as the page it leads to. A role that cannot use the action does not see it. A recipe action shows only when the recipe exists and the viewer can see it, so a missing recipe has no Edit. The slot reuses the cached recipe lookup of the page, so it adds no query. The action slot's `loading.tsx` draws nothing. The title slot's `loading.tsx` reads the path and draws the new page's title at once, so the last page's title and action never stay in the bar while a new page loads. A test lists every page and the action each role sees, and fails when a page is missing from the list.
+**How a page declares its title and action.** The bar is in the group layout, and a title or an action comes from a page, so each is a parallel route. The layout has an `@title` slot and an `@action` slot (`app/(app)/@title/` and `app/(app)/@action/`). Each has a catch-all page for every path below the root, a page for the root, a `default.tsx`, and a `loading.tsx`. The page asks `lib/nav/bar-title.ts` or `lib/nav/bar-actions.ts` for the current path, and draws the title or the action, or nothing. To give a page an action, add one line to `BAR_ACTIONS` with the page's path, the roles that see it, a label, and where it goes. The line may carry one `secondary` action, with its own roles, label, address, and icon. Use the same roles as the page it leads to. A role that cannot use the action does not see it. A recipe action shows only when the recipe exists and the viewer can see it, so a missing recipe has no Edit. The slot reuses the cached recipe lookup of the page, so it adds no query. The action slot's `loading.tsx` draws nothing. The title slot's `loading.tsx` reads the path and draws the new page's title at once, so the last page's title and action never stay in the bar while a new page loads. A test lists every page and the action each role sees, and fails when a page is missing from the list.
 
 **Bar button.** The action is a link styled `btn btn-primary btn-bar`. `btn-bar` is the compact size: less padding and 15px text. It is still 44px tall, so the touch target is kept.
+
+**Secondary bar action.** A page may show one secondary action beside its primary one. It is for a shortcut to a page that has its own way in. The recipe list uses it for "Import from web", which leads to the Import tab. It is a link styled `btn btn-secondary btn-bar btn-bar-secondary`: a 44px square with a stroke icon, placed before the primary action, so the primary action stays at the far right. It is an icon button at every width, because the bar has no room for a second label beside the links. Its label is in the markup, hidden from sight, so it is the link's accessible name, and it is also the tooltip. The icon is decorative. `components/bar-actions.tsx` draws both actions. Use a secondary action sparingly: at 360px the bar holds the mark, a short title, the icon button, and the primary button, and no more.
 
 **Page and page heading.** Use `<Page back title>` for the `main` of every page. It starts on the ground colour with the back link, if the page has one, as its first element. It draws an `h1` only when you pass `title`, in the page title size. Pass `title` only for a title that comes from data, such as a recipe's name, and for the pages outside the shell. A fixed title is the `h1` in the bar, and a second `h1` would break the rule of one per page. A secondary action goes in the page content, near the thing it acts on. The page's primary action goes in the bar.
 
@@ -143,7 +146,9 @@ All buttons are at least 44px tall, weight 800. Use a real `button` for an actio
 
 **Pill.** `<Pill tone>`, `<StatusPill status>`, and `<RolePill role>`. Tones are `keep`, `to-try`, `retired`, and `plain`. A pill always carries text, so status is never shown by colour alone.
 
-**Form field.** A `div.field` holds a `label` above its control. Inputs are 44px tall with 16px text, so phones do not zoom in. Put help text in `p.hint` and errors in `p.error`, and link them with `aria-describedby`. Use `div.field-row` for fields side by side. Use `form.form` or `form.stack` for the vertical rhythm. `.stack` is narrow (28rem). `.form` is full width.
+**Form field.** A `div.field` holds a `label` above its control. Inputs are 44px tall with 16px text, so phones do not zoom in. Every control is drawn from the tokens, so none shows a browser default. A `select` has its own arrow in the text colour. A checkbox and a radio are 24px, with the control outline, and an accent fill with a tick or a dot when checked. In forced-colours mode the system draws them. A file field shows the browser's button as a small outlined button. A `label.check` wraps a checkbox or radio with its text. A long label wraps beside the box. A text field in a `.inline` form shares the line with its button. Put help text in `p.hint` and errors in `p.error`, and link them with `aria-describedby`. Use `div.field-row` for fields side by side. Use `form.form` or `form.stack` for the vertical rhythm. `.stack` is narrow (28rem). `.form` is full width.
+
+**Empty state.** A list with nothing in it shows `.empty`: a dashed hairline panel with one centred line of muted text and, where there is one, the action that fills the list, as a `btn btn-dashed`. The recipe list and the "To fix" list use it.
 
 **Definition tile.** `<Tiles>` and `<Tile label value>` show a small label over a large value. The recipe page uses them for active time and unattended time.
 
@@ -155,7 +160,7 @@ All buttons are at least 44px tall, weight 800. Use a real `button` for an actio
 
 **Not-found page.** A missing page or a missing recipe (`notFound()` from the recipe pages) shows one designed page: `app/(app)/not-found.tsx` inside the app, and `app/not-found.tsx` at the root, for an address outside the app, such as one a signed-out visitor reaches. Both use `components/not-found-content.tsx`. The page is a `<Page>` with its own `h1`, a short line, and two links: **Recipes** (primary) and **Home** (secondary). An unknown address has no title in the bar (`lib/nav/bar-title.ts` has no rule for it), and a missing recipe shows its section name as plain text, so the page's heading is the only `h1`. The root page draws the bar with the mark and the name, like the sign-in page, and the badge above the heading. The two sentences speak in the house voice, a warm cook from the north of England, used lightly. The link labels stay plain. A test (`components/not-found-content.test.tsx`) checks the single `h1` and the links.
 
-**Loading skeleton.** `<PageSkeleton>` and the blocks in `components/ui/skeleton.tsx` draw a page's frame while its data loads: a placeholder for the back link and for a title that comes from data (`titlePlaceholder`), and flat token-coloured blocks for cards, rows, and fields. A fixed title is in the bar, so the frame has no heading for it and no duplicate placeholder. The frame never includes the app bar, which stays in place. The bar draws the new page's fixed title from the path, and its action slot is empty while the page loads. Each route has a `loading.tsx` built from them. The blocks pulse slowly only when the device allows motion, and the frame carries a "Loading" status for screen readers.
+**Loading skeleton.** `<PageSkeleton>` and the blocks in `components/ui/skeleton.tsx` draw a page's frame while its data loads: a placeholder for the back link and for a title that comes from data (`titlePlaceholder`), and flat token-coloured blocks for cards, rows, and fields. A fixed title is in the bar, so the frame has no heading for it and no duplicate placeholder. The frame never includes the app bar, which stays in place. The bar draws the new page's fixed title from the path, and its action slot is empty while the page loads. Each route has a `loading.tsx` built from them. A frame should have the shape of the page it stands for, so nothing jumps when the data arrives: the recipe list uses `<SkeletonFilters>` for the search card and keeps a place for the Select button. The blocks pulse slowly only when the device allows motion, and the frame carries a "Loading" status for screen readers.
 
 **Logo mark.** `<LogoMark />` is a small picture with no name beside it. It is at the left of the app bar, and it is the picture for every small use (under about 64px). It is `public/logo-mark.svg` or `logo-mark.png`, SVG first. With neither, it falls back to the full badge `logo.svg` or `logo.png`. With none of the four, it is a placeholder: the heavy B of the install icons on a small surface tile with an outline, drawn inline as SVG with the colour tokens so it follows the theme. It is not a text wordmark. The mark has no alt text, because it sits in a link that carries the name "Beryl, home". `next.config.ts` checks for the files at build time, through `lib/brand/logo-file.ts`.
 
@@ -199,7 +204,7 @@ There are five tabs, in this order. The rules for how they are built, loaded, an
 | More      | `/settings`  | Every member  |
 
 - On a phone (under 720px) the tabs are a bar fixed to the bottom. It has an outline on its top edge and pads for `env(safe-area-inset-bottom)`. Each tab has a simple stroke icon over a label.
-- On a wide screen the same destinations sit in the app bar, after the logo mark and the page title, and before the action.
+- On a wide screen the same destinations sit in the app bar, after the logo mark and the page title, and before the action. From 720px to 1152px the bar is short of room, so the links show their labels with no icons, and the bar keeps the phone's 16px side padding. From 1152px (72rem) the icons show too.
 - The current tab has accent text on an accent-tint pill, and `aria-current="page"`. In the wide app bar the pill is a surface colour with an outline, because the accent tint is almost the same as the band. A page inside a section, such as one recipe, marks the section tab. A press marks the tab at once, before the new page arrives, and softens it until the page is there.
 - Import shows a count badge.
   The number is hidden from screen readers and replaced with words, such as "3 items". There is no badge at zero.

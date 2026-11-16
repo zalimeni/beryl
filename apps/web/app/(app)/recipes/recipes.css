@@ -2,18 +2,50 @@
    buttons, fields, notices) is in components/ui/ui.css. */
 
 .filters {
-  margin-bottom: var(--space-5);
+  margin-bottom: var(--space-4);
 }
 
-.empty {
+/* The search box and its button share the first line, the four filters sit
+   two by two below, and "Clear filters" follows them. The actions wrapper is
+   laid out as if it were not there, so its two children can take those two
+   places with no change to the markup. */
+.filters .form {
   display: grid;
-  gap: var(--space-3);
-  justify-items: start;
-  padding: var(--space-4) 0;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-4) var(--space-3);
+  align-items: end;
 }
 
-.empty p {
-  margin: 0;
+.filters .form-actions {
+  display: contents;
+}
+
+.filters .form-actions .btn {
+  grid-area: 1 / 2;
+}
+
+.filters .field-row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4) var(--space-3);
+}
+
+/* A label that wraps grows upward, so the controls in a line stay level. */
+.filters .field-row > .field {
+  justify-content: flex-end;
+}
+
+.filters .form-actions .link-block {
+  grid-column: 1 / -1;
+  justify-self: start;
+  margin-block: calc(var(--space-3) * -1);
+}
+
+@media (min-width: 45rem) {
+  .filters .field-row {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 
 .load-more {
@@ -60,8 +92,24 @@
   margin-bottom: var(--space-2);
 }
 
+.quick-actions :is(.error, .success) {
+  margin: var(--space-2) 0 0;
+}
+
+/* Five ratings fit one line on the narrowest phone. "Clear" is not a rating,
+   so it keeps its own width at the end. */
+.quick-actions [name='rating'] {
+  flex-basis: 2.75rem;
+  padding: 0;
+}
+
+.quick-actions [name='rating'][value=''] {
+  flex: 0 0 auto;
+  padding: 0 var(--space-4);
+}
+
 .section-name {
-  margin: var(--space-3) 0 var(--space-1);
+  margin: var(--space-5) 0 var(--space-1);
   text-transform: capitalize;
 }
 
@@ -76,13 +124,23 @@
 }
 
 .ingredients li {
-  padding: var(--space-2) 0;
+  margin: 0;
+  padding: var(--space-3) 0;
   border-top: var(--outline-width) solid var(--hairline);
   overflow-wrap: anywhere;
 }
 
 .ingredients li:first-child {
   border-top: 0;
+}
+
+/* The card's own padding gives the first and last lines their room. */
+.card > div:first-child > .ingredients:first-child > li:first-child {
+  padding-top: 0;
+}
+
+.card > div:last-child > .ingredients > li:last-child {
+  padding-bottom: 0;
 }
 
 /* Numbered step markers. The number is drawn from a counter. */
@@ -96,6 +154,7 @@
 }
 
 .steps > li {
+  margin: 0;
   display: grid;
   grid-template-columns: 2rem minmax(0, 1fr);
   gap: var(--space-3);
@@ -114,6 +173,11 @@
   color: var(--on-accent);
   font-size: var(--text-small);
   font-weight: 800;
+}
+
+/* The first line of a step is level with its number. */
+.steps > li > span {
+  padding-top: var(--space-1);
 }
 
 .notes {
@@ -160,6 +224,10 @@
   display: flex;
   justify-content: flex-end;
   margin: 0 0 var(--space-3);
+}
+
+.load-more .btn {
+  width: 100%;
 }
 
 /* A ticked row has a heavier accent edge as well as its ticked box, so the
