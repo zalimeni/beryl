@@ -709,6 +709,97 @@ describe('save_recipe keeps line fixes', () => {
     expect(await readings(id)).toEqual([fresh('a')]);
   });
 
+  describe('a line reported wrong', () => {
+    // The parser's reading with no flag, so only a kept report can flag it.
+    const unflagged = { quantity: 2, unit: 'cup', needs_review: false };
+    const unflaggedNew = { quantity: 7, unit: 'g', needs_review: false };
+
+    type Step = 'report' | 'confirm' | 'fix' | 'save';
+
+    async function run(id: string, step: Step): Promise<void> {
+      const [line] = await lineIds(id);
+      if (step === 'report') await queryAs(db, actors.editor, recordSql('reported_wrong'), [line]);
+      if (step === 'confirm')
+        await queryAs(db, actors.editor, recordSql('confirmed_right'), [line]);
+      if (step === 'fix') await fixReading(line!, 0);
+      if (step === 'save')
+        await save(actors.editor, { title: 'Soup', id }, toLines(['a'], unflaggedNew));
+    }
+
+    const parsed = (text: string, needsReview: boolean) => ({
+      original_text: text,
+      quantity: '7',
+      unit: 'g',
+      note: null,
+      canonical_ingredient_id: null,
+      needs_review: needsReview,
+      fixed: false,
+    });
+
+    // [label, first flag from the parser, steps on line "a", new text, expected]
+    it.each<[string, boolean, Step[], string, object]>([
+      ['stays flagged after a title-only save', false, ['report'], 'a', parsed('a', true)],
+      ['stays flagged after two saves', false, ['report', 'save'], 'a', parsed('a', true)],
+      [
+        'takes the new flag when it was only flagged by the parser',
+        true,
+        [],
+        'a',
+        parsed('a', false),
+      ],
+      [
+        'takes the parser reading and flag when its text changed',
+        false,
+        ['report'],
+        'a2',
+        parsed('a2', false),
+      ],
+      [
+        'keeps its kept reading when confirmed right after the report',
+        false,
+        ['report', 'confirm'],
+        'a',
+        {
+          original_text: 'a',
+          quantity: '2',
+          unit: 'cup',
+          note: null,
+          canonical_ingredient_id: null,
+          needs_review: false,
+          fixed: true,
+        },
+      ],
+      [
+        'keeps its kept reading when fixed after the report',
+        false,
+        ['report', 'fix'],
+        'a',
+        kept('a', 0),
+      ],
+    ])('%s', async (_label, firstFlag, steps, text, expected) => {
+      const id = await save(
+        actors.editor,
+        { title: 'Soup' },
+        toLines(['a'], { ...unflagged, needs_review: firstFlag }),
+      );
+      for (const step of steps) await run(id, step);
+
+      await save(actors.editor, { title: 'New title', id }, toLines([text], unflaggedNew));
+
+      expect(await readings(id)).toEqual([expected]);
+    });
+
+    it('keeps only the reported one of two lines with the same text flagged', async () => {
+      const id = await save(actors.editor, { title: 'Soup' }, toLines(['salt', 'salt'], unflagged));
+      const [, second] = await lineIds(id);
+      await queryAs(db, actors.editor, recordSql('reported_wrong'), [second]);
+
+      await save(actors.editor, { title: 'Soup', id }, toLines(['salt', 'salt'], unflaggedNew));
+
+      expect(await readings(id)).toEqual([parsed('salt', false), parsed('salt', true)]);
+    });
+  });
+
   it('keeps the correction record, unlinked, when the line is replaced', async () => {
     const id = await save(actors.editor, { title: 'Soup' }, toLines(['a'], firstReading));
     const [line] = await lineIds(id);
