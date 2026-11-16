@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { requireRole } from '../../../../lib/auth/session';
 import { failure, success, type FormState } from '../../../../lib/forms';
 import { parseForm } from '../../../../lib/attention/form-input';
-import { withAliasSentence } from '../../../../lib/attention/alias';
+import { createdMessage, matchedMessage, withAliasSentence } from '../../../../lib/attention/alias';
 import {
   createIngredientForLine,
   findIngredient,
@@ -51,8 +51,10 @@ export async function matchLineAction(_prev: FormState, formData: FormData): Pro
   const matched = await matchLine(input.data.line, found.value, input.data.remember);
   if (!matched.ok) return failure(matched.message);
   refresh();
-  const { ingredient, alias, aliasResult } = matched.value;
-  return success(withAliasSentence(`Matched to ${ingredient.name}.`, aliasResult, alias));
+  const { ingredient, alias, aliasResult, alsoMatched } = matched.value;
+  return success(
+    withAliasSentence(matchedMessage(ingredient.name, alsoMatched), aliasResult, alias),
+  );
 }
 
 /**
@@ -79,10 +81,8 @@ export async function createIngredientAction(
   );
   if (!result.ok) return failure(result.message);
   refresh();
-  const { ingredient, created, alias, aliasResult } = result.value;
-  const message = created
-    ? `Added ${ingredient.name} and matched the line to it.`
-    : `“${input.data.name}” already exists, so the line was matched to ${ingredient.name}.`;
+  const { ingredient, created, alias, aliasResult, alsoMatched } = result.value;
+  const message = createdMessage(ingredient.name, created, input.data.name, alsoMatched);
   return success(withAliasSentence(message, aliasResult, alias));
 }
 

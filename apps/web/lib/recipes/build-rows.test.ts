@@ -30,6 +30,8 @@ describe('buildIngredientRows', () => {
         canonical_ingredient_id: butter,
         note: 'softened',
         needs_review: false,
+        item: 'butter',
+        flag_only_unmatched: false,
       },
     ]);
   });

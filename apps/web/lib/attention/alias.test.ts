@@ -3,7 +3,10 @@ import {
   ALIAS_MAX,
   aliasSentence,
   aliasToRemember,
+  createdMessage,
+  matchedMessage,
   parseAliasResult,
+  parseMatchOutcome,
   withAliasSentence,
 } from './alias';
 
@@ -62,5 +65,68 @@ describe('withAliasSentence', () => {
     ['added', null, 'Matched to onion.'],
   ] as const)('%s with %j gives %j', (result, alias, expected) => {
     expect(withAliasSentence('Matched to onion.', result, alias)).toBe(expected);
+  });
+});
+
+describe('parseMatchOutcome', () => {
+  it.each([
+    [
+      { alias: 'added', also_matched: 14 },
+      { alias: 'added', alsoMatched: 14 },
+    ],
+    [
+      { alias: 'kept', also_matched: 0 },
+      { alias: 'kept', alsoMatched: 0 },
+    ],
+    [{ alias: 'taken' }, { alias: 'taken', alsoMatched: 0 }],
+    [
+      { alias: 'other', also_matched: 2 },
+      { alias: 'none', alsoMatched: 2 },
+    ],
+    [
+      { alias: 'added', also_matched: -1 },
+      { alias: 'added', alsoMatched: 0 },
+    ],
+    [
+      { alias: 'added', also_matched: 1.5 },
+      { alias: 'added', alsoMatched: 0 },
+    ],
+    [
+      { alias: 'added', also_matched: '3' },
+      { alias: 'added', alsoMatched: 0 },
+    ],
+    ['added', { alias: 'none', alsoMatched: 0 }],
+    [null, { alias: 'none', alsoMatched: 0 }],
+  ])('%j gives %j', (value, expected) => {
+    expect(parseMatchOutcome(value)).toEqual(expected);
+  });
+});
+
+describe('matchedMessage', () => {
+  it.each([
+    [0, 'Matched to salt.'],
+    [1, 'Matched this and 1 other line to salt.'],
+    [14, 'Matched this and 14 other lines to salt.'],
+  ])('with %i other lines gives %j', (count, expected) => {
+    expect(matchedMessage('salt', count)).toBe(expected);
+  });
+});
+
+describe('createdMessage', () => {
+  it.each([
+    [true, 0, 'Added salt and matched the line to it.'],
+    [true, 1, 'Added salt and matched this and 1 other line to it.'],
+    [true, 14, 'Added salt and matched this and 14 other lines to it.'],
+    [false, 0, '“Salt” already exists, so the line was matched to salt.'],
+    [false, 1, '“Salt” already exists, so this and 1 other line were matched to salt.'],
+    [false, 14, '“Salt” already exists, so this and 14 other lines were matched to salt.'],
+  ])('created=%s with %i other lines gives %j', (created, count, expected) => {
+    expect(createdMessage('salt', created, 'Salt', count)).toBe(expected);
+  });
+
+  it('keeps the wording sentence after it', () => {
+    expect(withAliasSentence(matchedMessage('salt', 2), 'added', 'kosher salt')).toBe(
+      'Matched this and 2 other lines to salt. Remembered “kosher salt”.',
+    );
   });
 });
