@@ -20,7 +20,9 @@ export default async function EditRecipePage({ params }: { params: Promise<{ id:
   const { recipe, ingredients } = found;
 
   // The ingredients text is rebuilt from each line's original text and
-  // section, so saving without changes keeps every line as it was.
+  // section, so saving without changes keeps every line's text. The save
+  // reads each line again, but save_recipe keeps the reading of a line a
+  // person fixed when its text is unchanged (see docs/recipes.md).
   const values: RecipeFormValues = {
     title: recipe.title,
     sourceName: recipe.source_name ?? '',
