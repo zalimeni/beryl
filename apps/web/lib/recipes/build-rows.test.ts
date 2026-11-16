@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { parseStarterCatalogSql } from '@beryl/core';
 import { describe, expect, it } from 'vitest';
 import { buildIndex, buildIngredientRows, countFlagged } from './build-rows';
 
@@ -74,5 +77,35 @@ describe('countFlagged', () => {
     const rows = buildIngredientRows('1 onion\n1 cup mystery\n2 tbsp honey or maple syrup', index);
     expect(countFlagged(rows)).toBe(2);
     expect(countFlagged([])).toBe(0);
+  });
+});
+
+describe('the starter catalog on real2-tune lines', () => {
+  const repoRoot = join(__dirname, '../../../..');
+  const migration = readFileSync(
+    join(repoRoot, 'supabase/migrations/20261116170000_starter_ingredient_catalog.sql'),
+    'utf8',
+  );
+  const catalog = parseStarterCatalogSql(migration).map((entry) => ({
+    id: entry.name,
+    name: entry.name,
+    aliases: entry.aliases,
+  }));
+  // A tuning set, so it may be read. Never point this at a blind set.
+  const lines = (
+    JSON.parse(
+      readFileSync(join(repoRoot, 'packages/core/testdata/ingredients/real2-tune.json'), 'utf8'),
+    ) as { raw: string }[]
+  ).map((line) => line.raw);
+
+  it('flags at most 25% of lines', () => {
+    const catalogIndex = buildIndex(catalog);
+    const rows = lines.flatMap((line) => buildIngredientRows(line, catalogIndex));
+    const flagged = countFlagged(rows);
+    console.log(`real2-tune: ${flagged} of ${rows.length} lines flagged`);
+    expect(flagged / rows.length).toBeLessThanOrEqual(0.25);
+    // Pinned. A change to the parser, the flag rule, or the catalog that
+    // moves this number should move it on purpose.
+    expect([flagged, rows.length]).toEqual([33, 268]);
   });
 });
