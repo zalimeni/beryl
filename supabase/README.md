@@ -28,6 +28,9 @@ hours in the future. To run it locally, use
 
 `supabase/seed.sql` holds generic seed data. It applies after all
 migrations and must contain nothing specific to any household.
+The hosted deploy does not apply it, so data that production needs,
+such as the starter ingredient catalog, ships as a migration instead
+(see `docs/ingredient-catalog.md`).
 
 ## How tests apply migrations
 

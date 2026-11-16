@@ -8,6 +8,7 @@ Project documentation. Put investigation notes in `spikes/`.
 - [Configuration](configuration.md): environment variables, where to set them, and the no-values-in-the-repo rule.
 - [Sign-in and roles](auth.md): how people sign in, what each role may do, and how to set up a new deployment.
 - [Ingredient parsing](ingredient-parsing.md): what the parser returns, the flag reasons, how to extend it, and the measured accuracy.
+- [Ingredient catalog](ingredient-catalog.md): the starter catalog migration, the naming and alias rules, why it is safe on a database with rows, and its effect on flagged lines.
 - [Settings, preferences, and notes](preferences.md): the household data the planner reads, who can edit it, and when notes expire.
 - [Recipes](recipes.md): the recipe pages and fields, how ingredient lines are typed and read, flagged lines, and how saving works.
 - [Needs attention](needs-attention.md): the list of problems to check, what each action does, how other features add items, and the visible-but-quiet rule.
