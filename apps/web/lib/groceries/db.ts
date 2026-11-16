@@ -1,15 +1,15 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Database } from '../supabase/database.types';
 import { createClient } from '../supabase/server';
 
 /**
  * Supabase client for the grocery tables. It acts as the signed-in user, so
- * row-level security applies. The hand-written `Database` type does not
- * cover these tables yet, so it is untyped, and each query states its row
- * type with the types in ./types.ts.
+ * row-level security applies. It is typed by the generated `Database`
+ * types, so each query's row type comes from the schema.
  */
-export async function createGroceriesClient(): Promise<SupabaseClient> {
-  return (await createClient()) as unknown as SupabaseClient;
+export async function createGroceriesClient(): Promise<SupabaseClient<Database>> {
+  return createClient();
 }
 
 export type DbError = { code?: string; message: string };

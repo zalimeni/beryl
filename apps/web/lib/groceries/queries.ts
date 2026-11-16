@@ -27,22 +27,19 @@ export async function loadGroceries(): Promise<GroceriesView> {
       .from('grocery_list_items')
       .select(ITEM_COLUMNS)
       .eq('completed', false)
-      .order('title_norm')
-      .overrideTypes<GroceryListItemRow[], { merge: false }>(),
+      .order('title_norm'),
     supabase
       .from('grocery_list_items')
       .select(ITEM_COLUMNS)
       .eq('completed', true)
       .order('completed_at', { ascending: false, nullsFirst: false })
       .order('updated_at', { ascending: false })
-      .limit(RECENTLY_BOUGHT_LIMIT)
-      .overrideTypes<GroceryListItemRow[], { merge: false }>(),
+      .limit(RECENTLY_BOUGHT_LIMIT),
     supabase
       .from('grocery_queue')
       .select('id, title, created_at')
       .is('delivered_at', null)
-      .order('created_at')
-      .overrideTypes<GroceryQueueRow[], { merge: false }>(),
+      .order('created_at'),
     supabase.rpc('grocery_last_sync').maybeSingle<GroceryLastSyncRow>(),
   ]);
   for (const [name, result] of [
@@ -67,8 +64,7 @@ export async function loadDevices(): Promise<GroceryDeviceRow[]> {
   const { data, error } = await supabase
     .from('grocery_devices')
     .select('id, name, created_at, last_used_at, last_pull_at, last_push_at, revoked_at')
-    .order('created_at', { ascending: false })
-    .overrideTypes<GroceryDeviceRow[], { merge: false }>();
+    .order('created_at', { ascending: false });
   if (error) throw new Error('load grocery devices', { cause: error });
   return data ?? [];
 }
