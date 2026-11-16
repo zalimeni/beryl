@@ -39,7 +39,8 @@ export const REVIEW_FILTER_LABELS: Readonly<Record<ReviewFilter, string>> = {
 };
 
 export const PAGE_SIZE = 20;
-export const MAX_LIMIT = 200;
+/** The most recipes the list shows. A larger `limit` is cut to this. */
+export const MAX_LIMIT = 1000;
 export const MAX_QUERY_LENGTH = 100;
 export const MAX_ACTIVE_MINUTES_FILTER = 10_080;
 
@@ -54,7 +55,7 @@ export interface RecipeFilters {
   reviewed: ReviewFilter | null;
   /** True in select mode, where rows are checkboxes for a bulk status change. */
   select: boolean;
-  /** How many recipes to show. Grows by PAGE_SIZE with "Load more". */
+  /** How many recipes to show. Grows by PAGE_SIZE with "Load more", up to MAX_LIMIT. */
   limit: number;
 }
 
@@ -68,6 +69,13 @@ function wholeNumber(raw: string, min: number, max: number): number | null {
   if (!/^\d{1,6}$/.test(raw.trim())) return null;
   const value = Number(raw);
   return value >= min && value <= max ? value : null;
+}
+
+/** The page size from the query string: at least PAGE_SIZE, cut to MAX_LIMIT. */
+function pageLimit(raw: string): number {
+  if (!/^\d+$/.test(raw.trim())) return PAGE_SIZE;
+  const value = Number(raw);
+  return value < PAGE_SIZE ? PAGE_SIZE : Math.min(value, MAX_LIMIT);
 }
 
 /** The statuses a filter choice stands for. Null means every status. */
@@ -102,7 +110,6 @@ export function parseFilters(params: SearchParamsInput): RecipeFilters {
   const statusRaw = first(params.status);
   const roleRaw = first(params.role);
   const reviewedRaw = first(params.reviewed);
-  const limit = wholeNumber(first(params.limit), PAGE_SIZE, MAX_LIMIT);
   return {
     q: first(params.q).replace(/\s+/g, ' ').trim().slice(0, MAX_QUERY_LENGTH),
     status: (STATUS_FILTERS as readonly string[]).includes(statusRaw)
@@ -114,8 +121,20 @@ export function parseFilters(params: SearchParamsInput): RecipeFilters {
       ? (reviewedRaw as ReviewFilter)
       : null,
     select: first(params.select) === '1',
-    limit: limit ?? PAGE_SIZE,
+    limit: pageLimit(first(params.limit)),
   };
+}
+
+/**
+ * What follows the list: a "Load more" link to `limit`, a note that the list
+ * is at MAX_LIMIT while more recipes match, or nothing at the end.
+ */
+export type ListPaging = { kind: 'more'; limit: number } | { kind: 'cap' } | { kind: 'end' };
+
+export function listPaging(filters: RecipeFilters, hasMore: boolean): ListPaging {
+  if (!hasMore) return { kind: 'end' };
+  if (filters.limit >= MAX_LIMIT) return { kind: 'cap' };
+  return { kind: 'more', limit: Math.min(filters.limit + PAGE_SIZE, MAX_LIMIT) };
 }
 
 /** True when any filter other than the page size and select mode differs from the default. */
