@@ -15,6 +15,13 @@ export interface RecipeIngredientRow {
   canonical_ingredient_id: string | null;
   note: string | null;
   needs_review: boolean;
+  /** The item the parser read: lowercase, spaces collapsed. Null when none. */
+  item: string | null;
+  /**
+   * True when the line's only flag reason is that its item found no
+   * ingredient. A later match of the same wording may then clear the flag.
+   */
+  flag_only_unmatched: boolean;
 }
 
 /**
@@ -30,6 +37,13 @@ export function reviewReasonsWithMatch(
   return reasons;
 }
 
+/** The item as stored: lowercase, spaces collapsed, trimmed. Null when blank. */
+function storedItem(item: string | null): string | null {
+  if (item === null) return null;
+  const cleaned = item.replace(/\s+/g, ' ').trim().toLowerCase();
+  return cleaned === '' ? null : cleaned;
+}
+
 /** The database allows only quantity > 0 and quantity_max >= quantity. */
 function validAmount(quantity: number | null, max: number | null): boolean {
   if (quantity === null) return max === null;
@@ -41,7 +55,8 @@ function validAmount(quantity: number | null, max: number | null): boolean {
  * Turn parsed lines and their canonical matches into rows. The two arrays
  * line up by index. An amount the database would reject is stored as null
  * and the row is marked for review. The package size has no column yet and
- * is not stored.
+ * is not stored. `flag_only_unmatched` is false for a rejected amount, since
+ * that is a second reason to check the line.
  *
  * Throws a RangeError when the arrays differ in length or a header line is
  * passed, since both are caller mistakes.
@@ -57,6 +72,7 @@ export function toRecipeIngredientRows(
     if (line.isSectionHeader) throw new RangeError(`line ${index} is a section header, not a row`);
     const match = matches[index] as CanonicalMatch;
     const amountOk = validAmount(line.quantity, line.quantityMax);
+    const reasons = reviewReasonsWithMatch(line, match);
     return {
       position: line.position ?? index,
       section: line.section,
@@ -66,7 +82,9 @@ export function toRecipeIngredientRows(
       unit: line.unit,
       canonical_ingredient_id: match.id,
       note: line.note,
-      needs_review: !amountOk || reviewReasonsWithMatch(line, match).length > 0,
+      needs_review: !amountOk || reasons.length > 0,
+      item: storedItem(line.item),
+      flag_only_unmatched: amountOk && reasons.length === 1 && reasons[0] === 'unmatched-item',
     };
   });
 }

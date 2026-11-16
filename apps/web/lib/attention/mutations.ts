@@ -4,7 +4,7 @@ import { createRecipesClient, PG_INSUFFICIENT_PRIVILEGE, PG_NO_DATA_FOUND } from
 import type { FoodGroup, ShelfLifeClass } from '../supabase/types/attention';
 import { buildCorrectionContext } from '../corrections/context';
 import { loadLine, recordCorrection } from '../corrections/record';
-import { aliasToRemember, parseAliasResult, type AliasResult } from './alias';
+import { aliasToRemember, parseMatchOutcome, type AliasResult } from './alias';
 
 export type Outcome<T = undefined> =
   { readonly ok: true; readonly value: T } | { readonly ok: false; readonly message: string };
@@ -63,6 +63,8 @@ export interface MatchResult {
   /** The wording sent to be remembered, or null for none. */
   alias: string | null;
   aliasResult: AliasResult;
+  /** How many other lines with the same wording were matched too. */
+  alsoMatched: number;
 }
 
 const NOT_FOUND = 'That line was not found. It may have been changed or deleted.';
@@ -70,7 +72,9 @@ const NOT_FOUND = 'That line was not found. It may have been changed or deleted.
 /**
  * "Match to ingredient", in one database call (`match_ingredient_line`): point
  * the line at the ingredient, clear its flag, record `matched_ingredient`,
- * and, with `remember`, add the item the parser read as an alias. They
+ * and, with `remember`, add the item the parser read as an alias. When the
+ * wording ends up as an alias of the ingredient, the database also matches
+ * every other unmatched line with that item and reports how many. They
  * succeed or fail together, so a fix never lacks its record.
  */
 export async function matchLine(
@@ -96,9 +100,16 @@ export async function matchLine(
     correction: buildCorrectionContext(loaded.line),
   });
   if (error) return { ok: false, message: describe(error, 'match ingredient line') };
+  const outcome = parseMatchOutcome(data);
   return {
     ok: true,
-    value: { ingredient, created: false, alias, aliasResult: parseAliasResult(data) },
+    value: {
+      ingredient,
+      created: false,
+      alias,
+      aliasResult: outcome.alias,
+      alsoMatched: outcome.alsoMatched,
+    },
   };
 }
 
@@ -107,6 +118,7 @@ interface CreatedRow {
   name: string;
   created: boolean;
   alias: unknown;
+  also_matched: unknown;
 }
 
 function isCreatedRow(value: unknown): value is CreatedRow {
@@ -158,13 +170,15 @@ export async function createIngredientForLine(
     console.error('create_ingredient_for_line returned an unexpected shape');
     return { ok: false, message: 'Something went wrong. Try again.' };
   }
+  const outcome = parseMatchOutcome(data);
   return {
     ok: true,
     value: {
       ingredient: { id: data.ingredient_id, name: data.name },
       created: data.created,
       alias,
-      aliasResult: parseAliasResult(data.alias),
+      aliasResult: outcome.alias,
+      alsoMatched: outcome.alsoMatched,
     },
   };
 }

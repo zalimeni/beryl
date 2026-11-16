@@ -1,4 +1,7 @@
-// Decide which wording to remember as an alias when a line is fixed. Pure.
+// Decide which wording to remember as an alias when a line is fixed, and
+// word what a match did. Pure.
+
+import { countPhrase } from './plural';
 
 /** Longest alias we add. A longer one is more likely a sentence than a name. */
 export const ALIAS_MAX = 100;
@@ -32,6 +35,59 @@ export type AliasResult = (typeof ALIAS_RESULTS)[number];
 /** Read the database's answer. Anything unexpected counts as nothing remembered. */
 export function parseAliasResult(value: unknown): AliasResult {
   return (ALIAS_RESULTS as readonly unknown[]).includes(value) ? (value as AliasResult) : 'none';
+}
+
+/**
+ * What `match_ingredient_line` did: the wording, and how many other lines
+ * with the same wording it matched too.
+ */
+export interface MatchOutcome {
+  alias: AliasResult;
+  alsoMatched: number;
+}
+
+/**
+ * Read the database's answer, `{ alias, also_matched }`. It is the result of
+ * `match_ingredient_line`, or the matching keys of `create_ingredient_for_line`.
+ * Anything unexpected counts as nothing remembered and no other line matched.
+ */
+export function parseMatchOutcome(value: unknown): MatchOutcome {
+  if (typeof value !== 'object' || value === null) return { alias: 'none', alsoMatched: 0 };
+  const row = value as Record<string, unknown>;
+  const count = row.also_matched;
+  const alsoMatched = typeof count === 'number' && Number.isInteger(count) && count > 0 ? count : 0;
+  return { alias: parseAliasResult(row.alias), alsoMatched };
+}
+
+/** "this and 1 other line", "this and 14 other lines". */
+function thisAndOthers(alsoMatched: number): string {
+  return `this and ${countPhrase(alsoMatched, 'other line')}`;
+}
+
+/** The message after "Match to ingredient", for example "Matched this and 14 other lines to salt." */
+export function matchedMessage(ingredientName: string, alsoMatched: number): string {
+  return alsoMatched > 0
+    ? `Matched ${thisAndOthers(alsoMatched)} to ${ingredientName}.`
+    : `Matched to ${ingredientName}.`;
+}
+
+/**
+ * The message after "New ingredient". `typedName` is the name the person
+ * entered, shown when it already existed.
+ */
+export function createdMessage(
+  ingredientName: string,
+  created: boolean,
+  typedName: string,
+  alsoMatched: number,
+): string {
+  const lines = alsoMatched > 0 ? thisAndOthers(alsoMatched) : null;
+  if (created) {
+    return `Added ${ingredientName} and matched ${lines ?? 'the line'} to it.`;
+  }
+  return lines === null
+    ? `“${typedName}” already exists, so the line was matched to ${ingredientName}.`
+    : `“${typedName}” already exists, so ${lines} were matched to ${ingredientName}.`;
 }
 
 /**

@@ -38,6 +38,8 @@ interface IngredientInput {
   canonical_ingredient_id?: string | null;
   note?: string | null;
   needs_review?: boolean;
+  item?: string | null;
+  flag_only_unmatched?: boolean;
 }
 
 let db: PGlite;
@@ -834,6 +836,68 @@ describe('save_recipe keeps line fixes', () => {
     );
     expect(rows).toEqual([
       { is_nullable: 'YES', column_default: null, data_type: 'timestamp with time zone' },
+    ]);
+  });
+});
+
+describe('save_recipe stores item and flag_only_unmatched (issue #128)', () => {
+  const stored = async (recipeId: string) =>
+    (
+      await db.query(
+        `select item, flag_only_unmatched, needs_review, fixed_at is not null as fixed
+         from public.recipe_ingredients where recipe_id = $1`,
+        [recipeId],
+      )
+    ).rows;
+  const lineSql = (kind: string) =>
+    `select public.record_line_correction(id, '${kind}', '{}'::jsonb, null, '4', '{}')
+     from public.recipe_ingredients where recipe_id = $1`;
+
+  it.each<[string, Partial<IngredientInput>, unknown, boolean]>([
+    ['nothing when the keys are missing', {}, null, false],
+    [
+      'the item lowercase with spaces collapsed',
+      { item: '  Kosher   Salt ' },
+      'kosher salt',
+      false,
+    ],
+    ['null for a blank item', { item: '   ' }, null, false],
+    ['the flag reason as given', { item: 'salt', flag_only_unmatched: true }, 'salt', true],
+  ])('stores %s', async (_label, keys, item, only) => {
+    const id = await save(actors.editor, { title: 'Soup' }, [
+      { original_text: '1 tsp salt', needs_review: true, ...keys },
+    ]);
+    expect(await stored(id)).toEqual([
+      { item, flag_only_unmatched: only, needs_review: true, fixed: false },
+    ]);
+  });
+
+  // A kept line keeps its reading and flag, but item and flag_only_unmatched
+  // describe the parse of the text, so they come from the caller.
+  it.each<[string, string, boolean, boolean]>([
+    ['a line marked "Looks right"', 'confirmed_right', false, true],
+    ['a line reported wrong', 'reported_wrong', true, false],
+  ])('fills them on %s when saved again', async (_label, kind, needsReview, fixed) => {
+    const line = { original_text: '1 tsp salt', needs_review: true };
+    const id = await save(actors.editor, { title: 'Soup' }, [line]);
+    await queryAs(db, actors.editor, lineSql(kind), [id]);
+    await save(actors.editor, { title: 'Soup', id }, [
+      { ...line, item: 'salt', flag_only_unmatched: true },
+    ]);
+    expect(await stored(id)).toEqual([
+      { item: 'salt', flag_only_unmatched: true, needs_review: needsReview, fixed },
+    ]);
+  });
+
+  it('adds the columns: item nullable, flag_only_unmatched not null, default false', async () => {
+    const { rows } = await db.query(
+      `select column_name, is_nullable, column_default from information_schema.columns
+       where table_schema = 'public' and table_name = 'recipe_ingredients'
+         and column_name in ('item', 'flag_only_unmatched') order by column_name`,
+    );
+    expect(rows).toEqual([
+      { column_name: 'flag_only_unmatched', is_nullable: 'NO', column_default: 'false' },
+      { column_name: 'item', is_nullable: 'YES', column_default: null },
     ]);
   });
 });
