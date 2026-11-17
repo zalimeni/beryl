@@ -6,7 +6,7 @@ import { NOTE_EXPIRY_LABELS, RULE_TYPE_LABELS } from '../../../../lib/preference
 import { idleState } from '../../../../lib/preferences/state';
 import { RULE_TYPES } from '../../../../lib/preferences/validate';
 import { formatDate } from '../../../../lib/preferences/dates';
-import type { PreferenceRuleType } from '../../../../lib/supabase/types/preferences';
+import type { PreferenceRuleType } from '../../../../lib/preferences/types';
 import { FieldError, FormMessage, fieldError, textValue } from '../form-parts';
 import {
   addNote,
