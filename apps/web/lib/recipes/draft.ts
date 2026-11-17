@@ -34,7 +34,9 @@ export const DRAFT_FIELDS = [
 export const DRAFT_DEBOUNCE_MS = 500;
 
 const KEY_PREFIX = 'beryl:recipe-draft:';
-const DRAFT_VERSION = 1;
+const DRAFT_VERSION = 2;
+/** The first format, which did not record whether anyone had typed. */
+const FIRST_DRAFT_VERSION = 1;
 
 /** The part of `Storage` the draft uses, so tests can pass a fake. */
 export type DraftStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
@@ -44,17 +46,27 @@ export function draftKey(recipeId: string | null): string {
   return `${KEY_PREFIX}${recipeId ?? 'new'}`;
 }
 
-export function serializeDraft(values: RecipeFormValues): string {
+/** A stored draft: the fields, and whether a person has typed in them. */
+export interface StoredDraft {
+  readonly values: RecipeFormValues;
+  /** False for a draft seeded from an import that nobody has changed. */
+  readonly edited: boolean;
+}
+
+/** Write a draft. `edited` is true unless the values came straight from an import. */
+export function serializeDraft(values: RecipeFormValues, edited = true): string {
   const picked: Record<string, string> = {};
   for (const name of DRAFT_FIELDS) picked[name] = values[name];
-  return JSON.stringify({ version: DRAFT_VERSION, values: picked });
+  return JSON.stringify({ version: DRAFT_VERSION, edited, values: picked });
 }
 
 /**
  * Read a stored draft. Returns null when there is none, when it is not JSON,
- * or when it does not have every field as text.
+ * or when it does not have every field as text. A draft in the first format
+ * has no `edited` flag and counts as edited, the safe choice: it may hold
+ * someone's typing, so it is never replaced without asking.
  */
-export function parseDraft(raw: string | null): RecipeFormValues | null {
+export function parseStoredDraft(raw: string | null): StoredDraft | null {
   if (raw === null || raw === '') return null;
   let parsed: unknown;
   try {
@@ -63,9 +75,12 @@ export function parseDraft(raw: string | null): RecipeFormValues | null {
     // A corrupt draft is treated as no draft. The next write replaces it.
     return null;
   }
-  if (!isRecord(parsed) || parsed.version !== DRAFT_VERSION || !isRecord(parsed.values)) {
-    return null;
-  }
+  if (!isRecord(parsed) || !isRecord(parsed.values)) return null;
+  let edited: boolean;
+  if (parsed.version === FIRST_DRAFT_VERSION) edited = true;
+  else if (parsed.version === DRAFT_VERSION && typeof parsed.edited === 'boolean') {
+    edited = parsed.edited;
+  } else return null;
   const stored = parsed.values;
   const values = {} as RecipeFormValues;
   for (const name of DRAFT_FIELDS) {
@@ -73,7 +88,12 @@ export function parseDraft(raw: string | null): RecipeFormValues | null {
     if (typeof value !== 'string') return null;
     values[name] = value;
   }
-  return values;
+  return { values, edited };
+}
+
+/** The values of a stored draft, or null. */
+export function parseDraft(raw: string | null): RecipeFormValues | null {
+  return parseStoredDraft(raw)?.values ?? null;
 }
 
 /** True when any field differs. */
@@ -81,26 +101,13 @@ export function draftDiffers(draft: RecipeFormValues, initial: RecipeFormValues)
   return DRAFT_FIELDS.some((name) => draft[name] !== initial[name]);
 }
 
-/** The draft to offer: a stored draft that differs from what the form starts with. */
-export function draftToOffer(
-  raw: string | null,
-  initial: RecipeFormValues,
-): RecipeFormValues | null {
-  const draft = parseDraft(raw);
-  return draft !== null && draftDiffers(draft, initial) ? draft : null;
-}
-
 export type ReadResult =
-  { readonly ok: true; readonly draft: RecipeFormValues | null } | { readonly ok: false };
+  { readonly ok: true; readonly stored: StoredDraft | null } | { readonly ok: false };
 
-/** Read the draft to offer for a form. `ok: false` means storage failed. */
-export function readDraft(
-  storage: DraftStorage,
-  recipeId: string | null,
-  initial: RecipeFormValues,
-): ReadResult {
+/** Read the draft kept for a form. `ok: false` means storage failed. */
+export function readStoredDraft(storage: DraftStorage, recipeId: string | null): ReadResult {
   try {
-    return { ok: true, draft: draftToOffer(storage.getItem(draftKey(recipeId)), initial) };
+    return { ok: true, stored: parseStoredDraft(storage.getItem(draftKey(recipeId))) };
   } catch {
     return { ok: false };
   }
@@ -109,17 +116,19 @@ export function readDraft(
 /**
  * Keep the form's current values. When they match what the form started
  * with, there is nothing to keep, so any old draft is removed. Returns false
- * when storage failed, for example because it is full or blocked.
+ * when storage failed, for example because it is full or blocked. Pass
+ * `edited: false` only for values that came straight from an import.
  */
 export function writeDraft(
   storage: DraftStorage,
   recipeId: string | null,
   values: RecipeFormValues,
   initial: RecipeFormValues,
+  edited = true,
 ): boolean {
   if (!draftDiffers(values, initial)) return clearDraft(storage, recipeId);
   try {
-    storage.setItem(draftKey(recipeId), serializeDraft(values));
+    storage.setItem(draftKey(recipeId), serializeDraft(values, edited));
     return true;
   } catch {
     return false;
@@ -153,22 +162,57 @@ export function shouldSeedDraft(
   return recipeId === null && draftDiffers(initial, empty);
 }
 
+/** What a form that has just opened should do about the draft on the device. */
+export type OpenDecision =
+  /** Nothing to do: no draft worth offering, or an edited draft the import matches. */
+  | { readonly action: 'none' }
+  /** An import with no draft, or an unedited one: write the import, no prompt. */
+  | { readonly action: 'replace' }
+  /** Not an import, and a draft differs: offer Restore or Discard. */
+  | { readonly action: 'offer'; readonly draft: RecipeFormValues }
+  /** An import, and an edited draft that differs: ask before replacing it. */
+  | { readonly action: 'ask'; readonly draft: RecipeFormValues }
+  /** Storage failed. */
+  | { readonly action: 'unavailable' };
+
 /**
- * Keep the values a form opened with, right away, when they are worth it
- * (see `shouldSeedDraft`). `existing` is what was read from the device when
- * the form opened: an older draft that differs is left alone, so opening an
- * import never silently replaces what someone typed earlier. Returns false
- * only when storage failed.
+ * Decide what to do when the form opens. A newer import wins over an older
+ * draft, because it often follows a fix to the importer. The exception is a
+ * draft that holds a person's own changes: that is asked about first, and
+ * not replaced until the person chooses.
+ */
+export function decideOnOpen(
+  recipeId: string | null,
+  initial: RecipeFormValues,
+  empty: RecipeFormValues,
+  read: ReadResult,
+): OpenDecision {
+  if (!read.ok) return { action: 'unavailable' };
+  const { stored } = read;
+  if (!shouldSeedDraft(recipeId, initial, empty)) {
+    return stored !== null && draftDiffers(stored.values, initial)
+      ? { action: 'offer', draft: stored.values }
+      : { action: 'none' };
+  }
+  if (stored === null || !stored.edited) return { action: 'replace' };
+  return draftDiffers(stored.values, initial)
+    ? { action: 'ask', draft: stored.values }
+    : { action: 'none' };
+}
+
+/**
+ * Keep the values an import opened the form with, right away, marked as
+ * unedited, so a closed tab straight after the import does not lose them
+ * and a later import can replace them. Returns false when storage failed.
  */
 export function seedDraft(
   storage: DraftStorage,
   recipeId: string | null,
   initial: RecipeFormValues,
   empty: RecipeFormValues,
-  existing: RecipeFormValues | null,
 ): boolean {
-  if (existing !== null || !shouldSeedDraft(recipeId, initial, empty)) return true;
-  return writeDraft(storage, recipeId, initial, empty);
+  if (!shouldSeedDraft(recipeId, initial, empty)) return true;
+  return writeDraft(storage, recipeId, initial, empty, false);
 }
 
 /** Remove a draft. Returns false when storage failed. */
