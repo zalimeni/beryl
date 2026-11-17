@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { ROLE_LABELS, STATUS_LABELS } from '../../lib/recipes/options';
-import type { RecipeRole, RecipeStatus } from '../../lib/supabase/types/recipes';
+import type { RecipeRole, RecipeStatus } from '../../lib/recipes/types';
 
 export type PillTone = 'keep' | 'to-try' | 'retired' | 'plain';
 

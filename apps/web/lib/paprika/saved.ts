@@ -26,11 +26,7 @@ export async function findSavedRecipes(drafts: readonly PaprikaDraft[]): Promise
 
   const addresses = [...new Set(drafts.flatMap((draft) => addressKeys(draft.sourceUrl)))];
   for (const group of chunkByLength(addresses, QUERY_CHARS)) {
-    const { data, error } = await supabase
-      .from('recipes')
-      .select(COLUMNS)
-      .in('source_url', group)
-      .overrideTypes<KnownRecipe[], { merge: false }>();
+    const { data, error } = await supabase.from('recipes').select(COLUMNS).in('source_url', group);
     if (error) throw new Error('find saved recipes by address', { cause: error });
     rows.push(...data);
   }
@@ -40,8 +36,7 @@ export async function findSavedRecipes(drafts: readonly PaprikaDraft[]): Promise
     const { data, error } = await supabase
       .from('recipes')
       .select(COLUMNS)
-      .ilikeAnyOf('title', group.map(ilikeListValue))
-      .overrideTypes<KnownRecipe[], { merge: false }>();
+      .ilikeAnyOf('title', group.map(ilikeListValue));
     if (!error) {
       rows.push(...data);
       continue;
@@ -49,11 +44,7 @@ export async function findSavedRecipes(drafts: readonly PaprikaDraft[]): Promise
     // The case-insensitive lookup failed. Fall back to exact titles, which
     // still catches a file that is imported twice. Log the code only.
     console.error('find saved recipes by title failed', { code: error.code });
-    const exact = await supabase
-      .from('recipes')
-      .select(COLUMNS)
-      .in('title', group)
-      .overrideTypes<KnownRecipe[], { merge: false }>();
+    const exact = await supabase.from('recipes').select(COLUMNS).in('title', group);
     if (exact.error) throw new Error('find saved recipes by title', { cause: exact.error });
     rows.push(...exact.data);
   }

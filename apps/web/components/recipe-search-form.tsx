@@ -19,7 +19,7 @@ import {
   syncFields,
   type SearchFormValues,
 } from '../lib/recipes/search-form';
-import type { RecipeRole } from '../lib/supabase/types/recipes';
+import type { RecipeRole } from '../lib/recipes/types';
 
 interface RecipeSearchFormProps {
   /** What the address holds now, from the server. The fields show it. */

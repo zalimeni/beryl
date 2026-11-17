@@ -17,8 +17,7 @@ export async function findRecipesBySourceUrl(urls: readonly string[]): Promise<D
     .select('id, title')
     .in('source_url', [...urls])
     .order('updated_at', { ascending: false })
-    .limit(MAX_DUPLICATES)
-    .overrideTypes<DuplicateRecipe[], { merge: false }>();
+    .limit(MAX_DUPLICATES);
   if (error) throw new Error('find recipes by source address', { cause: error });
   return data;
 }

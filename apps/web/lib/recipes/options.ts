@@ -1,7 +1,7 @@
 // Fixed choices for recipe fields, with their labels. Pure, so it can be
 // imported from server and client code.
 
-import type { RecipeRole, RecipeStatus } from '../supabase/types/recipes';
+import type { RecipeRole, RecipeStatus } from './types';
 
 export const RECIPE_STATUSES = [
   'to_try',

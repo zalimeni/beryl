@@ -2,11 +2,8 @@ import 'server-only';
 import { cache } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { CatalogEntry } from '@beryl/core';
-import type {
-  CanonicalIngredientWithAliases,
-  RecipeIngredientRow,
-  RecipeRow,
-} from '../supabase/types/recipes';
+import type { Database } from '../supabase/database.types';
+import type { RecipeIngredientRow, RecipeRow } from './types';
 import { createRecipesClient } from './db';
 import {
   rolesFor,
@@ -63,6 +60,8 @@ export async function listRecipes(filters: RecipeFilters): Promise<RecipeList> {
       .order('updated_at', { ascending: false })
       .order('id')
       .range(from, to)
+      // `recipe_list` is a view, so every generated column allows null. The
+      // view keeps the not-null columns of `recipes`.
       .overrideTypes<RecipeListItem[], { merge: false }>();
     if (error) throw new Error('list recipes', { cause: error });
     rows.push(...data);
@@ -73,7 +72,7 @@ export async function listRecipes(filters: RecipeFilters): Promise<RecipeList> {
 }
 
 /** A query on `recipe_list` with the list's filters, not yet ordered or limited. */
-function listQuery(supabase: SupabaseClient, filters: RecipeFilters) {
+function listQuery(supabase: SupabaseClient<Database>, filters: RecipeFilters) {
   let query = supabase.from('recipe_list').select(LIST_COLUMNS);
   const statuses = statusesFor(filters.status);
   if (statuses !== null) query = query.in('status', statuses);
@@ -107,20 +106,14 @@ export const getRecipe = cache(async (id: string): Promise<RecipeWithIngredients
   // A recipe that does not exist (or that RLS hides) has no lines to show
   // either, so the second result is dropped in that case.
   const [recipeResult, linesResult] = await Promise.all([
-    supabase.from('recipes').select('*').eq('id', id).maybeSingle<RecipeRow>(),
+    supabase.from('recipes').select('*').eq('id', id).maybeSingle(),
     supabase
       .from('recipe_ingredients')
       .select(
         'id, recipe_id, position, section, original_text, quantity, quantity_max, unit, canonical_ingredient_id, note, needs_review, canonical_ingredients(name)',
       )
       .eq('recipe_id', id)
-      .order('position')
-      .overrideTypes<
-        (Omit<RecipeIngredientRow, 'canonical_name'> & {
-          canonical_ingredients: { name: string } | null;
-        })[],
-        { merge: false }
-      >(),
+      .order('position'),
   ]);
   const { data: recipe, error } = recipeResult;
   if (error) throw new Error(`load recipe ${id}`, { cause: error });
@@ -153,8 +146,7 @@ export async function loadCatalog(): Promise<CatalogEntry[]> {
       .select('id, name, ingredient_aliases(alias)')
       .order('name')
       .order('id')
-      .range(from, from + CATALOG_PAGE - 1)
-      .overrideTypes<CanonicalIngredientWithAliases[], { merge: false }>();
+      .range(from, from + CATALOG_PAGE - 1);
     if (error) throw new Error('load ingredient catalog', { cause: error });
     for (const row of data) {
       entries.push({

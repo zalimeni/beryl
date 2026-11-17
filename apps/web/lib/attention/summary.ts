@@ -1,6 +1,6 @@
 import 'server-only';
 import { cache } from 'react';
-import type { AttentionSummaryRow } from '../supabase/types/attention';
+import type { AttentionSummaryRow } from './types';
 import { createRecipesClient } from '../recipes/db';
 import { toAttentionSummary, type AttentionSummary } from './plural';
 

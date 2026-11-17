@@ -1,19 +1,15 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Database } from '../supabase/database.types';
 import { createClient } from '../supabase/server';
 
 /**
  * Supabase client for the recipe tables. It acts as the signed-in user, so
- * row-level security applies.
- *
- * The hand-written `Database` type does not cover the recipe tables yet, so
- * this returns an untyped client. Every query in lib/recipes gives its result
- * type explicitly with `overrideTypes`, using the row types in
- * lib/supabase/types/recipes.ts. When generated types arrive, return the
- * typed client here and drop the overrides.
+ * row-level security applies. It is typed by the generated `Database`
+ * types, so each query's row type comes from the schema.
  */
-export async function createRecipesClient(): Promise<SupabaseClient> {
-  return (await createClient()) as unknown as SupabaseClient;
+export async function createRecipesClient(): Promise<SupabaseClient<Database>> {
+  return createClient();
 }
 
 /** The Postgres error codes the recipe code reacts to. */

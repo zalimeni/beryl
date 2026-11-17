@@ -5,7 +5,8 @@
 // it refuses only what the database would refuse or what cannot be shown.
 
 import { isAttentionKind } from './kinds';
-import type { AttentionKind } from '../supabase/types/attention';
+import type { Json } from '../supabase/database.types';
+import type { AttentionKind } from './types';
 
 export const SUMMARY_MAX = 300;
 /** Longest detail we store, as JSON text. A guard against a pasted page. */
@@ -21,10 +22,13 @@ export interface AttentionInput {
   recipeId?: string | null;
 }
 
+/** A JSON object, as `JSON.parse` gives it. */
+type JsonObject = { [key: string]: Json | undefined };
+
 export interface CleanAttentionItem {
   kind: AttentionKind;
   summary: string;
-  detail: Record<string, unknown>;
+  detail: JsonObject;
   recipe_id: string | null;
 }
 
@@ -46,7 +50,7 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 }
 
 /** Turn a detail object into JSON-safe data. Returns null when it cannot be stored. */
-function toJsonObject(detail: Record<string, unknown>): Record<string, unknown> | null {
+function toJsonObject(detail: Record<string, unknown>): JsonObject | null {
   let text: string;
   try {
     // JSON.stringify drops undefined values and functions, and throws on
@@ -56,7 +60,7 @@ function toJsonObject(detail: Record<string, unknown>): Record<string, unknown> 
     return null;
   }
   if (text.length > DETAIL_MAX_CHARS) return null;
-  return JSON.parse(text) as Record<string, unknown>;
+  return JSON.parse(text) as JsonObject;
 }
 
 export function validateAttentionInput(input: AttentionInput): AttentionValidation {

@@ -1,5 +1,6 @@
 import 'server-only';
 import { createRecipesClient, type DbError } from '../recipes/db';
+import { toJson } from '../supabase/args';
 import { buildCorrectionContext, type LineForCorrection } from './context';
 
 /**
@@ -20,7 +21,7 @@ export async function loadLine(lineId: string): Promise<LoadedLine> {
     .from('recipe_ingredients')
     .select('original_text, needs_review, canonical_ingredient_id')
     .eq('id', lineId)
-    .maybeSingle<LineForCorrection>();
+    .maybeSingle();
   if (error) return { ok: false, error };
   return { ok: true, line: data };
 }
@@ -45,7 +46,7 @@ export async function recordCorrection(
   const { error } = await supabase.rpc('record_line_correction', {
     line_id: lineId,
     kind,
-    parsed: context.parsed,
+    parsed: toJson(context.parsed),
     corrected: null,
     parser_version: context.parser_version,
     flag_reasons: context.flag_reasons,

@@ -3,7 +3,7 @@
 import { useActionState } from 'react';
 import { idle, type FormState } from '../../../lib/forms';
 import { RATINGS, RECIPE_STATUSES, STATUS_LABELS } from '../../../lib/recipes/options';
-import type { RecipeStatus } from '../../../lib/supabase/types/recipes';
+import type { RecipeStatus } from '../../../lib/recipes/types';
 import { setRatingAction, setStatusAction } from './actions';
 
 function Message({ state }: { state: FormState }) {
