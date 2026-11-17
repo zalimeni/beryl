@@ -2,6 +2,7 @@
 
 Project documentation. Put investigation notes in `docs/spikes/`. The top-level `spikes/` folder holds frozen spike code.
 
+- [Product journeys](journeys.md): how a person moves through the app, step by step, what works end to end today, and which issue adds the rest. Check a feature against its journey before you call it done.
 - [Design](design.md): the visual design system: tokens for both themes, shared components, navigation, appearance settings, and accessibility rules. Build new screens to this.
 - [Navigation](navigation.md): how pages load and move: the shared layout, loading states, one auth lookup, streaming, refresh on return, and the proxy.
 - [Install](install.md): add Beryl to an iPhone Home Screen, and the share-sheet Shortcut that sends it a recipe link.

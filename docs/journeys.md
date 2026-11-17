@@ -1,0 +1,180 @@
+# Product journeys
+
+This page says how a person moves through Beryl. It lists each journey as a sequence of steps. Each step names a page or an issue. Use it to decide when a journey is done.
+
+Issues: #140. The review that asked for this page is [quality.md](reviews/2026-11-16-quality.md).
+
+## Why this page exists
+
+We build one issue at a time. Each issue can pass its own tests and still not join up with the next. A journey is done only when a person can do every step in order, on a phone, with real data.
+
+Use these rules:
+
+1. Check a feature against its journey before you call it done.
+2. If a step has no page and no issue, file an issue. Add it to issue #36.
+3. If you change a step, change this page in the same pull request.
+4. Do not mark a step as working unless someone ran it. Tests alone do not count. Write "not checked on a phone" for such a step.
+
+## How to read the journeys
+
+- **Taps** is the target number of taps from the Home Screen app, when the person is signed in. It is a goal. We have not measured it.
+- **Exists** means the code is on `main`. It does not mean a person has tried it on a phone.
+- **Planned** means the work is not on `main`. The step names the issue that will add it.
+- Nobody has yet used Beryl on a phone with real data. Every "Exists" below carries that limit.
+- Issue states on GitHub can lag behind `main`. This page follows the code on `main`. The roadmap (issue #36) can still show such an issue as open.
+
+## State of the app
+
+| Tab       | Page         | Works end to end today? | What it waits for                                                                                                |
+| --------- | ------------ | ----------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Plan      | `/plan`      | No                      | It shows a note only. It waits for #23, then #24 and #25.                                                        |
+| Recipes   | `/recipes`   | Yes, in code and tests  | A check on a phone with real data. Open items: #122 (Load more past 200), #49, #78.                              |
+| Groceries | `/groceries` | No                      | The sync Shortcut (#19), a real-phone check of the Shortcut (#2, #124), and the sync fixes #125, #126, and #127. |
+| Import    | `/import`    | Yes, in code and tests  | A real Paprika export (#131) and twenty real links (#138). Not checked on a phone.                               |
+| More      | `/settings`  | Yes, in code and tests  | A check on a phone. The Devices page makes the token that the sync Shortcut needs.                               |
+
+Notes:
+
+- The Groceries page shows the list from the last sync, a form to queue an item, and recently bought items. Nothing takes the queue to Reminders until the Shortcut exists.
+- The agent has no way in yet. The connector (#26, #27) and its sign-in (#46) are not built.
+
+## Journey 1: First sign-in
+
+Goal: a new person signs in and reaches the app.
+
+| Step | What the person does                                             | Page                                  | Taps | State                           |
+| ---- | ---------------------------------------------------------------- | ------------------------------------- | ---- | ------------------------------- |
+| 1    | An admin creates the account in the Supabase dashboard.          | Supabase dashboard                    | n/a  | Exists. See [auth.md](auth.md). |
+| 2    | The person opens Beryl and enters an email and password or code. | `/sign-in`                            | 3    | Exists. Not checked on a phone. |
+| 3    | The first person claims the admin role. Later people wait.       | `/no-access`                          | 1    | Exists. Not checked on a phone. |
+| 4    | The person adds Beryl to the Home Screen.                        | Safari. See [install.md](install.md). | 3    | Exists. Not checked on a phone. |
+| 5    | The person signs in again in the Home Screen app.                | `/sign-in`                            | 3    | Exists. Not checked on a phone. |
+| 6    | An admin adds another member and sets a role.                    | `/settings/members`                   | 4    | Exists. Not checked on a phone. |
+
+Done when: a person with no account reaches the Recipes tab, and an admin can add the next person.
+
+## Journey 2: Import a collection
+
+Goal: move recipes in from another app or from the web.
+
+| Step | What the person does                                   | Page                         | Taps | State                                                                                     |
+| ---- | ------------------------------------------------------ | ---------------------------- | ---- | ----------------------------------------------------------------------------------------- |
+| 1    | Export recipes from Paprika. Choose the file.          | `/import`, "From Paprika"    | 3    | Exists. Not checked with a real export (#131).                                            |
+| 2    | Read the result. See how many recipes came in.         | `/import`                    | 0    | Exists. Not checked on a phone.                                                           |
+| 3    | Add one recipe from a web link.                        | `/import`, "Add from a link" | 3    | Exists. Not measured on real links (#138).                                                |
+| 4    | Send a link from Safari with the share-sheet Shortcut. | Safari, then `/import`       | 3    | Exists as a manual Shortcut in [install.md](install.md). The Shortcut spike (#5) is open. |
+| 5    | See why a link gave no recipe.                         | `/import`, "To fix"          | 1    | Planned: #78. Today the page shows a short error.                                         |
+
+Done when: a real Paprika export and twenty real links give recipes with the right title and lines, and the person sees what failed.
+
+## Journey 3: Mark recipes
+
+Goal: say which recipes to keep, try, or retire.
+
+| Step | What the person does                                         | Page                 | Taps | State                                  |
+| ---- | ------------------------------------------------------------ | -------------------- | ---- | -------------------------------------- |
+| 1    | Open a recipe from the list.                                 | `/recipes`           | 1    | Exists. Not checked on a phone.        |
+| 2    | Set its status (`to_try`, `keep`, or `retired`), or rate it. | `/recipes/[id]`      | 1    | Exists. Not checked on a phone.        |
+| 3    | Set the status of many recipes at once.                      | `/recipes`           | 4    | Exists. Not checked on a phone.        |
+| 4    | Add tags to group recipes.                                   | `/recipes/[id]/edit` | 4    | Exists (#141). Not checked on a phone. |
+
+Done when: a person marks fifty imported recipes in a few minutes, and the list filter shows the marks.
+
+## Journey 4: Clear the To fix list
+
+Goal: fix the ingredient lines that Beryl could not read with confidence.
+
+| Step | What the person does                                                                     | Page             | Taps | State                                                                 |
+| ---- | ---------------------------------------------------------------------------------------- | ---------------- | ---- | --------------------------------------------------------------------- |
+| 1    | See the count on the Import tab. Open the tab.                                           | `/import`        | 1    | Exists. Not checked on a phone.                                       |
+| 2    | Open the "To fix" list.                                                                  | `/import#to-fix` | 0    | Exists.                                                               |
+| 3    | For each line: "Looks right", "Match to ingredient", "New ingredient", or "Fix reading". | `/import#to-fix` | 2    | Exists. See [corrections.md](corrections.md). Not checked on a phone. |
+| 4    | A match applies to every line with the same wording.                                     | `/import#to-fix` | 0    | Exists. See [needs-attention.md](needs-attention.md).                 |
+| 5    | See new ingredient wordings, listed apart.                                               | `/import#to-fix` | 1    | Exists. See [needs-attention.md](needs-attention.md).                 |
+| 6    | Open a recipe and fix a line there.                                                      | `/recipes/[id]`  | 3    | Exists. Not checked on a phone.                                       |
+
+Done when: the count reaches zero for a real import, and a fix is still there after the recipe is saved again. Open work: #86 (triage of exported corrections) and #112.
+
+## Journey 5: Add a recipe by hand
+
+Goal: type a recipe from a card or from memory.
+
+| Step | What the person does                            | Page            | Taps | State                                                                        |
+| ---- | ----------------------------------------------- | --------------- | ---- | ---------------------------------------------------------------------------- |
+| 1    | Press "Add recipe".                             | `/recipes`      | 1    | Exists.                                                                      |
+| 2    | Type the title, the ingredients, and the steps. | `/recipes/new`  | 0    | Exists. The form keeps a draft on the device (#136). Not checked on a phone. |
+| 3    | Save.                                           | `/recipes/new`  | 1    | Exists. Not checked on a phone.                                              |
+| 4    | Read the saved recipe. Check flagged lines.     | `/recipes/[id]` | 0    | Exists. Not checked on a phone.                                              |
+
+Done when: a person types a recipe on a phone, locks the phone halfway, and loses nothing. A photo of a card has no issue yet. File one before you build it.
+
+## Journey 6: Find something to cook
+
+Goal: choose a recipe for tonight.
+
+| Step | What the person does                                                           | Page            | Taps | State                                                             |
+| ---- | ------------------------------------------------------------------------------ | --------------- | ---- | ----------------------------------------------------------------- |
+| 1    | Search by word. The search reads titles, sources, notes, and ingredient lines. | `/recipes`      | 2    | Exists (#123). Not checked on a phone.                            |
+| 2    | Filter by status, role, time, review, or tag.                                  | `/recipes`      | 3    | Exists. Not checked on a phone.                                   |
+| 3    | Load more results past 200 recipes.                                            | `/recipes`      | 1    | Planned: #122. The "Load more" control has a known fault.         |
+| 4    | See what was cooked lately.                                                    | Not built       | n/a  | Planned: #24 (cooked log). Today nothing records what was cooked. |
+| 5    | See ideas that favour recipes not made lately.                                 | Not built       | n/a  | Planned: #25 (option lists), then #32 (a "tonight" view).         |
+| 6    | Open the recipe.                                                               | `/recipes/[id]` | 1    | Exists. Not checked on a phone.                                   |
+
+Done when: a person finds a recipe that uses a given ingredient in under ten taps, with a few hundred recipes in the list.
+
+## Journey 7: Put its ingredients on the grocery list
+
+Goal: send a recipe's ingredients to the Reminders list.
+
+| Step | What the person does                                                 | Page            | Taps | State                                                                                                 |
+| ---- | -------------------------------------------------------------------- | --------------- | ---- | ----------------------------------------------------------------------------------------------------- |
+| 1    | On a recipe, press "Add to groceries". Pick the lines to add.        | `/recipes/[id]` | 3    | Planned: #22. No button exists today.                                                                 |
+| 2    | Beryl queues the items. The person can see and remove them.          | `/groceries`    | 1    | Partly exists. The page queues a typed item and shows the queue. It does not take recipe lines.       |
+| 3    | The sync Shortcut adds the queued items to Reminders.                | iOS Shortcut    | 0    | Planned: #19. The `grocery-sync` function exists. The Shortcut and its guide do not. Spike: #2, #124. |
+| 4    | Two phones do not add the same item twice. An empty list is refused. | `grocery-sync`  | 0    | Planned: #126, #127.                                                                                  |
+| 5    | The person sees when the list last synced.                           | `/groceries`    | 0    | Exists as a time. Fuller sync health is planned: #145.                                                |
+
+Done when: a person adds a recipe's ingredients in three taps, and the items appear in Reminders at the next sync.
+
+## Journey 8: See what was bought
+
+Goal: see what the household bought, and keep a lasting record.
+
+| Step | What the person does            | Page          | Taps | State                                                                                   |
+| ---- | ------------------------------- | ------------- | ---- | --------------------------------------------------------------------------------------- |
+| 1    | Check items off in Reminders.   | iOS Reminders | n/a  | Depends on the Shortcut (#19).                                                          |
+| 2    | Open "Recently bought".         | `/groceries`  | 1    | Exists. It shows completed items still in the last snapshot.                            |
+| 3    | Each purchase is recorded once. | Database      | n/a  | Exists in the database. Planned fix: #125 (record each purchase once).                  |
+| 4    | See purchase history over time. | Not built     | 1    | Planned: #146. The lasting record is stored and not shown. Mapping to ingredients: #20. |
+
+Done when: a purchase made on a phone shows in the history once, with its ingredient.
+
+## Journey 9: Plan a week
+
+Goal: choose meals for the week and see what was cooked.
+
+| Step | What the person does                            | Page    | Taps | State                                     |
+| ---- | ----------------------------------------------- | ------- | ---- | ----------------------------------------- |
+| 1    | Open the week view.                             | `/plan` | 1    | Planned: #23. The page shows a note only. |
+| 2    | Put a recipe on a day.                          | `/plan` | 3    | Planned: #23.                             |
+| 3    | Pick from three to five options.                | `/plan` | 2    | Planned: #25.                             |
+| 4    | Mark a meal as cooked. Compare plan and actual. | `/plan` | 1    | Planned: #24.                             |
+| 5    | Add the week's ingredients to the grocery list. | `/plan` | 2    | Planned: #22 and #21 (c).                 |
+
+Done when: a person plans seven dinners, sends the ingredients to the list, and later marks meals as cooked.
+
+## Journey 10: Ask Claude for ideas
+
+Goal: ask Claude, in chat, for recipe ideas and a plan. Beryl makes no AI calls. Claude reaches Beryl only through the connector.
+
+| Step | What the person does                                      | Page          | Taps | State                                  |
+| ---- | --------------------------------------------------------- | ------------- | ---- | -------------------------------------- |
+| 1    | Connect Claude to Beryl and sign in.                      | Consent page  | 3    | Planned: #46. The hosting spike is #3. |
+| 2    | Claude reads recipes, the plan, and preferences.          | Connector     | n/a  | Planned: #26.                          |
+| 3    | The connector ignores instructions hidden in stored text. | Connector     | n/a  | Planned: #63.                          |
+| 4    | Claude writes notes, plans, and suggestions.              | Connector     | n/a  | Planned: #27.                          |
+| 5    | The person reviews Claude's suggestions.                  | Review screen | 2    | Planned: #29.                          |
+| 6    | A weekly task and a chat skill guide Claude.              | Claude        | n/a  | Planned: #30, #37.                     |
+
+Done when: a person asks Claude in chat for dinner ideas. The answer uses recipes in Beryl and queues a suggestion that the person can accept.
