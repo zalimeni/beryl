@@ -260,3 +260,31 @@ describe('readTypedUrl', () => {
     expect(validateImportUrl(typed)).toEqual({ ok: false, reason: 'invalid-url' });
   });
 });
+
+describe('readTypedUrl on long white space', () => {
+  it.each([
+    ['spaces inside, then a line break', `https://recipes.example/a${' '.repeat(500_000)}\nb`],
+    ['spaces only', ' '.repeat(500_000)],
+    ['spaces then a letter', `a${' '.repeat(500_000)}x`],
+    ['line breaks', `a${'\r\n'.repeat(250_000)}b`],
+  ])('finishes in under 100 ms with %s', (_name, input) => {
+    const started = performance.now();
+    readTypedUrl(input);
+    expect(performance.now() - started).toBeLessThan(100);
+  });
+
+  it.each([
+    ['https://recipes.example/a\r\n b', 'https://recipes.example/a b'],
+    ['a  \n\n  b', 'a b'],
+    ['a   b', 'a   b'],
+    ['a \t b\n', 'a \t b'],
+    ['\n\na\n\n', 'a'],
+  ])('joins %j to %j', (input, expected) => {
+    expect(readTypedUrl(input)).toBe(expected);
+  });
+
+  it('refuses a very long address with line breaks', () => {
+    const typed = readTypedUrl(`https://recipes.example/${'a\n'.repeat(20_000)}`);
+    expect(validateImportUrl(typed)).toEqual({ ok: false, reason: 'invalid-url' });
+  });
+});
