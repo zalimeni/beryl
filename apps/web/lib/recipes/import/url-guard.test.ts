@@ -283,6 +283,16 @@ describe('readTypedUrl on long white space', () => {
     expect(readTypedUrl(input)).toBe(expected);
   });
 
+  it.each([
+    ['spaces then a letter', `https://a.example/${' '.repeat(9000)}x`],
+    ['line breaks then a letter', `https://a.example/${'\n'.repeat(9000)}x`],
+    ['only spaces after a valid prefix', `https://a.example/${' '.repeat(9000)}\nx`],
+  ])('refuses an address padded past the scan limit: %s', (_name, input) => {
+    const typed = readTypedUrl(input);
+    expect(typed).toHaveLength(MAX_URL_LENGTH + 1);
+    expect(validateImportUrl(typed)).toEqual({ ok: false, reason: 'invalid-url' });
+  });
+
   it('refuses a very long address with line breaks', () => {
     const typed = readTypedUrl(`https://recipes.example/${'a\n'.repeat(20_000)}`);
     expect(validateImportUrl(typed)).toEqual({ ok: false, reason: 'invalid-url' });

@@ -22,9 +22,14 @@ const TYPED_URL_SCAN_LIMIT = (MAX_URL_LENGTH + 1) * 4;
  */
 export function readTypedUrl(raw: unknown): string {
   if (typeof raw !== 'string') return '';
-  // Cap the length before any pattern runs. A real address is far shorter, and
-  // the generous bound leaves room for line breaks that collapse to one space.
-  const capped = raw.trim().slice(0, TYPED_URL_SCAN_LIMIT);
+  const trimmed = raw.trim();
+  // Too long to join safely. Do not cut it down to a shorter address that
+  // might pass. Return MAX_URL_LENGTH + 1 characters with white space made
+  // visible as `_`, so nothing trims away and the length check refuses it.
+  if (trimmed.length > TYPED_URL_SCAN_LIMIT) {
+    return trimmed.slice(0, MAX_URL_LENGTH + 1).replace(/\s/g, '_');
+  }
+  const capped = trimmed;
   // Each run of white space that holds a line break becomes one space. `\s+`
   // matches a run once, so the work is linear; the old `\s*[\r\n]+\s*` was
   // quadratic on a long run of spaces.
