@@ -126,6 +126,51 @@ export function writeDraft(
   }
 }
 
+/**
+ * What a form's values are compared with to decide whether there is
+ * anything to keep. A new recipe is compared with the empty form, so a form
+ * that opens with imported values keeps its draft until the person empties
+ * it. An edit is compared with the saved values.
+ */
+export function draftBaseline(
+  recipeId: string | null,
+  initial: RecipeFormValues,
+  empty: RecipeFormValues,
+): RecipeFormValues {
+  return recipeId === null ? empty : initial;
+}
+
+/**
+ * Whether a form that has just opened is already worth a draft: a new
+ * recipe that starts with values, which is what an import gives. An edit of
+ * a saved recipe never is, and nor is an empty new form.
+ */
+export function shouldSeedDraft(
+  recipeId: string | null,
+  initial: RecipeFormValues,
+  empty: RecipeFormValues,
+): boolean {
+  return recipeId === null && draftDiffers(initial, empty);
+}
+
+/**
+ * Keep the values a form opened with, right away, when they are worth it
+ * (see `shouldSeedDraft`). `existing` is what was read from the device when
+ * the form opened: an older draft that differs is left alone, so opening an
+ * import never silently replaces what someone typed earlier. Returns false
+ * only when storage failed.
+ */
+export function seedDraft(
+  storage: DraftStorage,
+  recipeId: string | null,
+  initial: RecipeFormValues,
+  empty: RecipeFormValues,
+  existing: RecipeFormValues | null,
+): boolean {
+  if (existing !== null || !shouldSeedDraft(recipeId, initial, empty)) return true;
+  return writeDraft(storage, recipeId, initial, empty);
+}
+
 /** Remove a draft. Returns false when storage failed. */
 export function clearDraft(storage: DraftStorage, recipeId: string | null): boolean {
   try {
