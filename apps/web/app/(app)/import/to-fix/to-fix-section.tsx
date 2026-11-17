@@ -23,6 +23,7 @@ import { showMoreHref } from '../../../../lib/nav/redirects';
 import { ReopenItemForm, ResolveItemForm } from './item-actions';
 import { LineActions, MatchForm, NewIngredientForm } from './line-actions';
 import { ToFixNotice } from './notice';
+import { RematchForm } from './rematch-form';
 import './to-fix.css';
 import { VOICE } from '../../../../lib/voice/phrases';
 
@@ -63,6 +64,8 @@ export async function ToFixSection({ limit, pinnedRecipeId }: ToFixSectionProps)
   return (
     <ToFixNotice>
       {sentence ? <p className="hint">{sentence}</p> : null}
+      <RematchForm />
+
       {nothing ? (
         <p className="empty">{VOICE.allInOrder} Nothing needs attention.</p>
       ) : (
