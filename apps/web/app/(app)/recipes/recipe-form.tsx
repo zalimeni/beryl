@@ -6,7 +6,9 @@ import { Notice } from '../../../components/ui/notice';
 import {
   clearDraft,
   DRAFT_DEBOUNCE_MS,
+  draftBaseline,
   readDraft,
+  seedDraft,
   writeDraft,
   type DraftStorage,
 } from '../../../lib/recipes/draft';
@@ -19,6 +21,7 @@ import {
 } from '../../../lib/recipes/options';
 import { idleRecipeForm } from '../../../lib/recipes/state';
 import {
+  emptyValues,
   readFormValues,
   type FieldName,
   type RecipeFormValues,
@@ -324,10 +327,23 @@ function useRecipeDraft(
     // it, so it cannot be part of the first render.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (!read.ok) setUnavailable(true);
-    else setOffered(read.draft);
+    else {
+      setOffered(read.draft);
+      // A form that opens with imported values keeps them at once, so a
+      // closed tab straight after the import does not lose them.
+      if (
+        storage !== null &&
+        !seedDraft(storage, recipeId, initialValues, emptyValues, read.draft)
+      ) {
+        setUnavailable(true);
+      }
+    }
     // initialValues is the form's starting point; a new one remounts the form.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [recipeId]);
+
+  // A new recipe is compared with the empty form, so imported values stay a draft.
+  const baseline = draftBaseline(recipeId, initialValues, emptyValues);
 
   const saveNow = useCallback(() => {
     if (timer.current !== null) {
@@ -339,9 +355,9 @@ function useRecipeDraft(
     if (form === null) return;
     const ok =
       storage !== null &&
-      writeDraft(storage, recipeId, readFormValues(new FormData(form)), initialValues);
+      writeDraft(storage, recipeId, readFormValues(new FormData(form)), baseline);
     setUnavailable(!ok);
-  }, [formRef, recipeId, initialValues]);
+  }, [formRef, recipeId, baseline]);
 
   useEffect(
     () => () => {
@@ -377,9 +393,9 @@ function useRecipeDraft(
       storage !== null &&
       (form === null
         ? clearDraft(storage, recipeId)
-        : writeDraft(storage, recipeId, readFormValues(new FormData(form)), initialValues));
+        : writeDraft(storage, recipeId, readFormValues(new FormData(form)), baseline));
     setUnavailable(!ok);
-  }, [formRef, recipeId, initialValues]);
+  }, [formRef, recipeId, baseline]);
 
   return {
     formRef,

@@ -3,11 +3,14 @@ import {
   clearDraft,
   DRAFT_FIELDS,
   draftIdToClear,
+  draftBaseline,
   draftKey,
   draftToOffer,
   parseDraft,
   readDraft,
   savedFlag,
+  seedDraft,
+  shouldSeedDraft,
   serializeDraft,
   writeDraft,
   type DraftStorage,
@@ -148,5 +151,55 @@ describe('the saved flag', () => {
 
   it.each([undefined, '', 'yes', ['new']])('clears nothing for %j', (flag) => {
     expect(draftIdToClear(flag, ID)).toBeUndefined();
+  });
+});
+
+describe('draftBaseline', () => {
+  it.each<[string, string | null, RecipeFormValues]>([
+    ['empty for a new recipe', null, emptyValues],
+    ['the saved values for an edit', ID, typed],
+  ])('is %s', (_name, id, expected) => {
+    expect(draftBaseline(id, typed, emptyValues)).toBe(expected);
+  });
+});
+
+describe('shouldSeedDraft', () => {
+  it.each<[string, string | null, RecipeFormValues, boolean]>([
+    ['an import into a new recipe', null, typed, true],
+    ['an empty new recipe', null, emptyValues, false],
+    ['an unchanged edit', ID, typed, false],
+    ['an edit that starts empty', ID, emptyValues, false],
+  ])('%s: %s', (_name, id, initial, expected) => {
+    expect(shouldSeedDraft(id, initial, emptyValues)).toBe(expected);
+  });
+});
+
+describe('seedDraft', () => {
+  const older: RecipeFormValues = { ...emptyValues, title: 'Older' };
+
+  it('writes imported values under the new key', () => {
+    const { map, storage } = memoryStorage();
+    expect(seedDraft(storage, null, typed, emptyValues, null)).toBe(true);
+    expect(parseDraft(map.get(draftKey(null)) ?? null)).toEqual(typed);
+  });
+
+  it.each<[string, string | null, RecipeFormValues, RecipeFormValues | null]>([
+    ['an empty new form', null, emptyValues, null],
+    ['an unchanged edit', ID, typed, null],
+    ['an older draft that differs', null, typed, older],
+  ])('writes nothing for %s', (_name, id, initial, existing) => {
+    const { map, storage } = memoryStorage();
+    expect(seedDraft(storage, id, initial, emptyValues, existing)).toBe(true);
+    expect(map.size).toBe(0);
+  });
+
+  it('keeps an existing edit draft when the edit opens unchanged', () => {
+    const { map, storage } = memoryStorage({ [draftKey(ID)]: serializeDraft(older) });
+    seedDraft(storage, ID, typed, emptyValues, null);
+    expect(map.has(draftKey(ID))).toBe(true);
+  });
+
+  it('reports failing storage', () => {
+    expect(seedDraft(failing, null, typed, emptyValues, null)).toBe(false);
   });
 });
