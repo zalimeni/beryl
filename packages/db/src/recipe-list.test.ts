@@ -242,9 +242,61 @@ describe('set_recipes_status()', () => {
     const changed = await setStatus(actors[name], [ids.flagged, ids.clean], 'keep');
     expect(changed).toBe(2);
     expect(await statuses()).toEqual([
-      { id: ids.flagged, status: 'keep', reviewed: true },
-      { id: ids.clean, status: 'keep', reviewed: true },
+      { id: ids.flagged, status: 'keep', reviewed: false },
+      { id: ids.clean, status: 'keep', reviewed: false },
       { id: ids.empty, status: 'to_try', reviewed: false },
+    ]);
+  });
+
+  it.each(['to_try', 'keep', 'retired'])(
+    'never sets or clears reviewed_at when the status becomes %s',
+    async (status) => {
+      await db.query(`update public.recipes set reviewed_at = $2 where id = $1`, [
+        ids.clean,
+        '2026-10-01T00:00:00Z',
+      ]);
+      await setStatus(actors.editor, [ids.flagged, ids.clean], status);
+      const { rows } = await db.query<{ id: string; reviewed_at: Date | null }>(
+        `select id, reviewed_at from public.recipes where id in ($1, $2)`,
+        [ids.flagged, ids.clean],
+      );
+      const byId = new Map(rows.map((row) => [row.id, row.reviewed_at]));
+      expect(byId.get(ids.flagged)).toBeNull();
+      expect(byId.get(ids.clean)?.toISOString()).toBe('2026-10-01T00:00:00.000Z');
+    },
+  );
+
+  it('keeps unreviewed recipes in the "not reviewed" filter', async () => {
+    await setStatus(actors.editor, [ids.flagged, ids.clean, ids.empty], 'keep');
+    const { rows } = await queryAs<{ id: string }>(
+      db,
+      actors.editor,
+      'select id from public.recipe_list where reviewed_at is null order by id',
+    );
+    expect(rows).toHaveLength(3);
+  });
+
+  it('leaves reviewed_at alone for a single plain status update', async () => {
+    await db.query(`update public.recipes set reviewed_at = $2 where id = $1`, [
+      ids.clean,
+      '2026-10-01T00:00:00Z',
+    ]);
+    // setRecipeStatus is a plain update of the status column, as the editor's
+    // quick buttons do.
+    await queryAs(
+      db,
+      actors.editor,
+      `update public.recipes set status = 'retired' where id = any ($1::uuid[])`,
+      [[ids.flagged, ids.clean]],
+    );
+    const { rows } = await db.query<{ id: string; status: string; reviewed: boolean }>(
+      `select id, status, reviewed_at is not null as reviewed
+         from public.recipes where id in ($1, $2) order by id`,
+      [ids.flagged, ids.clean],
+    );
+    expect(rows).toEqual([
+      { id: ids.flagged, status: 'retired', reviewed: false },
+      { id: ids.clean, status: 'retired', reviewed: true },
     ]);
   });
 
