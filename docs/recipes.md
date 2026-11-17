@@ -2,7 +2,7 @@
 
 This page explains how recipes work in Beryl: the pages, the fields, how ingredient lines are typed and read, and how saving works.
 
-Issues: #11, #15, #91, #141. The code is in `apps/web/app/recipes/` and `apps/web/lib/recipes/`.
+Issues: #11, #15, #91, #136, #141. The code is in `apps/web/app/recipes/` and `apps/web/lib/recipes/`.
 
 ## Who can use it
 
@@ -225,7 +225,20 @@ Saving a recipe replaces all of its ingredient lines. That must be all or nothin
 3. It loads the canonical ingredient list and aliases once, and matches each line.
 4. It builds the rows with `toRecipeIngredientRows`. A line that found no match gets `needs_review`. Each row also carries the parsed `item` and `flag_only_unmatched`.
 5. It calls the database function `save_recipe` once. The function creates or updates the recipe, deletes the old lines, and inserts the new ones, all in one transaction. A line a person fixed keeps its reading when its text is unchanged.
-6. The browser goes to the recipe page.
+6. The browser goes to the recipe page, with `?saved=new` or `?saved=edit` in the address. See [Drafts on the device](#drafts-on-the-device).
+
+## Drafts on the device
+
+The recipe form keeps a draft in the browser's `localStorage`, so a phone that sleeps, a reloaded tab, or a lost connection during a save does not lose what was typed. Drafts stay on the device. They are never sent to the server, and they hold only the form's fields.
+
+- The key is `beryl:recipe-draft:<recipe id>` when editing, and `beryl:recipe-draft:new` for a new recipe. A recipe from an import is a new recipe, so its draft is offered on `/recipes/new` too, and the other way round.
+- The form writes the draft 500 ms after the last change, and at once when you press Save. When the values match what the form started with, there is nothing to keep, so the draft is removed.
+- When the form opens and finds a draft that differs from its starting values, it shows a notice above the fields: "You have unsaved changes from earlier." **Restore** puts every field back as it was in the draft. **Discard** drops the draft and keeps anything typed since the page opened.
+- A draft that is not valid JSON, has an unknown version, or lacks a field is treated as no draft. The next write replaces it.
+- If the browser blocks storage or it is full, the form says so under the notice area: "This device is not keeping a draft. Save before you leave the page." The form still saves as normal.
+- A successful save redirects. The action adds `saved=new` or `saved=edit` to the recipe page's address. A small client component on that page (`app/(app)/recipes/[id]/clear-draft.tsx`) removes the matching draft and then drops the flag from the address. A failed save keeps the draft.
+
+The logic is in `apps/web/lib/recipes/draft.ts`, with tests beside it.
 
 ### The `save_recipe` function
 
