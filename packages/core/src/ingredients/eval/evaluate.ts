@@ -1,4 +1,6 @@
+import { matchWithIndex, type CatalogIndex } from '../match';
 import { parseIngredientLine } from '../parse';
+import { reviewReasonsWithMatch } from '../rows';
 import type { ParsedIngredient, ReviewReason } from '../types';
 import { loadFixtures, type Fixture, type FixtureSet } from './fixtures';
 import { score, type FieldResult } from './score';
@@ -9,6 +11,10 @@ export interface LineOutcome {
   result: FieldResult;
   reasons: ReviewReason[];
   flagged: boolean;
+  /** Reasons the app shows: the parser's plus `unmatched-item`. Set only when a catalog is given. */
+  appReasons?: ReviewReason[];
+  /** Flagged in the app. Set only when a catalog is given. */
+  appFlagged?: boolean;
 }
 
 export interface SetOutcome {
@@ -19,10 +25,22 @@ export interface SetOutcome {
   uncertain: LineOutcome[];
 }
 
-export function evaluateFixtures(fixtures: readonly Fixture[]): LineOutcome[] {
+export function evaluateFixtures(
+  fixtures: readonly Fixture[],
+  catalog?: CatalogIndex,
+): LineOutcome[] {
   return fixtures.map((fixture) => {
     const parsed = parseIngredientLine(fixture.raw);
+    const app = catalog
+      ? reviewReasonsWithMatch(
+          parsed,
+          parsed.item === null
+            ? { id: null, method: 'none' }
+            : matchWithIndex(parsed.item, catalog),
+        )
+      : undefined;
     return {
+      ...(app ? { appReasons: app, appFlagged: app.length > 0 } : {}),
       fixture,
       parsed,
       result: score(fixture, parsed),
@@ -32,8 +50,8 @@ export function evaluateFixtures(fixtures: readonly Fixture[]): LineOutcome[] {
   });
 }
 
-export function evaluateSet(set: FixtureSet): SetOutcome {
-  const all = evaluateFixtures(loadFixtures(set.name));
+export function evaluateSet(set: FixtureSet, catalog?: CatalogIndex): SetOutcome {
+  const all = evaluateFixtures(loadFixtures(set.name), catalog);
   return {
     set,
     outcomes: all.filter((o) => !o.fixture.uncertain),
@@ -120,4 +138,31 @@ export function byShape(
     map.set(o.fixture.shape, entry);
   }
   return map;
+}
+
+export interface AppFlagStats {
+  total: number;
+  /** Flagged by the parser alone. */
+  parserFlagged: number;
+  /** Flagged in the app: the parser's reasons or `unmatched-item`. */
+  appFlagged: number;
+  /** Lines whose only reason is `unmatched-item`. */
+  onlyUnmatched: number;
+  /** Lines with `unmatched-item`, whether or not the parser also flagged them. */
+  unmatched: number;
+}
+
+/** Needs outcomes made with a catalog. A line without app fields counts as its parser flag. */
+export function appFlagStats(outcomes: readonly LineOutcome[]): AppFlagStats {
+  const reasons = (o: LineOutcome): ReviewReason[] => o.appReasons ?? o.reasons;
+  return {
+    total: outcomes.length,
+    parserFlagged: count(outcomes, (o) => o.flagged),
+    appFlagged: count(outcomes, (o) => reasons(o).length > 0),
+    onlyUnmatched: count(outcomes, (o) => {
+      const r = reasons(o);
+      return r.length === 1 && r[0] === 'unmatched-item';
+    }),
+    unmatched: count(outcomes, (o) => reasons(o).includes('unmatched-item')),
+  };
 }

@@ -1,5 +1,7 @@
+import { buildCatalogIndex, type CatalogEntry } from '../match';
 import {
   accuracy,
+  appFlagStats,
   byShape,
   evaluateSet,
   flagStats,
@@ -44,9 +46,27 @@ export interface Report {
   sets: SetOutcome[];
 }
 
-/** The default covers the hand-labelled sets only, so an export never changes the docs tables. */
-export function renderReport(sets: readonly FixtureSet[] = CURATED_SETS): Report {
-  const results = sets.map(evaluateSet);
+/** An entry of the catalog file: the name and the other names, as in `canonical_ingredients`. */
+export interface CatalogFileEntry {
+  name: string;
+  aliases: readonly string[];
+}
+
+/** The name stands in for the id, since the eval only asks whether a line matched. */
+export const catalogEntries = (file: readonly CatalogFileEntry[]): CatalogEntry[] =>
+  file.map(({ name, aliases }) => ({ id: name, name, aliases }));
+
+/**
+ * The default covers the hand-labelled sets only, so an export never changes the docs tables.
+ * With a catalog, the flag table gains a "Flagged in app" column and a table of both rates
+ * follows the reasons. The first three tables keep their order.
+ */
+export function renderReport(
+  sets: readonly FixtureSet[] = CURATED_SETS,
+  catalog?: readonly CatalogFileEntry[],
+): Report {
+  const index = catalog ? buildCatalogIndex(catalogEntries(catalog)) : undefined;
+  const results = sets.map((set) => evaluateSet(set, index));
   const tables: string[] = [];
   const out: string[] = [];
   const add = (title: string, table: string): void => {
@@ -78,12 +98,23 @@ export function renderReport(sets: readonly FixtureSet[] = CURATED_SETS): Report
   add(
     'Flag rule (wrong = quantity, unit, or item wrong)',
     formatTable(
-      ['Set', 'Flagged', 'Wrong', 'Caught', 'Slipped', 'False alarms', 'Auto-accepted right'],
+      [
+        'Set',
+        'Flagged',
+        ...(index ? ['Flagged in app'] : []),
+        'Wrong',
+        'Caught',
+        'Slipped',
+        'False alarms',
+        'Auto-accepted right',
+      ],
       results.map(({ set, outcomes }) => {
         const f = flagStats(outcomes);
+        const a = appFlagStats(outcomes);
         return [
           label(set),
           `${f.flagged} (${pct(f.flagged, f.total)})`,
+          ...(index ? [`${a.appFlagged} (${pct(a.appFlagged, a.total)})`] : []),
           String(f.wrong),
           String(f.caught),
           String(f.slipped),
@@ -129,6 +160,25 @@ export function renderReport(sets: readonly FixtureSet[] = CURATED_SETS): Report
       }),
     ),
   );
+
+  if (index) {
+    add(
+      'Flag rate: parser alone and in the app (the app adds "not in the catalog")',
+      formatTable(
+        ['Set', 'Lines', 'Flagged by parser', 'Flagged in app', 'Only not in catalog'],
+        results.map(({ set, outcomes }) => {
+          const a = appFlagStats(outcomes);
+          return [
+            label(set),
+            String(a.total),
+            `${a.parserFlagged} (${pct(a.parserFlagged, a.total)})`,
+            `${a.appFlagged} (${pct(a.appFlagged, a.total)})`,
+            String(a.onlyUnmatched),
+          ];
+        }),
+      ),
+    );
+  }
 
   return { tables, text: out.join('\n'), sets: results };
 }
