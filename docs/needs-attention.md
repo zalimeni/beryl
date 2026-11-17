@@ -236,7 +236,7 @@ A recipe page links to that recipe's flagged lines with `/import?recipe=<id>#rec
 
 ## Not done yet
 
-- Calling `recordAttentionItem` from the import and sync code.
+- Calling `recordAttentionItem` from the sync code. The import code already does this.
 - A short summary in the Shortcut endpoints, such as "saved, 2 lines need review".
 - The count in the agent's planning context.
 - Fixing many lines at once, other than by wording.
