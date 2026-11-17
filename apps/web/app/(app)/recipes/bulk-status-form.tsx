@@ -14,6 +14,7 @@ import { STATUS_LABELS } from '../../../lib/recipes/options';
 import type { RecipeStatus } from '../../../lib/recipes/types';
 import { setStatusesAction } from './actions';
 
+// Status is not review: this form never marks a recipe reviewed.
 // Keep is what a reviewed import most often needs, so it is the primary action.
 const SECONDARY: readonly RecipeStatus[] = ['to_try', 'retired'];
 

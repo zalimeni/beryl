@@ -114,7 +114,8 @@ export function setRecipeStatus(id: string, status: RecipeStatus): Promise<Mutat
 
 /**
  * Set the status of many recipes in one database call
- * (`set_recipes_status`). It also marks them reviewed. Row-level security
+ * (`set_recipes_status`). Like `setRecipeStatus`, it leaves `reviewed_at`
+ * alone: a status change is not a review. Row-level security
  * skips any recipe the caller cannot change, so the result is the number
  * that changed.
  */
