@@ -66,12 +66,14 @@ function scriptType(attributes: string): string | null {
 
 // Wrappers some sites put around the JSON: comments and CDATA.
 const LEADING_WRAPPER = /^(?:<!--|\/\*\s*<!\[CDATA\[\s*\*\/|\/\/\s*<!\[CDATA\[|<!\[CDATA\[)\s*/;
-const TRAILING_WRAPPER = /\s*(?:-->|\/\*\s*\]\]>\s*\*\/|\/\/\s*\]\]>|\]\]>)$/;
+// The input is trimmed before this runs, so the pattern needs no leading `\s*`.
+// That `\s*` made the search quadratic on a long run of white space.
+const TRAILING_WRAPPER = /(?:-->|\/\*\s*\]\]>\s*\*\/|\/\/\s*\]\]>|\]\]>)$/;
 
 function unwrap(text: string): string {
   let current = text.replace(/^\ufeff/, '').trim();
   for (let round = 0; round < 6; round += 1) {
-    const next = current.replace(LEADING_WRAPPER, '').replace(TRAILING_WRAPPER, '').trim();
+    const next = current.replace(LEADING_WRAPPER, '').trim().replace(TRAILING_WRAPPER, '').trim();
     if (next === current) break;
     current = next;
   }
