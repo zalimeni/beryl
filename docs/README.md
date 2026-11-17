@@ -1,6 +1,6 @@
 # Docs
 
-Project documentation. Put investigation notes in `spikes/`.
+Project documentation. Put investigation notes in `docs/spikes/`. The top-level `spikes/` folder holds frozen spike code.
 
 - [Design](design.md): the visual design system: tokens for both themes, shared components, navigation, appearance settings, and accessibility rules. Build new screens to this.
 - [Navigation](navigation.md): how pages load and move: the shared layout, loading states, one auth lookup, streaming, refresh on return, and the proxy.

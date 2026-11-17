@@ -247,7 +247,7 @@ The 95% interval on `real2-blind` is ±2.7 points. 95.7% is two lines above 95%,
 
 ### Flagged in the app
 
-The tables above count the parser's own flags. The app flags a line for two more reasons (`reviewReasonsWithMatch` in `rows.ts`). `unmatched-item` means the item is not in the catalog yet. `equipment` means the item is a kitchen tool (see "Equipment lines" below). Neither is a doubtful reading, but the person still sees the line in the review list. So the app flags more lines than the parser does, and "Flagged in app" is the number to use when you ask how many lines a person has to look at (quality.md 1.1). The 15% target above is for the parser alone.
+The tables above count the parser's own flags. The app flags a line for two more reasons (`reviewReasonsWithMatch` in `rows.ts`). `unmatched-item` means the item is not in the catalog yet. `equipment` means the item is a kitchen tool (see "Equipment lines" below). Neither is a doubtful reading, but the person still sees the line in the review list. So the app flags more lines than the parser does, and "Flagged in app" is the number to use when you ask how many lines a person has to look at ([quality.md 1.1](reviews/2026-11-16-quality.md)). The 15% target above is for the parser alone.
 
 The numbers below match each line against the starter catalog (`supabase/migrations/20261116170000_starter_ingredient_catalog.sql`) and the migration that grows it (`20261117020000_grow_starter_catalog.sql`) with `matchLineItem`. A household that has added ingredients flags fewer. "Not in catalog" counts every line with that reason. "Only not in catalog" counts lines flagged for that reason alone. "Equipment" counts lines with the `equipment` reason.
 

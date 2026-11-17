@@ -2,7 +2,7 @@
 
 This page explains how recipes work in Beryl: the pages, the fields, how ingredient lines are typed and read, and how saving works.
 
-Issues: #11, #15, #91, #136, #141. The code is in `apps/web/app/recipes/` and `apps/web/lib/recipes/`.
+Issues: #11, #15, #91, #136, #141. The code is in `apps/web/app/(app)/recipes/` and `apps/web/lib/recipes/`.
 
 ## Who can use it
 

@@ -140,6 +140,6 @@ A test (`version.test.ts`) enforces the rule. It parses a small frozen sample an
 1. Raise `PARSER_VERSION` in `version.ts`.
 2. Copy the new version and hash into `STORED` in `version.test.ts`.
 
-## Not done yet
+## Database types
 
-- Generated database types. The new tables use hand-written types for now.
+`pnpm db:types` generates the database types from the migrations. The web app uses the generated file `apps/web/lib/supabase/database.types.ts`. The new tables use it too. Do not write database types by hand.
