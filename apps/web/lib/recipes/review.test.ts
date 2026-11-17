@@ -13,6 +13,7 @@ const ALL_REASONS: ReviewReason[] = [
   'compound-amount',
   'leftover-words',
   'unmatched-item',
+  'equipment',
 ];
 
 describe('REASON_PHRASES', () => {
@@ -39,8 +40,24 @@ describe('reasonsForLine', () => {
     // A lone first word may be a modifier of the second option, so a person checks it.
     ['1 tbsp honey or maple syrup', id, ['alternative']],
     ['1 tbsp honey or maple syrup', null, ['alternative', 'unmatched-item']],
+    // Equipment is not a missing food, so it never reads as "not matched".
+    ['1 large saucepan', null, ['equipment']],
+    ['Kitchen twine, for trussing', null, ['equipment']],
+    ['2 sheets rice paper', null, ['unmatched-item']],
   ])('finds the reasons for %j (match %j)', (text, canonicalId, expected) => {
     expect(reasonsForLine(text, canonicalId)).toEqual(expected);
+  });
+});
+
+describe('describeFlag for equipment', () => {
+  it('says the line looks like equipment', () => {
+    expect(
+      describeFlag({
+        needs_review: true,
+        original_text: 'Baking paper',
+        canonical_ingredient_id: null,
+      }),
+    ).toBe('Looks like equipment, not food');
   });
 });
 

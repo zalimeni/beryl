@@ -17,6 +17,7 @@ export const REASON_PHRASES: Readonly<Record<ReviewReason, string>> = {
   'compound-amount': 'Has more than one amount',
   'leftover-words': 'Extra words may be left in the name',
   'unmatched-item': 'Not matched to a known ingredient',
+  equipment: 'Looks like equipment, not food',
 };
 
 /** Shown when a line is flagged but no reason can be found any more. */
