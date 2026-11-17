@@ -17,3 +17,4 @@ Project documentation. Put investigation notes in `docs/spikes/`. The top-level 
 - [Fixture capture](fixture-capture.md): the tool that collects anonymized real-world ingredient lines and JSON-LD structures for tests, and how to run it.
 - [Corrections export](corrections-export.md): the weekly workflow that turns corrections into fixtures, the export login, the one-time setup, and the open-source model.
 - [Grocery sync](grocery-sync.md): the Shortcut contract for pull and push, device tokens, what is stored, how purchases are found, and how to deploy the function.
+- [Security headers](security.md): the headers every route sends, the Content Security Policy and why it is report-only for now, and how to enforce it.
