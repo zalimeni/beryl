@@ -28,8 +28,8 @@ export const ROLE_FILTER_LABELS: Readonly<Record<RecipeRole, string>> = {
 
 /**
  * Review choices in the list's filter. A recipe is reviewed once a person
- * saves it in the editor or sets its status from the list. An import leaves
- * it not reviewed.
+ * saves it in the editor. Changing its status, one or many, does not count.
+ * An import leaves it not reviewed.
  */
 export const REVIEW_FILTERS = ['no', 'yes'] as const;
 export type ReviewFilter = (typeof REVIEW_FILTERS)[number];
