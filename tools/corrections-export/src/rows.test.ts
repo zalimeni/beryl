@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanRow, hasAddress, type CleanRow } from './rows';
+import { cleanRow, hasAddress, hasPhone, type CleanRow } from './rows';
 import { raw, reading } from './testing';
 
 const ok = (row: ReturnType<typeof cleanRow>): CleanRow => {
@@ -45,6 +45,17 @@ describe('cleanRow', () => {
       'a bare domain in the ingredient',
       raw({ text: '1 egg', kind: 'matched_ingredient', corrected: { ingredient: 'shop.com' } }),
       'address',
+    ],
+    ['a UK phone number in the line', raw({ text: '2 cups flour, ring 020 7946 0958' }), 'phone'],
+    [
+      'a phone number in the note',
+      raw({ text: '2 cups flour', parsed: reading({ note: 'call 07911 123456' }) }),
+      'phone',
+    ],
+    [
+      'a phone number in the ingredient',
+      raw({ text: '1 egg', kind: 'matched_ingredient', corrected: { ingredient: '555-123-4567' } }),
+      'phone',
     ],
     ['a line over 300 characters', raw({ text: `1 ${'a'.repeat(300)}` }), 'too-long'],
     [
@@ -110,5 +121,36 @@ describe('hasAddress', () => {
     ['me@home.net', true],
   ])('%s -> %s', (text, want) => {
     expect(hasAddress(text)).toBe(want);
+  });
+});
+
+describe('hasPhone', () => {
+  it.each([
+    ['07911 123456', true],
+    ['07911123456', true],
+    ['020 7946 0958', true],
+    ['+44 20 7946 0958', true],
+    ['+44 (0)20 7946 0958', true],
+    ['(555) 123-4567', true],
+    ['555-123-4567', true],
+    ['555.123.4567', true],
+    ['+1 555 123 4567', true],
+    ['5551234567', true],
+    ['ask on 555 1234 about eggs', true],
+    ['2 x 400 g tins', false],
+    ['bake 180-200', false],
+    ['bake at 180 C for 25-30 min', false],
+    ['1/2 tsp', false],
+    ['1 1/2 cups flour', false],
+    ['2 x 400g tins chopped tomatoes', false],
+    ['500 g (1 lb 2 oz) flour', false],
+    ['serves 4-6', false],
+    ['1.5 oz butter', false],
+    ['ready by 18:30', false],
+    ['3 eggs, 250 ml milk, 100 g flour', false],
+    ['12345', false],
+    ['123456', false],
+  ])('%s -> %s', (text, want) => {
+    expect(hasPhone(text)).toBe(want);
   });
 });

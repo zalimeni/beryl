@@ -56,7 +56,13 @@ export async function runExport(options: ExportOptions): Promise<ExportResult> {
   const rowCapReached = fetched.length > MAX_ROWS;
   const raw = fetched.slice(0, MAX_ROWS);
 
-  const rejected: Record<Rejection, number> = { invalid: 0, address: 0, 'too-long': 0, empty: 0 };
+  const rejected: Record<Rejection, number> = {
+    invalid: 0,
+    address: 0,
+    phone: 0,
+    'too-long': 0,
+    empty: 0,
+  };
   const rows: CleanRow[] = [];
   for (const row of raw) {
     const clean = cleanRow(row);

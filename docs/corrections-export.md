@@ -2,7 +2,7 @@
 
 This page explains how corrections made in the app become test fixtures in the repo. Issue: #85.
 
-A scheduled workflow reads new corrections from this deployment's database. It writes them as fixture files and opens a draft pull request. Nobody copies anything by hand.
+A workflow reads new corrections from this deployment's database. It writes them as fixture files and opens a draft pull request. Nobody copies anything by hand. The workflow runs only when an owner starts it: open the **Actions** tab, choose **Export corrections**, and press **Run workflow**. There is no schedule, because the pushed branch holds line text, and nothing should be pushed until someone chooses to.
 
 - Workflow: `.github/workflows/export-corrections.yml`
 - Tool: `tools/corrections-export/`
@@ -76,7 +76,7 @@ Reports and line edits have no right answer yet. They go to `corrections-unlabel
 2. If an export pull request (`zalimeni/corrections-<number>`) is still open, the run stops with a notice. One at a time keeps the state file in order.
 3. The tool connects with TLS. It refuses any login except `fixture_export`. It opens one read-only transaction with a 20-second statement timeout and checks that it is really `fixture_export`.
 4. It reads rows from the day before the newest exported date onward. The one-day overlap catches rows made late on that day. It reads at most 5000 rows a run.
-5. It checks and cleans each row. It drops a row with an address (a web address, a domain, or an email), a line over 300 characters, a note over 300, or a value of the wrong type. It strips control and invisible characters with `cleanTextLine` from `@beryl/core`. Row text never reaches a shell command.
+5. It checks and cleans each row. It drops a row with an address (a web address, a domain, or an email), a row with a phone number (seven or more digits in one run, split only by single spaces, dots, dashes, brackets, or a leading `+`; quantities and times such as `2 x 400 g tins` or `bake 180-200` stay), a line over 300 characters, a note over 300, or a value of the wrong type. It strips control and invisible characters with `cleanTextLine` from `@beryl/core`. Row text never reaches a shell command.
 6. It merges the rows. See the rules below.
 7. If nothing changed, it writes nothing, and no pull request opens.
 8. Otherwise it writes the files. The workflow then runs `pnpm lint`, the core typecheck, and the core tests. A failure stops the run before anything is pushed.
@@ -227,12 +227,13 @@ A deployment may want its corrections in a separate private repository, and prom
 
 - An install's corrections stay in that install's database. They leave only through that install's own export login, into that install's own repository.
 - A fork or a copy has no secret. GitHub does not pass secrets to forks. So the first job ends with its notice, and nothing is read or written. A fork also has Actions off until its owner turns them on.
-- Scheduled workflows run only on the default branch.
+- The export has no schedule. An owner starts it by hand.
 - The code repository has no inbound channel. It never receives corrections from other installs. Nothing in it reads another install's database.
 - Sharing a fixture with the code repository is a person's choice, made in a pull request.
 
 ## Limits
 
 - The view has a date and no time. Two corrections of one line on one day are ordered by kind, not by time.
+- The checks drop addresses and phone numbers. They cannot spot a personal name (for example "Grandma X's"), so read the draft pull request before it is merged, and make the repository public only after that.
 - The export cannot see a row after it stops being exportable. It cannot remove lines from the repo by itself.
 - The check that the secret is set runs in the workflow. Anyone with write access to the repository can change a workflow on a branch and read the secret. Keep write access to people you trust. To narrow this, put the secret in a GitHub environment limited to `main`.

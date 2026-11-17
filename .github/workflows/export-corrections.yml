@@ -2,16 +2,14 @@ name: Export corrections
 
 # Turns new parsing corrections from this deployment's database into
 # ingredient fixtures and opens a draft pull request. See
-# docs/corrections-export.md.
+# docs/corrections-export.md. It runs only when an owner starts it by hand:
+# lines are untrusted text, so nothing is pushed without someone choosing to.
 #
 # It reads the database only with the login in the secret
 # FIXTURE_EXPORT_DATABASE_URL. Without that secret (a fork, or a copy of the
 # repo) the first job prints one notice and the run ends successfully. Nothing
 # is read and nothing is written.
 on:
-  schedule:
-    # Mondays at 06:17 UTC.
-    - cron: '17 6 * * 1'
   workflow_dispatch:
 
 permissions:
