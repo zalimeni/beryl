@@ -1,4 +1,4 @@
-import type { PreferenceRuleType } from '../supabase/types/preferences';
+import type { PreferenceRuleType } from './types';
 
 /** Plain-words labels for each rule type. */
 export const RULE_TYPE_LABELS: Readonly<Record<PreferenceRuleType, string>> = {

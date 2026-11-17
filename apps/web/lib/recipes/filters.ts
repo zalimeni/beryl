@@ -1,7 +1,7 @@
 // Read and write the recipe list's query string. Pure.
 
 import { normalizeTag } from '@beryl/core';
-import type { RecipeRole, RecipeStatus } from '../supabase/types/recipes';
+import type { RecipeRole, RecipeStatus } from './types';
 import { isRecipeRole } from './options';
 
 /** Status choices for the list. `active` hides retired recipes. */

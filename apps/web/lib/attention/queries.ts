@@ -1,7 +1,7 @@
 import 'server-only';
 import { createPreferencesClient } from '../preferences/client';
 import { createRecipesClient } from '../recipes/db';
-import type { AttentionKind, UnmatchedWordingRow } from '../supabase/types/attention';
+import type { AttentionKind, UnmatchedWordingRow } from './types';
 import type { FlaggedLine } from './line-view';
 
 export interface FlaggedRecipe {
@@ -10,6 +10,9 @@ export interface FlaggedRecipe {
   lines: FlaggedLine[];
 }
 
+// `lines_to_fix` is a view, so every generated column of it allows null.
+// The view keeps the not-null columns of `recipe_ingredients`, so the
+// queries below give this shape instead.
 interface RawFlaggedRecipe {
   id: string;
   title: string;
@@ -145,8 +148,7 @@ export async function listOpenItems(): Promise<{ items: AttentionListItem[]; has
     .is('resolved_at', null)
     .order('created_at', { ascending: false })
     .order('id')
-    .limit(OPEN_ITEMS_LIMIT + 1)
-    .overrideTypes<RawItem[], { merge: false }>();
+    .limit(OPEN_ITEMS_LIMIT + 1);
   if (error) throw new Error('load open attention items', { cause: error });
   return {
     items: data.slice(0, OPEN_ITEMS_LIMIT).map(toListItem),
@@ -163,8 +165,7 @@ export async function listResolvedItems(): Promise<AttentionListItem[]> {
     .not('resolved_at', 'is', null)
     .order('resolved_at', { ascending: false })
     .order('id')
-    .limit(RESOLVED_ITEMS_LIMIT)
-    .overrideTypes<RawItem[], { merge: false }>();
+    .limit(RESOLVED_ITEMS_LIMIT);
   if (error) throw new Error('load resolved attention items', { cause: error });
   return data.map(toListItem);
 }
@@ -181,8 +182,7 @@ export async function listIngredientNames(): Promise<string[]> {
       .from('canonical_ingredients')
       .select('name')
       .order('name')
-      .range(from, from + NAMES_PAGE - 1)
-      .overrideTypes<{ name: string }[], { merge: false }>();
+      .range(from, from + NAMES_PAGE - 1);
     if (error) throw new Error('load ingredient names', { cause: error });
     for (const row of data) names.push(row.name);
     if (data.length < NAMES_PAGE) return names;

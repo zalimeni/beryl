@@ -6,7 +6,7 @@
 
 import { normalizeTag, splitTagText, TAG_LIMITS } from '@beryl/core';
 import { z } from 'zod';
-import type { RecipeRole, RecipeStatus } from '../supabase/types/recipes';
+import type { RecipeRole, RecipeStatus } from './types';
 import { DEFAULT_ROLE, DEFAULT_STATUS, RECIPE_ROLES, RECIPE_STATUSES } from './options';
 
 export const LIMITS = {

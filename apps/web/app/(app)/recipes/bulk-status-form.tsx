@@ -11,7 +11,7 @@ import {
 import { idle, type FormState } from '../../../lib/forms';
 import { selectionLabel } from '../../../lib/recipes/bulk-status';
 import { STATUS_LABELS } from '../../../lib/recipes/options';
-import type { RecipeStatus } from '../../../lib/supabase/types/recipes';
+import type { RecipeStatus } from '../../../lib/recipes/types';
 import { setStatusesAction } from './actions';
 
 // Keep is what a reviewed import most often needs, so it is the primary action.

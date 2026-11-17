@@ -7,7 +7,6 @@ import { requireRole } from '../../../../lib/auth/session';
 import { parseForm } from '../../../../lib/auth/validate';
 import { failure, success, type FormState } from '../../../../lib/forms';
 import { createClient } from '../../../../lib/supabase/server';
-import { withMemberFunctions } from '../../../../lib/supabase/types/members';
 
 const PATH = '/settings/members';
 
@@ -94,11 +93,12 @@ export async function addMember(_prev: FormState, formData: FormData): Promise<F
   }
   const { email, role, displayName } = parsed.data;
 
-  const supabase = withMemberFunctions(await createClient());
+  const supabase = await createClient();
   const { error } = await supabase.rpc('add_member_by_email', {
     member_email: email,
     member_role: role,
-    member_display_name: displayName,
+    // Leave the argument out for no name. Its default is null.
+    member_display_name: displayName ?? undefined,
   });
   if (error) {
     return failure(describeDbError('add member', error));

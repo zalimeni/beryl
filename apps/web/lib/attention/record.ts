@@ -29,7 +29,7 @@ export async function recordAttentionItem(input: AttentionInput): Promise<Record
       .from('attention_items')
       .insert(checked.value)
       .select('id')
-      .single<{ id: string }>();
+      .single();
     if (error) {
       console.error('record attention item failed', { code: error.code });
       return { ok: false, message: 'Could not add the item to the needs-attention list.' };

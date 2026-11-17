@@ -1,6 +1,6 @@
 // The kinds of attention item, with plain-word labels. Pure.
 
-import type { AttentionKind } from '../supabase/types/attention';
+import type { AttentionKind } from './types';
 
 export const ATTENTION_KINDS = [
   'import_failed',

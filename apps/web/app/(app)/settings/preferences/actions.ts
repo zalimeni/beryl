@@ -17,7 +17,7 @@ import {
   parseTogglePreferenceForm,
   PREFERENCE_FIELDS,
 } from '../../../../lib/preferences/validate';
-import type { PreferencesDatabase } from '../../../../lib/supabase/types/preferences';
+import type { Database } from '../../../../lib/supabase/database.types';
 import { VOICE } from '../../../../lib/voice/phrases';
 
 // Every action starts with requireRole, which is a convenience: it decides
@@ -27,7 +27,7 @@ import { VOICE } from '../../../../lib/voice/phrases';
 const PATH = '/settings/preferences';
 const ALLOWED = ['admin', 'editor'] as const;
 
-type Client = SupabaseClient<PreferencesDatabase>;
+type Client = SupabaseClient<Database>;
 type Lookup = { ok: true; id: string | null } | { ok: false; state: PrefFormState };
 
 /**

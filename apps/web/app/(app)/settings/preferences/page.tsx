@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { Page } from '../../../../components/ui/page';
 import { requireRole } from '../../../../lib/auth/session';
 import { createPreferencesClient } from '../../../../lib/preferences/client';
+import type { ActivePreferenceNoteRow } from '../../../../lib/preferences/types';
 import '../settings.css';
 import {
   INGREDIENT_LIST_ID,
@@ -28,7 +29,12 @@ export default async function PreferencesPage() {
     supabase.from('canonical_ingredients').select('id, name').order('name'),
     // The view lists only notes that have not expired. It runs with the
     // caller's rights, so RLS applies.
-    supabase.from('active_preference_notes').select('*').order('expires_on').order('created_at'),
+    supabase
+      .from('active_preference_notes')
+      .select('*')
+      .order('expires_on')
+      .order('created_at')
+      .overrideTypes<ActivePreferenceNoteRow[], { merge: false }>(),
   ]);
   if (preferences.error) {
     throw new Error('load preferences', { cause: preferences.error });

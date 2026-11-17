@@ -1,6 +1,7 @@
 import 'server-only';
 import { describe, type Outcome } from '../attention/mutations';
 import { createRecipesClient } from '../recipes/db';
+import { toJson } from '../supabase/args';
 import { buildCorrectionContext } from './context';
 import { loadLine, recordCorrection } from './record';
 import { toReadingJson, type FixReadingInput } from './fix-reading';
@@ -26,7 +27,7 @@ export async function fixLine(
   const { error } = await supabase.rpc('fix_ingredient_line', {
     line_id: lineId,
     reading: toReadingJson(input, canonicalIngredientId),
-    correction: buildCorrectionContext(loaded.line),
+    correction: toJson(buildCorrectionContext(loaded.line)),
   });
   if (error) return { ok: false, message: describe(error, 'fix ingredient line') };
   return { ok: true, value: undefined };

@@ -9,4 +9,4 @@ export { recordAttentionItem, type RecordResult } from './record';
 export type { AttentionInput } from './validate';
 export type { AttentionSummary } from './plural';
 export { ATTENTION_KINDS, kindLabel } from './kinds';
-export type { AttentionKind } from '../supabase/types/attention';
+export type { AttentionKind } from './types';

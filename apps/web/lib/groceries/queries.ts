@@ -40,7 +40,7 @@ export async function loadGroceries(): Promise<GroceriesView> {
       .select('id, title, created_at')
       .is('delivered_at', null)
       .order('created_at'),
-    supabase.rpc('grocery_last_sync').maybeSingle<GroceryLastSyncRow>(),
+    supabase.rpc('grocery_last_sync').maybeSingle(),
   ]);
   for (const [name, result] of [
     ['open items', open],

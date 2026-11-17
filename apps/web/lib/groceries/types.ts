@@ -1,36 +1,27 @@
-// TEMPORARY HAND-WRITTEN ROW TYPES for the grocery sync tables.
-//
-// They mirror supabase/migrations/20261115140000_grocery_sync.sql, and only
-// the columns the app reads. Once generated database types cover these
-// tables, delete this file and import the generated types instead.
+import type { Database, Tables } from '../supabase/database.types';
 
-export interface GroceryListItemRow {
-  id: string;
-  title: string;
-  notes: string | null;
-  completed: boolean;
-  completed_at: string | null;
-  updated_at: string;
-}
+// Names for the generated grocery types, narrowed to the columns the app
+// reads. Regenerate them with `pnpm db:types`; do not write row types by
+// hand.
 
-export interface GroceryQueueRow {
-  id: string;
-  title: string;
-  created_at: string;
-}
+export type GroceryListItemRow = Pick<
+  Tables<'grocery_list_items'>,
+  'id' | 'title' | 'notes' | 'completed' | 'completed_at' | 'updated_at'
+>;
+
+export type GroceryQueueRow = Pick<Tables<'grocery_queue'>, 'id' | 'title' | 'created_at'>;
 
 /** A device row as admins may read it. The token hash is not readable. */
-export interface GroceryDeviceRow {
-  id: string;
-  name: string;
-  created_at: string;
-  last_used_at: string | null;
-  last_pull_at: string | null;
-  last_push_at: string | null;
-  revoked_at: string | null;
-}
+export type GroceryDeviceRow = Pick<
+  Tables<'grocery_devices'>,
+  'id' | 'name' | 'created_at' | 'last_used_at' | 'last_pull_at' | 'last_push_at' | 'revoked_at'
+>;
 
-export interface GroceryLastSyncRow {
-  last_pull_at: string | null;
-  last_push_at: string | null;
-}
+type LastSyncReturn = Database['public']['Functions']['grocery_last_sync']['Returns'][number];
+
+/**
+ * The row `grocery_last_sync()` returns. Each time is a `max()` over the
+ * devices, so it is null before the first sync. The generated type has
+ * each `returns table (...)` column as not null, so null is added here.
+ */
+export type GroceryLastSyncRow = { [K in keyof LastSyncReturn]: LastSyncReturn[K] | null };

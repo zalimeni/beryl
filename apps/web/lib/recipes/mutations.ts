@@ -1,7 +1,8 @@
 import 'server-only';
 import type { RecipeIngredientRow } from '@beryl/core';
-import type { RecipeStatus } from '../supabase/types/recipes';
-import { buildLineEdits, type LineEdit, type OldLine } from '../corrections/line-edits';
+import type { RecipeStatus } from './types';
+import { buildLineEdits, type LineEdit } from '../corrections/line-edits';
+import { toJson } from '../supabase/args';
 import { createRecipesClient, describeDbError } from './db';
 import type { RecipeInput } from './validate';
 import { splitSteps } from './steps';
@@ -22,8 +23,7 @@ async function loadLineEdits(
     .from('recipe_ingredients')
     .select('id, original_text, needs_review, canonical_ingredient_id')
     .eq('recipe_id', id)
-    .order('position')
-    .overrideTypes<OldLine[], { merge: false }>();
+    .order('position');
   if (error) return { ok: false, message: describeDbError(error, 'load recipe lines') };
   return {
     ok: true,
@@ -79,8 +79,12 @@ export async function saveRecipe(
   };
   const { data, error } =
     edits.length > 0
-      ? await supabase.rpc('save_recipe_recording_edits', { recipe, ingredients: rows, edits })
-      : await supabase.rpc('save_recipe', { recipe, ingredients: rows });
+      ? await supabase.rpc('save_recipe_recording_edits', {
+          recipe: toJson(recipe),
+          ingredients: toJson(rows),
+          edits: toJson(edits),
+        })
+      : await supabase.rpc('save_recipe', { recipe: toJson(recipe), ingredients: toJson(rows) });
   if (error) return { ok: false, message: describeDbError(error, 'save_recipe') };
   if (typeof data !== 'string') {
     console.error('save_recipe returned no id');
@@ -120,7 +124,7 @@ export async function setRecipesStatus(
 ): Promise<MutationResult<number>> {
   const supabase = await createRecipesClient();
   const { data, error } = await supabase.rpc('set_recipes_status', {
-    recipe_ids: ids,
+    recipe_ids: [...ids],
     new_status: status,
   });
   if (error) return { ok: false, message: describeDbError(error, 'set_recipes_status') };

@@ -1,6 +1,6 @@
 // Choices for a new canonical ingredient, with plain-word labels. Pure.
 
-import type { FoodGroup, ShelfLifeClass } from '../supabase/types/attention';
+import type { FoodGroup, ShelfLifeClass } from './types';
 
 export const FOOD_GROUPS = [
   'vegetable',

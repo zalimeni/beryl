@@ -1,7 +1,7 @@
 // The list's bulk status change: read the form and word the result. Pure.
 
 import { z } from 'zod';
-import type { RecipeStatus } from '../supabase/types/recipes';
+import type { RecipeStatus } from './types';
 import { RECIPE_STATUSES, STATUS_LABELS } from './options';
 
 /**

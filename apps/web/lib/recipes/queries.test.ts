@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { RecipeRole, RecipeStatus } from '../supabase/types/recipes';
+import type { RecipeRole, RecipeStatus } from './types';
 import {
   filtersToQuery,
   listPaging,

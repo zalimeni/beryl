@@ -1,6 +1,6 @@
 // Plain-word count phrases for the needs-attention list and badge. Pure.
 
-import type { AttentionSummaryRow } from '../supabase/types/attention';
+import type { AttentionSummaryRow } from './types';
 
 /** "1 line", "2 lines". Pass `plural` for words that do not just add "s". */
 export function countPhrase(count: number, singular: string, plural = `${singular}s`): string {

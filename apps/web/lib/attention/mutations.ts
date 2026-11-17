@@ -1,7 +1,8 @@
 import 'server-only';
 import { parseIngredientLine } from '@beryl/core';
 import { createRecipesClient, PG_INSUFFICIENT_PRIVILEGE, PG_NO_DATA_FOUND } from '../recipes/db';
-import type { FoodGroup, ShelfLifeClass } from '../supabase/types/attention';
+import { nullableArg, toJson } from '../supabase/args';
+import type { FoodGroup, ShelfLifeClass } from './types';
 import { buildCorrectionContext } from '../corrections/context';
 import { loadLine, recordCorrection } from '../corrections/record';
 import { aliasToRemember, parseMatchOutcome, wordingToSend, type AliasResult } from './alias';
@@ -42,7 +43,7 @@ export async function findIngredient(wording: string): Promise<Outcome<Ingredien
     .from('canonical_ingredients')
     .select('id, name')
     .eq('name', wording)
-    .maybeSingle<IngredientRef>();
+    .maybeSingle();
   if (byName.error) return { ok: false, message: describe(byName.error, 'find ingredient') };
   if (byName.data) return { ok: true, value: byName.data };
 
@@ -50,7 +51,7 @@ export async function findIngredient(wording: string): Promise<Outcome<Ingredien
     .from('ingredient_aliases')
     .select('canonical_ingredients(id, name)')
     .eq('alias', wording)
-    .maybeSingle<{ canonical_ingredients: IngredientRef | null }>();
+    .maybeSingle();
   if (byAlias.error) return { ok: false, message: describe(byAlias.error, 'find alias') };
   return { ok: true, value: byAlias.data?.canonical_ingredients ?? null };
 }
@@ -93,9 +94,9 @@ export async function matchLine(
   const { data, error } = await supabase.rpc('match_ingredient_line', {
     line_id: lineId,
     new_canonical_id: ingredient.id,
-    add_alias: wordingToSend(remember, item),
+    add_alias: nullableArg(wordingToSend(remember, item)),
     kind: 'matched_ingredient',
-    correction: buildCorrectionContext(loaded.line),
+    correction: toJson(buildCorrectionContext(loaded.line)),
   });
   if (error) return { ok: false, message: describe(error, 'match ingredient line') };
   const outcome = parseMatchOutcome(data);
@@ -157,8 +158,8 @@ export async function createIngredientForLine(
       food_group: input.foodGroup,
       shelf_life_class: input.shelfLife,
     },
-    add_alias: wordingToSend(remember, item),
-    correction: buildCorrectionContext(loaded.line),
+    add_alias: nullableArg(wordingToSend(remember, item)),
+    correction: toJson(buildCorrectionContext(loaded.line)),
   });
   if (error) return { ok: false, message: describe(error, 'create ingredient for line') };
   if (!isCreatedRow(data)) {

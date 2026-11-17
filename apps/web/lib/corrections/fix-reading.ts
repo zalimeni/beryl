@@ -7,6 +7,7 @@
 import { UNIT_TABLE } from '@beryl/core';
 import { z } from 'zod';
 import { normalizeIngredientName } from '../attention/form-input';
+import type { Json } from '../supabase/database.types';
 
 export const FIX_LIMITS = {
   quantityMax: 100_000,
@@ -188,10 +189,7 @@ export function parseFixForm(values: FixFormValues): ParsedFixForm {
  * The `reading` argument of `fix_ingredient_line`. Every key is sent, so a
  * field the person cleared is cleared in the database.
  */
-export function toReadingJson(
-  input: FixReadingInput,
-  canonicalIngredientId: string | null,
-): Record<string, unknown> {
+export function toReadingJson(input: FixReadingInput, canonicalIngredientId: string | null): Json {
   return {
     quantity: input.quantity,
     quantity_max: input.quantityMax,
