@@ -252,10 +252,15 @@ Quick changes of status and rating on the recipe page are plain updates to the `
 The recipe form keeps a draft in the browser's `localStorage`, so a phone that sleeps, a reloaded tab, or a lost connection during a save does not lose what was typed. Drafts stay on the device. They are never sent to the server, and they hold only the form's fields.
 
 - The key is `beryl:recipe-draft:<recipe id>` when editing, and `beryl:recipe-draft:new` for a new recipe. A recipe from an import is a new recipe, so its draft is offered on `/recipes/new` too, and the other way round.
-- A new recipe is compared with the empty form, not with the values it opened with. When the form opens with imported values, the draft is written at once, so a closed tab or a reload straight after an import offers the imported recipe on `/recipes/new`. If an older draft already differs, it is left alone and not replaced. Opening a saved recipe to edit writes nothing until you change a field.
+- A new recipe is compared with the empty form, not with the values it opened with. Each draft records `edited`: true once someone types, false for a draft seeded from an import. Opening a saved recipe to edit writes nothing until you change a field.
+- A newer import wins, because it often follows a fix to the importer. When the form opens with imported values:
+  - With no draft, or a draft that is not edited, the import replaces it at once, with no prompt. It is written straight away, so a closed tab or a reload offers the import on `/recipes/new`.
+  - With an edited draft that matches the import, nothing changes.
+  - With an edited draft that differs, a notice says there is an earlier draft with your changes on the device. **Use the new import** (the main button) fills the import and replaces the draft. **Keep my earlier draft** fills the form from the draft and leaves it as it was. Nothing is replaced until you choose, and nothing typed meanwhile is written over the draft.
+- The version of the stored draft is 2. A draft in the first format has no `edited` flag and counts as edited, so it is never replaced without asking.
 - The form writes the draft 500 ms after the last change, and at once when you press Save. When the values match what the form started with, there is nothing to keep, so the draft is removed.
 - When the form opens and finds a draft that differs from its starting values, it shows a notice above the fields: "You have unsaved changes from earlier." **Restore** puts every field back as it was in the draft. **Discard** drops the draft and keeps anything typed since the page opened.
-- A draft that is not valid JSON, has an unknown version, or lacks a field is treated as no draft. The next write replaces it.
+- A draft that is not valid JSON, has an unknown version, or lacks a field or the `edited` flag is treated as no draft. The next write replaces it.
 - If the browser blocks storage or it is full, the form says so under the notice area: "This device is not keeping a draft. Save before you leave the page." The form still saves as normal.
 - A successful save redirects. The action adds `saved=new` or `saved=edit` to the recipe page's address. A small client component on that page (`app/(app)/recipes/[id]/clear-draft.tsx`) removes the matching draft and then drops the flag from the address. A failed save keeps the draft.
 
