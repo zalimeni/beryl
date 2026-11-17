@@ -20,7 +20,9 @@ import { tagHref } from '../../../../lib/recipes/filters';
 import { getRecipe } from '../../../../lib/recipes/queries';
 import { describeFlag } from '../../../../lib/recipes/review';
 import { recipeFixHref } from '../../../../lib/nav/redirects';
+import { SAVED_PARAM } from '../../../../lib/recipes/draft';
 import { QuickActions } from '../quick-actions';
+import { ClearRecipeDraft } from './clear-draft';
 import { IngredientDatalist } from '../../corrections/ingredient-datalist';
 import { LineCheck } from '../../corrections/line-check';
 import { VOICE } from '../../../../lib/voice/phrases';
@@ -39,8 +41,14 @@ export async function generateMetadata({
   return { title: found ? `${found.recipe.title} · Beryl` : 'Recipe · Beryl' };
 }
 
-export default async function RecipePage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
+export default async function RecipePage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const [{ id }, query] = await Promise.all([params, searchParams]);
   // The role check and the recipe load run together. A redirect drops the load.
   const [, found] = await Promise.all([requireRole(RECIPE_EDITOR_ROLES), getRecipe(id)]);
   if (!found) notFound();
@@ -51,6 +59,7 @@ export default async function RecipePage({ params }: { params: Promise<{ id: str
 
   return (
     <Page title={recipe.title} back={{ href: '/recipes', label: 'All recipes' }}>
+      <ClearRecipeDraft recipeId={recipe.id} flag={query[SAVED_PARAM]} />
       <div className="pill-row detail-pills">
         <StatusPill status={recipe.status} />
         <RolePill role={recipe.role} />
