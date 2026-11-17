@@ -5,7 +5,7 @@
 // Both are server-only. See docs/needs-attention.md.
 
 export { getAttentionSummary } from './summary';
-export { recordAttentionItem, type RecordResult } from './record';
+export { recordAttentionItem, hasOpenImportFailure, type RecordResult } from './record';
 export type { AttentionInput } from './validate';
 export type { AttentionSummary } from './plural';
 export { ATTENTION_KINDS, kindLabel } from './kinds';

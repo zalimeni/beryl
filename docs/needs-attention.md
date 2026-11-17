@@ -185,6 +185,8 @@ const result = await recordAttentionItem({
 - `detail` is an object with the source details. Put in what a person needs to understand the problem. Never put in secrets or tokens. Every admin and editor can read it.
 - `recipeId` is optional. The item is deleted when the recipe is deleted.
 
+Check before you record when the same problem can come back. A failed import records an item only when the page had no recipe data or the site answered with an error status (`shouldRecordImportFailure` in `apps/web/lib/recipes/import/attention.ts`). A mistyped address, a timeout, or a blocked link adds nothing, because the person saw the error on the form. It also skips an address that already has an open item: `hasOpenImportFailure(url)` looks for an open `import_failed` row with the same `detail->>url`. Importing the same recipe-less page twice adds one item.
+
 It returns `{ ok: true, id }` or `{ ok: false, message }`. It never throws. Still show your own error when something fails. Do not rely on the list alone.
 
 It acts as the signed-in user. A server job with no user, such as a sync, should insert with the secret key instead. The table allows that.
