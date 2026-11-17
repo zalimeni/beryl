@@ -5,9 +5,11 @@ import {
   draftIdToClear,
   draftBaseline,
   draftKey,
-  draftToOffer,
+  decideOnOpen,
   parseDraft,
-  readDraft,
+  readStoredDraft,
+  parseStoredDraft,
+  type ReadResult,
   savedFlag,
   seedDraft,
   shouldSeedDraft,
@@ -57,51 +59,119 @@ describe('draftKey', () => {
   });
 });
 
-describe('draftToOffer', () => {
+describe('parseStoredDraft', () => {
   const missingTitle: Partial<RecipeFormValues> = { ...typed };
   delete missingTitle.title;
-  it.each<[string, string | null, RecipeFormValues | null]>([
+  const v2 = (values: unknown, edited: unknown = true) =>
+    JSON.stringify({ version: 2, edited, values });
+  it.each<[string, string | null, boolean | null]>([
     ['no draft', null, null],
     ['an empty string', '', null],
-    ['an equal draft', serializeDraft(emptyValues), null],
-    ['a different draft', serializeDraft(typed), typed],
-    ['corrupt JSON', '{"version":1,"values":', null],
+    ['an edited draft', serializeDraft(typed), true],
+    ['an unedited draft', serializeDraft(typed, false), false],
+    [
+      'the first format, which counts as edited',
+      JSON.stringify({ version: 1, values: typed }),
+      true,
+    ],
+    ['corrupt JSON', '{"version":2,"values":', null],
     ['JSON that is not an object', '"hello"', null],
     ['an array', '[]', null],
-    ['an unknown version', JSON.stringify({ version: 2, values: typed }), null],
-    ['no values', JSON.stringify({ version: 1 }), null],
-    ['a missing field', JSON.stringify({ version: 1, values: missingTitle }), null],
-    [
-      'a field that is not text',
-      JSON.stringify({ version: 1, values: { ...typed, servings: 4 } }),
-      null,
-    ],
-  ])('with %s', (_label, raw, expected) => {
-    expect(draftToOffer(raw, emptyValues)).toEqual(expected);
+    ['an unknown version', JSON.stringify({ version: 3, edited: true, values: typed }), null],
+    ['no values', JSON.stringify({ version: 2, edited: true }), null],
+    ['no edited flag', JSON.stringify({ version: 2, values: typed }), null],
+    ['an edited flag that is not a boolean', v2(typed, 'yes'), null],
+    ['a missing field', v2(missingTitle), null],
+    ['a field that is not text', v2({ ...typed, servings: 4 }), null],
+  ])('with %s', (_label, raw, edited) => {
+    expect(parseStoredDraft(raw)?.edited ?? null).toBe(edited);
   });
 
   it('ignores extra keys and keeps only the form fields', () => {
-    const raw = JSON.stringify({ version: 1, values: { ...typed, extra: 'x' } });
-    expect(parseDraft(raw)).toEqual(typed);
+    expect(parseDraft(v2({ ...typed, extra: 'x' }))).toEqual(typed);
   });
 });
 
-describe('readDraft', () => {
-  it.each<[string, DraftStorage, ReturnType<typeof readDraft>]>([
-    ['empty storage', memoryStorage().storage, { ok: true, draft: null }],
+describe('readStoredDraft', () => {
+  it.each<[string, DraftStorage, ReadResult]>([
+    ['empty storage', memoryStorage().storage, { ok: true, stored: null }],
     [
       'a stored draft',
       memoryStorage({ [draftKey(ID)]: serializeDraft(typed) }).storage,
-      { ok: true, draft: typed },
+      { ok: true, stored: { values: typed, edited: true } },
     ],
     [
       'a draft for another recipe',
       memoryStorage({ [draftKey(null)]: serializeDraft(typed) }).storage,
-      { ok: true, draft: null },
+      { ok: true, stored: null },
     ],
     ['storage that throws', failing, { ok: false }],
   ])('with %s', (_label, storage, expected) => {
-    expect(readDraft(storage, ID, emptyValues)).toEqual(expected);
+    expect(readStoredDraft(storage, ID)).toEqual(expected);
+  });
+});
+
+describe('decideOnOpen', () => {
+  const importA: RecipeFormValues = { ...emptyValues, title: 'Import A', steps: 'Boil' };
+  const importB: RecipeFormValues = { ...emptyValues, title: 'Import B', steps: 'Fry' };
+  const stored = (values: RecipeFormValues, edited: boolean): ReadResult => ({
+    ok: true,
+    stored: { values, edited },
+  });
+  const none: ReadResult = { ok: true, stored: null };
+
+  it.each<[string, string | null, RecipeFormValues, ReadResult, ReturnType<typeof decideOnOpen>]>([
+    ['import, no draft', null, importB, none, { action: 'replace' }],
+    [
+      'import, seeded draft that differs',
+      null,
+      importB,
+      stored(importA, false),
+      { action: 'replace' },
+    ],
+    [
+      'import, seeded draft that matches',
+      null,
+      importB,
+      stored(importB, false),
+      { action: 'replace' },
+    ],
+    ['import, edited draft that matches', null, importB, stored(importB, true), { action: 'none' }],
+    [
+      'import, edited draft that differs',
+      null,
+      importB,
+      stored(importA, true),
+      { action: 'ask', draft: importA },
+    ],
+    [
+      'import, old-format draft that differs',
+      null,
+      importB,
+      { ok: true, stored: parseStoredDraft(JSON.stringify({ version: 1, values: importA })) },
+      { action: 'ask', draft: importA },
+    ],
+    ['import, storage fails', null, importB, { ok: false }, { action: 'unavailable' }],
+    ['empty new form, no draft', null, emptyValues, none, { action: 'none' }],
+    [
+      'empty new form, draft',
+      null,
+      emptyValues,
+      stored(importA, false),
+      { action: 'offer', draft: importA },
+    ],
+    ['empty new form, storage fails', null, emptyValues, { ok: false }, { action: 'unavailable' }],
+    ['edit, matching draft', ID, typed, stored(typed, true), { action: 'none' }],
+    [
+      'edit, differing draft',
+      ID,
+      typed,
+      stored(importA, true),
+      { action: 'offer', draft: importA },
+    ],
+    ['edit, no draft', ID, typed, none, { action: 'none' }],
+  ])('%s', (_label, id, initial, read, expected) => {
+    expect(decideOnOpen(id, initial, emptyValues, read)).toEqual(expected);
   });
 });
 
@@ -109,7 +179,10 @@ describe('writeDraft', () => {
   it('stores values that differ, so they can be read back', () => {
     const { storage } = memoryStorage();
     expect(writeDraft(storage, null, typed, emptyValues)).toBe(true);
-    expect(readDraft(storage, null, emptyValues)).toEqual({ ok: true, draft: typed });
+    expect(readStoredDraft(storage, null)).toEqual({
+      ok: true,
+      stored: { values: typed, edited: true },
+    });
   });
 
   it('removes the draft when the values match the start again', () => {
@@ -175,31 +248,41 @@ describe('shouldSeedDraft', () => {
 });
 
 describe('seedDraft', () => {
-  const older: RecipeFormValues = { ...emptyValues, title: 'Older' };
-
-  it('writes imported values under the new key', () => {
+  it('writes imported values under the new key, marked unedited', () => {
     const { map, storage } = memoryStorage();
-    expect(seedDraft(storage, null, typed, emptyValues, null)).toBe(true);
-    expect(parseDraft(map.get(draftKey(null)) ?? null)).toEqual(typed);
+    expect(seedDraft(storage, null, typed, emptyValues)).toBe(true);
+    expect(parseStoredDraft(map.get(draftKey(null)) ?? null)).toEqual({
+      values: typed,
+      edited: false,
+    });
   });
 
-  it.each<[string, string | null, RecipeFormValues, RecipeFormValues | null]>([
-    ['an empty new form', null, emptyValues, null],
-    ['an unchanged edit', ID, typed, null],
-    ['an older draft that differs', null, typed, older],
-  ])('writes nothing for %s', (_name, id, initial, existing) => {
+  it('replaces an older draft', () => {
+    const older = { ...emptyValues, title: 'Older' };
+    const { map, storage } = memoryStorage({ [draftKey(null)]: serializeDraft(older, true) });
+    seedDraft(storage, null, typed, emptyValues);
+    expect(parseStoredDraft(map.get(draftKey(null)) ?? null)?.values).toEqual(typed);
+  });
+
+  it.each<[string, string | null, RecipeFormValues]>([
+    ['an empty new form', null, emptyValues],
+    ['an unchanged edit', ID, typed],
+  ])('writes nothing for %s', (_name, id, initial) => {
     const { map, storage } = memoryStorage();
-    expect(seedDraft(storage, id, initial, emptyValues, existing)).toBe(true);
+    expect(seedDraft(storage, id, initial, emptyValues)).toBe(true);
     expect(map.size).toBe(0);
   });
 
-  it('keeps an existing edit draft when the edit opens unchanged', () => {
-    const { map, storage } = memoryStorage({ [draftKey(ID)]: serializeDraft(older) });
-    seedDraft(storage, ID, typed, emptyValues, null);
-    expect(map.has(draftKey(ID))).toBe(true);
-  });
-
   it('reports failing storage', () => {
-    expect(seedDraft(failing, null, typed, emptyValues, null)).toBe(false);
+    expect(seedDraft(failing, null, typed, emptyValues)).toBe(false);
+  });
+});
+
+describe('typing marks a draft edited', () => {
+  it('turns a seeded draft into an edited one', () => {
+    const { map, storage } = memoryStorage();
+    seedDraft(storage, null, typed, emptyValues);
+    writeDraft(storage, null, { ...typed, notes: 'more salt' }, emptyValues);
+    expect(parseStoredDraft(map.get(draftKey(null)) ?? null)?.edited).toBe(true);
   });
 });
