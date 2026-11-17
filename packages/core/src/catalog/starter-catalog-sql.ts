@@ -10,6 +10,14 @@ import type { FoodGroup, ShelfLifeClass, StarterIngredient } from './starter-cat
 export const STARTER_CATALOG_MIGRATION =
   'supabase/migrations/20261116170000_starter_ingredient_catalog.sql';
 
+/**
+ * Migrations that add to the starter catalog, in order, relative to the
+ * repository root. Each uses the starter catalog's layout.
+ */
+export const CATALOG_GROWTH_MIGRATIONS: readonly string[] = [
+  'supabase/migrations/20261117020000_grow_starter_catalog.sql',
+];
+
 const HEADER = `-- Starter ingredient catalog: common ingredients and their other names.
 --
 -- GENERATED from packages/core/src/catalog/starter-catalog.ts by
@@ -84,15 +92,23 @@ const unquote = (text: string): string => text.replaceAll("''", "'");
 
 /**
  * Read the catalog back from the migration text. Throws when a row of
- * either list cannot be read, or an alias names an ingredient that the
- * migration does not add.
+ * either list cannot be read, or an alias names an ingredient that neither
+ * the migration nor `base` has. With `base` (the catalog from earlier
+ * migrations) it returns the whole catalog after this migration: `base`
+ * with any new aliases, then the ingredients this migration adds.
  */
-export function parseStarterCatalogSql(sql: string): StarterIngredient[] {
+export function parseStarterCatalogSql(
+  sql: string,
+  base: readonly StarterIngredient[] = [],
+): StarterIngredient[] {
   const [, ingredientPart, aliasPart] = sql.split(/^insert into /m);
   if (ingredientPart === undefined || aliasPart === undefined) {
     throw new Error('expected two insert statements');
   }
   const entries = new Map<string, StarterIngredient & { aliases: string[] }>();
+  const known = new Map<string, StarterIngredient & { aliases: string[] }>(
+    base.map((entry) => [entry.name, { ...entry, aliases: [...entry.aliases] }]),
+  );
   for (const line of valueLines(ingredientPart)) {
     const match = INGREDIENT_ROW.exec(line);
     if (match === null) throw new Error(`cannot read ingredient row: ${line}`);
@@ -105,17 +121,18 @@ export function parseStarterCatalogSql(sql: string): StarterIngredient[] {
       aliases: [],
     };
     if (Object.keys(gramsPerUnit).length > 0) entry.gramsPerUnit = gramsPerUnit;
-    entries.set(entry.name, entry);
+    // Like `on conflict (name) do nothing`: a name in `base` is left as it is.
+    if (!known.has(entry.name)) entries.set(entry.name, entry);
   }
   for (const line of valueLines(aliasPart)) {
     const match = ALIAS_ROW.exec(line);
     if (match === null) throw new Error(`cannot read alias row: ${line}`);
     const [canonical, alias] = match.slice(1).map((s) => unquote(s ?? ''));
-    const entry = entries.get(canonical ?? '');
+    const entry = entries.get(canonical ?? '') ?? known.get(canonical ?? '');
     if (entry === undefined) throw new Error(`alias for an unknown ingredient: ${line}`);
     entry.aliases.push(alias ?? '');
   }
-  return [...entries.values()];
+  return [...known.values(), ...entries.values()];
 }
 
 /** The lines between `values` and the closing `) as v`. */

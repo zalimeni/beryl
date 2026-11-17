@@ -2,7 +2,10 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { renderCatalogJson } from '../../catalog/json';
-import { STARTER_CATALOG_MIGRATION } from '../../catalog/starter-catalog-sql';
+import {
+  CATALOG_GROWTH_MIGRATIONS,
+  STARTER_CATALOG_MIGRATION,
+} from '../../catalog/starter-catalog-sql';
 import { renderReport, type CatalogFileEntry } from './report';
 
 const read = (path: string): string =>
@@ -17,9 +20,11 @@ describe('docs/ingredient-parsing.md', () => {
     expect(doc).toContain(tables[index]);
   });
 
-  it('holds the flag rate table that `eval --catalog` prints for the starter catalog', () => {
-    const sql = read(`../../../../../${STARTER_CATALOG_MIGRATION}`);
-    const catalog = JSON.parse(renderCatalogJson(sql)) as CatalogFileEntry[];
+  it('holds the flag rate table that `eval --catalog` prints for the starter catalog and its growth migrations', () => {
+    const sqls = [STARTER_CATALOG_MIGRATION, ...CATALOG_GROWTH_MIGRATIONS].map((file) =>
+      read(`../../../../../${file}`),
+    );
+    const catalog = JSON.parse(renderCatalogJson(...sqls)) as CatalogFileEntry[];
     const withCatalog = renderReport(undefined, catalog);
     expect(doc).toContain(withCatalog.tables.at(-1));
   });

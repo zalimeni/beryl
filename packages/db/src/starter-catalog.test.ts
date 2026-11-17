@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { PGlite } from '@electric-sql/pglite';
-import { parseStarterCatalogSql } from '@beryl/core';
+import { CATALOG_GROWTH_MIGRATIONS, parseStarterCatalogSql } from '@beryl/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createMigratedDb, migrationsDir } from './migrated-db';
 
@@ -10,13 +10,21 @@ const MIGRATION = '20261116170000_starter_ingredient_catalog.sql';
 let db: PGlite;
 let sql: string;
 let expectedNames: number;
-let expectedAliases: number;
+// A database built from migrations also holds every migration that grows the catalog.
+let builtNames: number;
+let builtAliases: number;
 
 beforeAll(async () => {
   sql = await readFile(join(migrationsDir, MIGRATION), 'utf8');
   const catalog = parseStarterCatalogSql(sql);
   expectedNames = catalog.length;
-  expectedAliases = catalog.reduce((sum, entry) => sum + entry.aliases.length, 0);
+  let built = catalog;
+  for (const file of CATALOG_GROWTH_MIGRATIONS) {
+    const growth = await readFile(join(migrationsDir, file.split('/').pop()!), 'utf8');
+    built = parseStarterCatalogSql(growth, built);
+  }
+  builtNames = built.length;
+  builtAliases = built.reduce((sum, entry) => sum + entry.aliases.length, 0);
   db = await createMigratedDb();
 }, 60_000);
 
@@ -41,8 +49,8 @@ async function aliasOwner(alias: string): Promise<string | null> {
 describe('starter catalog migration', () => {
   it('fills the catalog in a database built from migrations alone', async () => {
     expect(expectedNames).toBeGreaterThanOrEqual(400);
-    expect(await count('public.canonical_ingredients')).toBe(expectedNames);
-    expect(await count('public.ingredient_aliases')).toBe(expectedAliases);
+    expect(await count('public.canonical_ingredients')).toBe(builtNames);
+    expect(await count('public.ingredient_aliases')).toBe(builtAliases);
     expect(await aliasOwner('courgette')).toBe('zucchini');
     expect(await aliasOwner('plain flour')).toBe('all-purpose flour');
   });
@@ -50,8 +58,8 @@ describe('starter catalog migration', () => {
   it('applies a second time without error and changes nothing', async () => {
     const before = await db.query('select id, name, updated_at from public.canonical_ingredients');
     await db.exec(sql);
-    expect(await count('public.canonical_ingredients')).toBe(expectedNames);
-    expect(await count('public.ingredient_aliases')).toBe(expectedAliases);
+    expect(await count('public.canonical_ingredients')).toBe(builtNames);
+    expect(await count('public.ingredient_aliases')).toBe(builtAliases);
     const after = await db.query('select id, name, updated_at from public.canonical_ingredients');
     expect(after.rows).toEqual(before.rows);
   });

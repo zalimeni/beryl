@@ -5,6 +5,7 @@ export {
   type StarterIngredient,
 } from './starter-catalog';
 export {
+  CATALOG_GROWTH_MIGRATIONS,
   STARTER_CATALOG_MIGRATION,
   parseStarterCatalogSql,
   renderStarterCatalogSql,
