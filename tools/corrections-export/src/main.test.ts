@@ -37,6 +37,33 @@ describe('main', () => {
     expect(JSON.stringify(error.mock.calls)).not.toContain('secret-value');
   });
 
+  it.each([[undefined], [''], ['  '], ['not a certificate']])(
+    'refuses to connect without a CA certificate (%j)',
+    async (ca) => {
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const code = await main({
+        FIXTURE_EXPORT_DATABASE_URL: 'postgresql://fixture_export.abcdefghij:pw@h:5432/postgres',
+        FIXTURE_EXPORT_DATABASE_CA: ca,
+      });
+      expect(code).toBe(1);
+      expect(postgresSource).not.toHaveBeenCalled();
+      expect(runExport).not.toHaveBeenCalled();
+      expect(error.mock.calls[0]?.[0]).toContain('FIXTURE_EXPORT_DATABASE_CA');
+    },
+  );
+
+  it('connects with a verified certificate when the CA is set', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    runExport.mockResolvedValueOnce({ changed: false, rowsRead: 0 });
+    const ca = '-----BEGIN CERTIFICATE-----\nQUJD\n-----END CERTIFICATE-----';
+    const code = await main({
+      FIXTURE_EXPORT_DATABASE_URL: 'postgresql://fixture_export.abcdefghij:pw@h:5432/postgres',
+      FIXTURE_EXPORT_DATABASE_CA: ca,
+    });
+    expect(code).toBe(0);
+    expect(postgresSource.mock.calls[0]?.[1]).toEqual({ ca, rejectUnauthorized: true });
+  });
+
   it('prints only an error code when the export fails', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -50,6 +77,7 @@ describe('main', () => {
     );
     const code = await main({
       FIXTURE_EXPORT_DATABASE_URL: 'postgresql://fixture_export.abcdefghij:pw@h:5432/postgres',
+      FIXTURE_EXPORT_DATABASE_CA: '-----BEGIN CERTIFICATE-----\nQUJD\n-----END CERTIFICATE-----',
     });
     expect(code).toBe(1);
     expect(error.mock.calls).toEqual([['export failed (28P01)']]);

@@ -1,11 +1,12 @@
-import { ConfigError, ENV_CA, ENV_URL, parseConnection } from './config';
+import { ConfigError, ENV_CA, ENV_URL, parseConnection, sslOptions } from './config';
 import { runExport } from './export';
 import { postgresSource } from './source';
 
 /**
  * Entry point. With no connection string it prints one line and exits 0
  * before it loads any connection code path, so a copy of the repo without
- * the secret does nothing. It never prints the connection string, a row,
+ * the secret does nothing. With a connection string but no CA certificate it
+ * exits 1 before it connects. It never prints the connection string, a row,
  * or a server error message (which can hold the user name).
  */
 export async function main(env: NodeJS.ProcessEnv = process.env): Promise<number> {
@@ -16,9 +17,8 @@ export async function main(env: NodeJS.ProcessEnv = process.env): Promise<number
   }
   try {
     const connection = parseConnection(url);
-    const ca = env[ENV_CA]?.trim() || undefined;
-    if (!ca) console.log(`${ENV_CA} is not set: TLS is on, but the server is not verified.`);
-    const result = await runExport({ source: postgresSource(connection, ca) });
+    const ssl = sslOptions(env[ENV_CA]);
+    const result = await runExport({ source: postgresSource(connection, ssl) });
     console.log(
       result.changed
         ? `export done: ${result.rowsRead} rows read, files updated`

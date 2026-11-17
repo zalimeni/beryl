@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ConfigError, parseConnection } from './config';
+import { ConfigError, sslOptions, parseConnection } from './config';
 
 // Placeholder values only.
 describe('parseConnection', () => {
@@ -39,5 +39,35 @@ describe('parseConnection', () => {
     expect(error).toBeInstanceOf(ConfigError);
     expect((error as Error).message).not.toContain('secret-value');
     expect((error as Error).message).not.toContain('abcdefghij');
+  });
+});
+
+describe('sslOptions', () => {
+  // Placeholder text, not a real certificate.
+  const pem = '-----BEGIN CERTIFICATE-----\nQUJD\n-----END CERTIFICATE-----';
+
+  it.each([
+    ['plain', pem],
+    ['with surrounding whitespace', `\n  ${pem}\n`],
+  ])('verifies the server with a CA that is set (%s)', (_name, ca) => {
+    expect(sslOptions(ca)).toEqual({ ca: pem, rejectUnauthorized: true });
+  });
+
+  it.each([
+    ['unset', undefined],
+    ['empty', ''],
+    ['blank', '  \n '],
+    ['not a certificate', 'secret-value'],
+    ['a private key', '-----BEGIN PRIVATE KEY-----\nsecret-value\n-----END PRIVATE KEY-----'],
+  ])('refuses a CA that is %s, without echoing it', (_name, ca) => {
+    let error: unknown;
+    try {
+      sslOptions(ca);
+    } catch (e) {
+      error = e;
+    }
+    expect(error).toBeInstanceOf(ConfigError);
+    expect((error as Error).message).toContain('FIXTURE_EXPORT_DATABASE_CA');
+    expect((error as Error).message).not.toContain('secret-value');
   });
 });
