@@ -1,3 +1,6 @@
+// CSP keywords are written with quotes around them: kw('self') is 'self'.
+const kw = (name: string): string => `'${name}'`;
+
 export type HeaderPair = { key: string; value: string };
 
 export type HeaderOptions = {
@@ -36,19 +39,19 @@ export function supabaseOrigins(supabaseUrl: string | undefined): string[] {
  * https images.
  */
 export function buildCsp({ supabaseUrl, dev = false }: HeaderOptions = {}): string {
-  const scripts = ["'self'", "'unsafe-inline'", ...(dev ? ["'unsafe-eval'"] : [])];
+  const scripts = [kw('self'), kw('unsafe-inline'), ...(dev ? [kw('unsafe-eval')] : [])];
   const directives: Array<[string, string[]]> = [
-    ['default-src', ["'self'"]],
+    ['default-src', [kw('self')]],
     ['script-src', scripts],
-    ['style-src', ["'self'", "'unsafe-inline'"]],
-    ['img-src', ["'self'", 'https:', 'data:']],
-    ['font-src', ["'self'"]],
-    ['connect-src', ["'self'", ...supabaseOrigins(supabaseUrl)]],
-    ['manifest-src', ["'self'"]],
-    ['object-src', ["'none'"]],
-    ['base-uri', ["'self'"]],
-    ['form-action', ["'self'"]],
-    ['frame-ancestors', ["'none'"]],
+    ['style-src', [kw('self'), kw('unsafe-inline')]],
+    ['img-src', [kw('self'), 'https:', 'data:']],
+    ['font-src', [kw('self')]],
+    ['connect-src', [kw('self'), ...supabaseOrigins(supabaseUrl)]],
+    ['manifest-src', [kw('self')]],
+    ['object-src', [kw('none')]],
+    ['base-uri', [kw('self')]],
+    ['form-action', [kw('self')]],
+    ['frame-ancestors', [kw('none')]],
   ];
   return directives.map(([name, values]) => `${name} ${values.join(' ')}`).join('; ');
 }
