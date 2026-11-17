@@ -6,6 +6,7 @@ import { requireRole } from '../../../lib/auth/session';
 import { failure, success, type FormState } from '../../../lib/forms';
 import { RECIPE_EDITOR_ROLES } from '../../../lib/recipes/access';
 import { parseActionInput } from '../../../lib/recipes/action-input';
+import { SAVED_PARAM, savedFlag } from '../../../lib/recipes/draft';
 import { bulkStatusMessage, parseBulkStatusInput } from '../../../lib/recipes/bulk-status';
 import { buildIndex, buildIngredientRows } from '../../../lib/recipes/build-rows';
 import {
@@ -65,8 +66,9 @@ export async function saveRecipeAction(
   // A save can add or clear flagged lines, which changes the count on the Import
   // tab. That tab sits in the shared layout, so refresh the layout too.
   revalidatePath('/', 'layout');
-  // redirect() throws, so it must stay outside any try block.
-  redirect(`/recipes/${saved.value}`);
+  // The flag tells the recipe page to clear the draft the form kept on the
+  // device. redirect() throws, so it must stay outside any try block.
+  redirect(`/recipes/${saved.value}?${SAVED_PARAM}=${savedFlag(id)}`);
 }
 
 /** Set a recipe's status from the detail page. */
