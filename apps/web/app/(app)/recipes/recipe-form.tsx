@@ -1,7 +1,15 @@
 'use client';
 
 import Link from 'next/link';
-import { useActionState } from 'react';
+import { useActionState, useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import { Notice } from '../../../components/ui/notice';
+import {
+  clearDraft,
+  DRAFT_DEBOUNCE_MS,
+  readDraft,
+  writeDraft,
+  type DraftStorage,
+} from '../../../lib/recipes/draft';
 import {
   RATINGS,
   RECIPE_ROLES,
@@ -10,7 +18,11 @@ import {
   STATUS_LABELS,
 } from '../../../lib/recipes/options';
 import { idleRecipeForm } from '../../../lib/recipes/state';
-import type { FieldName, RecipeFormValues } from '../../../lib/recipes/validate';
+import {
+  readFormValues,
+  type FieldName,
+  type RecipeFormValues,
+} from '../../../lib/recipes/validate';
 import { saveRecipeAction } from './actions';
 
 interface RecipeFormProps {
@@ -21,10 +33,21 @@ interface RecipeFormProps {
   cancelHref: string;
 }
 
+/** The browser's localStorage, or null where it is missing or blocked. */
+function deviceStorage(): DraftStorage | null {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
 export function RecipeForm({ recipeId, initialValues, cancelHref }: RecipeFormProps) {
   const [state, action, pending] = useActionState(saveRecipeAction, idleRecipeForm);
+  const formRef = useRef<HTMLFormElement>(null);
+  const draft = useRecipeDraft(formRef, recipeId, initialValues);
   // After a failed save, show what the person typed, not the original values.
-  const values = state.status === 'error' ? state.values : initialValues;
+  const values = state.status === 'error' ? state.values : draft.startValues;
   const errors = state.status === 'error' ? state.fieldErrors : {};
 
   const fieldProps = (name: FieldName, hint?: boolean) => {
@@ -47,8 +70,34 @@ export function RecipeForm({ recipeId, initialValues, cancelHref }: RecipeFormPr
     ) : null;
 
   return (
-    <form action={action} className="recipe-form form" noValidate>
+    <form
+      key={draft.formKey}
+      ref={formRef}
+      action={action}
+      onInput={draft.onInput}
+      onSubmit={draft.onSubmit}
+      className="recipe-form form"
+      noValidate
+    >
       {recipeId !== null ? <input type="hidden" name="id" value={recipeId} /> : null}
+
+      {draft.offered !== null ? (
+        <Notice role="status">
+          <p>You have unsaved changes from earlier.</p>
+          <div className="form-actions">
+            <button type="button" className="btn btn-secondary" onClick={draft.restore}>
+              Restore
+            </button>
+            <button type="button" className="btn btn-secondary" onClick={draft.discard}>
+              Discard
+            </button>
+          </div>
+        </Notice>
+      ) : null}
+
+      {draft.unavailable ? (
+        <p className="hint">This device is not keeping a draft. Save before you leave the page.</p>
+      ) : null}
 
       {state.status === 'error' ? (
         <p role="alert" className="error">
@@ -248,4 +297,99 @@ export function RecipeForm({ recipeId, initialValues, cancelHref }: RecipeFormPr
       </div>
     </form>
   );
+}
+
+/**
+ * Keep a draft of the form on this device (see `lib/recipes/draft.ts`). The
+ * recipe page clears it after a successful save, from the `saved` flag that
+ * `saveRecipeAction` adds to the address.
+ */
+function useRecipeDraft(
+  formRef: RefObject<HTMLFormElement | null>,
+  recipeId: string | null,
+  initialValues: RecipeFormValues,
+) {
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [startValues, setStartValues] = useState(initialValues);
+  const [formKey, setFormKey] = useState(0);
+  const [offered, setOffered] = useState<RecipeFormValues | null>(null);
+  const [unavailable, setUnavailable] = useState(false);
+
+  // Read once on mount. Storage only exists in the browser.
+  useEffect(() => {
+    const storage = deviceStorage();
+    const read =
+      storage === null ? { ok: false as const } : readDraft(storage, recipeId, initialValues);
+    // A one-time read from the device after hydration. The server cannot see
+    // it, so it cannot be part of the first render.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (!read.ok) setUnavailable(true);
+    else setOffered(read.draft);
+    // initialValues is the form's starting point; a new one remounts the form.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recipeId]);
+
+  const saveNow = useCallback(() => {
+    if (timer.current !== null) {
+      clearTimeout(timer.current);
+      timer.current = null;
+    }
+    const form = formRef.current;
+    const storage = deviceStorage();
+    if (form === null) return;
+    const ok =
+      storage !== null &&
+      writeDraft(storage, recipeId, readFormValues(new FormData(form)), initialValues);
+    setUnavailable(!ok);
+  }, [formRef, recipeId, initialValues]);
+
+  useEffect(
+    () => () => {
+      if (timer.current !== null) clearTimeout(timer.current);
+    },
+    [],
+  );
+
+  const onInput = useCallback(() => {
+    if (timer.current !== null) clearTimeout(timer.current);
+    timer.current = setTimeout(saveNow, DRAFT_DEBOUNCE_MS);
+  }, [saveNow]);
+
+  // Write at once before saving, so a save that fails part way loses nothing.
+  const onSubmit = useCallback(() => {
+    saveNow();
+    setOffered(null);
+  }, [saveNow]);
+
+  const restore = useCallback(() => {
+    if (offered === null) return;
+    setStartValues(offered);
+    setFormKey((key) => key + 1);
+    setOffered(null);
+  }, [offered]);
+
+  const discard = useCallback(() => {
+    setOffered(null);
+    const storage = deviceStorage();
+    // Anything typed since the page opened is kept; the old draft is dropped.
+    const form = formRef.current;
+    const ok =
+      storage !== null &&
+      (form === null
+        ? clearDraft(storage, recipeId)
+        : writeDraft(storage, recipeId, readFormValues(new FormData(form)), initialValues));
+    setUnavailable(!ok);
+  }, [formRef, recipeId, initialValues]);
+
+  return {
+    formRef,
+    formKey,
+    startValues,
+    offered,
+    unavailable,
+    onInput,
+    onSubmit,
+    restore,
+    discard,
+  };
 }
