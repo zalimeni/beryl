@@ -590,6 +590,51 @@ describe('claim_first_admin()', () => {
     });
   });
 
+  /** Claim as the outsider in a transaction at the given isolation level. */
+  const claimAt = (level: string) =>
+    db.transaction(async (tx) => {
+      // Must come first: the level is fixed by the transaction's first query.
+      await tx.query(`set transaction isolation level ${level}`);
+      await tx.query(
+        `select set_config('role', 'authenticated', true),
+                set_config('request.jwt.claims', $1, true)`,
+        [JSON.stringify({ role: 'authenticated', sub: ids.outsider })],
+      );
+      await tx.query('select public.claim_first_admin()');
+    });
+
+  // Under repeatable read and serializable the check after the lock reuses
+  // a snapshot taken before the lock, so two callers could both win (#158).
+  it.each(['repeatable read', 'serializable'])('refuse to claim at %s', async (level) => {
+    await expect(claimAt(level)).rejects.toMatchObject({
+      code: '0A000',
+      message: 'claim admin at the read committed isolation level',
+    });
+    const { rows } = await db.query('select 1 from public.members');
+    expect(rows).toHaveLength(0);
+  });
+
+  it('claim at an explicit read committed level', async () => {
+    await claimAt('read committed');
+    const { rows } = await db.query<{ user_id: string; role: string }>(
+      'select user_id, role from public.members',
+    );
+    expect(rows).toEqual([{ user_id: ids.outsider, role: 'admin' }]);
+  });
+
+  it.each(['repeatable read', 'serializable'])(
+    'still say the household has members at %s',
+    async (level) => {
+      await db.query(`insert into public.members (user_id, role) values ($1, 'admin')`, [
+        ids.admin,
+      ]);
+      await expect(claimAt(level)).rejects.toMatchObject({
+        code: INSUFFICIENT_PRIVILEGE,
+        message: 'this household already has members',
+      });
+    },
+  );
+
   it('is reported by can_claim_first_admin()', async () => {
     const check = async (actor: Actor) =>
       (await queryAs<{ can: boolean }>(db, actor, 'select public.can_claim_first_admin() as can'))
