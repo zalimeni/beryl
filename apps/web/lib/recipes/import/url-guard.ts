@@ -11,6 +11,9 @@ import { isIP } from 'node:net';
 
 export const MAX_URL_LENGTH = 2000;
 
+// How much of a typed address is read before line breaks are joined.
+const TYPED_URL_SCAN_LIMIT = (MAX_URL_LENGTH + 1) * 4;
+
 /**
  * The address as typed in the form, ready to show again and to check. Line
  * breaks become spaces and the ends are trimmed. One character past the limit
@@ -19,8 +22,19 @@ export const MAX_URL_LENGTH = 2000;
  */
 export function readTypedUrl(raw: unknown): string {
   if (typeof raw !== 'string') return '';
-  return raw
-    .replace(/\s*[\r\n]+\s*/g, ' ')
+  const trimmed = raw.trim();
+  // Too long to join safely. Do not cut it down to a shorter address that
+  // might pass. Return MAX_URL_LENGTH + 1 characters with white space made
+  // visible as `_`, so nothing trims away and the length check refuses it.
+  if (trimmed.length > TYPED_URL_SCAN_LIMIT) {
+    return trimmed.slice(0, MAX_URL_LENGTH + 1).replace(/\s/g, '_');
+  }
+  const capped = trimmed;
+  // Each run of white space that holds a line break becomes one space. `\s+`
+  // matches a run once, so the work is linear; the old `\s*[\r\n]+\s*` was
+  // quadratic on a long run of spaces.
+  return capped
+    .replace(/\s+/g, (run) => (/[\r\n]/.test(run) ? ' ' : run))
     .trim()
     .slice(0, MAX_URL_LENGTH + 1);
 }

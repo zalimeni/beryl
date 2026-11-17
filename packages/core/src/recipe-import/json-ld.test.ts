@@ -154,3 +154,35 @@ describe('readJsonLd limits', () => {
     expect(readJsonLd(block('{"a":1}')).skipped).toBe(false);
   });
 });
+
+describe('parseJsonLdBlock on long white space', () => {
+  const LONG = 500_000;
+
+  it.each([
+    ['spaces after the JSON', `{"a":1}${' '.repeat(LONG)}`],
+    ['spaces before the JSON', `${' '.repeat(LONG)}{"a":1}`],
+    ['spaces inside a comment wrapper', `<!--${' '.repeat(LONG)}{"a":1}${' '.repeat(LONG)}-->`],
+    ['spaces before a CDATA close', `<![CDATA[{"a":1}${' '.repeat(LONG)}]]>`],
+    ['tabs and newlines after the JSON', `{"a":1}${'\t\n'.repeat(LONG / 2)}`],
+  ])('stays fast with %s', (_name, text) => {
+    const started = performance.now();
+    const parsed = parseJsonLdBlock(text);
+    expect(performance.now() - started).toBeLessThan(100);
+    expect(parsed).toEqual({ a: 1 });
+  });
+
+  it('stays fast when the white space ends in something that is not a wrapper', () => {
+    const started = performance.now();
+    parseJsonLdBlock(`{"a":1}${' '.repeat(LONG)}x`);
+    expect(performance.now() - started).toBeLessThan(100);
+  });
+
+  it.each([
+    ['space before the close', '<!-- {"a":1}   -->', { a: 1 }],
+    ['space before the CDATA close', '<![CDATA[{"a":1} \n ]]>', { a: 1 }],
+    ['space inside the commented CDATA close', '/*<![CDATA[*/{"a":1} /* ]]> */', { a: 1 }],
+    ['line comment CDATA close with space', '//<![CDATA[\n{"a":1}\n //  ]]>', { a: 1 }],
+  ])('still unwraps %s', (_name, text, expected) => {
+    expect(parseJsonLdBlock(text)).toEqual(expected);
+  });
+});
