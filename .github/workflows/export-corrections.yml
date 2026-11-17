@@ -87,15 +87,16 @@ jobs:
             echo "go=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         if: steps.target.outputs.go == 'true'
         with:
           ref: ${{ env.BASE_BRANCH }}
+          persist-credentials: false
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
         if: steps.target.outputs.go == 'true'
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         if: steps.target.outputs.go == 'true'
         with:
           node-version: 22
@@ -166,6 +167,7 @@ jobs:
             "$FIXTURES/generated-blind-hashes.json" \
             "$FIXTURES/corrections-report.md"
           git commit -m "$title"
+          git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           git push origin "$branch"
           body="$RUNNER_TEMP/body.md"
           {
