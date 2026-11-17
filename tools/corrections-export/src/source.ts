@@ -1,5 +1,5 @@
 import postgres from 'postgres';
-import type { Connection } from './config';
+import type { Connection, SslOptions } from './config';
 import type { RawRow } from './rows';
 
 /** Where rows come from. The real one is Postgres; tests use a stub. */
@@ -9,14 +9,14 @@ export interface ExportSource {
 }
 
 /**
- * A read-only Postgres source. TLS is always on. With a CA certificate the
- * server's certificate and host name are verified; without one the link is
- * encrypted but not verified (sslmode=require). Prepared statements are off,
+ * A read-only Postgres source. TLS is always on, and the server's
+ * certificate and host name are always verified against the given CA (see
+ * `sslOptions` in config.ts, which refuses a missing CA). Prepared statements are off,
  * so it also works through the pooler's transaction mode. One connection,
  * short timeouts, and a read-only transaction. Before it reads, it checks
  * that it is really the export role.
  */
-export function postgresSource(connection: Connection, ca?: string): ExportSource {
+export function postgresSource(connection: Connection, ssl: SslOptions): ExportSource {
   return {
     async fetchSince(since, limit) {
       const sql = postgres({
@@ -25,7 +25,7 @@ export function postgresSource(connection: Connection, ca?: string): ExportSourc
         user: connection.user,
         pass: connection.password,
         database: connection.database,
-        ssl: ca ? { ca, rejectUnauthorized: true } : 'require',
+        ssl,
         prepare: false,
         max: 1,
         connect_timeout: 15,

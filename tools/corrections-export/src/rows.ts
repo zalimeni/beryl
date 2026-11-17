@@ -4,7 +4,7 @@ import { normalizeForSplit } from '@beryl/core/src/ingredients/eval/split';
 /*
  * Rows from the export view are typed by household members. Treat them as
  * untrusted: check every type, cap every length, strip control and
- * invisible characters, and drop any row that holds an address. A row that
+ * invisible characters, and drop any row that holds an address or a phone number. A row that
  * fails a check is dropped whole. It is never cut to fit, because a cut
  * reading would be a wrong label.
  */
@@ -91,7 +91,7 @@ export interface CleanRow {
   createdOn: string;
 }
 
-export type Rejection = 'invalid' | 'address' | 'too-long' | 'empty';
+export type Rejection = 'invalid' | 'address' | 'phone' | 'too-long' | 'empty';
 
 class Reject extends Error {
   constructor(readonly reason: Rejection) {
@@ -108,6 +108,25 @@ const ADDRESS =
 
 export const hasAddress = (text: string): boolean => ADDRESS.test(text);
 
+/**
+ * A run of digits that may start with `+` and may be split by single
+ * spaces, dots, dashes, or bracketed groups, such as `(555) 123-4567`.
+ */
+const DIGIT_RUN = /\+?(?:\(\d+\)|\d)(?:[\s.-]?(?:\(\d+\)|\d))*/g;
+
+/** Digits in a run that make it look like a phone number. */
+const PHONE_DIGITS = 7;
+
+/**
+ * Seven or more digits in one run. Quantities, sizes, and times stay far
+ * below that ("2 x 400 g tins", "bake 180-200", "1/2 tsp"), because a word,
+ * a letter, a slash, or a second separator ends the run. The check leans
+ * towards dropping: a rare line such as "1000-2000 g" is lost, which costs a
+ * fixture. A kept phone number would cost far more.
+ */
+export const hasPhone = (text: string): boolean =>
+  [...text.matchAll(DIGIT_RUN)].some((m) => m[0].replace(/\D/g, '').length >= PHONE_DIGITS);
+
 function text(value: unknown, max: number): string | null {
   if (value === null || value === undefined) return null;
   if (typeof value !== 'string') throw new Reject('invalid');
@@ -115,6 +134,7 @@ function text(value: unknown, max: number): string | null {
   if (cleaned === '') return null;
   if (cleaned.length > max) throw new Reject('too-long');
   if (hasAddress(cleaned)) throw new Reject('address');
+  if (hasPhone(cleaned)) throw new Reject('phone');
   return cleaned;
 }
 

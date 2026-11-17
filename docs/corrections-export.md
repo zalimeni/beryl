@@ -2,7 +2,7 @@
 
 This page explains how corrections made in the app become test fixtures in the repo. Issue: #85.
 
-A scheduled workflow reads new corrections from this deployment's database. It writes them as fixture files and opens a draft pull request. Nobody copies anything by hand.
+A workflow reads new corrections from this deployment's database. It writes them as fixture files and opens a draft pull request. Nobody copies anything by hand. The workflow runs only when an owner starts it: open the **Actions** tab, choose **Export corrections**, and press **Run workflow**. There is no schedule, because the pushed branch holds line text, and nothing should be pushed until someone chooses to.
 
 - Workflow: `.github/workflows/export-corrections.yml`
 - Tool: `tools/corrections-export/`
@@ -74,9 +74,9 @@ Reports and line edits have no right answer yet. They go to `corrections-unlabel
 
 1. The first job checks whether the secret `FIXTURE_EXPORT_DATABASE_URL` is set. If it is not, it prints one notice and the run ends with success. Nothing else runs.
 2. If an export pull request (`zalimeni/corrections-<number>`) is still open, the run stops with a notice. One at a time keeps the state file in order.
-3. The tool connects with TLS. It refuses any login except `fixture_export`. It opens one read-only transaction with a 20-second statement timeout and checks that it is really `fixture_export`.
+3. The tool needs the secret `FIXTURE_EXPORT_DATABASE_CA`. Without it, it stops with an error before it connects. It connects with TLS and checks the server's certificate and host name against that CA. It refuses any login except `fixture_export`. It opens one read-only transaction with a 20-second statement timeout and checks that it is really `fixture_export`.
 4. It reads rows from the day before the newest exported date onward. The one-day overlap catches rows made late on that day. It reads at most 5000 rows a run.
-5. It checks and cleans each row. It drops a row with an address (a web address, a domain, or an email), a line over 300 characters, a note over 300, or a value of the wrong type. It strips control and invisible characters with `cleanTextLine` from `@beryl/core`. Row text never reaches a shell command.
+5. It checks and cleans each row. It drops a row with an address (a web address, a domain, or an email), a row with a phone number (seven or more digits in one run, split only by single spaces, dots, dashes, brackets, or a leading `+`; quantities and times such as `2 x 400 g tins` or `bake 180-200` stay), a line over 300 characters, a note over 300, or a value of the wrong type. It strips control and invisible characters with `cleanTextLine` from `@beryl/core`. Row text never reaches a shell command.
 6. It merges the rows. See the rules below.
 7. If nothing changed, it writes nothing, and no pull request opens.
 8. Otherwise it writes the files. The workflow then runs `pnpm lint`, the core typecheck, and the core tests. A failure stops the run before anything is pushed.
@@ -162,11 +162,11 @@ Do these steps once, after the pull request with the migration is merged. You ca
    postgresql://fixture_export.<PROJECT-REF>:<PASSWORD>@aws-<N>-<REGION>.pooler.supabase.com:5432/postgres?sslmode=require
    ```
 
-   The tool always uses TLS, whatever the string says. `sslmode=require` makes the string say so too.
+   The tool always uses TLS and always verifies the server, whatever the string says (step 6 adds the certificate). Query parameters are ignored.
 
 5. **Add the GitHub secret.** On GitHub, open the repository. Go to **Settings**. In the **Security** part of the side menu, choose **Secrets and variables**, then **Actions**. Open the **Secrets** tab. Press **New repository secret**. For **Name**, type exactly `FIXTURE_EXPORT_DATABASE_URL`. For **Secret**, paste the string from step 4. Press **Add secret**. If your phone browser hides **Settings**, switch the browser to the desktop site.
 
-6. **Optional: verify the server.** `sslmode=require` encrypts but does not check who answers. To check, download the CA certificate from the Supabase dashboard: **Database Settings**, section **SSL Configuration**. Open the file as text and copy all of it. Add a second repository secret named `FIXTURE_EXPORT_DATABASE_CA` with that text, as in step 5. With it, the tool checks the certificate and the host name. Without it, the run log says the server is not verified.
+6. **Add the server's CA certificate.** The tool needs this to run. It checks the server's certificate and host name against it, so nobody on the network path can read the rows. Download the CA certificate from the Supabase dashboard: **Database Settings**, section **SSL Configuration**. Open the file as text and copy all of it, from `-----BEGIN CERTIFICATE-----` to `-----END CERTIFICATE-----`. Add a second repository secret named exactly `FIXTURE_EXPORT_DATABASE_CA` with that text, as in step 5. Without it the tool stops with an error before it connects.
 
 7. **Let Actions open pull requests.** On GitHub, open the repository **Settings**. In the side menu, choose **Actions**, then **General**. Under **Workflow permissions**, tick **Allow GitHub Actions to create and approve pull requests**. Press **Save**. If you cannot change it, an organization setting may control it.
 
@@ -174,7 +174,8 @@ Do these steps once, after the pull request with the migration is merged. You ca
    - "No new corrections. Nothing to open." means it worked and there was nothing new.
    - A new draft pull request means it worked and found corrections.
    - `export failed (28P01)` means the password or user name is wrong. Check steps 2 and 4.
-   - A connection error code (such as `ENOTFOUND` or `CONNECT_TIMEOUT`) means the host or port is wrong. Check step 3.
+   - `FIXTURE_EXPORT_DATABASE_CA is not set` means step 6 is missing or the secret is not a PEM certificate.
+   - A connection error code (such as `ENOTFOUND` or `CONNECT_TIMEOUT`) means the host or port is wrong. Check step 3. A certificate code (such as `SELF_SIGNED_CERT_IN_CHAIN`) means the CA in step 6 is not the one for this project.
 
 9. **Run the checks on the pull request.** A pull request opened by the workflow token does not start checks by itself. They wait for approval. Open the pull request and approve the waiting runs.
 
@@ -210,7 +211,7 @@ To turn the login off:
 alter role fixture_export with nologin;
 ```
 
-Also delete the `FIXTURE_EXPORT_DATABASE_URL` secret. The workflow then ends with its notice. To turn it on again, run step 2.
+Also delete the `FIXTURE_EXPORT_DATABASE_URL` and `FIXTURE_EXPORT_DATABASE_CA` secrets. The workflow then ends with its notice. To turn it on again, run step 2.
 
 ## Settings for later
 
@@ -227,12 +228,13 @@ A deployment may want its corrections in a separate private repository, and prom
 
 - An install's corrections stay in that install's database. They leave only through that install's own export login, into that install's own repository.
 - A fork or a copy has no secret. GitHub does not pass secrets to forks. So the first job ends with its notice, and nothing is read or written. A fork also has Actions off until its owner turns them on.
-- Scheduled workflows run only on the default branch.
+- The export has no schedule. An owner starts it by hand.
 - The code repository has no inbound channel. It never receives corrections from other installs. Nothing in it reads another install's database.
 - Sharing a fixture with the code repository is a person's choice, made in a pull request.
 
 ## Limits
 
 - The view has a date and no time. Two corrections of one line on one day are ordered by kind, not by time.
+- The checks drop addresses and phone numbers. They cannot spot a personal name (for example "Grandma X's"), so read the draft pull request before it is merged, and make the repository public only after that.
 - The export cannot see a row after it stops being exportable. It cannot remove lines from the repo by itself.
 - The check that the secret is set runs in the workflow. Anyone with write access to the repository can change a workflow on a branch and read the secret. Keep write access to people you trust. To narrow this, put the secret in a GitHub environment limited to `main`.

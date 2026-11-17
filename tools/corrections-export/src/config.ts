@@ -48,3 +48,27 @@ export function parseConnection(url: string): Connection {
   const database = decodeURIComponent(parsed.pathname.replace(/^\//, '')) || 'postgres';
   return { host: parsed.hostname, port, user, password, database };
 }
+
+/** What the TLS layer is given. `rejectUnauthorized` is always true. */
+export interface SslOptions {
+  ca: string;
+  rejectUnauthorized: true;
+}
+
+/**
+ * Read the CA certificate the server's certificate is checked against.
+ * It is required. Without it, or with text that is not a PEM certificate,
+ * this throws before anything connects. The message never holds the value.
+ */
+export function sslOptions(ca: string | undefined): SslOptions {
+  const pem = ca?.trim();
+  if (!pem) {
+    throw new ConfigError(
+      `${ENV_CA} is not set. The export will not connect without checking the server certificate.`,
+    );
+  }
+  if (!/^-----BEGIN CERTIFICATE-----[\s\S]+-----END CERTIFICATE-----$/.test(pem)) {
+    throw new ConfigError(`${ENV_CA} is not a PEM certificate`);
+  }
+  return { ca: pem, rejectUnauthorized: true };
+}
