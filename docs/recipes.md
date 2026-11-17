@@ -194,7 +194,7 @@ At 1000, with more recipes left, "Load more" gives way to "Showing the first 100
 
 The list is one query, except at 1000: that page needs 1001 rows, one more than PostgREST returns per request, so it takes two requests. The order is newest updated first, then by id, so a longer page always starts with the shorter one. It reads the view `recipe_list`, which has the columns the list shows and a `needs_review` marker that is true when any ingredient line of the recipe is flagged. It also has `search_text`, the lowercase title, source name, notes, and ingredient lines in order, joined by spaces; the list filters on it but does not read it. Its last column is `tags`, for the tag filter. The view is `security_invoker`, so it runs with the caller's rights and row-level security on `recipes` and `recipe_ingredients` applies. Only `authenticated` can read it.
 
-A recipe is reviewed once a person saves it in the editor or sets its status in select mode. A recipe from a Paprika import starts not reviewed.
+A recipe is reviewed once a person saves it in the editor. Changing its status, on the recipe page or in select mode, does not mark it reviewed. A recipe from a Paprika import starts not reviewed.
 
 ## Change many at once
 
@@ -205,14 +205,14 @@ Select mode sets the status of many recipes in one step, for example after a lar
 3. Press **Select all shown**, or tick rows one by one. The bar at the bottom says how many are selected.
 4. Press **Keep**, or **To try** or **Retire**.
 
-The list refreshes in place and the ticks clear. The bar says how many changed, such as "Marked 50 recipes as keep." With "Not reviewed yet" chosen, the changed recipes leave the list, so the next ones are ready. Press **Done** to leave select mode. After an error the ticks stay.
+The list refreshes in place and the ticks clear. The bar says how many changed, such as "Marked 50 recipes as keep." A status change does not mark a recipe reviewed, so with "Not reviewed yet" chosen the changed recipes stay in the list. Press **Done** to leave select mode. After an error the ticks stay.
 
 Select mode always shows compact rows, whatever the density. Without JavaScript it is a plain form: the buttons still work, but there is no count and no "Select all shown".
 
 The change is one call to `public.set_recipes_status(recipe_ids uuid[], new_status recipe_status)`, which returns the number changed.
 
 - It runs as the caller (`security invoker`), so row-level security applies. Only admins and editors change any row. Only `authenticated` can run it.
-- It sets `reviewed_at` to now on every recipe it changes, because a person chose the status.
+- It changes `status` only. It never sets or clears `reviewed_at`, because a status change is not a review.
 - It takes at most 200 ids. The list can show more, so tick at most 200 at a time. An empty list, a null id, a null status, or a nested array is refused, and nothing changes.
 - An id that does not exist, or that row-level security hides, is skipped. A repeated id counts once.
 
@@ -245,7 +245,7 @@ Saving a recipe replaces all of its ingredient lines. That must be all or nothin
 - The text is compared exactly, with no trimming or case folding. A line whose text changed takes the new reading.
 - Lines still get new ids on every save. A `parse_corrections` row stays, with its text, reading, and recipe, but its `recipe_ingredient_id` becomes null, as before. Attention items point to the recipe, not to a line, so a save does not touch them.
 
-Quick changes of status and rating on the recipe page are plain updates to the `recipes` row. They do not touch the ingredient lines or `reviewed_at`.
+Quick changes of status and rating on the recipe page are plain updates to the `recipes` row. They do not touch the ingredient lines or `reviewed_at`, and neither does bulk status. Only a save in the editor marks a recipe reviewed.
 
 ## Drafts on the device
 
@@ -463,7 +463,7 @@ The server does this with a few queries for the whole batch, not one per recipe.
 - One failure never stops the others.
 - Lines the parser is unsure about are flagged as usual. See [Flagged lines](#flagged-lines). The summary counts the recipes that have some, and links to "To fix".
 - The page refreshes the layout after each batch, so the count on the Import tab stays right.
-- The summary links to the recipes list filtered to the status you chose. The list is newest first, so the import is at the top. There is no filter for "this import". The list's **Review: Not reviewed yet** filter shows imported recipes that no one has reviewed, and [select mode](#change-many-at-once) marks many as keep at once.
+- The summary links to the recipes list filtered to the status you chose. The list is newest first, so the import is at the top. There is no filter for "this import". The list's **Review: Not reviewed yet** filter shows imported recipes that no one has reviewed, and [select mode](#change-many-at-once) sets the status of many at once (it does not mark them reviewed; opening and saving each recipe does).
 
 ### The privacy checkbox for a batch
 
