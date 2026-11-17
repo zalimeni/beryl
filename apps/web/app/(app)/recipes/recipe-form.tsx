@@ -5,9 +5,10 @@ import { useActionState, useCallback, useEffect, useRef, useState, type RefObjec
 import { Notice } from '../../../components/ui/notice';
 import {
   clearDraft,
+  decideOnOpen,
   DRAFT_DEBOUNCE_MS,
   draftBaseline,
-  readDraft,
+  readStoredDraft,
   seedDraft,
   writeDraft,
   type DraftStorage,
@@ -93,6 +94,22 @@ export function RecipeForm({ recipeId, initialValues, cancelHref }: RecipeFormPr
             </button>
             <button type="button" className="btn btn-secondary" onClick={draft.discard}>
               Discard
+            </button>
+          </div>
+        </Notice>
+      ) : null}
+
+      {draft.earlier !== null ? (
+        <Notice role="status">
+          <p>
+            There is an earlier draft with your changes on this device. The import would replace it.
+          </p>
+          <div className="form-actions">
+            <button type="button" className="btn btn-primary" onClick={draft.replaceWithImport}>
+              Use the new import
+            </button>
+            <button type="button" className="btn btn-secondary" onClick={draft.keepEarlier}>
+              Keep my earlier draft
             </button>
           </div>
         </Notice>
@@ -316,28 +333,47 @@ function useRecipeDraft(
   const [startValues, setStartValues] = useState(initialValues);
   const [formKey, setFormKey] = useState(0);
   const [offered, setOffered] = useState<RecipeFormValues | null>(null);
+  // An edited draft that an import would replace, held until the person chooses.
+  const [earlier, setEarlier] = useState<RecipeFormValues | null>(null);
+  // Mirrors `earlier` for the save callbacks: while it is set, the older draft
+  // stays on the device, so nothing typed in the meantime may overwrite it.
+  const earlierPending = useRef(false);
   const [unavailable, setUnavailable] = useState(false);
 
   // Read once on mount. Storage only exists in the browser.
   useEffect(() => {
     const storage = deviceStorage();
-    const read =
-      storage === null ? { ok: false as const } : readDraft(storage, recipeId, initialValues);
+    const decision = decideOnOpen(
+      recipeId,
+      initialValues,
+      emptyValues,
+      storage === null ? { ok: false } : readStoredDraft(storage, recipeId),
+    );
     // A one-time read from the device after hydration. The server cannot see
     // it, so it cannot be part of the first render.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (!read.ok) setUnavailable(true);
-    else {
-      setOffered(read.draft);
-      // A form that opens with imported values keeps them at once, so a
-      // closed tab straight after the import does not lose them.
-      if (
-        storage !== null &&
-        !seedDraft(storage, recipeId, initialValues, emptyValues, read.draft)
-      ) {
+    /* eslint-disable react-hooks/set-state-in-effect */
+    switch (decision.action) {
+      case 'unavailable':
         setUnavailable(true);
-      }
+        break;
+      case 'offer':
+        setOffered(decision.draft);
+        break;
+      case 'ask':
+        earlierPending.current = true;
+        setEarlier(decision.draft);
+        break;
+      case 'replace':
+        // A newer import wins over an older, unedited draft. It is kept at
+        // once, so a closed tab straight after the import does not lose it.
+        if (storage === null || !seedDraft(storage, recipeId, initialValues, emptyValues)) {
+          setUnavailable(true);
+        }
+        break;
+      case 'none':
+        break;
     }
+    /* eslint-enable react-hooks/set-state-in-effect */
     // initialValues is the form's starting point; a new one remounts the form.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [recipeId]);
@@ -352,7 +388,7 @@ function useRecipeDraft(
     }
     const form = formRef.current;
     const storage = deviceStorage();
-    if (form === null) return;
+    if (form === null || earlierPending.current) return;
     const ok =
       storage !== null &&
       writeDraft(storage, recipeId, readFormValues(new FormData(form)), baseline);
@@ -384,6 +420,27 @@ function useRecipeDraft(
     setOffered(null);
   }, [offered]);
 
+  // Use the import: it replaces the earlier draft, and the form shows it.
+  const replaceWithImport = useCallback(() => {
+    earlierPending.current = false;
+    setEarlier(null);
+    const storage = deviceStorage();
+    setUnavailable(storage === null || !seedDraft(storage, recipeId, initialValues, emptyValues));
+    setStartValues(initialValues);
+    setFormKey((key) => key + 1);
+    // initialValues is the form's starting point; a new one remounts the form.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recipeId]);
+
+  // Keep the earlier draft: it stays on the device as it was, and the form shows it.
+  const keepEarlier = useCallback(() => {
+    if (earlier === null) return;
+    earlierPending.current = false;
+    setStartValues(earlier);
+    setFormKey((key) => key + 1);
+    setEarlier(null);
+  }, [earlier]);
+
   const discard = useCallback(() => {
     setOffered(null);
     const storage = deviceStorage();
@@ -402,10 +459,13 @@ function useRecipeDraft(
     formKey,
     startValues,
     offered,
+    earlier,
     unavailable,
     onInput,
     onSubmit,
     restore,
     discard,
+    replaceWithImport,
+    keepEarlier,
   };
 }
