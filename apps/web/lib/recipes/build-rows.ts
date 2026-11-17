@@ -5,7 +5,7 @@
 
 import {
   buildCatalogIndex,
-  matchWithIndex,
+  matchLineItem,
   parseIngredientBlock,
   toRecipeIngredientRows,
   type CatalogEntry,
@@ -23,12 +23,14 @@ export function buildIndex(catalog: readonly CatalogEntry[]): CatalogIndex {
 /**
  * Parse the text, match each item to the catalog, and build the rows.
  * `needs_review` is true when the parser was unsure, the amount could not be
- * stored, or no canonical ingredient matched (`unmatched-item`).
+ * stored, or no canonical ingredient matched (`unmatched-item`). A line that
+ * names two catalog ingredients ("cumin and paprika") points at the first
+ * and stays flagged as `multi-item`.
  */
 export function buildIngredientRows(text: string, index: CatalogIndex): RecipeIngredientRow[] {
   const parsed = parseIngredientBlock(text);
   const matches = parsed.map((line) =>
-    line.item === null ? { id: null, method: 'none' as const } : matchWithIndex(line.item, index),
+    line.item === null ? { id: null, method: 'none' as const } : matchLineItem(line.item, index),
   );
   return toRecipeIngredientRows(parsed, matches);
 }

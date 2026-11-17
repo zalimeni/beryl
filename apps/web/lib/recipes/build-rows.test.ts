@@ -36,6 +36,17 @@ describe('buildIngredientRows', () => {
     ]);
   });
 
+  it.each([
+    ['1 tbsp onion and butter', onion, true],
+    ['butter & onion', butter, true],
+    ['onion and spice', null, true],
+  ])('matches %j by its first ingredient and keeps it flagged', (text, id, flagged) => {
+    const [row] = buildIngredientRows(text, index);
+    expect(row?.canonical_ingredient_id).toBe(id);
+    expect(row?.needs_review).toBe(flagged);
+    expect(row?.flag_only_unmatched).toBe(false);
+  });
+
   it('matches through an alias', () => {
     const [row] = buildIngredientRows('1 yellow onion', index);
     expect(row?.canonical_ingredient_id).toBe(onion);
