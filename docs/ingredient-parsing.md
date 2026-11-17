@@ -245,6 +245,34 @@ The targets are from #83 and #96. The parser for these numbers is `PARSER_VERSIO
 
 The 95% interval on `real2-blind` is ±2.7 points. 95.7% is two lines above 95%, so the result is above the target but not clearly so. Read "Which numbers are clean" for how much weight `holdout4` can carry.
 
+### Flagged in the app
+
+The tables above count the parser's own flags. The app flags a line for a second reason: `unmatched-item`, which means the item is not in the catalog yet (`reviewReasonsWithMatch` in `rows.ts`). That is not a doubtful reading, but the person still sees the line in the review list. So the app flags more lines than the parser does, and "Flagged in app" is the number to use when you ask how many lines a person has to look at (quality.md 1.1). The 15% target above is for the parser alone.
+
+The numbers below match each line against the starter catalog (`supabase/migrations/20261116170000_starter_ingredient_catalog.sql`) with `matchWithIndex`. A household that has added ingredients flags fewer. "Only not in catalog" counts lines flagged for that reason alone.
+
+| Set                          | Lines | Flagged by parser | Flagged in app | Only not in catalog |
+| ---------------------------- | ----: | ----------------: | -------------: | ------------------: |
+| dev                          |   228 |         10 (4.4%) |      11 (4.8%) |                   1 |
+| dev2                         |   116 |          8 (6.9%) |       9 (7.8%) |                   1 |
+| dev3                         |   329 |         13 (4.0%) |      20 (6.1%) |                   7 |
+| holdout (blind, historical)  |    78 |          3 (3.8%) |       4 (5.1%) |                   1 |
+| holdout2 (blind, historical) |    79 |          3 (3.8%) |       7 (8.9%) |                   4 |
+| holdout3 (blind, historical) |   127 |          6 (4.7%) |      12 (9.4%) |                   6 |
+| real (blind, historical)     |   472 |         23 (4.9%) |     79 (16.7%) |                  56 |
+| real2-tune                   |   249 |          8 (3.2%) |      18 (7.2%) |                  10 |
+| real2-blind (blind)          |   230 |         11 (4.8%) |     47 (20.4%) |                  36 |
+| holdout4 (blind)             |   171 |          9 (5.3%) |     19 (11.1%) |                  10 |
+
+To reproduce them:
+
+```bash
+pnpm --filter @beryl/core catalog:json /tmp/catalog.json
+pnpm --filter @beryl/core eval --catalog /tmp/catalog.json
+```
+
+The `--catalog` file is a JSON array of `{ "name", "aliases" }` entries. Without it the eval prints the parser tables only. Blind sets still print counts only. `doc.test.ts` fails when this table differs from the eval.
+
 ### The round 4 blind set
 
 `holdout4` has 171 lines: 94 in a US style (cups, sticks, `(15-ounce) can`, `1 lb.`) and 77 in a UK style (grams, `x 400g tins`, `rashers`, `plus extra for drizzling`). Each line has `source` set to `us-style` or `uk-style`. It has no `uncertain` line.

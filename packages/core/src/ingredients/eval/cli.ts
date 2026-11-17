@@ -1,7 +1,8 @@
+import { readFileSync } from 'node:fs';
 import { hasSourceCategories, renderBlindSummary } from './blind';
 import type { LineOutcome } from './evaluate';
 import { CURATED_SETS, FIXTURE_SETS } from './fixtures';
-import { renderReport } from './report';
+import { renderReport, type CatalogFileEntry } from './report';
 
 const args = process.argv.slice(2);
 const flagValue = (name: string): string | undefined => {
@@ -12,6 +13,28 @@ const flagValue = (name: string): string | undefined => {
 const only = flagValue('set')?.split(',');
 const failuresFor = flagValue('failures');
 const unblind = args.includes('--unblind');
+const catalogPath = flagValue('catalog');
+
+// A JSON file of { name, aliases } entries. `pnpm --filter @beryl/core catalog:json <path>`
+// writes one from the starter catalog migration.
+function readCatalog(path: string): CatalogFileEntry[] {
+  const data: unknown = JSON.parse(readFileSync(path, 'utf8'));
+  const valid =
+    Array.isArray(data) &&
+    data.every(
+      (e: unknown) =>
+        typeof e === 'object' &&
+        e !== null &&
+        typeof (e as CatalogFileEntry).name === 'string' &&
+        Array.isArray((e as CatalogFileEntry).aliases),
+    );
+  if (!valid) throw new Error(`${path} must be a JSON array of { name, aliases } entries`);
+  return data as CatalogFileEntry[];
+}
+if (args.includes('--catalog') && !catalogPath) {
+  console.error('--catalog needs a path to a JSON file');
+  process.exit(1);
+}
 
 const unknown = (only ?? []).filter((name) => !FIXTURE_SETS.some((s) => s.name === name));
 if (unknown.length > 0) {
@@ -23,7 +46,7 @@ if (unknown.length > 0) {
 
 // Generated sets (from app corrections) run only when named with --set.
 const sets = only ? FIXTURE_SETS.filter((s) => only.includes(s.name)) : CURATED_SETS;
-const report = renderReport(sets);
+const report = renderReport(sets, catalogPath ? readCatalog(catalogPath) : undefined);
 console.log(report.text);
 console.log('* Note is informational. Notes are compared as sets of words.');
 
