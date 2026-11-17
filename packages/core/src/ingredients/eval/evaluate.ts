@@ -142,12 +142,14 @@ export interface AppFlagStats {
   total: number;
   /** Flagged by the parser alone. */
   parserFlagged: number;
-  /** Flagged in the app: the parser's reasons or `unmatched-item`. */
+  /** Flagged in the app: the parser's reasons, `unmatched-item`, or `equipment`. */
   appFlagged: number;
   /** Lines whose only reason is `unmatched-item`. */
   onlyUnmatched: number;
   /** Lines with `unmatched-item`, whether or not the parser also flagged them. */
   unmatched: number;
+  /** Lines with `equipment`: a kitchen tool, not a missing food. */
+  equipment: number;
 }
 
 /** Needs outcomes made with a catalog. A line without app fields counts as its parser flag. */
@@ -162,5 +164,6 @@ export function appFlagStats(outcomes: readonly LineOutcome[]): AppFlagStats {
       return r.length === 1 && r[0] === 'unmatched-item';
     }),
     unmatched: count(outcomes, (o) => reasons(o).includes('unmatched-item')),
+    equipment: count(outcomes, (o) => reasons(o).includes('equipment')),
   };
 }
