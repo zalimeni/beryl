@@ -14,6 +14,11 @@ import {
   matchLine,
 } from '../../../../lib/attention/mutations';
 import { RECIPE_EDITOR_ROLES } from '../../../../lib/recipes/access';
+import { buildIndex } from '../../../../lib/recipes/build-rows';
+import { createRecipesClient } from '../../../../lib/recipes/db';
+import { loadCatalog } from '../../../../lib/recipes/queries';
+import { rematchBatch } from '../../../../lib/attention/rematch-lines';
+import { readCursor, rematchMessage, type RematchState } from '../../../../lib/attention/rematch';
 
 // Every action starts with requireRole, which is a convenience: it decides
 // where to redirect. Row-level security is what refuses a request from the
@@ -108,4 +113,35 @@ export async function reopenItemAction(_prev: FormState, formData: FormData): Pr
   if (!result.ok) return failure(result.message);
   refresh();
   return success('Reopened.');
+}
+
+/**
+ * "Match again with the catalog": read one batch of unmatched lines again
+ * with the current catalog and write the matches. A large collection takes
+ * several presses; the form carries the place to continue from. Nothing is
+ * recorded as a person's fix, so a later save reads the lines again.
+ */
+export async function rematchLinesAction(
+  _prev: RematchState,
+  formData: FormData,
+): Promise<RematchState> {
+  await requireRole(RECIPE_EDITOR_ROLES);
+  const after = readCursor(formData.get('after'));
+  if (after === undefined)
+    return { status: 'error', message: 'Something went wrong. Try again.', next: null };
+
+  try {
+    const [catalog, supabase] = await Promise.all([loadCatalog(), createRecipesClient()]);
+    const batch = await rematchBatch(supabase, buildIndex(catalog), after);
+    refresh();
+    return { status: 'success', message: rematchMessage(batch), next: batch.next };
+  } catch (error) {
+    const code = (error as { cause?: { code?: string } }).cause?.code;
+    console.error('rematch lines failed', { code });
+    const message =
+      code === '42501'
+        ? 'You do not have permission to do that.'
+        : 'Something went wrong. Try again.';
+    return { status: 'error', message, next: after };
+  }
 }

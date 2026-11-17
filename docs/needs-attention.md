@@ -2,7 +2,7 @@
 
 This page explains the needs-attention list. It shows problems that a person should look at. It shows them quietly.
 
-Issues: #16, #12, #57, #69, #82, #84, #95, #129. The list is the "To fix" section of the Import page. The code is in `apps/web/app/(app)/import/to-fix/` and `apps/web/lib/attention/`.
+Issues: #16, #12, #57, #69, #82, #84, #95, #129, #222. The list is the "To fix" section of the Import page. The code is in `apps/web/app/(app)/import/to-fix/` and `apps/web/lib/attention/`.
 
 ## The rule: visible but quiet
 
@@ -110,7 +110,19 @@ These lines are matched by the system, not by a person. They get no `fixed_at` a
 
 Nothing else is matched when "Remember this wording" is off, when the wording already points to another ingredient, or when the wording is the name of another ingredient. In the last case, the alias may still be added, but those lines name the other ingredient, so they are left alone.
 
-The item is stored by `save_recipe` (the `item` column). Lines saved before it existed have no item, so they are not matched this way. Saving the recipe again fills it.
+The item is stored by `save_recipe` (the `item` column). Lines saved before it existed have no item, so they are not matched this way until the button below reads them again, or the recipe is saved again.
+
+### Match again with the catalog
+
+A line is matched to the catalog when its recipe is saved. When the catalog grows later, or a line was saved before the `item` column existed, the line keeps the old result. The button "Match again with the catalog" at the top of the "To fix" section reads those lines again. Issue: #222.
+
+- It takes the lines that have no ingredient and no `fixed_at`, in recipes the person can edit. Row-level security decides which those are, and refuses the write to any role but admin and editor.
+- It reads each line's text again with the parser and the same matcher the save path uses (`matchLineItem`), so the rules live in one place.
+- It sets `item` and `flag_only_unmatched` from the fresh reading, so old lines can appear under "New ingredients". When a line matches, it gets the ingredient. Its flag is cleared only when the line was flagged, nothing else is left to check, and it was not reported wrong. A line is never newly flagged. Amounts and units are never changed.
+- Like the same-wording match, it records no correction and sets no `fixed_at`, so a line a person fixed is never touched.
+- It reads 100 lines a press, in id order. The message says how many it matched and how many are left. When some are left, press again; the form carries the place to continue from. Repeating it is safe.
+
+It needs no migration. Run it once after the first real import and after each catalog growth.
 
 "Remember this wording" is on by default. The alias is the item the parser read from the line, such as `scallion`. Next time a recipe uses that word, it matches by itself.
 
