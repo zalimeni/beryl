@@ -42,3 +42,21 @@ export async function recordAttentionItem(input: AttentionInput): Promise<Record
     return { ok: false, message: 'Could not add the item to the needs-attention list.' };
   }
 }
+
+/**
+ * Whether an open "import did not finish" item already holds this address.
+ * Pass the address as stored in the item (see `safeAddress`). Throws when the
+ * lookup fails, so a caller that records on a miss does not add a repeat.
+ */
+export async function hasOpenImportFailure(url: string): Promise<boolean> {
+  const supabase = await createRecipesClient();
+  const { data, error } = await supabase
+    .from('attention_items')
+    .select('id')
+    .eq('kind', 'import_failed')
+    .is('resolved_at', null)
+    .eq('detail->>url', url)
+    .limit(1);
+  if (error) throw new Error('look up open import failure', { cause: error });
+  return data.length > 0;
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { importFailedItem, safeAddress } from './attention';
+import { importFailedItem, safeAddress, shouldRecordImportFailure } from './attention';
 import { validateAttentionInput } from '../../attention/validate';
 
 describe('importFailedItem', () => {
@@ -21,6 +21,25 @@ describe('importFailedItem', () => {
     expect(
       validateAttentionInput(importFailedItem('not a url', 'invalid-url-invalid-url', false)).ok,
     ).toBe(true);
+  });
+});
+
+describe('shouldRecordImportFailure', () => {
+  // One case for each FetchFailure kind, as importRecipe turns it into a reason.
+  it.each([
+    ['invalid-url-invalid-url', false, false],
+    ['invalid-url-not-http', false, false],
+    ['blocked', false, false],
+    ['timeout', false, false],
+    ['too-large', false, false],
+    ['not-html', false, false],
+    ['http-404', false, true],
+    ['http-503', false, true],
+    ['too-many-redirects', false, false],
+    ['unreachable', false, false],
+    ['no-recipe', true, true],
+  ])('reason %s, noRecipe %s records: %s', (reason, noRecipe, expected) => {
+    expect(shouldRecordImportFailure(reason, noRecipe)).toBe(expected);
   });
 });
 
