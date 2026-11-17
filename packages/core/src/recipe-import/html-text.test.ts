@@ -20,6 +20,28 @@ describe('decodeEntities', () => {
   });
 });
 
+describe('decodeEntities with prototype names', () => {
+  it.each([
+    ['&constructor;'],
+    ['&__proto__;'],
+    ['&toString;'],
+    ['&hasOwnProperty;'],
+    ['&valueOf;'],
+  ])('keeps %s as written', (input) => {
+    expect(decodeEntities(input)).toBe(input);
+    expect(decodeEntities(`a ${input} b`)).toBe(`a ${input} b`);
+  });
+
+  it.each([
+    ['&amp;', '&'],
+    ['&eacute;', '\u00e9'],
+    ['&#233;', '\u00e9'],
+    ['&#xe9;', '\u00e9'],
+  ])('still decodes %s', (input, expected) => {
+    expect(decodeEntities(input)).toBe(expected);
+  });
+});
+
 describe('htmlToText', () => {
   it.each([
     ['plain text', 'plain text'],

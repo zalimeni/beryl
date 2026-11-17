@@ -95,7 +95,9 @@ export function decodeEntities(text: string): string {
     (match, decimal?: string, hex?: string, name?: string) => {
       if (decimal !== undefined) return fromCodePoint(Number.parseInt(decimal, 10));
       if (hex !== undefined) return fromCodePoint(Number.parseInt(hex, 16));
-      return (name !== undefined ? NAMED_ENTITIES[name] : undefined) ?? match;
+      // Own keys only, so `&constructor;` is not read off the prototype.
+      if (name !== undefined && Object.hasOwn(NAMED_ENTITIES, name)) return NAMED_ENTITIES[name]!;
+      return match;
     },
   );
 }
