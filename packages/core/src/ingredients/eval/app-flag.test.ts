@@ -10,7 +10,7 @@ import { buildCatalogIndex } from '../match';
 import type { Fixture } from './fixtures';
 import { appFlagStats, evaluateFixtures } from './evaluate';
 import { catalogEntries, renderReport, type CatalogFileEntry } from './report';
-import { CURATED_SETS } from './fixtures';
+import { CURATED_SETS, loadFixtures } from './fixtures';
 
 const fixture = (raw: string): Fixture => ({
   id: raw,
@@ -93,5 +93,28 @@ describe('two ingredients in one line, with the starter catalog and its growth',
   ])('%s gives %j', (raw, reasons) => {
     const [o] = evaluateFixtures([fixture(raw)], starter);
     expect(o?.appReasons).toEqual(reasons);
+  });
+});
+
+describe('equipment lines in the tuning sets', () => {
+  // The labellers marked these lines "Equipment, not an ingredient line." They are
+  // uncertain, so they are not in the headline tables. Only tuning sets are read here.
+  const tuning = CURATED_SETS.filter((set) => !set.blind);
+  const equipmentLines = tuning
+    .flatMap((set) => loadFixtures(set.name))
+    .filter((f) => f.shape === 'not-ingredient' && /equipment/i.test(f.uncertainReason ?? ''));
+  const empty = buildCatalogIndex(catalogEntries([{ name: 'butter', aliases: [] }]));
+
+  it('finds some', () => {
+    expect(equipmentLines.length).toBeGreaterThan(0);
+  });
+
+  it('gives each one `equipment` and never `unmatched-item`', () => {
+    const outcomes = evaluateFixtures(equipmentLines, empty);
+    for (const o of outcomes) {
+      expect(o.appReasons, o.fixture.id).toContain('equipment');
+      expect(o.appReasons, o.fixture.id).not.toContain('unmatched-item');
+    }
+    expect(appFlagStats(outcomes)).toMatchObject({ unmatched: 0, equipment: outcomes.length });
   });
 });

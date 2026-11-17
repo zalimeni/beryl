@@ -1,3 +1,4 @@
+import { isEquipmentItem } from './equipment';
 import type { CanonicalMatch } from './match';
 import type { ParsedIngredient, ReviewReason } from './types';
 
@@ -26,14 +27,19 @@ export interface RecipeIngredientRow {
 
 /**
  * The review reasons of a parsed line plus the match result. An item that
- * found no canonical ingredient adds `unmatched-item`.
+ * found no canonical ingredient adds `unmatched-item`, or `equipment` when
+ * the item names kitchen equipment ("saucepan", "kitchen twine"). Equipment
+ * is flagged so a person can remove the line, but it is not a missing food:
+ * a later catalog match cannot clear it (`flag_only_unmatched` stays false).
  */
 export function reviewReasonsWithMatch(
   parsed: Pick<ParsedIngredient, 'item' | 'reviewReasons'>,
   match: CanonicalMatch,
 ): ReviewReason[] {
   const reasons = [...parsed.reviewReasons];
-  if (parsed.item !== null && match.id === null) reasons.push('unmatched-item');
+  if (parsed.item !== null && match.id === null) {
+    reasons.push(isEquipmentItem(parsed.item) ? 'equipment' : 'unmatched-item');
+  }
   return reasons;
 }
 

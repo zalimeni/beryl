@@ -1,6 +1,7 @@
 export { cleanLine } from './normalize';
 export { parseIngredientBlock, parseIngredientLine } from './parse';
 export { flagReasons, needsReview, type FlagInput } from './flag';
+export { isEquipmentItem } from './equipment';
 export { singularize, singularizePhrase } from './singular';
 export {
   UNIT_TABLE,

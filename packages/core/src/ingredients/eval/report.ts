@@ -163,7 +163,7 @@ export function renderReport(
 
   if (index) {
     add(
-      'Flag rate: parser alone and in the app (the app adds "not in the catalog")',
+      'Flag rate: parser alone and in the app (the app adds "not in the catalog" and "equipment")',
       formatTable(
         [
           'Set',
@@ -172,6 +172,7 @@ export function renderReport(
           'Flagged in app',
           'Not in catalog',
           'Only not in catalog',
+          'Equipment',
         ],
         results.map(({ set, outcomes }) => {
           const a = appFlagStats(outcomes);
@@ -182,6 +183,7 @@ export function renderReport(
             `${a.appFlagged} (${pct(a.appFlagged, a.total)})`,
             String(a.unmatched),
             String(a.onlyUnmatched),
+            String(a.equipment),
           ];
         }),
       ),

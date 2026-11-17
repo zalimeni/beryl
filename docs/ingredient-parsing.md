@@ -247,22 +247,22 @@ The 95% interval on `real2-blind` is ±2.7 points. 95.7% is two lines above 95%,
 
 ### Flagged in the app
 
-The tables above count the parser's own flags. The app flags a line for a second reason: `unmatched-item`, which means the item is not in the catalog yet (`reviewReasonsWithMatch` in `rows.ts`). That is not a doubtful reading, but the person still sees the line in the review list. So the app flags more lines than the parser does, and "Flagged in app" is the number to use when you ask how many lines a person has to look at (quality.md 1.1). The 15% target above is for the parser alone.
+The tables above count the parser's own flags. The app flags a line for two more reasons (`reviewReasonsWithMatch` in `rows.ts`). `unmatched-item` means the item is not in the catalog yet. `equipment` means the item is a kitchen tool (see "Equipment lines" below). Neither is a doubtful reading, but the person still sees the line in the review list. So the app flags more lines than the parser does, and "Flagged in app" is the number to use when you ask how many lines a person has to look at (quality.md 1.1). The 15% target above is for the parser alone.
 
-The numbers below match each line against the starter catalog (`supabase/migrations/20261116170000_starter_ingredient_catalog.sql`) and the migration that grows it (`20261117020000_grow_starter_catalog.sql`) with `matchLineItem`. A household that has added ingredients flags fewer. "Not in catalog" counts every line with that reason. "Only not in catalog" counts lines flagged for that reason alone.
+The numbers below match each line against the starter catalog (`supabase/migrations/20261116170000_starter_ingredient_catalog.sql`) and the migration that grows it (`20261117020000_grow_starter_catalog.sql`) with `matchLineItem`. A household that has added ingredients flags fewer. "Not in catalog" counts every line with that reason. "Only not in catalog" counts lines flagged for that reason alone. "Equipment" counts lines with the `equipment` reason.
 
-| Set                          | Lines | Flagged by parser | Flagged in app | Not in catalog | Only not in catalog |
-| ---------------------------- | ----: | ----------------: | -------------: | -------------: | ------------------: |
-| dev                          |   228 |         10 (4.4%) |      10 (4.4%) |              0 |                   0 |
-| dev2                         |   116 |          8 (6.9%) |       8 (6.9%) |              0 |                   0 |
-| dev3                         |   329 |         13 (4.0%) |      13 (4.0%) |              2 |                   0 |
-| holdout (blind, historical)  |    78 |          3 (3.8%) |       4 (5.1%) |              1 |                   1 |
-| holdout2 (blind, historical) |    79 |          3 (3.8%) |       4 (5.1%) |              1 |                   1 |
-| holdout3 (blind, historical) |   127 |          6 (4.7%) |      11 (8.7%) |             10 |                   5 |
-| real (blind, historical)     |   472 |         23 (4.9%) |     74 (15.7%) |             62 |                  51 |
-| real2-tune                   |   249 |          8 (3.2%) |      13 (5.2%) |              6 |                   5 |
-| real2-blind (blind)          |   230 |         11 (4.8%) |     42 (18.3%) |             35 |                  31 |
-| holdout4 (blind)             |   171 |          9 (5.3%) |     18 (10.5%) |             10 |                   9 |
+| Set                          | Lines | Flagged by parser | Flagged in app | Not in catalog | Only not in catalog | Equipment |
+| ---------------------------- | ----: | ----------------: | -------------: | -------------: | ------------------: | --------: |
+| dev                          |   228 |         10 (4.4%) |      10 (4.4%) |              0 |                   0 |         0 |
+| dev2                         |   116 |          8 (6.9%) |       8 (6.9%) |              0 |                   0 |         0 |
+| dev3                         |   329 |         13 (4.0%) |      13 (4.0%) |              2 |                   0 |         0 |
+| holdout (blind, historical)  |    78 |          3 (3.8%) |       4 (5.1%) |              1 |                   1 |         0 |
+| holdout2 (blind, historical) |    79 |          3 (3.8%) |       4 (5.1%) |              1 |                   1 |         0 |
+| holdout3 (blind, historical) |   127 |          6 (4.7%) |      11 (8.7%) |             10 |                   5 |         0 |
+| real (blind, historical)     |   472 |         23 (4.9%) |     74 (15.7%) |             62 |                  51 |         0 |
+| real2-tune                   |   249 |          8 (3.2%) |      13 (5.2%) |              6 |                   5 |         0 |
+| real2-blind (blind)          |   230 |         11 (4.8%) |     42 (18.3%) |             35 |                  31 |         0 |
+| holdout4 (blind)             |   171 |          9 (5.3%) |     18 (10.5%) |             10 |                   9 |         0 |
 
 The growth migration (issue #191) added 182 ingredients and 482 other names. I chose them from the lines the tuning sets (`dev`, `dev2`, `dev3`, `real2-tune`) flagged only for "not in catalog", and from ordinary pantry knowledge (generic names, no brands). I did not read any blind set. The blind rates moved as a side effect: `real2-blind` 20.4% to 18.3%, `holdout4` 11.1% to 10.5%. The parser's own rate did not change. A later round can feed real names back from `parse_corrections`.
 
@@ -274,6 +274,21 @@ pnpm --filter @beryl/core eval --catalog /tmp/catalog.json
 ```
 
 The `--catalog` file is a JSON array of `{ "name", "aliases" }` entries. Without it the eval prints the parser tables only. Blind sets still print counts only. `doc.test.ts` fails when this table differs from the eval.
+
+#### Equipment lines
+
+Ingredient lists sometimes hold a tool: `Large saucepan`, `Spatula`, `Kitchen twine, for trussing`, `Baking paper`. `isEquipmentItem` (`equipment.ts`) says whether a parsed item names one. It reads two generic lists: last words that name a tool in any phrase (`pan`, `spatula`, `skewer`, `twine`, `foil`), and whole names for words that are too ambiguous alone (`baking paper`, `loaf tin`, `mixing bowl`, `string`). Size and material words such as `large` or `wooden` are dropped first. Food that shares a word is not equipment: `rice paper`, `string cheese`, `pan spray`.
+
+The choice: an equipment line **is flagged**, with the reason `equipment` ("Looks like equipment, not food") in place of `unmatched-item`. Why flag it and not drop it quietly:
+
+- The line is not food, so "Not matched to a known ingredient" would send the person looking for a missing ingredient to add. The person should remove the line or move the tool to the method.
+- A flag never stops a save, and the line stays a row, as for every other flag.
+- The parser's own flag rule is unchanged. `equipment` is added by `reviewReasonsWithMatch` like `unmatched-item`, so the parser flag rate and the parser accuracy do not move.
+- `flag_only_unmatched` is false for an equipment line, so a later match of the same wording cannot clear the flag. A catalog entry that does match the item still wins: a household that adds `kitchen twine` as an ingredient has chosen to buy it, and the line is then not flagged as equipment.
+
+An equipment line must not reach the grocery list. Today no code turns recipe lines into grocery items: the list comes from the Reminders list through `grocery-sync`, and `recipe_ingredients` is not read there. A future "add to groceries" step must skip a line whose reasons include `equipment` (use `isEquipmentItem` on `item`).
+
+The labellers marked the equipment lines in the tuning sets as uncertain ("Equipment, not an ingredient line."), so the headline tables leave them out and the Equipment column reads 0 on every set. `app-flag.test.ts` checks the tuning-set equipment lines on their own. Misparses such as `red white onion` are a separate problem and not part of this rule.
 
 #### Two ingredients in one line
 
