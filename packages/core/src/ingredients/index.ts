@@ -16,7 +16,9 @@ export {
 } from './units';
 export {
   buildCatalogIndex,
+  compoundParts,
   matchCanonical,
+  matchLineItem,
   matchWithIndex,
   type CanonicalMatch,
   type CatalogEntry,

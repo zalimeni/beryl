@@ -1,4 +1,4 @@
-import { matchWithIndex, type CatalogIndex } from '../match';
+import { matchLineItem, type CatalogIndex } from '../match';
 import { parseIngredientLine } from '../parse';
 import { reviewReasonsWithMatch } from '../rows';
 import type { ParsedIngredient, ReviewReason } from '../types';
@@ -34,9 +34,7 @@ export function evaluateFixtures(
     const app = catalog
       ? reviewReasonsWithMatch(
           parsed,
-          parsed.item === null
-            ? { id: null, method: 'none' }
-            : matchWithIndex(parsed.item, catalog),
+          parsed.item === null ? { id: null, method: 'none' } : matchLineItem(parsed.item, catalog),
         )
       : undefined;
     return {

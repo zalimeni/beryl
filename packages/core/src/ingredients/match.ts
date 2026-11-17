@@ -1,4 +1,5 @@
 import { singularizePhrase } from './singular';
+import { AND_IN_NAME } from './words';
 
 /** One row of `canonical_ingredients`, with its `ingredient_aliases`. */
 export interface CatalogEntry {
@@ -15,9 +16,11 @@ export interface CatalogEntry {
  * - `name`: the item equals a canonical name.
  * - `alias`: the item equals an alias.
  * - `singular`: equal after a plain singular/plural rule on both sides.
+ * - `compound`: the item names two or more ingredients ("cumin and
+ *   paprika"), each matched on its own. The id is the first one's.
  * - `none`: no match, or the match was ambiguous.
  */
-export type MatchMethod = 'name' | 'alias' | 'singular' | 'none';
+export type MatchMethod = 'name' | 'alias' | 'singular' | 'compound' | 'none';
 
 /** The result of matching one item. */
 export interface CanonicalMatch {
@@ -87,4 +90,41 @@ export function matchWithIndex(item: string, index: CatalogIndex): CanonicalMatc
 /** Match one item against a catalog. For many lines, build the index once instead. */
 export function matchCanonical(item: string, catalog: readonly CatalogEntry[]): CanonicalMatch {
   return matchWithIndex(item, buildCatalogIndex(catalog));
+}
+
+/** "and", "&", "or", "and/or" between two words. */
+const JOINER = /\s+(?:and\/or|and|or|&)\s+/i;
+
+/**
+ * The parts of an item that joins ingredients with "and", "&", "or", or
+ * "and/or". Null when there is no joiner, a part is blank, or the item holds
+ * a name such as "half and half" (see AND_IN_NAME).
+ *
+ * The flag rule gives every item this returns `multi-item` or
+ * `alternative`, so a compound match never clears a line by itself.
+ */
+export function compoundParts(item: string): string[] | null {
+  const key = normalizeKey(item);
+  if (AND_IN_NAME.some((phrase) => key.includes(phrase))) return null;
+  const parts = key.split(JOINER).map((part) => part.trim());
+  if (parts.length < 2 || parts.some((part) => part === '')) return null;
+  return parts;
+}
+
+/**
+ * Match the item of a recipe line: `matchWithIndex` first, so a catalog
+ * entry such as "salt and pepper" wins. When that finds nothing and the item
+ * joins ingredients ("cumin and paprika"), each part must match on its own.
+ * The line then points at the first part, with the method `compound`. A part
+ * that does not match, such as a vague word ("spice"), gives no match.
+ */
+export function matchLineItem(item: string, index: CatalogIndex): CanonicalMatch {
+  const whole = matchWithIndex(item, index);
+  if (whole.id !== null) return whole;
+  const parts = compoundParts(item);
+  if (parts === null) return whole;
+  const ids = parts.map((part) => matchWithIndex(part, index).id);
+  const [first] = ids;
+  if (first === undefined || first === null || ids.includes(null)) return whole;
+  return { id: first, method: 'compound' };
 }
