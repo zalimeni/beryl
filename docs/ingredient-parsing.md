@@ -249,20 +249,22 @@ The 95% interval on `real2-blind` is ±2.7 points. 95.7% is two lines above 95%,
 
 The tables above count the parser's own flags. The app flags a line for a second reason: `unmatched-item`, which means the item is not in the catalog yet (`reviewReasonsWithMatch` in `rows.ts`). That is not a doubtful reading, but the person still sees the line in the review list. So the app flags more lines than the parser does, and "Flagged in app" is the number to use when you ask how many lines a person has to look at (quality.md 1.1). The 15% target above is for the parser alone.
 
-The numbers below match each line against the starter catalog (`supabase/migrations/20261116170000_starter_ingredient_catalog.sql`) with `matchWithIndex`. A household that has added ingredients flags fewer. "Only not in catalog" counts lines flagged for that reason alone.
+The numbers below match each line against the starter catalog (`supabase/migrations/20261116170000_starter_ingredient_catalog.sql`) and the migration that grows it (`20261117020000_grow_starter_catalog.sql`) with `matchWithIndex`. A household that has added ingredients flags fewer. "Only not in catalog" counts lines flagged for that reason alone.
 
 | Set                          | Lines | Flagged by parser | Flagged in app | Only not in catalog |
 | ---------------------------- | ----: | ----------------: | -------------: | ------------------: |
-| dev                          |   228 |         10 (4.4%) |      11 (4.8%) |                   1 |
-| dev2                         |   116 |          8 (6.9%) |       9 (7.8%) |                   1 |
-| dev3                         |   329 |         13 (4.0%) |      20 (6.1%) |                   7 |
+| dev                          |   228 |         10 (4.4%) |      10 (4.4%) |                   0 |
+| dev2                         |   116 |          8 (6.9%) |       8 (6.9%) |                   0 |
+| dev3                         |   329 |         13 (4.0%) |      13 (4.0%) |                   0 |
 | holdout (blind, historical)  |    78 |          3 (3.8%) |       4 (5.1%) |                   1 |
-| holdout2 (blind, historical) |    79 |          3 (3.8%) |       7 (8.9%) |                   4 |
-| holdout3 (blind, historical) |   127 |          6 (4.7%) |      12 (9.4%) |                   6 |
-| real (blind, historical)     |   472 |         23 (4.9%) |     79 (16.7%) |                  56 |
-| real2-tune                   |   249 |          8 (3.2%) |      18 (7.2%) |                  10 |
-| real2-blind (blind)          |   230 |         11 (4.8%) |     47 (20.4%) |                  36 |
-| holdout4 (blind)             |   171 |          9 (5.3%) |     19 (11.1%) |                  10 |
+| holdout2 (blind, historical) |    79 |          3 (3.8%) |       4 (5.1%) |                   1 |
+| holdout3 (blind, historical) |   127 |          6 (4.7%) |      11 (8.7%) |                   5 |
+| real (blind, historical)     |   472 |         23 (4.9%) |     74 (15.7%) |                  51 |
+| real2-tune                   |   249 |          8 (3.2%) |      13 (5.2%) |                   5 |
+| real2-blind (blind)          |   230 |         11 (4.8%) |     42 (18.3%) |                  31 |
+| holdout4 (blind)             |   171 |          9 (5.3%) |     18 (10.5%) |                   9 |
+
+The growth migration (issue #191) added 182 ingredients and 482 other names. I chose them from the lines the tuning sets (`dev`, `dev2`, `dev3`, `real2-tune`) flagged only for "not in catalog", and from ordinary pantry knowledge (generic names, no brands). I did not read any blind set. The blind rates moved as a side effect: `real2-blind` 20.4% to 18.3%, `holdout4` 11.1% to 10.5%. The parser's own rate did not change. A later round can feed real names back from `parse_corrections`.
 
 To reproduce them:
 
