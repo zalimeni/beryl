@@ -136,7 +136,7 @@ Both record a correction for the parser. See [corrections.md](corrections.md).
 
 ## Typing steps
 
-Type one step per line. Do not number them. The page numbers them for you. If you paste numbered steps such as `1. Chop` or `Step 2: Simmer`, the number at the start of each line is removed.
+Type one step per line. Do not number them. The page numbers them for you. If you paste numbered steps such as `1. Chop`, `2) Stir`, `10 - Rest`, or `Step 2: Simmer`, the number at the start of each line is removed.
 
 Blank lines are ignored. A stored step that has a line break inside it is shown on one line in the editor, so it stays one step.
 
