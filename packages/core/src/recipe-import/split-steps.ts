@@ -2,9 +2,11 @@
 // that text into a list of steps. The recipe editor and the Paprika import
 // both use it, so a pasted recipe and an imported one split the same way.
 
-// A leading number the person pasted in, such as "1.", "2)", or "Step 3:".
+// A leading number the person pasted in, such as "1.", "2)", "10 -", or "Step 3:".
 // The page numbers steps itself, so keeping it would number them twice.
-const LEADING_NUMBER = /^(?:step\s+)?\d{1,2}\s*[.):]\s+/i;
+// A marker needs punctuation and text after it, so "2 cups water" and a
+// bare "Step 3:" stay as typed.
+const LEADING_NUMBER = /^(?:step\s*)?\d{1,2}\s*[.):-]\s+/i;
 
 /**
  * Split text into steps. Each non-blank line is one step. Blank lines are
