@@ -6,3 +6,4 @@ export * from './paprika';
 export * from './groceries';
 export * from './catalog';
 export * from './plan';
+export * from './recipes';
