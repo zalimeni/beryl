@@ -467,6 +467,48 @@ export type Database = {
           },
         ];
       };
+      plan_entries: {
+        Row: {
+          created_at: string;
+          id: string;
+          planned_on: string;
+          recipe_id: string;
+          slot: Database['public']['Enums']['plan_slot'];
+          updated_at: string;
+        };
+        Insert: {
+          created_at?: string;
+          id?: string;
+          planned_on: string;
+          recipe_id: string;
+          slot?: Database['public']['Enums']['plan_slot'];
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          planned_on?: string;
+          recipe_id?: string;
+          slot?: Database['public']['Enums']['plan_slot'];
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'plan_entries_recipe_id_fkey';
+            columns: ['recipe_id'];
+            isOneToOne: false;
+            referencedRelation: 'recipe_list';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'plan_entries_recipe_id_fkey';
+            columns: ['recipe_id'];
+            isOneToOne: false;
+            referencedRelation: 'recipes';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       preference_notes: {
         Row: {
           created_at: string;
@@ -1024,6 +1066,7 @@ export type Database = {
         | 'beverage'
         | 'other';
       member_role: 'admin' | 'editor' | 'groceries';
+      plan_slot: 'prep_session' | 'weeknight_meal' | 'leftovers';
       preference_rule_type: 'reduce' | 'avoid_as_main';
       recipe_role: 'prep' | 'quick' | 'either';
       recipe_status: 'to_try' | 'keep' | 'retired';
@@ -1081,6 +1124,7 @@ export const Constants = {
         'other',
       ],
       member_role: ['admin', 'editor', 'groceries'],
+      plan_slot: ['prep_session', 'weeknight_meal', 'leftovers'],
       preference_rule_type: ['reduce', 'avoid_as_main'],
       recipe_role: ['prep', 'quick', 'either'],
       recipe_status: ['to_try', 'keep', 'retired'],
