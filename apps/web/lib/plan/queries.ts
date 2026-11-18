@@ -10,6 +10,18 @@ export interface PlanEntry {
   readonly slot: PlanSlot;
   readonly recipeId: string;
   readonly recipeTitle: string;
+  /** The cooked-log row for this meal, or null when it is not cooked. */
+  readonly cookedId: string | null;
+}
+
+/** The household date, from `household_today()`, as the signed-in user. */
+export async function loadHouseholdToday(): Promise<string> {
+  const supabase = await createClient();
+  const today = await supabase.rpc('household_today');
+  if (today.error || typeof today.data !== 'string') {
+    throw new Error('load household date', { cause: today.error });
+  }
+  return today.data;
 }
 
 /**
@@ -37,6 +49,8 @@ type EntryRow = {
   slot: PlanSlot;
   recipe_id: string;
   recipes: { title: string } | null;
+  // One-to-one: a plan entry is cooked at most once.
+  cooked_meals: { id: string } | null;
 };
 
 function toEntry(row: EntryRow): PlanEntry {
@@ -46,10 +60,11 @@ function toEntry(row: EntryRow): PlanEntry {
     slot: row.slot,
     recipeId: row.recipe_id,
     recipeTitle: row.recipes?.title ?? '',
+    cookedId: row.cooked_meals?.id ?? null,
   };
 }
 
-const ENTRY_COLUMNS = 'id, planned_on, slot, recipe_id, recipes(title)';
+const ENTRY_COLUMNS = 'id, planned_on, slot, recipe_id, recipes(title), cooked_meals(id)';
 
 /** The meals planned from `first` to `last`, inclusive, by day, kind, and title. */
 export async function listPlanEntries(first: string, last: string): Promise<PlanEntry[]> {

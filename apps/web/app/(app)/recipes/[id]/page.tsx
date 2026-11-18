@@ -23,6 +23,9 @@ import { recipeFixHref } from '../../../../lib/nav/redirects';
 import { SAVED_PARAM } from '../../../../lib/recipes/draft';
 import { QuickActions } from '../quick-actions';
 import { ClearRecipeDraft } from './clear-draft';
+import { CookedToday } from './cooked-today';
+import { getCookStats } from '../../../../lib/cooked/queries';
+import { dateLabel } from '../../../../lib/plan/format';
 import { IngredientDatalist } from '../../corrections/ingredient-datalist';
 import { LineCheck } from '../../corrections/line-check';
 import { VOICE } from '../../../../lib/voice/phrases';
@@ -52,6 +55,7 @@ export default async function RecipePage({
   // The role check and the recipe load run together. A redirect drops the load.
   const [, found] = await Promise.all([requireRole(RECIPE_EDITOR_ROLES), getRecipe(id)]);
   if (!found) notFound();
+  const stats = await getCookStats(found.recipe.id);
   const { recipe, ingredients } = found;
 
   const source = sourceLabel(recipe.source_name, recipe.source_url);
@@ -78,6 +82,14 @@ export default async function RecipePage({
       ) : null}
 
       <dl className="facts">
+        <div>
+          <dt>Last cooked</dt>
+          <dd>
+            {stats.lastCookedOn
+              ? `${dateLabel(stats.lastCookedOn)} (${stats.cookCount === 1 ? 'once' : `${stats.cookCount} times`})`
+              : 'Not yet'}
+          </dd>
+        </div>
         {recipe.servings !== null ? (
           <div>
             <dt>Servings</dt>
@@ -113,6 +125,8 @@ export default async function RecipePage({
           </ul>
         </nav>
       ) : null}
+
+      <CookedToday recipeId={recipe.id} />
 
       <QuickActions recipeId={recipe.id} status={recipe.status} rating={recipe.rating} />
 

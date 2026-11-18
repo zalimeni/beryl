@@ -3,6 +3,8 @@
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { requireRole } from '../../../lib/auth/session';
+import { parseCookedTodayInput } from '../../../lib/cooked/input';
+import { logCookedToday } from '../../../lib/cooked/mutations';
 import { failure, success, type FormState } from '../../../lib/forms';
 import { RECIPE_EDITOR_ROLES } from '../../../lib/recipes/access';
 import { parseActionInput } from '../../../lib/recipes/action-input';
@@ -138,4 +140,19 @@ export async function deleteRecipeAction(
   // The recipe's flagged lines go with it, so the tab count changes. Refresh the layout.
   revalidatePath('/', 'layout');
   redirect('/recipes');
+}
+
+/** "Cooked today" on a recipe page. A small confirmation shows by the button. */
+export async function cookedTodayAction(
+  _previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  await requireRole(RECIPE_EDITOR_ROLES);
+  const parsed = parseCookedTodayInput(formData);
+  if (!parsed.ok) return failure(parsed.message);
+  const result = await logCookedToday(parsed.value.recipeId);
+  if (!result.ok) return failure(result.message);
+  revalidatePath(`/recipes/${parsed.value.recipeId}`);
+  revalidatePath('/plan');
+  return success('Marked cooked today.');
 }
