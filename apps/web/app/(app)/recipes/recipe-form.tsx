@@ -8,6 +8,7 @@ import {
   decideOnOpen,
   DRAFT_DEBOUNCE_MS,
   draftBaseline,
+  holdsDraftWrites,
   readStoredDraft,
   seedDraft,
   writeDraft,
@@ -335,8 +336,9 @@ function useRecipeDraft(
   const [offered, setOffered] = useState<RecipeFormValues | null>(null);
   // An edited draft that an import would replace, held until the person chooses.
   const [earlier, setEarlier] = useState<RecipeFormValues | null>(null);
-  // Mirrors `earlier` for the save callbacks: while it is set, the older draft
-  // stays on the device, so nothing typed in the meantime may overwrite it.
+  // Set while the Restore / Discard notice or the import question is open
+  // (see `holdsDraftWrites`). The older draft stays on the device as it was,
+  // so nothing typed in the meantime may overwrite it.
   const earlierPending = useRef(false);
   const [unavailable, setUnavailable] = useState(false);
 
@@ -351,6 +353,7 @@ function useRecipeDraft(
     );
     // A one-time read from the device after hydration. The server cannot see
     // it, so it cannot be part of the first render.
+    earlierPending.current = holdsDraftWrites(decision);
     /* eslint-disable react-hooks/set-state-in-effect */
     switch (decision.action) {
       case 'unavailable':
@@ -360,7 +363,6 @@ function useRecipeDraft(
         setOffered(decision.draft);
         break;
       case 'ask':
-        earlierPending.current = true;
         setEarlier(decision.draft);
         break;
       case 'replace':
@@ -408,13 +410,17 @@ function useRecipeDraft(
   }, [saveNow]);
 
   // Write at once before saving, so a save that fails part way loses nothing.
+  // Saving answers the Restore / Discard notice, so the hold ends first.
   const onSubmit = useCallback(() => {
+    if (offered !== null) earlierPending.current = false;
     saveNow();
     setOffered(null);
-  }, [saveNow]);
+  }, [saveNow, offered]);
 
   const restore = useCallback(() => {
     if (offered === null) return;
+    // The draft stays as it was. The next change writes over it.
+    earlierPending.current = false;
     setStartValues(offered);
     setFormKey((key) => key + 1);
     setOffered(null);
@@ -442,6 +448,7 @@ function useRecipeDraft(
   }, [earlier]);
 
   const discard = useCallback(() => {
+    earlierPending.current = false;
     setOffered(null);
     const storage = deviceStorage();
     // Anything typed since the page opened is kept; the old draft is dropped.

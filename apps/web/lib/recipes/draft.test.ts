@@ -7,6 +7,8 @@ import {
   draftBaseline,
   draftKey,
   decideOnOpen,
+  holdsDraftWrites,
+  type OpenDecision,
   parseDraft,
   readStoredDraft,
   parseStoredDraft,
@@ -174,6 +176,18 @@ describe('decideOnOpen', () => {
     ['edit, no draft', ID, typed, none, { action: 'none' }],
   ])('%s', (_label, id, initial, read, expected) => {
     expect(decideOnOpen(id, initial, emptyValues, read)).toEqual(expected);
+  });
+});
+
+describe('holdsDraftWrites', () => {
+  it.each<{ decision: OpenDecision; holds: boolean }>([
+    { decision: { action: 'offer', draft: typed }, holds: true },
+    { decision: { action: 'ask', draft: typed }, holds: true },
+    { decision: { action: 'none' }, holds: false },
+    { decision: { action: 'replace' }, holds: false },
+    { decision: { action: 'unavailable' }, holds: false },
+  ])('$decision.action holds writes: $holds', ({ decision, holds }) => {
+    expect(holdsDraftWrites(decision)).toBe(holds);
   });
 });
 

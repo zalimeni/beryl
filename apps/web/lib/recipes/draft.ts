@@ -204,6 +204,16 @@ export function decideOnOpen(
 }
 
 /**
+ * Whether the form must not write its draft yet. While a question about the
+ * earlier draft is open (Restore or Discard, or the import question), the
+ * draft on the device is the thing being offered, so typing must not
+ * overwrite it.
+ */
+export function holdsDraftWrites(decision: OpenDecision): boolean {
+  return decision.action === 'offer' || decision.action === 'ask';
+}
+
+/**
  * Keep the values an import opened the form with, right away, marked as
  * unedited, so a closed tab straight after the import does not lose them
  * and a later import can replace them. Returns false when storage failed.
