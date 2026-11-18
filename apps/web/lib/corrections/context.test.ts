@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseIngredientLine, PARSER_VERSION } from '@beryl/core';
-import { buildCorrectionContext } from './context';
+import { buildCorrectionContext, lineWording } from './context';
 
 const flagged = (text: string, id: string | null = null) => ({
   original_text: text,
@@ -44,5 +44,28 @@ describe('buildCorrectionContext', () => {
   it('is plain JSON', () => {
     const context = buildCorrectionContext(flagged('1 (14 oz) can beans'));
     expect(JSON.parse(JSON.stringify(context))).toEqual(context);
+  });
+});
+
+describe('lineWording', () => {
+  it.each([
+    ['uses the stored item over a fresh parse', '2 tbsp olive oil', 'old wording', 'old wording'],
+    ['falls back to a fresh parse when none is stored', '2 tbsp olive oil', null, 'olive oil'],
+    ['falls back when the line has no stored item key', '2 tbsp olive oil', undefined, 'olive oil'],
+  ])('%s', (_label, text, item, expected) => {
+    expect(lineWording({ ...flagged(text), item })).toBe(expected);
+  });
+});
+
+describe('buildCorrectionContext with storedWording', () => {
+  const line = { ...flagged('2 tbsp olive oil'), item: 'old wording' };
+
+  it('records the stored item as the wording of the first reading', () => {
+    const context = buildCorrectionContext(line, { storedWording: true });
+    expect(context.parsed).toMatchObject({ quantity: 2, unit: 'tbsp', item: 'old wording' });
+  });
+
+  it('keeps the fresh parse by default', () => {
+    expect(buildCorrectionContext(line).parsed.item).toBe('olive oil');
   });
 });
