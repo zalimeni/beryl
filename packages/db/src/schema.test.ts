@@ -80,6 +80,7 @@ describe('migrations', () => {
       'attention_items',
       'attention_summary',
       'canonical_ingredients',
+      'cooked_meals',
       'fixture_export_lines',
       'grocery_devices',
       'grocery_list_items',
@@ -93,6 +94,7 @@ describe('migrations', () => {
       'plan_entries',
       'preference_notes',
       'preferences',
+      'recipe_cook_stats',
       'recipe_ingredients',
       'recipe_list',
       'recipes',
@@ -162,7 +164,7 @@ describe('migrations', () => {
        from pg_class c join pg_namespace n on n.oid = c.relnamespace
        where n.nspname = 'public' and c.relkind = 'r'`,
     );
-    expect(rows).toHaveLength(15);
+    expect(rows).toHaveLength(16);
     for (const row of rows) expect(row.description, row.relname).toBeTruthy();
   });
 });

@@ -111,6 +111,52 @@ export type Database = {
         };
         Relationships: [];
       };
+      cooked_meals: {
+        Row: {
+          cooked_on: string;
+          created_at: string;
+          id: string;
+          plan_entry_id: string | null;
+          recipe_id: string;
+        };
+        Insert: {
+          cooked_on?: string;
+          created_at?: string;
+          id?: string;
+          plan_entry_id?: string | null;
+          recipe_id: string;
+        };
+        Update: {
+          cooked_on?: string;
+          created_at?: string;
+          id?: string;
+          plan_entry_id?: string | null;
+          recipe_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'cooked_meals_plan_entry_id_fkey';
+            columns: ['plan_entry_id'];
+            isOneToOne: true;
+            referencedRelation: 'plan_entries';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'cooked_meals_recipe_id_fkey';
+            columns: ['recipe_id'];
+            isOneToOne: false;
+            referencedRelation: 'recipe_list';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'cooked_meals_recipe_id_fkey';
+            columns: ['recipe_id'];
+            isOneToOne: false;
+            referencedRelation: 'recipes';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       grocery_devices: {
         Row: {
           created_at: string;
@@ -858,6 +904,29 @@ export type Database = {
           },
           {
             foreignKeyName: 'recipe_ingredients_recipe_id_fkey';
+            columns: ['recipe_id'];
+            isOneToOne: false;
+            referencedRelation: 'recipes';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      recipe_cook_stats: {
+        Row: {
+          cook_count: number | null;
+          last_cooked_on: string | null;
+          recipe_id: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'cooked_meals_recipe_id_fkey';
+            columns: ['recipe_id'];
+            isOneToOne: false;
+            referencedRelation: 'recipe_list';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'cooked_meals_recipe_id_fkey';
             columns: ['recipe_id'];
             isOneToOne: false;
             referencedRelation: 'recipes';

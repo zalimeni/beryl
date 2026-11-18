@@ -15,7 +15,7 @@ Admins and editors can see and change the plan. The groceries role and non-membe
 | `/plan`     | The week. Seven day cards, each with its meals and an "Add a meal" button. Previous week and Next week move by seven days. `?week=YYYY-MM-DD` shows the week that holds that date. |
 | `/plan/add` | The recipe picker. `?on=YYYY-MM-DD` adds a meal to that day. `?on=…&swap=<entry id>` swaps one planned meal. Search narrows the list, which holds recipes that are not retired.    |
 
-Each meal links to its recipe. "Swap" opens the picker for that meal only: the day and kind stay the same, and nothing else in the plan changes. "Remove" takes the meal off with no confirmation, because putting it back is one tap and nothing else is lost.
+Each meal links to its recipe. "Cooked" marks it cooked; see [cooked-log.md](cooked-log.md). "Swap" opens the picker for that meal only: the day and kind stay the same, and nothing else in the plan changes. "Remove" takes the meal off with no confirmation, because putting it back is one tap and nothing else is lost.
 
 After an add or a swap, the app goes back to the week, scrolled to the day.
 
@@ -38,11 +38,10 @@ An address with a bad date, or a date outside 2000 to 2199, shows the current we
 - A day can hold several meals, such as a prep session and a weeknight meal.
 - The same recipe cannot be in the same slot on the same day twice (`plan_entries_day_slot_recipe_key`). That index also serves the week query.
 - Only `planned_on`, `slot`, and `recipe_id` are writable. The id and the timestamps are set by the database.
-- Planned is not cooked. Nothing here records that a meal was eaten. The cooked log is #24.
+- Planned is not cooked. Nothing here records that a meal was eaten. That is the cooked log: see [cooked-log.md](cooked-log.md).
 
 ## Not done yet
 
 - Linking leftovers to the prep session they come from is its own issue (split from #23 in review).
 - Three to five ranked options instead of the full list is #25.
-- Marking meals as cooked is #24.
 - Sending the week's ingredients to the grocery list is #22.

@@ -17,3 +17,8 @@ export function pickHref(date: string, swapEntryId?: string): string {
   if (swapEntryId) params.set('swap', swapEntryId);
   return `/plan/add?${params.toString()}`;
 }
+
+/** The recipe picker, to log a meal cooked on `date` that was not planned. */
+export function logHref(date: string): string {
+  return `/plan/add?${new URLSearchParams({ on: date, log: '1' }).toString()}`;
+}

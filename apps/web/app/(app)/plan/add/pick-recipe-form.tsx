@@ -3,12 +3,14 @@
 import { useActionState } from 'react';
 import { idle } from '../../../../lib/forms';
 import { PLAN_SLOTS, SLOT_LABELS } from '../../../../lib/plan/options';
-import { pickRecipeAction } from '../actions';
+import { logCookedAction, pickRecipeAction } from '../actions';
 
 interface PickRecipeFormProps {
   day: string;
   /** The planned meal being swapped, or null to add a new one. */
   swapId: string | null;
+  /** True to log the chosen recipe as cooked on the day, not plan it. */
+  logging: boolean;
   /** The recipe the swapped meal has now. It is not offered again. */
   currentRecipeId: string | null;
   recipes: readonly { id: string; title: string }[];
@@ -24,12 +26,16 @@ interface PickRecipeFormProps {
 export function PickRecipeForm({
   day,
   swapId,
+  logging,
   currentRecipeId,
   recipes,
   hasMore,
   searched,
 }: PickRecipeFormProps) {
-  const [state, action, pending] = useActionState(pickRecipeAction, idle);
+  const [state, action, pending] = useActionState(
+    logging ? logCookedAction : pickRecipeAction,
+    idle,
+  );
   const choices = recipes.filter((recipe) => recipe.id !== currentRecipeId);
 
   return (
@@ -37,7 +43,7 @@ export function PickRecipeForm({
       <input type="hidden" name="on" value={day} />
       {swapId ? <input type="hidden" name="swap" value={swapId} /> : null}
       <fieldset disabled={pending}>
-        {swapId ? null : (
+        {swapId || logging ? null : (
           <fieldset>
             <legend>Kind of meal</legend>
             <div className="choice-row">
@@ -73,7 +79,7 @@ export function PickRecipeForm({
                     value={recipe.id}
                     className="btn btn-primary"
                   >
-                    {swapId ? 'Swap in' : 'Add'}
+                    {swapId ? 'Swap in' : logging ? 'Cooked' : 'Add'}
                     <span className="visually-hidden"> {recipe.title}</span>
                   </button>
                 </li>
