@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
+  clearAllDrafts,
   clearDraft,
   DRAFT_FIELDS,
   draftIdToClear,
   draftBaseline,
   draftKey,
   decideOnOpen,
+  holdsDraftWrites,
+  type OpenDecision,
   parseDraft,
   readStoredDraft,
   parseStoredDraft,
@@ -15,6 +18,7 @@ import {
   shouldSeedDraft,
   serializeDraft,
   writeDraft,
+  type DraftKeyStorage,
   type DraftStorage,
 } from './draft';
 import { emptyValues, FIELD_NAMES, type RecipeFormValues } from './validate';
@@ -175,6 +179,18 @@ describe('decideOnOpen', () => {
   });
 });
 
+describe('holdsDraftWrites', () => {
+  it.each<{ decision: OpenDecision; holds: boolean }>([
+    { decision: { action: 'offer', draft: typed }, holds: true },
+    { decision: { action: 'ask', draft: typed }, holds: true },
+    { decision: { action: 'none' }, holds: false },
+    { decision: { action: 'replace' }, holds: false },
+    { decision: { action: 'unavailable' }, holds: false },
+  ])('$decision.action holds writes: $holds', ({ decision, holds }) => {
+    expect(holdsDraftWrites(decision)).toBe(holds);
+  });
+});
+
 describe('writeDraft', () => {
   it('stores values that differ, so they can be read back', () => {
     const { storage } = memoryStorage();
@@ -211,6 +227,61 @@ describe('clearDraft', () => {
 
   it('reports a failure', () => {
     expect(clearDraft(failing, ID)).toBe(false);
+  });
+});
+
+function keyedStorage(entries: Record<string, string>) {
+  const map = new Map(Object.entries(entries));
+  const storage: DraftKeyStorage = {
+    get length() {
+      return map.size;
+    },
+    key: (index) => [...map.keys()][index] ?? null,
+    getItem: (key) => map.get(key) ?? null,
+    setItem: (key, value) => void map.set(key, value),
+    removeItem: (key) => void map.delete(key),
+  };
+  return { map, storage };
+}
+
+describe('clearAllDrafts', () => {
+  it.each([
+    { name: 'no keys', keys: [], left: [] },
+    { name: 'only the new draft', keys: [draftKey(null)], left: [] },
+    { name: 'new and saved drafts', keys: [draftKey(null), draftKey(ID), draftKey('b')], left: [] },
+    {
+      name: 'keeps other keys',
+      keys: [draftKey(null), 'theme', 'beryl:recipe-draft', draftKey(ID)],
+      left: ['theme', 'beryl:recipe-draft'],
+    },
+    { name: 'only other keys', keys: ['theme', 'sb-auth'], left: ['theme', 'sb-auth'] },
+  ])('$name', ({ keys, left }) => {
+    const { map, storage } = keyedStorage(Object.fromEntries(keys.map((k) => [k, 'x'])));
+    expect(clearAllDrafts(storage)).toBe(true);
+    expect([...map.keys()]).toEqual(left);
+  });
+
+  it.each([
+    {
+      name: 'listing throws',
+      storage: {
+        ...failing,
+        get length(): number {
+          throw new Error('blocked');
+        },
+        key: () => null,
+      } satisfies DraftKeyStorage,
+    },
+    {
+      name: 'removing throws',
+      storage: {
+        ...failing,
+        length: 1,
+        key: () => draftKey(null),
+      } satisfies DraftKeyStorage,
+    },
+  ])('reports a failure when $name', ({ storage }) => {
+    expect(clearAllDrafts(storage)).toBe(false);
   });
 });
 
