@@ -16,6 +16,8 @@ interface PickRecipeFormProps {
   recipes: readonly { id: string; title: string }[];
   hasMore: boolean;
   searched: boolean;
+  /** Ranked options shown above the list. Empty when searching. */
+  suggestions: readonly { id: string; title: string }[];
 }
 
 /**
@@ -31,12 +33,20 @@ export function PickRecipeForm({
   recipes,
   hasMore,
   searched,
+  suggestions,
 }: PickRecipeFormProps) {
   const [state, action, pending] = useActionState(
     logging ? logCookedAction : pickRecipeAction,
     idle,
   );
   const choices = recipes.filter((recipe) => recipe.id !== currentRecipeId);
+  const label = swapId ? 'Swap in' : logging ? 'Cooked' : 'Add';
+  const pickButton = (recipe: { id: string; title: string }) => (
+    <button type="submit" name="recipe_id" value={recipe.id} className="btn btn-primary">
+      {label}
+      <span className="visually-hidden"> {recipe.title}</span>
+    </button>
+  );
 
   return (
     <form action={action} className="form">
@@ -63,6 +73,23 @@ export function PickRecipeForm({
           </p>
         ) : null}
 
+        {suggestions.length > 0 ? (
+          <section aria-labelledby="plan-suggestions">
+            <h2 id="plan-suggestions">Suggestions</h2>
+            <p className="hint">Not made for a while, so they come first.</p>
+            <div className="card card-flush">
+              <ul className="plan-picks">
+                {suggestions.map((recipe) => (
+                  <li key={recipe.id} className="plan-pick">
+                    <span>{recipe.title}</span>
+                    {pickButton(recipe)}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </section>
+        ) : null}
+
         {choices.length === 0 ? (
           <div className="empty">
             <p>{searched ? 'No recipes match that search.' : 'No recipes in the book yet.'}</p>
@@ -73,15 +100,7 @@ export function PickRecipeForm({
               {choices.map((recipe) => (
                 <li key={recipe.id} className="plan-pick">
                   <span>{recipe.title}</span>
-                  <button
-                    type="submit"
-                    name="recipe_id"
-                    value={recipe.id}
-                    className="btn btn-primary"
-                  >
-                    {swapId ? 'Swap in' : logging ? 'Cooked' : 'Add'}
-                    <span className="visually-hidden"> {recipe.title}</span>
-                  </button>
+                  {pickButton(recipe)}
                 </li>
               ))}
             </ul>

@@ -17,3 +17,10 @@ export {
   type PlannedMeal,
   type PlanVersusActual,
 } from './cooked';
+export {
+  isRecentlyCooked,
+  MAX_OPTION_COUNT,
+  MIN_OPTION_COUNT,
+  rankOptions,
+  type OptionCandidate,
+} from './options';

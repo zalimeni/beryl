@@ -2,7 +2,7 @@
 
 This page explains the meal plan: the week view, how meals are added, swapped, and removed, and how the data is stored.
 
-Issue: #23. The code is in `apps/web/app/(app)/plan/`, `apps/web/lib/plan/`, and `packages/core/src/plan/`. The table is in `supabase/migrations/20261118120000_meal_plan.sql`.
+Issues: #23, #25. The code is in `apps/web/app/(app)/plan/`, `apps/web/lib/plan/`, and `packages/core/src/plan/`. The table is in `supabase/migrations/20261118120000_meal_plan.sql`.
 
 ## Who can use it
 
@@ -25,6 +25,16 @@ A plan week starts on the household's planning day (Settings, Household). With n
 
 An address with a bad date, or a date outside 2000 to 2199, shows the current week.
 
+## Suggestions
+
+With no search text, the picker shows a "Suggestions" section above the full list, for add, swap, and logging an unplanned meal. It holds the household's option count of recipes (3 to 5), ranked by `rankOptions` in `packages/core/src/plan/options.ts`:
+
+1. Recipes not cooked within the recency window come first. A recipe never cooked counts as not recent, and leads.
+2. Then the one cooked longest ago. Ties go to the recipe cooked fewer times, then to a shuffle seeded by the date (an FNV-1a hash with a final mix of the recipe id and the household date). The same data on the same day gives the same list, and a new day gives a different order among equals.
+3. Recipes cooked within the window come last. They fill the list only when too few others exist.
+
+The option count and recency window are on Settings, Household (see [preferences.md](preferences.md)). The cook dates come from the `recipe_cook_stats` view ([cooked-log.md](cooked-log.md)). Retired recipes are never offered, and a swap does not offer the recipe it replaces. A search hides the section. The list below it is unchanged.
+
 ## Data
 
 `plan_entries` holds one row per planned meal.
@@ -43,5 +53,5 @@ An address with a bad date, or a date outside 2000 to 2199, shows the current we
 ## Not done yet
 
 - Linking leftovers to the prep session they come from is its own issue (split from #23 in review).
-- Three to five ranked options instead of the full list is #25.
+- Marking favourites automatically from cook frequency is a follow-up issue (split from #25 in review).
 - Sending the week's ingredients to the grocery list is #22.
