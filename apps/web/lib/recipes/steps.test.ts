@@ -26,8 +26,19 @@ describe('joinSteps', () => {
     [['Chop.', 'Simmer.'], 'Chop.\nSimmer.'],
     [['Chop.\nThen slice.', 'Simmer.'], 'Chop. Then slice.\nSimmer.'],
     [['  ', 'Chop.'], 'Chop.'],
+    [['Chop.  \r\n  Then slice.'], 'Chop. Then slice.'],
+    [['Chop.\rThen\n\n  slice.'], 'Chop. Then slice.'],
+    [['Chop  the   onion.'], 'Chop  the   onion.'],
+    [['\n Chop. \n'], 'Chop.'],
   ])('joins %j', (steps, expected) => {
     expect(joinSteps(steps)).toBe(expected);
+  });
+
+  it('joins a step of 500,000 white-space characters in under 1000 ms', () => {
+    const step = `a${' '.repeat(500_000)}b`;
+    const start = performance.now();
+    expect(joinSteps([step])).toBe(step);
+    expect(performance.now() - start).toBeLessThan(1000);
   });
 
   it('round-trips through splitSteps', () => {
