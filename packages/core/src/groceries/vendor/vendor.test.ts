@@ -2,15 +2,19 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { VENDOR_DIR, VENDORED_FILES, vendorCopy } from './vendor';
+import { VENDOR_TARGETS, vendorCopy } from './vendor';
 
 const srcDir = fileURLToPath(new URL('../../', import.meta.url));
 const repoRoot = fileURLToPath(new URL('../../../../../', import.meta.url));
 
+const COPIES = VENDOR_TARGETS.flatMap((target) =>
+  target.files.map((file) => ({ ...file, dir: target.dir, files: target.files })),
+);
+
 describe('Edge Function copies of core files', () => {
-  it.each(VENDORED_FILES)('$copy matches $source', async ({ source, copy }) => {
-    const expected = vendorCopy(source, await readFile(join(srcDir, source), 'utf8'));
-    const actual = await readFile(join(repoRoot, VENDOR_DIR, copy), 'utf8');
+  it.each(COPIES)('$dir/$copy matches $source', async ({ source, copy, dir, files }) => {
+    const expected = vendorCopy(source, await readFile(join(srcDir, source), 'utf8'), files);
+    const actual = await readFile(join(repoRoot, dir, copy), 'utf8');
     // When this fails, run `pnpm --filter @beryl/core vendor:functions`.
     expect(actual).toBe(expected);
   });
@@ -35,8 +39,15 @@ describe('vendorCopy', () => {
 
   it('refuses an import of a file that is not copied', () => {
     expect(() => vendorCopy('groceries/handler.ts', "import { x } from '../text';")).toThrow(
-      /not in VENDORED_FILES/,
+      /not copied to the same function/,
     );
+  });
+
+  it('gives each copy in a function its own name', () => {
+    for (const target of VENDOR_TARGETS) {
+      const names = target.files.map((file) => file.copy);
+      expect(new Set(names).size).toBe(names.length);
+    }
   });
 
   it('marks the copy as generated', () => {

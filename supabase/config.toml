@@ -15,3 +15,11 @@ project_id = "beryl"
 # JWT, so the gateway check would reject every call. The function checks
 # the token itself. See docs/grocery-sync.md.
 verify_jwt = false
+
+[functions.mcp]
+# Required. Claude's first request carries no token and must reach the
+# function to get its 401 with the protected-resource metadata pointer.
+# The gateway check would also accept a web-app session token. The
+# function verifies every token itself against the Auth server's JWKS
+# (signature, issuer, audience, expiry, client_id). See docs/connector.md.
+verify_jwt = false
