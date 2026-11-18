@@ -1,0 +1,55 @@
+'use server';
+
+import { revalidatePath } from 'next/cache';
+import { hasOpenImportFailure, recordAttentionItem } from '../../../lib/attention';
+import { requireRole } from '../../../lib/auth/session';
+import { parseRunRequest, runInstagramImport, type RunReport } from '../../../lib/instagram/run';
+import { findImportedSourceUrls } from '../../../lib/instagram/saved';
+import { RECIPE_EDITOR_ROLES } from '../../../lib/recipes/access';
+import { buildIndex } from '../../../lib/recipes/build-rows';
+import { defaultDeps, fetchRecipePage } from '../../../lib/recipes/import/fetch-page';
+import { saveRecipe } from '../../../lib/recipes/mutations';
+import { loadCatalog } from '../../../lib/recipes/queries';
+
+// The browser reads the export and sends only the post links of the chosen
+// collection, so the request stays small and the file never reaches the
+// server. This action checks every link again, fetches each post through
+// the URL import's guarded fetch, and saves recipes as not yet reviewed.
+// Row-level security still decides who may write.
+
+export type InstagramRunResponse = { ok: true; report: RunReport } | { ok: false; message: string };
+
+/** Import the posts of one collection, from `start`. Never throws for a bad request. */
+export async function importInstagramPostsAction(input: unknown): Promise<InstagramRunResponse> {
+  await requireRole(RECIPE_EDITOR_ROLES);
+
+  const request = parseRunRequest(input);
+  if (request === null) {
+    return { ok: false, message: 'Those post links were not valid, so nothing was read.' };
+  }
+
+  try {
+    const report = await runInstagramImport(request, {
+      findImported: findImportedSourceUrls,
+      fetchPage: (url) => fetchRecipePage(url, defaultDeps),
+      loadIndex: async () => buildIndex(await loadCatalog()),
+      save: (recipe, rows) => saveRecipe(null, recipe, rows, { reviewed: false }),
+      hasOpenFailure: hasOpenImportFailure,
+      recordFailure: async (item) => {
+        await recordAttentionItem(item);
+      },
+      sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+      now: () => Date.now(),
+    });
+    // Saved recipes and failed items change the count on the Import tab.
+    if (report.imported.length > 0 || report.failed.length > 0) revalidatePath('/', 'layout');
+    return { ok: true, report };
+  } catch {
+    console.error('instagram import failed');
+    revalidatePath('/', 'layout');
+    return {
+      ok: false,
+      message: 'Something went wrong on our side. Run the import again to carry on.',
+    };
+  }
+}

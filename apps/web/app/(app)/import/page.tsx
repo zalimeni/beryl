@@ -8,10 +8,16 @@ import { TO_FIX_ID } from '../../../lib/nav/redirects';
 import { TAB_ROLES } from '../../../lib/nav/tabs';
 import '../recipes/recipes.css';
 import { ImportForm } from './import-form';
+import { InstagramSection } from './instagram-section';
 import { PaprikaSection } from './paprika-section';
 import { ToFixSection } from './to-fix/to-fix-section';
 
 export const metadata: Metadata = { title: 'Import · Beryl' };
+
+// The Instagram import action runs on this page's function. It reads up to
+// 50 posts one at a time and stops starting new ones after 240 seconds, so
+// it needs more than the default limit. Seconds.
+export const maxDuration = 300;
 
 // This page reads `?url=` to fill the link field and nothing more. It never
 // fetches a page itself. A fetch starts only when the person presses the
@@ -36,6 +42,8 @@ export default async function ImportPage({
       </section>
 
       <PaprikaSection />
+
+      <InstagramSection />
 
       <section id={TO_FIX_ID} aria-labelledby="to-fix-heading" className="to-fix">
         <h2 id="to-fix-heading">To fix</h2>
