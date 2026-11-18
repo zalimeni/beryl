@@ -27,7 +27,7 @@ Use these rules:
 
 | Tab       | Page         | Works end to end today? | What it waits for                                                                                                |
 | --------- | ------------ | ----------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| Plan      | `/plan`      | Yes, in code and tests  | A check on a phone. Cooked log (#24), ranked options (#25), and ingredients to the list (#22).                   |
+| Plan      | `/plan`      | Yes, in code and tests  | A check on a phone. Ranked options (#25) and ingredients to the list (#22).                                      |
 | Recipes   | `/recipes`   | Yes, in code and tests  | A check on a phone with real data. Open items: #122 (Load more past 200), #49, #78.                              |
 | Groceries | `/groceries` | No                      | The sync Shortcut (#19), a real-phone check of the Shortcut (#2, #124), and the sync fixes #125, #126, and #127. |
 | Import    | `/import`    | Yes, in code and tests  | A real Paprika export (#131) and twenty real links (#138). Not checked on a phone.                               |
@@ -112,14 +112,14 @@ Done when: a person types a recipe on a phone, locks the phone halfway, and lose
 
 Goal: choose a recipe for tonight.
 
-| Step | What the person does                                                           | Page            | Taps | State                                                             |
-| ---- | ------------------------------------------------------------------------------ | --------------- | ---- | ----------------------------------------------------------------- |
-| 1    | Search by word. The search reads titles, sources, notes, and ingredient lines. | `/recipes`      | 2    | Exists (#123). Not checked on a phone.                            |
-| 2    | Filter by status, role, time, review, or tag.                                  | `/recipes`      | 3    | Exists. Not checked on a phone.                                   |
-| 3    | Load more results past 200 recipes.                                            | `/recipes`      | 1    | Planned: #122. The "Load more" control has a known fault.         |
-| 4    | See what was cooked lately.                                                    | Not built       | n/a  | Planned: #24 (cooked log). Today nothing records what was cooked. |
-| 5    | See ideas that favour recipes not made lately.                                 | Not built       | n/a  | Planned: #25 (option lists), then #32 (a "tonight" view).         |
-| 6    | Open the recipe.                                                               | `/recipes/[id]` | 1    | Exists. Not checked on a phone.                                   |
+| Step | What the person does                                                           | Page                     | Taps | State                                                                                                                 |
+| ---- | ------------------------------------------------------------------------------ | ------------------------ | ---- | --------------------------------------------------------------------------------------------------------------------- |
+| 1    | Search by word. The search reads titles, sources, notes, and ingredient lines. | `/recipes`               | 2    | Exists (#123). Not checked on a phone.                                                                                |
+| 2    | Filter by status, role, time, review, or tag.                                  | `/recipes`               | 3    | Exists. Not checked on a phone.                                                                                       |
+| 3    | Load more results past 200 recipes.                                            | `/recipes`               | 1    | Planned: #122. The "Load more" control has a known fault.                                                             |
+| 4    | See what was cooked lately.                                                    | `/plan`, `/recipes/[id]` | 1    | Exists (#24): past weeks show what was cooked, and each recipe shows when it was last cooked. Not checked on a phone. |
+| 5    | See ideas that favour recipes not made lately.                                 | Not built                | n/a  | Planned: #25 (option lists), then #32 (a "tonight" view).                                                             |
+| 6    | Open the recipe.                                                               | `/recipes/[id]`          | 1    | Exists. Not checked on a phone.                                                                                       |
 
 Done when: a person finds a recipe that uses a given ingredient in under ten taps, with a few hundred recipes in the list.
 
@@ -159,7 +159,7 @@ Goal: choose meals for the week and see what was cooked.
 | 1    | Open the week view.                             | `/plan` | 1    | Exists. Not checked on a phone.       |
 | 2    | Put a recipe on a day.                          | `/plan` | 3    | Exists. Swap and remove one meal too. |
 | 3    | Pick from three to five options.                | `/plan` | 2    | Planned: #25.                         |
-| 4    | Mark a meal as cooked. Compare plan and actual. | `/plan` | 1    | Planned: #24.                         |
+| 4    | Mark a meal as cooked. Compare plan and actual. | `/plan` | 1    | Exists. Not checked on a phone.       |
 | 5    | Add the week's ingredients to the grocery list. | `/plan` | 2    | Planned: #22 and #21 (c).             |
 
 Done when: a person plans seven dinners, sends the ingredients to the list, and later marks meals as cooked.
