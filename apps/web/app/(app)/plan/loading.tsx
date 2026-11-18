@@ -1,9 +1,9 @@
-import { PageSkeleton, SkeletonCard } from '../../../components/ui/skeleton';
+import { PageSkeleton, SkeletonCards } from '../../../components/ui/skeleton';
 
 export default function Loading() {
   return (
     <PageSkeleton>
-      <SkeletonCard />
+      <SkeletonCards count={7} lines={1} />
     </PageSkeleton>
   );
 }

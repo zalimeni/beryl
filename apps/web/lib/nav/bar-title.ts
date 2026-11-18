@@ -47,6 +47,7 @@ interface BarTitleRule {
 export const BAR_TITLES: readonly BarTitleRule[] = [
   { route: '/', text: 'Home', heading: true },
   { route: '/plan', text: 'Plan', heading: true },
+  { route: '/plan/add', text: 'Add a meal', heading: true },
   { route: '/recipes', text: 'Recipes', heading: true },
   { route: '/recipes/new', text: 'Add recipe', heading: true },
   { route: '/recipes/:recipe', text: 'Recipe', heading: false },

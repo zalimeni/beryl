@@ -1,0 +1,50 @@
+import { describe, expect, it } from 'vitest';
+import { parseAddInput, parseRemoveInput, parseSwapInput } from './input';
+
+const RECIPE = '3f2b8c1e-5d4a-4e7b-9a60-1c2d3e4f5a6b';
+const ENTRY = '4a2b8c1e-5d4a-4e7b-9a60-1c2d3e4f5a6b';
+
+function form(fields: Record<string, string>): FormData {
+  const data = new FormData();
+  for (const [name, value] of Object.entries(fields)) data.set(name, value);
+  return data;
+}
+
+describe('parseAddInput', () => {
+  it('reads a day, a kind, and a recipe', () => {
+    expect(parseAddInput(form({ on: '2026-11-18', slot: 'leftovers', recipe_id: RECIPE }))).toEqual(
+      { ok: true, value: { plannedOn: '2026-11-18', slot: 'leftovers', recipeId: RECIPE } },
+    );
+  });
+
+  it.each([
+    ['no day', { slot: 'leftovers', recipe_id: RECIPE }],
+    ['an impossible day', { on: '2026-02-30', slot: 'leftovers', recipe_id: RECIPE }],
+    ['a day out of range', { on: '2300-01-01', slot: 'leftovers', recipe_id: RECIPE }],
+    ['a bad recipe id', { on: '2026-11-18', slot: 'leftovers', recipe_id: 'nope' }],
+    ['an unknown kind', { on: '2026-11-18', slot: 'brunch', recipe_id: RECIPE }],
+    ['no kind', { on: '2026-11-18', recipe_id: RECIPE }],
+  ])('rejects %s', (_name, fields) => {
+    expect(parseAddInput(form(fields)).ok).toBe(false);
+  });
+});
+
+describe('parseSwapInput', () => {
+  it.each([
+    [{ swap: ENTRY, recipe_id: RECIPE }, true],
+    [{ swap: 'nope', recipe_id: RECIPE }, false],
+    [{ swap: ENTRY }, false],
+  ])('%j gives ok %s', (fields, ok) => {
+    expect(parseSwapInput(form(fields)).ok).toBe(ok);
+  });
+});
+
+describe('parseRemoveInput', () => {
+  it.each([
+    [{ entry_id: ENTRY }, true],
+    [{ entry_id: '' }, false],
+    [{}, false],
+  ])('%j gives ok %s', (fields, ok) => {
+    expect(parseRemoveInput(form(fields)).ok).toBe(ok);
+  });
+});
