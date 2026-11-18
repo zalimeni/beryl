@@ -115,7 +115,7 @@ The signed-in bar does not show the name Beryl as text beside the mark. Nothing 
 
 **Bar title.** Each page declares its bar title in `lib/nav/bar-title.ts`, in one list like the action list. The title is one line. A long title is cut with an ellipsis, and it never pushes the action off the screen. There are two kinds:
 
-- A fixed title (Home, Recipes, Plan, Groceries, Import, Settings, Members, Household, Preferences, Appearance, Account, Add recipe, Edit recipe) is the page's `h1`. The `h1` is in the bar, and the page content does not repeat it. The page passes no `title` to `<Page>`.
+- A fixed title (Home, Recipes, Plan, Groceries, Import, Settings, Members, Household, Preferences, Appearance, Account, Add recipe, Edit recipe, Add a meal) is the page's `h1`. The `h1` is in the bar, and the page content does not repeat it. The page passes no `title` to `<Page>`.
 - A title that comes from data (one recipe) shows its section name, "Recipe", in the bar as plain text that is not a heading. The page keeps the full recipe title as its `h1` in the content, so `<Page title={recipe.title}>`.
 
 Every page has exactly one `h1`. When a recipe is missing, the not-found page brings its own `h1`, so the bar shows "Edit recipe" as plain text there and not as a heading. A test lists every page and its title, and checks where each `h1` lives. A new page must be added to it.
