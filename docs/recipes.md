@@ -209,11 +209,11 @@ The list refreshes in place and the ticks clear. The bar says how many changed, 
 
 Select mode always shows compact rows, whatever the density. Without JavaScript it is a plain form: the buttons still work, but there is no count and no "Select all shown".
 
-The change is one call to `public.set_recipes_status(recipe_ids uuid[], new_status recipe_status)`, which returns the number changed.
+The change is one call per 200 selected recipes to `public.set_recipes_status(recipe_ids uuid[], new_status recipe_status)`, which returns the number changed. You can select up to 1,000 recipes, the most the list shows. The app sends them in batches of 200 and adds up the counts. If a batch fails, the error says how many were changed before it, and the earlier batches stay changed.
 
 - It runs as the caller (`security invoker`), so row-level security applies. Only admins and editors change any row. Only `authenticated` can run it.
 - It changes `status` only. It never sets or clears `reviewed_at`, because a status change is not a review.
-- It takes at most 200 ids. The list can show more, so tick at most 200 at a time. An empty list, a null id, a null status, or a nested array is refused, and nothing changes.
+- It takes at most 200 ids, so the app batches larger changes. An empty list, a null id, a null status, or a nested array is refused, and nothing changes.
 - An id that does not exist, or that row-level security hides, is skipped. A repeated id counts once.
 
 ## How saving works

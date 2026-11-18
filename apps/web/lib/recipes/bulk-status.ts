@@ -2,13 +2,17 @@
 
 import { z } from 'zod';
 import type { RecipeStatus } from './types';
+import { MAX_LIMIT } from './filters';
 import { RECIPE_STATUSES, STATUS_LABELS } from './options';
 
 /**
- * The most recipes one change may hold. The database function refuses more.
- * The list can show more than this, so a person ticks at most this many.
+ * The most recipes one database call may hold. `set_recipes_status` refuses
+ * more, so a larger change goes in batches of this size.
  */
-export const MAX_BULK_RECIPES = 200;
+export const BULK_BATCH_SIZE = 200;
+
+/** The most recipes one change may select: everything the list can show. */
+export const MAX_BULK_RECIPES = MAX_LIMIT;
 
 const schema = z.object({
   ids: z.array(z.uuid()).min(1).max(MAX_BULK_RECIPES),
@@ -33,6 +37,15 @@ export function parseBulkStatusInput(form: FormData): BulkStatusInput {
       : { ok: false, message: 'Choose to try, keep, or retired.' };
   }
   return { ok: true, ids: result.data.ids, status: result.data.status };
+}
+
+/** Split ids into batches of at most `size`, in order. No ids, no batches. */
+export function batchIds(ids: readonly string[], size = BULK_BATCH_SIZE): string[][] {
+  const batches: string[][] = [];
+  for (let start = 0; start < ids.length; start += size) {
+    batches.push(ids.slice(start, start + size));
+  }
+  return batches;
 }
 
 function recipes(count: number): string {
