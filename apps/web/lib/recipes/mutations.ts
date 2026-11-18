@@ -3,6 +3,7 @@ import type { RecipeIngredientRow } from '@beryl/core';
 import type { RecipeStatus } from './types';
 import { buildLineEdits, type LineEdit } from '../corrections/line-edits';
 import { toJson } from '../supabase/args';
+import { batchIds } from './bulk-status';
 import { createRecipesClient, describeDbError } from './db';
 import type { RecipeInput } from './validate';
 import { splitSteps } from './steps';
@@ -113,27 +114,39 @@ export function setRecipeStatus(id: string, status: RecipeStatus): Promise<Mutat
 }
 
 /**
- * Set the status of many recipes in one database call
- * (`set_recipes_status`). Like `setRecipeStatus`, it leaves `reviewed_at`
- * alone: a status change is not a review. Row-level security
- * skips any recipe the caller cannot change, so the result is the number
- * that changed.
+ * Set the status of many recipes. The ids go to `set_recipes_status` in
+ * batches of `BULK_BATCH_SIZE`, one call per batch, because the function
+ * refuses more. Like `setRecipeStatus`, it leaves `reviewed_at` alone: a
+ * status change is not a review. Row-level security skips any recipe the
+ * caller cannot change, so the result is the number that changed. If a batch
+ * fails, the message says how many changed before it.
  */
 export async function setRecipesStatus(
   ids: readonly string[],
   status: RecipeStatus,
 ): Promise<MutationResult<number>> {
   const supabase = await createRecipesClient();
-  const { data, error } = await supabase.rpc('set_recipes_status', {
-    recipe_ids: [...ids],
-    new_status: status,
-  });
-  if (error) return { ok: false, message: describeDbError(error, 'set_recipes_status') };
-  if (typeof data !== 'number') {
-    console.error('set_recipes_status returned no count');
-    return { ok: false, message: 'Something went wrong. Try again.' };
+  let changed = 0;
+  for (const batch of batchIds(ids)) {
+    const { data, error } = await supabase.rpc('set_recipes_status', {
+      recipe_ids: batch,
+      new_status: status,
+    });
+    if (error || typeof data !== 'number') {
+      if (!error) console.error('set_recipes_status returned no count');
+      const message = error
+        ? describeDbError(error, 'set_recipes_status')
+        : 'Something went wrong. Try again.';
+      return { ok: false, message: failedAfter(message, changed, ids.length) };
+    }
+    changed += data;
   }
-  return { ok: true, value: data };
+  return { ok: true, value: changed };
+}
+
+function failedAfter(message: string, changed: number, total: number): string {
+  if (changed === 0) return message;
+  return `${message} ${changed} of ${total} recipes were changed before that.`;
 }
 
 export function setRecipeRating(id: string, rating: number | null): Promise<MutationResult> {

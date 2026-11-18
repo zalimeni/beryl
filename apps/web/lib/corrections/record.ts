@@ -19,7 +19,7 @@ export async function loadLine(lineId: string): Promise<LoadedLine> {
   const supabase = await createRecipesClient();
   const { data, error } = await supabase
     .from('recipe_ingredients')
-    .select('original_text, needs_review, canonical_ingredient_id')
+    .select('original_text, needs_review, canonical_ingredient_id, item')
     .eq('id', lineId)
     .maybeSingle();
   if (error) return { ok: false, error };

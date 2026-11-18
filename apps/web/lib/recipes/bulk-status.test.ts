@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  batchIds,
+  BULK_BATCH_SIZE,
   bulkStatusMessage,
   MAX_BULK_RECIPES,
   parseBulkStatusInput,
@@ -44,6 +46,22 @@ describe('parseBulkStatusInput', () => {
       ok: false,
       message: `Select at most ${MAX_BULK_RECIPES} recipes.`,
     });
+  });
+});
+
+describe('batchIds', () => {
+  it.each([
+    [0, []],
+    [1, [1]],
+    [200, [200]],
+    [201, [200, 1]],
+    [1000, [200, 200, 200, 200, 200]],
+  ])('splits %i ids into batches of %j', (count, sizes) => {
+    const ids = Array.from({ length: count }, (_, n) => uuid(n));
+    const batches = batchIds(ids);
+    expect(batches.map((batch) => batch.length)).toEqual(sizes);
+    expect(batches.flat()).toEqual(ids);
+    expect(Math.max(0, ...sizes)).toBeLessThanOrEqual(BULK_BATCH_SIZE);
   });
 });
 

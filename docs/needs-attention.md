@@ -100,9 +100,11 @@ If any step fails, nothing changes.
 
 A wording often turns up in many recipes. When "Remember this wording" is on and the wording is the ingredient's own name, or the call adds the alias, or the alias was already on this ingredient, the same call also matches every other line that:
 
-- has the same item, as the parser read it (lowercase, spaces collapsed)
+- has the same item, as the parser read it when the line was saved (lowercase, spaces collapsed)
 - has no ingredient yet
 - has not been fixed by a person (`fixed_at` is null)
+
+The app sends the stored item of the line you picked, not a fresh parse of its text, so a match on any line in a wording group reaches the whole group even after the parser has changed. A line saved before the item was stored has none, so the app falls back to a fresh parse for it. The correction record names the same wording.
 
 Each of those lines gets the ingredient. Its flag is cleared only when the missing match was its only reason to be checked (`flag_only_unmatched`) and it was not reported wrong. A line with another reason, such as an alternative ("honey or maple syrup") or a bad amount, stays in the list with its match filled in.
 
