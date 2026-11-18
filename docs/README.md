@@ -8,6 +8,7 @@ Project documentation. Put investigation notes in `docs/spikes/`. The top-level 
 - [Install](install.md): add Beryl to an iPhone Home Screen, and the share-sheet Shortcut that sends it a recipe link.
 - [Configuration](configuration.md): environment variables, where to set them, and the no-values-in-the-repo rule.
 - [Sign-in and roles](auth.md): how people sign in, what each role may do, and how to set up a new deployment.
+- [Connector sign-in](connector.md): the OAuth consent page at `/oauth/consent`, who may approve, the safety checks, and the Supabase Auth settings the owner must set.
 - [Ingredient parsing](ingredient-parsing.md): what the parser returns, the flag reasons, how to extend it, and the measured accuracy.
 - [Ingredient catalog](ingredient-catalog.md): the starter catalog migration, the naming and alias rules, why it is safe on a database with rows, and its effect on flagged lines.
 - [Settings, preferences, and notes](preferences.md): the household data the planner reads, who can edit it, and when notes expire.
