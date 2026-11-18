@@ -71,6 +71,24 @@ jobs:
       - name: Check migration order and immutability
         run: pnpm --filter @beryl/check-migrations check "origin/${BASE_REF}"
 
+  deno-check:
+    name: Deno check (mcp function)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: v2.9.6
+
+      # Type-checks the entry point and its vendored core/ copies under
+      # Deno. The logic is tested by Vitest in packages/core. Deno tests for
+      # the functions are #134.
+      - name: Check the mcp function
+        run: deno check supabase/functions/mcp/index.ts
+
   secret-scan:
     name: Secret scan
     runs-on: ubuntu-latest
