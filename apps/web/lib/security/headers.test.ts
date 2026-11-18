@@ -30,7 +30,7 @@ describe('buildCsp', () => {
     "frame-ancestors 'none'",
     "object-src 'none'",
     "base-uri 'self'",
-    "form-action 'self'",
+    "form-action 'self' https://claude.ai http://localhost:* http://127.0.0.1:*",
     "img-src 'self' https: data:",
     "connect-src 'self' https://example.invalid wss://example.invalid",
   ])('contains %s', (directive) => {

@@ -1,3 +1,5 @@
+import { CONSENT_FORM_ACTION_SOURCES } from '../auth/consent';
+
 // CSP keywords are written with quotes around them: kw('self') is 'self'.
 const kw = (name: string): string => `'${name}'`;
 
@@ -50,7 +52,10 @@ export function buildCsp({ supabaseUrl, dev = false }: HeaderOptions = {}): stri
     ['manifest-src', [kw('self')]],
     ['object-src', [kw('none')]],
     ['base-uri', [kw('self')]],
-    ['form-action', [kw('self')]],
+    // The OAuth consent form redirects to the connector's callback. Without
+    // JavaScript that is a form post followed by a redirect, which
+    // form-action also checks.
+    ['form-action', [kw('self'), ...CONSENT_FORM_ACTION_SOURCES]],
     ['frame-ancestors', [kw('none')]],
   ];
   return directives.map(([name, values]) => `${name} ${values.join(' ')}`).join('; ');

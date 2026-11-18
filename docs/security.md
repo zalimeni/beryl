@@ -24,7 +24,8 @@ Directives:
 - `font-src 'self'` (Nunito is self-hosted by `next/font`)
 - `connect-src 'self'` plus the Supabase origin over https and wss
 - `manifest-src 'self'`
-- `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`, `frame-ancestors 'none'`
+- `object-src 'none'`, `base-uri 'self'`, `frame-ancestors 'none'`
+- `form-action 'self'` plus the connector callback origins: `https://claude.ai`, `http://localhost:*`, and `http://127.0.0.1:*`. The OAuth consent page posts to itself and then redirects to the connector's callback. Without JavaScript that redirect follows a form post, and `form-action` checks it. The list comes from `CONSENT_FORM_ACTION_SOURCES` in `apps/web/lib/auth/consent.ts`, the same list the consent page checks redirects against. See [connector.md](connector.md).
 
 The Supabase origin is read from `NEXT_PUBLIC_SUPABASE_URL` when the app is built. It is never written in the repo. If the variable is unset, only `'self'` is allowed.
 
