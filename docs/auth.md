@@ -182,6 +182,10 @@ The account can now sign in, but it has no access until an admin adds it as a me
 
 Set these in the Supabase dashboard. Replace each placeholder with your own value. Never commit real values to the repo.
 
+### OAuth server for the connector
+
+The Claude connector signs in through the Supabase Auth OAuth 2.1 server and the consent page at `/oauth/consent`. Its settings, and why the Site URL must be the bare web app origin, are in [connector.md](connector.md#supabase-auth-settings).
+
 ### URL configuration
 
 Open Authentication, then URL Configuration.
