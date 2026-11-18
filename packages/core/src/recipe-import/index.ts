@@ -13,3 +13,25 @@ export { flattenInstructions, ingredientLines } from './lines';
 export { MAX_SERVINGS, parseServings } from './servings';
 export { splitSteps } from './split-steps';
 export type { ExtractedRecipe } from './types';
+export {
+  captionFromInstagramHtml,
+  captionToRecipe,
+  looksLikeIngredient,
+  MAX_CAPTION_CHARS,
+  type CaptionReading,
+  type CaptionRecipe,
+  type InstagramCaption,
+} from './instagram-caption';
+export {
+  INSTAGRAM_EXPORT_LIMITS,
+  instagramPostUrlVariants,
+  isSavedCollectionsEntry,
+  parseInstagramPostUrl,
+  pickCollection,
+  readInstagramExport,
+  SAVED_COLLECTIONS_FILE,
+  type CollectionPick,
+  type InstagramCollection,
+  type InstagramExportRead,
+  type InstagramPostLink,
+} from './instagram-export';
