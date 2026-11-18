@@ -7,3 +7,4 @@ export * from './groceries';
 export * from './catalog';
 export * from './plan';
 export * from './recipes';
+export * from './connector';
