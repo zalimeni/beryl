@@ -70,7 +70,8 @@ function toDayNumber(year: number, month: number, day: number): number {
   return Math.round(date.getTime() / MS_PER_DAY);
 }
 
-function parseDay(input: CalendarDateInput): number {
+/** Days since 1970-01-01 for a `YYYY-MM-DD` string or a local `Date`. Throws a RangeError if it is not real. */
+export function parseDay(input: CalendarDateInput): number {
   if (input instanceof Date) {
     if (Number.isNaN(input.getTime())) {
       throw new RangeError('not a valid calendar date: invalid Date');
@@ -84,12 +85,13 @@ function parseDay(input: CalendarDateInput): number {
   return toDayNumber(Number(match[1]), Number(match[2]), Number(match[3]));
 }
 
-function formatDay(dayNumber: number): string {
+/** `YYYY-MM-DD` for a day number. */
+export function formatDay(dayNumber: number): string {
   return new Date(dayNumber * MS_PER_DAY).toISOString().slice(0, 10);
 }
 
 /** ISO weekday of a day number. 1970-01-01 was a Thursday (4). */
-function weekdayOf(dayNumber: number): IsoWeekday {
+export function weekdayOf(dayNumber: number): IsoWeekday {
   return (((((dayNumber + 3) % 7) + 7) % 7) + 1) as IsoWeekday;
 }
 
