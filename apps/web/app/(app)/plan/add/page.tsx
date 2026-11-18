@@ -11,6 +11,7 @@ import { isUuid } from '../../../../lib/plan/input';
 import { weekHref } from '../../../../lib/plan/links';
 import { SLOT_LABELS } from '../../../../lib/plan/options';
 import { getPlanEntry, loadHouseholdToday } from '../../../../lib/plan/queries';
+import { loadSuggestions } from '../../../../lib/plan/suggestions';
 import { parseFilters, type SearchParamsInput } from '../../../../lib/recipes/filters';
 import { listRecipes } from '../../../../lib/recipes/queries';
 import { PickRecipeForm } from './pick-recipe-form';
@@ -45,7 +46,15 @@ export default async function AddMealPage({
   // The picker lists recipes that are not retired, newest first, like the
   // recipe list with no filters.
   const filters = { ...parseFilters({ q: params.q }), limit: PICK_LIMIT };
-  const recipes = await listRecipes(filters);
+  // With no search, a few ranked options lead the list, those not cooked
+  // lately first (#25).
+  const searched = filters.q !== '';
+  const [recipes, suggestions] = await Promise.all([
+    listRecipes(filters),
+    searched
+      ? Promise.resolve([])
+      : loadHouseholdToday().then((today) => loadSuggestions(today, entry?.recipeId ?? null)),
+  ]);
 
   return (
     <Page back={{ href: weekHref(day, day), label: 'Back to the week' }}>
@@ -79,7 +88,8 @@ export default async function AddMealPage({
         currentRecipeId={entry?.recipeId ?? null}
         recipes={recipes.items.map(({ id, title }) => ({ id, title }))}
         hasMore={recipes.hasMore}
-        searched={filters.q !== ''}
+        searched={searched}
+        suggestions={suggestions}
       />
     </Page>
   );
