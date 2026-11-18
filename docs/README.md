@@ -12,6 +12,7 @@ Project documentation. Put investigation notes in `docs/spikes/`. The top-level 
 - [Ingredient catalog](ingredient-catalog.md): the starter catalog migration, the naming and alias rules, why it is safe on a database with rows, and its effect on flagged lines.
 - [Settings, preferences, and notes](preferences.md): the household data the planner reads, who can edit it, and when notes expire.
 - [Recipes](recipes.md): the recipe pages and fields, how ingredient lines are typed and read, flagged lines, and how saving works.
+- [Meal plan](plan.md): the week view, adding, swapping, and removing meals, the plan week, and the `plan_entries` table.
 - [Needs attention](needs-attention.md): the list of problems to check, what each action does, how other features add items, and the visible-but-quiet rule.
 - [Parsing corrections](corrections.md): how fixes to parsed lines are recorded as test cases, the privacy checkbox, the export view, and the parser version rule.
 - [Fixture capture](fixture-capture.md): the tool that collects anonymized real-world ingredient lines and JSON-LD structures for tests, and how to run it.

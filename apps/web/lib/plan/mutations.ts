@@ -1,0 +1,67 @@
+import 'server-only';
+import { createClient } from '../supabase/server';
+import type { AddInput, SwapInput } from './input';
+
+export type MutationResult =
+  | { readonly ok: true; readonly plannedOn: string }
+  | { readonly ok: false; readonly message: string };
+
+/** Postgres error codes the plan reacts to. */
+const PG_UNIQUE_VIOLATION = '23505';
+const PG_FOREIGN_KEY_VIOLATION = '23503';
+const PG_INSUFFICIENT_PRIVILEGE = '42501';
+
+/** A short message for a failed plan write. Unexpected errors are logged by code only. */
+export function describePlanError(error: { code?: string }, action: string): string {
+  switch (error.code) {
+    case PG_UNIQUE_VIOLATION:
+      return 'That recipe is already planned for that meal on that day.';
+    case PG_FOREIGN_KEY_VIOLATION:
+      return 'That recipe was not found. It may have been deleted.';
+    case PG_INSUFFICIENT_PRIVILEGE:
+      return 'You do not have permission to do that.';
+    default:
+      console.error(`${action} failed`, { code: error.code });
+      return 'Something went wrong. Try again.';
+  }
+}
+
+const GONE = 'That meal is no longer on the plan. Reload the page to see the latest.';
+
+/** Put a recipe on a day. */
+export async function addPlanEntry(input: AddInput): Promise<MutationResult> {
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from('plan_entries')
+    .insert({ planned_on: input.plannedOn, slot: input.slot, recipe_id: input.recipeId });
+  if (error) return { ok: false, message: describePlanError(error, 'add plan entry') };
+  return { ok: true, plannedOn: input.plannedOn };
+}
+
+/** Swap the recipe of one planned meal. The day and kind stay the same. */
+export async function swapPlanEntry(input: SwapInput): Promise<MutationResult> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('plan_entries')
+    .update({ recipe_id: input.recipeId })
+    .eq('id', input.entryId)
+    .select('planned_on');
+  if (error) return { ok: false, message: describePlanError(error, 'swap plan entry') };
+  const row = data[0];
+  if (!row) return { ok: false, message: GONE };
+  return { ok: true, plannedOn: row.planned_on };
+}
+
+/** Take one meal off the plan. */
+export async function removePlanEntry(entryId: string): Promise<MutationResult> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('plan_entries')
+    .delete()
+    .eq('id', entryId)
+    .select('planned_on');
+  if (error) return { ok: false, message: describePlanError(error, 'remove plan entry') };
+  const row = data[0];
+  if (!row) return { ok: false, message: GONE };
+  return { ok: true, plannedOn: row.planned_on };
+}

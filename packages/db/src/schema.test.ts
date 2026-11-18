@@ -90,6 +90,7 @@ describe('migrations', () => {
       'lines_to_fix',
       'members',
       'parse_corrections',
+      'plan_entries',
       'preference_notes',
       'preferences',
       'recipe_ingredients',
@@ -131,6 +132,7 @@ describe('migrations', () => {
         'other',
       ],
       member_role: ['admin', 'editor', 'groceries'],
+      plan_slot: ['prep_session', 'weeknight_meal', 'leftovers'],
       preference_rule_type: ['reduce', 'avoid_as_main'],
       recipe_role: ['prep', 'quick', 'either'],
       recipe_status: ['to_try', 'keep', 'retired'],
@@ -160,7 +162,7 @@ describe('migrations', () => {
        from pg_class c join pg_namespace n on n.oid = c.relnamespace
        where n.nspname = 'public' and c.relkind = 'r'`,
     );
-    expect(rows).toHaveLength(14);
+    expect(rows).toHaveLength(15);
     for (const row of rows) expect(row.description, row.relname).toBeTruthy();
   });
 });

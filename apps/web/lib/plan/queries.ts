@@ -1,0 +1,87 @@
+import 'server-only';
+import { planWeek, weekStartsOnFor, type PlanWeek } from '@beryl/core';
+import { createClient } from '../supabase/server';
+import { slotOrder, type PlanSlot } from './options';
+
+/** One planned meal, with its recipe's title. */
+export interface PlanEntry {
+  readonly id: string;
+  readonly plannedOn: string;
+  readonly slot: PlanSlot;
+  readonly recipeId: string;
+  readonly recipeTitle: string;
+}
+
+/**
+ * The plan week to show for a requested date, worked out from the household
+ * date (`household_today()`) and the planning day. Both reads run as the
+ * signed-in user, so row-level security applies.
+ */
+export async function loadPlanWeek(requested: unknown): Promise<PlanWeek & { today: string }> {
+  const supabase = await createClient();
+  const [today, settings] = await Promise.all([
+    supabase.rpc('household_today'),
+    supabase.from('household_settings').select('planning_day').maybeSingle(),
+  ]);
+  if (today.error || typeof today.data !== 'string') {
+    throw new Error('load household date', { cause: today.error });
+  }
+  if (settings.error) throw new Error('load planning day', { cause: settings.error });
+  const week = planWeek(requested, today.data, weekStartsOnFor(settings.data?.planning_day));
+  return { ...week, today: today.data };
+}
+
+type EntryRow = {
+  id: string;
+  planned_on: string;
+  slot: PlanSlot;
+  recipe_id: string;
+  recipes: { title: string } | null;
+};
+
+function toEntry(row: EntryRow): PlanEntry {
+  return {
+    id: row.id,
+    plannedOn: row.planned_on,
+    slot: row.slot,
+    recipeId: row.recipe_id,
+    recipeTitle: row.recipes?.title ?? '',
+  };
+}
+
+const ENTRY_COLUMNS = 'id, planned_on, slot, recipe_id, recipes(title)';
+
+/** The meals planned from `first` to `last`, inclusive, by day, kind, and title. */
+export async function listPlanEntries(first: string, last: string): Promise<PlanEntry[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('plan_entries')
+    .select(ENTRY_COLUMNS)
+    .gte('planned_on', first)
+    .lte('planned_on', last)
+    .order('planned_on')
+    .overrideTypes<EntryRow[], { merge: false }>();
+  if (error) throw new Error('list plan entries', { cause: error });
+  return data.map(toEntry).sort(byDaySlotTitle);
+}
+
+function byDaySlotTitle(a: PlanEntry, b: PlanEntry): number {
+  return (
+    a.plannedOn.localeCompare(b.plannedOn) ||
+    slotOrder(a.slot) - slotOrder(b.slot) ||
+    a.recipeTitle.localeCompare(b.recipeTitle)
+  );
+}
+
+/** One planned meal, or null when it is gone or the caller cannot see it. */
+export async function getPlanEntry(id: string): Promise<PlanEntry | null> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('plan_entries')
+    .select(ENTRY_COLUMNS)
+    .eq('id', id)
+    .maybeSingle()
+    .overrideTypes<EntryRow | null, { merge: false }>();
+  if (error) throw new Error('get plan entry', { cause: error });
+  return data ? toEntry(data) : null;
+}

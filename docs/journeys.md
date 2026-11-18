@@ -27,7 +27,7 @@ Use these rules:
 
 | Tab       | Page         | Works end to end today? | What it waits for                                                                                                |
 | --------- | ------------ | ----------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| Plan      | `/plan`      | No                      | It shows a note only. It waits for #23, then #24 and #25.                                                        |
+| Plan      | `/plan`      | Yes, in code and tests  | A check on a phone. Cooked log (#24), ranked options (#25), and ingredients to the list (#22).                   |
 | Recipes   | `/recipes`   | Yes, in code and tests  | A check on a phone with real data. Open items: #122 (Load more past 200), #49, #78.                              |
 | Groceries | `/groceries` | No                      | The sync Shortcut (#19), a real-phone check of the Shortcut (#2, #124), and the sync fixes #125, #126, and #127. |
 | Import    | `/import`    | Yes, in code and tests  | A real Paprika export (#131) and twenty real links (#138). Not checked on a phone.                               |
@@ -154,13 +154,13 @@ Done when: a purchase made on a phone shows in the history once, with its ingred
 
 Goal: choose meals for the week and see what was cooked.
 
-| Step | What the person does                            | Page    | Taps | State                                     |
-| ---- | ----------------------------------------------- | ------- | ---- | ----------------------------------------- |
-| 1    | Open the week view.                             | `/plan` | 1    | Planned: #23. The page shows a note only. |
-| 2    | Put a recipe on a day.                          | `/plan` | 3    | Planned: #23.                             |
-| 3    | Pick from three to five options.                | `/plan` | 2    | Planned: #25.                             |
-| 4    | Mark a meal as cooked. Compare plan and actual. | `/plan` | 1    | Planned: #24.                             |
-| 5    | Add the week's ingredients to the grocery list. | `/plan` | 2    | Planned: #22 and #21 (c).                 |
+| Step | What the person does                            | Page    | Taps | State                                 |
+| ---- | ----------------------------------------------- | ------- | ---- | ------------------------------------- |
+| 1    | Open the week view.                             | `/plan` | 1    | Exists. Not checked on a phone.       |
+| 2    | Put a recipe on a day.                          | `/plan` | 3    | Exists. Swap and remove one meal too. |
+| 3    | Pick from three to five options.                | `/plan` | 2    | Planned: #25.                         |
+| 4    | Mark a meal as cooked. Compare plan and actual. | `/plan` | 1    | Planned: #24.                         |
+| 5    | Add the week's ingredients to the grocery list. | `/plan` | 2    | Planned: #22 and #21 (c).             |
 
 Done when: a person plans seven dinners, sends the ingredients to the list, and later marks meals as cooked.
 

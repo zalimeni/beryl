@@ -5,3 +5,4 @@ export * from './recipe-import';
 export * from './paprika';
 export * from './groceries';
 export * from './catalog';
+export * from './plan';

@@ -1,0 +1,19 @@
+// Addresses for the plan pages. Pure.
+
+/** The day's anchor id on the week page. */
+export function dayAnchor(date: string): string {
+  return `day-${date}`;
+}
+
+/** The week that holds `date`, optionally scrolled to one day. */
+export function weekHref(date: string, day?: string): string {
+  const base = `/plan?week=${date}`;
+  return day ? `${base}#${dayAnchor(day)}` : base;
+}
+
+/** The recipe picker, to add a meal on `date` or to swap one planned meal. */
+export function pickHref(date: string, swapEntryId?: string): string {
+  const params = new URLSearchParams({ on: date });
+  if (swapEntryId) params.set('swap', swapEntryId);
+  return `/plan/add?${params.toString()}`;
+}
