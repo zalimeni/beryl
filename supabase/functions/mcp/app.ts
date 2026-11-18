@@ -1,0 +1,70 @@
+// Supabase Edge Function: the Beryl connector, a remote MCP server for
+// Claude (Deno). Read only.
+//
+// All request handling is in core/, a copy of packages/core/src/connector
+// and the few files it needs (see each file's header). This file builds
+// the handler from an environment and a fetch function, so app.test.ts can
+// run it with fakes. index.ts only serves it.
+//
+// Deploy with verify_jwt = false (see supabase/config.toml). Claude's first
+// request has no token and must get our 401 with the metadata pointer, not
+// the gateway's. The handler verifies every token itself, against the Auth
+// server's JWKS.
+//
+// Reads run as the caller: the publishable key plus the caller's own token,
+// so row-level security decides what each person sees. This function never
+// reads a secret or service-role key.
+
+import { connectorSettings } from './core/config.ts';
+import { createUserDb } from './core/db.ts';
+import { createConnectorHandler } from './core/handler.ts';
+import { verifyAccessToken } from './core/jwt.ts';
+import { createKeyLookup } from './core/keys.ts';
+
+/** The part of `Deno.env` this function reads. */
+export interface Env {
+  get(name: string): string | undefined;
+}
+
+/** Build the request handler. Throws when the environment is incomplete. */
+export function createApp(
+  env: Env,
+  fetchFn: typeof fetch,
+): (request: Request) => Promise<Response> {
+  const settings = connectorSettings((name) => env.get(name));
+
+  const getKey = createKeyLookup({
+    fetchJwks: async () => {
+      const response = await fetchFn(settings.jwksUrl, {
+        headers: { accept: 'application/json' },
+        signal: AbortSignal.timeout(5_000),
+      });
+      if (!response.ok) throw new Error(`JWKS answered ${response.status}`);
+      return response.json();
+    },
+    nowMs: () => Date.now(),
+  });
+
+  const handler = createConnectorHandler({
+    config: settings.config,
+    verify: (token) =>
+      verifyAccessToken(token, {
+        issuer: settings.config.issuer,
+        audience: 'authenticated',
+        nowSeconds: Math.floor(Date.now() / 1000),
+        getKey,
+      }),
+    dbFor: (token) =>
+      createUserDb({
+        supabaseUrl: settings.supabaseUrl,
+        publishableKey: settings.publishableKey,
+        accessToken: token,
+        fetch: fetchFn,
+      }),
+    // Only event names, tool names, statuses, and error codes. Never a
+    // token, a header, an argument, or stored text.
+    logError: (event, fields) => console.error(event, fields),
+  });
+
+  return handler;
+}

@@ -71,9 +71,13 @@ jobs:
       - name: Check migration order and immutability
         run: pnpm --filter @beryl/check-migrations check "origin/${BASE_REF}"
 
-  deno-check:
-    name: Deno check (mcp function)
+  deno:
+    name: Deno (${{ matrix.function }} function)
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        function: [grocery-sync, mcp]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -83,11 +87,14 @@ jobs:
         with:
           deno-version: v2.9.6
 
-      # Type-checks the entry point and its vendored core/ copies under
-      # Deno. The logic is tested by Vitest in packages/core. Deno tests for
-      # the functions are #134.
-      - name: Check the mcp function
-        run: deno check supabase/functions/mcp/index.ts
+      # Type-checks the entry point, the tests, and the vendored core/
+      # copies under Deno. The request logic is tested by Vitest in
+      # packages/core. The Deno tests cover the wiring in app.ts.
+      - name: Type-check
+        run: deno check "supabase/functions/${{ matrix.function }}/index.ts" "supabase/functions/${{ matrix.function }}/app.test.ts"
+
+      - name: Test
+        run: deno test "supabase/functions/${{ matrix.function }}/"
 
   secret-scan:
     name: Secret scan
