@@ -41,6 +41,9 @@ const FIRST_DRAFT_VERSION = 1;
 /** The part of `Storage` the draft uses, so tests can pass a fake. */
 export type DraftStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
+/** What `clearAllDrafts` needs: the keys as well as the three calls above. */
+export type DraftKeyStorage = DraftStorage & Pick<Storage, 'length' | 'key'>;
+
 /** The storage key for a recipe's draft. A new recipe, typed or imported, is "new". */
 export function draftKey(recipeId: string | null): string {
   return `${KEY_PREFIX}${recipeId ?? 'new'}`;
@@ -219,6 +222,31 @@ export function seedDraft(
 export function clearDraft(storage: DraftStorage, recipeId: string | null): boolean {
   try {
     storage.removeItem(draftKey(recipeId));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** True for a key that holds a recipe draft. */
+export function isDraftKey(key: string): boolean {
+  return key.startsWith(KEY_PREFIX);
+}
+
+/**
+ * Remove every recipe draft on this device, for sign-out, so the next person
+ * does not see unsaved text. Other keys are left alone. The keys are listed
+ * first, because removing while counting would skip some. Returns false when
+ * storage failed; drafts it could not reach may remain.
+ */
+export function clearAllDrafts(storage: DraftKeyStorage): boolean {
+  try {
+    const keys: string[] = [];
+    for (let i = 0; i < storage.length; i += 1) {
+      const key = storage.key(i);
+      if (key !== null && isDraftKey(key)) keys.push(key);
+    }
+    for (const key of keys) storage.removeItem(key);
     return true;
   } catch {
     return false;
