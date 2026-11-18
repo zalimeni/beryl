@@ -524,9 +524,113 @@ Checked on 2026-11-15. Where sources differ, the more direct one is named first.
 
 The official Paprika pages for macOS and iOS show only headings for the export steps in the pages we could read. The format is not documented officially in detail, so it rests on the open-source readers above. They agree with each other.
 
+## Import from Instagram
+
+Issue: #246. The code is in `apps/web/app/(app)/import/` (`instagram-*`), `apps/web/lib/instagram/`, and `packages/core/src/recipe-import/instagram-*.ts`.
+
+Admins and editors can bring the recipes in one Instagram Saved collection into Beryl. A Saved collection is private to the account. It has no public link, and a server cannot sign in to Instagram (that breaks Instagram's terms and is blocked). So the import starts from the person's own data export. No AI is used.
+
+### How to import
+
+1. In Instagram, open Accounts Center, then Your information and permissions, then Export your information. Choose Create export, then Export to device.
+2. Choose Customise information and pick Saved only. Set the date range to All time and the format to JSON. Media quality does not matter: we never read photos.
+3. Instagram emails when the export is ready. Download the `.zip`. It stays available for a few days.
+4. Open the Import tab and find "From Instagram". Choose the `.zip`, or the `saved_collections.json` file from inside it. Type the collection name as it shows in Instagram. Case does not matter.
+5. Press "Import posts". The page reads up to 50 posts, one at a time, so it takes a minute or two.
+6. The report shows three lists: imported (each links to its recipe), no recipe found, and failed (with a reason).
+7. If the collection has more posts, the report says where it stopped, and "Start from post" is filled in. Choose the file again and press "Import posts" to carry on.
+
+If no collection has that name, the page lists the collection names in the file. Without JavaScript the section only says that it needs JavaScript.
+
+### The export format
+
+Checked on 2026-11-18 against open-source readers of the export (see [Sources](#sources-1)). Instagram does not document the format.
+
+- The collections file is `your_instagram_activity/saved/saved_collections.json` in current exports, and `saved/saved_collections.json` in older ones. We look for the file name anywhere in the zip.
+- It holds `{"saved_saved_collections": [row, ...]}`. Each row has `title` and `string_map_data`, an object of labelled entries. Each entry has some of `value`, `href`, and `timestamp`.
+- Rows are in order. A header row has no `href`. It names a collection in its `Name` entry (`name` in older exports), with `Creation Time` and `Update Time`. The rows after it, up to the next header, are that collection's posts. A post row has an entry with the post's `href` (labelled `Name`, or `shared by` in older exports) and an `Added Time`.
+- Labels are in the export's language, so a header is told from a post by whether it has an `href`.
+- `saved_posts.json` (`{"saved_saved_media": [...]}`) lists every saved post with no collection. It cannot narrow the import to one collection, so the page asks for the collections file instead.
+- Only `/p/<code>/` and `/reel/<code>/` links on `instagram.com` are kept, written as `https://www.instagram.com/p/<code>/`. Other links in the file are ignored. A post saved twice is read once.
+
+### Reading a post
+
+Each post page is fetched through the [URL import's guarded fetch](#safety-guards): https only, public addresses only, 8 seconds, 2 MB, at most 3 redirects, no cookies, and the plain Beryl user agent. Posts are fetched one at a time with a one second pause, at most 50 in a run. A run also stops starting new fetches after 240 seconds. The Import page sets `maxDuration = 300` so the server action has time.
+
+The caption comes from the page's meta tags: `og:description`, else `description`, else `og:title`. Instagram writes them as `<n> likes, <n> comments - <user> on <date>: "<caption>".` and `<name> on Instagram: "<caption>"`. We take the text inside the quotes, and the user name for the source name ("@user on Instagram"). The rest of the page is dropped.
+
+**Caption readability check, 2026-11-18.** From this project's cloud workspace (not from Vercel), we fetched four public posts from two recipe creators with a plain server request, no sign-in:
+
+- With a plain or tool user agent (`curl`, `node`, and the Beryl user agent), Instagram sent the full page with the meta tags. The caption was whole in `og:description` and `description`: the longest was about 1,400 characters, and it ended with the caption's last hashtags and closing quote. `og:title` held the same caption.
+- With a desktop browser user agent, Instagram sent a script-only page with no caption in the meta tags.
+- Some requests got a `302` redirect to the sign-in page instead, with the same user agent that worked a moment later. It did not follow a clear rule. Such a post fails with "Instagram asked for a sign-in" and goes to To fix. Run the import again later for it.
+- A Vercel function runs from a data centre address, which Instagram may treat differently. **Not confirmed** from a Vercel preview. The owner's first real run is the check.
+
+We do not send a browser user agent, sign in, or use any scraping service.
+
+### Finding a recipe in a caption
+
+The rule is in `packages/core/src/recipe-import/instagram-caption.ts`.
+
+1. The caption is made plain text: tags stripped, hidden characters removed, lines cleaned. Bullets and emoji at the start of a line are removed. Lines that are only hashtags, mentions, or links are dropped.
+2. A line reads as an ingredient when the ingredient parser finds an amount and an item, the item has no stray number or leftover words, and the line is at most 150 characters. "2 cups flour" reads as one. "Salt and pepper" and "Bake for 20 minutes" do not.
+3. With an "Ingredients" heading, the list is the lines under it, up to a "Method", "Directions", "Instructions", "Steps", or "How to make" heading, or a numbered step. It is a recipe when two or more of those lines read as ingredients. Lines such as "Salt and pepper" inside the list are kept.
+4. With no heading, it is a recipe when three or more lines in a row read as ingredients. A section line such as "For the sauce:" may sit inside the run.
+5. The steps are the lines after the list. A leading step number is removed, as in the editor.
+6. The title is the post's own title when the source has one. An export has none, so it is the first line before the list, without hashtags or mentions, cut at its first sentence when it is long. With no such line it is "Recipe from Instagram".
+
+A caption with a recipe is saved with `save_recipe`, the same save path as URL import and Paprika: status To try, not yet reviewed, source address the post link. Ingredient lines are parsed and matched to the catalog as usual, so a doubtful line shows in To fix.
+
+### The report
+
+| List            | When                                                                                                                                                                               | To fix |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| Imported        | The caption has a recipe and it saved.                                                                                                                                             | No     |
+| No recipe found | The caption has no ingredient list and does not mention a recipe. Not a failure.                                                                                                   | No     |
+| Failed          | The page could not be read (an error, a timeout, a sign-in page, no caption), or the caption mentions a recipe ("recipe", "ingredients", "method", "link in bio") but has no list. | Yes    |
+
+A failure records one `import_failed` item with the post link, a reason code, and `source: "instagram"`. It never holds caption text. As in URL import (#137), a link that already has an open item gets no second one.
+
+A post whose link matches a saved recipe's source address, in either the `/p/` or `/reel/` form, is skipped and counted as "already in the book".
+
+A caption that only links to a blog ("Get the recipe at …") mentions a recipe, so it fails. Import that link with "Add from a link".
+
+### Limits
+
+| What                              | Limit                                                                   |
+| --------------------------------- | ----------------------------------------------------------------------- |
+| Export file                       | Just under 4 GB. Read in slices; only the collections file is unpacked  |
+| Entries in the zip directory      | 65,534 (a directory over 16 MB is refused). Zip64 is refused            |
+| Collections file                  | 20 MB packed and 20 MB unpacked                                         |
+| Unpacked size against packed size | At most 200 times, checked once the output is over 1 MB                 |
+| JSON nesting                      | 50 levels                                                               |
+| Rows read from the file           | 50,000. Collections kept: 500. Name: 100 characters                     |
+| Links sent to the server          | 5,000 in one request                                                    |
+| Posts fetched in one run          | 50, one at a time, one second apart, and none started after 240 seconds |
+| Caption                           | 5,000 characters. Ingredient and step limits as for URL import          |
+
+### Safety rules
+
+- The export is read in the browser. Only the post links of the chosen collection go to the server, so the request is small and no server action body limit needs raising. The file itself never leaves the device.
+- The zip reader is the one Paprika import uses. It has no dependency. It refuses a damaged, encrypted, or zip64 directory and overlapping entries, and it stops unpacking as soon as the output passes the size or ratio cap. Entry names are never used as file names.
+- The server does not trust the links. Each must be an `instagram.com` `/p/` or `/reel/` link, and it is rewritten to the fixed form before it is fetched. Any other link refuses the whole request.
+- The fetch is the URL import's, with its SSRF guard (see [Safety guards](#safety-guards)).
+- A caption is untrusted text written by a stranger. It becomes plain text with the same cleaning as a web page, and only the title, ingredients, and steps read from it are kept. Anything that reads a recipe later must treat its text as data, never as instructions. This includes an AI assistant.
+- Only signed-in admins and editors can run it. Row-level security still guards the data.
+
+### Sources
+
+Checked on 2026-11-18. Instagram does not publish the format, so it rests on open-source readers that agree with each other.
+
+- `0dot77/media-tech-collection`, `src/lib/parsers/ig-collections.ts`: `saved_saved_collections` is positional. A header row has no `href`, and member rows follow it. https://github.com/0dot77/media-tech-collection
+- `open-data-labs/userdata-extractor`, `savedCollectionsJson.ts`: the file is `saved_collections.json`, with lowercase `name` and `shared by` labels in older exports. https://github.com/open-data-labs/userdata-extractor
+- `onfabric/context-use`, `providers/instagram/saved/schemas.py`: `saved_saved_media` rows with a `Saved on` entry, and `saved_saved_collections` rows with labelled entries of `value`, `href`, and `timestamp`. https://github.com/onfabric/context-use
+- `dotWee/py-ig2raindrop-cli`: reads both `saved_saved_media` and `saved_saved_collections`. https://github.com/dotWee/py-ig2raindrop-cli
+- ContextBolt, "Instagram saved posts": the export steps (Accounts Center, Export your information, JSON) and a `saved_saved_media` example. https://contextbolt.com/blog/instagram-saved-posts/
+
 ## Not done yet
 
-- Import from pages with no schema.org data, and from apps other than Paprika
+- Import from pages with no schema.org data, and from apps other than Paprika and Instagram
 - Paprika photos and nutrition. See [Not read](#what-is-not-read).
 - Scaling servings
 - A cook view

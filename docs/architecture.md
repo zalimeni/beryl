@@ -63,12 +63,12 @@ The Reminders "Groceries" list is the source of truth for groceries. Beryl never
 
 ### What Beryl talks to
 
-| System                    | Why                                                                           | Who calls it                                            |
-| ------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------- |
-| Recipe web sites          | URL import fetches one page. The fixture-capture workflow also fetches pages. | The web server (import). A GitHub runner (capture).     |
-| Supabase (Postgres, Auth) | All data, sign-in, and the OAuth server for the connector.                    | Web app, both Edge Functions, two tools in `tools/`.    |
-| Vercel                    | Hosts the web app and builds a preview for each pull request.                 | GitHub (deploy hooks). Beryl code does not call Vercel. |
-| Claude (AI)               | Only through the connector. Claude calls Beryl. Beryl never calls an AI API.  | Claude calls the `mcp` function.                        |
+| System                    | Why                                                                                                                       | Who calls it                                            |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| Recipe web sites          | URL import fetches one page. Instagram import fetches public post pages. The fixture-capture workflow also fetches pages. | The web server (import). A GitHub runner (capture).     |
+| Supabase (Postgres, Auth) | All data, sign-in, and the OAuth server for the connector.                                                                | Web app, both Edge Functions, two tools in `tools/`.    |
+| Vercel                    | Hosts the web app and builds a preview for each pull request.                                                             | GitHub (deploy hooks). Beryl code does not call Vercel. |
+| Claude (AI)               | Only through the connector. Claude calls Beryl. Beryl never calls an AI API.                                              | Claude calls the `mcp` function.                        |
 
 The app makes no direct AI calls. Do not add any. See `CLAUDE.md`.
 
@@ -101,7 +101,7 @@ Code: `apps/web`. Framework: Next.js 16 with the App Router, and React 19. It is
 | `/` (home)                                                        | `(app)` | Home. Every role can open it.                                  |
 | `/plan`, `/plan/add`                                              | `(app)` | Week plan and recipe picker.                                   |
 | `/recipes`, `/recipes/new`, `/recipes/[id]`, `/recipes/[id]/edit` | `(app)` | Recipe list, editor, and detail.                               |
-| `/import`                                                         | `(app)` | URL import, Paprika import, and the "To fix" section.          |
+| `/import`                                                         | `(app)` | URL, Paprika, and Instagram import, and the "To fix" section.  |
 | `/groceries`                                                      | `(app)` | The mirror of the Reminders list and the queue.                |
 | `/settings/*`                                                     | `(app)` | Household, preferences, members, devices, account, appearance. |
 | `/attention`, `/recipes/import`                                   | `(app)` | Redirects to `/import`. Old links still work.                  |
@@ -123,7 +123,7 @@ The tabs are Plan, Recipes, Groceries, Import, and More. The `groceries` role se
 
 Each `lib/<feature>/` folder follows one pattern. Read code goes in `queries.ts`. Write code goes in `mutations.ts`. Pure input checks go in `validate.ts` or `input.ts`. Files that touch the database start with `import 'server-only'`. Pure files have unit tests beside them.
 
-The feature folders are `appearance`, `attention`, `auth`, `brand`, `cooked`, `corrections`, `env`, `groceries`, `import`, `nav`, `paprika`, `plan`, `preferences`, `recipes` (with `recipes/import`), `security`, `supabase`, `theme`, `ui`, and `voice`.
+The feature folders are `appearance`, `attention`, `auth`, `brand`, `cooked`, `corrections`, `env`, `groceries`, `import`, `instagram`, `nav`, `paprika`, `plan`, `preferences`, `recipes` (with `recipes/import`), `security`, `supabase`, `theme`, `ui`, and `voice`.
 
 ### 3.3 How the app creates Supabase clients
 
@@ -377,18 +377,18 @@ The CI job `deno` runs for each function (`grocery-sync` and `mcp`). It runs `de
 
 Package: `@beryl/core`. It is pure code with no side effects. It has no runtime dependencies. The web app imports it as source. The Edge Functions use generated copies of some files. The tools import it too.
 
-| Folder           | What it holds                                                                                                                                                                   |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ingredients/`   | The ingredient line parser, the unit table, the flag rule, catalog matching, and `toRecipeIngredientRows`. It also holds the accuracy eval in `eval/`.                          |
-| `catalog/`       | The starter catalog as TypeScript, and the generator that writes it as a migration.                                                                                             |
-| `recipe-import/` | Reads a recipe from a web page. It parses JSON-LD (`schema.org` Recipe data) and cleans field text. A small HTML-to-text helper strips tags and decodes entities inside fields. |
-| `paprika/`       | Maps one Paprika recipe to an editor draft. It also holds the tag rules, duration parsing, and limits.                                                                          |
-| `plan/`          | Plan week maths (`week.ts`), cooked-log rules (`cooked.ts`), and option ranking (`options.ts`).                                                                                 |
-| `preferences/`   | Local-date helpers and note expiry.                                                                                                                                             |
-| `recipes/`       | Recipe search patterns, shared by the web list and the connector.                                                                                                               |
-| `groceries/`     | The grocery-sync request handler, snapshot cleaning, summaries, device tokens, and the vendor script.                                                                           |
-| `connector/`     | The MCP handler, tool definitions, JWT checks, key cache, result shaping, and the untrusted-text helpers.                                                                       |
-| `text.ts`        | Shared text normalising.                                                                                                                                                        |
+| Folder           | What it holds                                                                                                                                                                                                                                                               |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ingredients/`   | The ingredient line parser, the unit table, the flag rule, catalog matching, and `toRecipeIngredientRows`. It also holds the accuracy eval in `eval/`.                                                                                                                      |
+| `catalog/`       | The starter catalog as TypeScript, and the generator that writes it as a migration.                                                                                                                                                                                         |
+| `recipe-import/` | Reads a recipe from a web page. It parses JSON-LD (`schema.org` Recipe data) and cleans field text. A small HTML-to-text helper strips tags and decodes entities inside fields. It also reads an Instagram export's saved collections and finds a recipe in a post caption. |
+| `paprika/`       | Maps one Paprika recipe to an editor draft. It also holds the tag rules, duration parsing, and limits.                                                                                                                                                                      |
+| `plan/`          | Plan week maths (`week.ts`), cooked-log rules (`cooked.ts`), and option ranking (`options.ts`).                                                                                                                                                                             |
+| `preferences/`   | Local-date helpers and note expiry.                                                                                                                                                                                                                                         |
+| `recipes/`       | Recipe search patterns, shared by the web list and the connector.                                                                                                                                                                                                           |
+| `groceries/`     | The grocery-sync request handler, snapshot cleaning, summaries, device tokens, and the vendor script.                                                                                                                                                                       |
+| `connector/`     | The MCP handler, tool definitions, JWT checks, key cache, result shaping, and the untrusted-text helpers.                                                                                                                                                                   |
+| `text.ts`        | Shared text normalising.                                                                                                                                                                                                                                                    |
 
 ### 7.1 The parser and `PARSER_VERSION`
 
@@ -547,6 +547,35 @@ sequenceDiagram
 6. It saves each recipe with `save_recipe` and `reviewed: false`, so the recipe stays "not yet reviewed". Ingredient lines are parsed and matched as in URL import.
 7. A recipe that fails records an attention item. The server records at most 10 items per batch and still counts the rest.
 8. The person can cancel. A batch already sent still finishes.
+
+### 11.3a Instagram import
+
+```mermaid
+sequenceDiagram
+  actor P as Editor
+  participant B as Browser
+  participant W as Web server (action)
+  participant I as instagram.com
+  participant D as Postgres
+  P->>B: Choose export .zip, type collection name
+  B->>B: Unpack saved_collections.json only (caps), pick collection
+  B->>W: importInstagramPostsAction(post links, start)
+  W->>W: Check links (instagram.com /p/ or /reel/), cap 5,000
+  W->>D: Find saved recipes with the same source links
+  loop up to 50 posts, 1 s apart, 240 s budget
+    W->>I: GET post page (URL import guard)
+    I-->>W: HTML
+    W->>W: Caption from meta tags, find ingredient list
+    W->>D: rpc save_recipe (to_try, reviewed = false)
+    W->>D: insert attention_items for failures (once per link)
+  end
+  W-->>B: Report: imported, no recipe, failed, where to carry on
+```
+
+1. The browser reads only the collections file from the export, with size and ratio caps. The file never leaves the device.
+2. The server action checks every link again, skips posts already saved, and fetches each post through `fetchRecipePage`, the URL import's guarded fetch.
+3. The caption comes from `og:description` (else `description` or `og:title`). `captionToRecipe` in `@beryl/core` decides recipe, no recipe, or failed.
+4. A recipe is saved like a Paprika recipe. A failure records one `import_failed` item per link. The page sets `maxDuration = 300`. See [Import from Instagram](recipes.md#import-from-instagram).
 
 ### 11.4 Fixing a line, same-wording matches, and "Match again with the catalog"
 
@@ -724,6 +753,7 @@ flowchart LR
 | -------------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
 | URL import                 | A recipe page from any web site            | SSRF guard, size and time limits, JSON-LD only, tags stripped, hidden characters removed, field limits. |
 | Paprika import             | A file from a person                       | Browser-side caps, field allow list, server re-validation and re-mapping.                               |
+| Instagram import           | An export file, then public post captions  | Browser-side zip caps, server link allow list (instagram.com posts), SSRF guard, caption cleaning.      |
 | Grocery sync               | Item titles and notes from a phone         | Device token, text cleaning, size limits, no HTML rendering.                                            |
 | Forms                      | Recipe text, notes, settings               | Server-side validation, database constraints, React escapes output.                                     |
 | Stored text sent to Claude | Anything above, read back by the connector | `untrusted` marking, hidden-character removal, length caps, fixed note, read-only tools.                |
