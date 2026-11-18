@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isRecentlyCooked, rankOptions, type OptionCandidate } from './options';
+import { dailyKey, isRecentlyCooked, rankOptions, type OptionCandidate } from './options';
 
 const TODAY = '2026-11-18';
 const c = (id: string, lastCookedOn: string | null, cookCount = 0): OptionCandidate => ({
@@ -20,6 +20,9 @@ describe('isRecentlyCooked', () => {
     expect(isRecentlyCooked(last, TODAY, window)).toBe(expected);
   });
 });
+
+const byDaily = (ids: string[], today = TODAY) =>
+  [...ids].sort((a, b) => dailyKey(a, today) - dailyKey(b, today));
 
 describe('rankOptions', () => {
   const ids = (list: readonly OptionCandidate[]) => list.map((x) => x.id);
@@ -49,7 +52,7 @@ describe('rankOptions', () => {
       want: ['b', 'c', 'a'],
     },
     {
-      name: 'ties go to fewer cooks, then id',
+      name: 'ties go to fewer cooks, then the daily shuffle',
       input: [
         c('z', null, 0),
         c('b', '2026-01-01', 5),
@@ -57,19 +60,19 @@ describe('rankOptions', () => {
         c('m', '2026-01-01', 2),
       ],
       count: 4,
-      want: ['z', 'm', 'a', 'b'],
+      want: ['z', 'm', ...byDaily(['a', 'b'])],
     },
     {
       name: 'count is cut to five',
       input: ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((id) => c(id, null)),
       count: 9,
-      want: ['a', 'b', 'c', 'd', 'e'],
+      want: byDaily(['a', 'b', 'c', 'd', 'e', 'f', 'g']).slice(0, 5),
     },
     {
       name: 'count is raised to three',
       input: ['a', 'b', 'c', 'd'].map((id) => c(id, null)),
       count: 1,
-      want: ['a', 'b', 'c'],
+      want: byDaily(['a', 'b', 'c', 'd']).slice(0, 3),
     },
     {
       name: 'fewer candidates than the count',
@@ -92,5 +95,24 @@ describe('rankOptions', () => {
     const input = [c('b', '2026-10-01'), c('a', null)];
     rankOptions(input, TODAY, 14, 3);
     expect(ids(input)).toEqual(['b', 'a']);
+  });
+
+  const fresh = Array.from({ length: 12 }, (_, i) => c(`recipe-${i}`, null));
+
+  it.each([
+    ['2026-11-18', '2026-11-18', true],
+    ['2026-11-18', '2026-11-19', false],
+    ['2026-11-18', '2026-12-18', false],
+  ])('never-cooked order on %s vs %s is the same: %s', (dayA, dayB, same) => {
+    const a = ids(rankOptions(fresh, dayA, 14, 5));
+    const b = ids(rankOptions([...fresh].reverse(), dayB, 14, 5));
+    expect(a.join() === b.join()).toBe(same);
+  });
+
+  it('recipes cooked last week still do not lead whatever the day', () => {
+    const input = [c('old', '2026-11-11'), ...fresh];
+    for (const day of ['2026-11-18', '2026-11-19', '2026-11-20']) {
+      expect(ids(rankOptions(input, day, 14, 3))).not.toContain('old');
+    }
   });
 });

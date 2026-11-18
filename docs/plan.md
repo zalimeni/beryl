@@ -30,12 +30,10 @@ An address with a bad date, or a date outside 2000 to 2199, shows the current we
 With no search text, the picker shows a "Suggestions" section above the full list, for add, swap, and logging an unplanned meal. It holds the household's option count of recipes (3 to 5), ranked by `rankOptions` in `packages/core/src/plan/options.ts`:
 
 1. Recipes not cooked within the recency window come first. A recipe never cooked counts as not recent, and leads.
-2. Then the one cooked longest ago. Ties go to the recipe cooked fewer times, then to the smaller id, so the same data gives the same list.
+2. Then the one cooked longest ago. Ties go to the recipe cooked fewer times, then to a shuffle seeded by the date (an FNV-1a hash with a final mix of the recipe id and the household date). The same data on the same day gives the same list, and a new day gives a different order among equals.
 3. Recipes cooked within the window come last. They fill the list only when too few others exist.
 
 The option count and recency window are on Settings, Household (see [preferences.md](preferences.md)). The cook dates come from the `recipe_cook_stats` view ([cooked-log.md](cooked-log.md)). Retired recipes are never offered, and a swap does not offer the recipe it replaces. A search hides the section. The list below it is unchanged.
-
-The picker always offers the same never-cooked recipes first, in id order, until they are cooked. Adding variety there is not done yet.
 
 ## Data
 
