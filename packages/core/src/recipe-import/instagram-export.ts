@@ -1,0 +1,204 @@
+// Read the saved collections from an Instagram "Download your information"
+// export, in JSON format. Pure. The export is the person's own file, but it
+// is still untrusted input: every field is checked and every list is capped.
+//
+// Layout (documented in docs/recipes.md, "Import from Instagram"):
+//   - The file is `saved_collections.json`. In current exports it is at
+//     `your_instagram_activity/saved/saved_collections.json`. Older exports
+//     have it at `saved/saved_collections.json`. Only the file name is used.
+//   - It holds `{ "saved_saved_collections": [row, ...] }`. Each row has a
+//     `title` and a `string_map_data` object of labelled entries, each with
+//     `value`, `href`, or `timestamp`.
+//   - Rows are positional. A header row (no entry with `href`) names a
+//     collection, in the entry labelled "Name" (older exports: "name"). The
+//     rows after it, up to the next header, are its posts. A post row has an
+//     entry with the post's `href`.
+//   - The labels are in the export's language, so a header is told from a
+//     post by whether it has an `href`, not by its labels.
+//   - `saved_posts.json` (`saved_saved_media`) lists every saved post with no
+//     collection. It cannot narrow to one collection, so it is refused with
+//     its own reason.
+
+/** One saved post link, in a fixed form so it can be compared. */
+export interface InstagramPostLink {
+  /** `https://www.instagram.com/p/<code>/` or `https://www.instagram.com/reel/<code>/`. */
+  url: string;
+  kind: 'p' | 'reel';
+  code: string;
+}
+
+export interface InstagramCollection {
+  name: string;
+  posts: InstagramPostLink[];
+}
+
+export type InstagramExportRead =
+  | { kind: 'collections'; collections: InstagramCollection[] }
+  /** The file is `saved_posts.json`, which has no collections. */
+  | { kind: 'saved-posts-only' }
+  /** Not a saved-collections file. */
+  | { kind: 'unknown' };
+
+export type CollectionPick =
+  | { ok: true; name: string; posts: InstagramPostLink[] }
+  /** No collection has that name. `names` are the names found, in file order. */
+  | { ok: false; names: string[] };
+
+export const INSTAGRAM_EXPORT_LIMITS = {
+  /** Rows read from the collections file. The rest are ignored. */
+  rows: 50_000,
+  /** Collections kept. */
+  collections: 500,
+  /** Characters of a collection name. */
+  name: 100,
+  /** Characters of a post link. */
+  href: 500,
+} as const;
+
+/** The file inside the export zip that holds saved collections. */
+export const SAVED_COLLECTIONS_FILE = 'saved_collections.json';
+
+const HOSTS = new Set(['instagram.com', 'www.instagram.com', 'm.instagram.com']);
+const CODE = /^[A-Za-z0-9_-]{5,64}$/;
+const USER = /^[A-Za-z0-9._]{1,30}$/;
+
+/**
+ * The fixed form of an Instagram post or reel link, or null for any other
+ * link. Accepts `/p/<code>/` and `/reel/<code>/`, also after a user name
+ * (`/<user>/p/<code>/`). The query and fragment are dropped.
+ */
+export function parseInstagramPostUrl(raw: string): InstagramPostLink | null {
+  if (raw.length > INSTAGRAM_EXPORT_LIMITS.href) return null;
+  let url: URL;
+  try {
+    url = new URL(raw.trim());
+  } catch {
+    return null;
+  }
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
+  if (url.username !== '' || url.password !== '' || url.port !== '') return null;
+  if (!HOSTS.has(url.hostname.toLowerCase())) return null;
+  const parts = url.pathname.split('/').filter((part) => part !== '');
+  if (parts.length === 3 && USER.test(parts[0] ?? '')) parts.shift();
+  if (parts.length !== 2) return null;
+  const [kind, code] = parts;
+  if ((kind !== 'p' && kind !== 'reel') || code === undefined || !CODE.test(code)) return null;
+  return { url: `https://www.instagram.com/${kind}/${code}/`, kind, code };
+}
+
+/** Both link forms for a post, since Instagram serves a reel at `/p/` too. */
+export function instagramPostUrlVariants(link: InstagramPostLink): string[] {
+  return [
+    `https://www.instagram.com/p/${link.code}/`,
+    `https://www.instagram.com/reel/${link.code}/`,
+  ];
+}
+
+/** True when a zip entry name is the saved-collections file. Folders are ignored. */
+export function isSavedCollectionsEntry(name: string): boolean {
+  const lower = name.toLowerCase();
+  if (lower.startsWith('__macosx/')) return false;
+  return lower.slice(lower.lastIndexOf('/') + 1) === SAVED_COLLECTIONS_FILE;
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** The labelled entries of a row, as plain objects. */
+function entriesOf(row: unknown): Record<string, unknown>[] {
+  if (!isObject(row)) return [];
+  const map = row['string_map_data'];
+  if (!isObject(map)) return [];
+  return Object.values(map).filter(isObject);
+}
+
+function stringField(entry: Record<string, unknown>, key: string): string | null {
+  const value = entry[key];
+  return typeof value === 'string' && value.trim() !== '' ? value : null;
+}
+
+/** A collection name: control and hidden characters removed, spaces collapsed, capped. */
+function cleanName(raw: string): string {
+  const kept = raw.replace(/[\p{Cc}\p{Cf}]/gu, '');
+  return kept.replace(/\s+/g, ' ').trim().slice(0, INSTAGRAM_EXPORT_LIMITS.name);
+}
+
+/** The name of a header row: its "Name" entry, else the first entry with text. */
+function headerName(entries: readonly Record<string, unknown>[], row: unknown): string | null {
+  const map = isObject(row) && isObject(row['string_map_data']) ? row['string_map_data'] : {};
+  for (const label of ['Name', 'name']) {
+    const entry = map[label];
+    if (isObject(entry)) {
+      const value = stringField(entry, 'value');
+      if (value !== null) return cleanName(value);
+    }
+  }
+  for (const entry of entries) {
+    const value = stringField(entry, 'value');
+    if (value !== null) return cleanName(value);
+  }
+  return null;
+}
+
+/** Read a parsed saved-collections file. Never throws. */
+export function readInstagramExport(json: unknown): InstagramExportRead {
+  if (!isObject(json)) return { kind: 'unknown' };
+  const rows = json['saved_saved_collections'];
+  if (!Array.isArray(rows)) {
+    return Array.isArray(json['saved_saved_media'])
+      ? { kind: 'saved-posts-only' }
+      : { kind: 'unknown' };
+  }
+
+  const collections: InstagramCollection[] = [];
+  let current: { collection: InstagramCollection; seen: Set<string> } | null = null;
+  for (const row of rows.slice(0, INSTAGRAM_EXPORT_LIMITS.rows)) {
+    const entries = entriesOf(row);
+    const hrefs = entries.flatMap((entry) => stringField(entry, 'href') ?? []);
+    if (hrefs.length === 0) {
+      const name = headerName(entries, row);
+      if (name === null || name === '') continue;
+      if (collections.length >= INSTAGRAM_EXPORT_LIMITS.collections) break;
+      current = { collection: { name, posts: [] }, seen: new Set() };
+      collections.push(current.collection);
+      continue;
+    }
+    if (current === null) continue;
+    for (const href of hrefs) {
+      const link = parseInstagramPostUrl(href);
+      if (link === null || current.seen.has(link.code)) continue;
+      current.seen.add(link.code);
+      current.collection.posts.push(link);
+    }
+  }
+  return { kind: 'collections', collections };
+}
+
+/** Fold a name for comparison: case, accents' composed form, and spaces. */
+function foldName(name: string): string {
+  return cleanName(name).normalize('NFC').toLocaleLowerCase('en');
+}
+
+/**
+ * The posts in the collection with this name, matched without regard to case.
+ * Two collections with the same name are joined. With no match, the names found.
+ */
+export function pickCollection(
+  collections: readonly InstagramCollection[],
+  wanted: string,
+): CollectionPick {
+  const key = foldName(wanted);
+  const matches = key === '' ? [] : collections.filter((c) => foldName(c.name) === key);
+  if (matches.length === 0) {
+    return { ok: false, names: [...new Set(collections.map((c) => c.name))] };
+  }
+  const seen = new Set<string>();
+  const posts: InstagramPostLink[] = [];
+  for (const post of matches.flatMap((c) => c.posts)) {
+    if (seen.has(post.code)) continue;
+    seen.add(post.code);
+    posts.push(post);
+  }
+  return { ok: true, name: matches[0]?.name ?? wanted, posts };
+}
