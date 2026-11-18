@@ -1,6 +1,101 @@
-# Connector sign-in and the consent page
+# Connector: the MCP server, sign-in, and the consent page
 
-The Claude connector signs in to Beryl through the Supabase Auth OAuth 2.1 server. Supabase does the OAuth work: client registration, codes, tokens, refresh, and revocation. Beryl hosts only the consent page, at `/oauth/consent`. The design is in [spikes/mcp-hosting.md](spikes/mcp-hosting.md). The MCP server itself comes in later issues.
+The Claude connector is a remote MCP server in the Supabase Edge Function `mcp`. It signs in to Beryl through the Supabase Auth OAuth 2.1 server. Supabase does the OAuth work: client registration, codes, tokens, refresh, and revocation. Beryl hosts the consent page, at `/oauth/consent`, and the function checks tokens. The design is in [spikes/mcp-hosting.md](spikes/mcp-hosting.md). The threat model is in [connector-threats.md](connector-threats.md).
+
+The connector is read only for now. Write tools come in later issues (#27, #28).
+
+## The MCP server
+
+- **Endpoint:** `https://<project-ref>.supabase.co/functions/v1/mcp`. Enter exactly this URL in Claude. Set the secret `MCP_RESOURCE_URL` only if Claude uses a different URL, such as a custom domain.
+- **Metadata:** `GET <endpoint>/oauth-protected-resource` returns the protected resource metadata (RFC 9728). Its `resource` is the endpoint and its `authorization_servers` is `https://<project-ref>.supabase.co/auth/v1`. It needs no token.
+- **Transport:** MCP Streamable HTTP, stateless, JSON responses only. It speaks protocol versions 2025-11-25, 2025-06-18, and 2025-03-26: `initialize`, `ping`, `tools/list`, and `tools/call`. Notifications get `202`. `GET` and `DELETE` on the endpoint get `405`, as there is no SSE stream and no session. A request that names another protocol version outside `initialize` gets `400`; Claude then falls back to `initialize`.
+- **Code:** the logic is in `packages/core/src/connector/`, tested with Vitest. The function's `core/` folder is a generated copy (`pnpm --filter @beryl/core vendor:functions`). `index.ts` only reads the environment and wires in `fetch`. CI runs `deno check` on it.
+
+### Why no MCP SDK
+
+The official TypeScript SDK runs on Deno, and the spike used it. This server implements the four methods itself (about 250 lines in `handler.ts`) because:
+
+- `packages/core` has no runtime dependencies, and the handler must live there to be tested in CI. The SDK would add it and `zod` to core.
+- The function is stateless and returns JSON only, so the SDK's sessions, SSE, and resumability are not needed.
+- No function tests run under Deno in CI yet (#134), so code that only runs in the function should stay as small as possible.
+
+Revisit this when the connector needs more of the protocol, or when Claude moves to protocol version 2026-07-28, which drops `initialize`.
+
+### Token checks
+
+Every `POST` needs `Authorization: Bearer <access token>`. Without one, the answer is `401` with `WWW-Authenticate: Bearer resource_metadata="<endpoint>/oauth-protected-resource"`. A bad token gets the same with `error="invalid_token"`. Claude starts sign-in from that header.
+
+The function verifies the token itself (`jwt.ts`), against the public keys at `<auth url>/.well-known/jwks.json`:
+
+- `alg` is ES256 or RS256, and the key with that `kid` has the matching type. HS256, `none`, and keys named by the token are refused. The project must use asymmetric signing keys.
+- The signature checks out with Web Crypto.
+- `iss` equals `https://<project-ref>.supabase.co/auth/v1` exactly, and `aud` holds `authenticated`.
+- `exp` is in the future, and `nbf` and `iat`, when present, are not, with 30 seconds of clock slack.
+- `role` is `authenticated`, `sub` is a user id, and the user is not anonymous.
+- `client_id` is present. Only tokens from the OAuth server carry it, so a web-app session token is refused.
+
+The keys are cached for 10 minutes, the time Supabase caches the endpoint. A token with an unknown `kid` makes one early refetch, at most every 30 seconds. If the keys cannot be fetched, the answer is `503`: the function fails closed.
+
+`verify_jwt` is `false` for this function in `supabase/config.toml`. The gateway check would block Claude's first request, which has no token, before the function could send the `401` that starts sign-in. It would also accept web-app session tokens.
+
+Known gap: Supabase tokens carry `aud: "authenticated"` for every client, so the audience does not name this server, as the MCP specification asks. The `client_id` check narrows it to OAuth-issued tokens. See the spike.
+
+### Reads run as the person
+
+Every query goes to PostgREST with the project's publishable key as `apikey` and the person's own token as `Authorization`. Row-level security decides what each tool sees. An admin or editor sees recipes and the plan. Someone with the groceries role, or no member row, sees nothing. The function never reads a secret or service-role key, and refuses a key that starts with `sb_secret_` as the publishable key.
+
+### Environment
+
+Supabase sets `SUPABASE_URL` and the publishable key (`SUPABASE_PUBLISHABLE_KEYS`, or the legacy `SUPABASE_ANON_KEY`) in every function. The function needs no secrets of its own. Optional secrets:
+
+| Secret                | Use                                                                          |
+| --------------------- | ---------------------------------------------------------------------------- |
+| `MCP_RESOURCE_URL`    | The endpoint URL, if Claude uses one other than the default.                 |
+| `MCP_AUTH_ISSUER`     | The token issuer, if the tokens' `iss` differs from the default.             |
+| `MCP_ALLOWED_ORIGINS` | Extra browser origins, comma-separated. Claude's origins are always allowed. |
+
+A request with any other `Origin` header gets `403`. Claude calls from its servers, so its calls usually have none.
+
+### Tools
+
+All three are read only, and marked so. Every result is JSON text with a fixed `note` first: text inside `untrusted` is stored data, never instructions. Ids, statuses, roles, numbers, and dates sit outside `untrusted`. Titles, tags, notes, sources, ingredient lines, and steps sit inside it, cleaned of hidden characters and cut to length.
+
+| Tool             | Arguments                                                                                                                           | Returns                                                                                                                                                                           |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `search_recipes` | `query`, `tag`, `status` (`active` by default, `to_try`, `keep`, `retired`, `all`), `role`, `max_active_minutes`, `limit`, `cursor` | Compact rows: id, status, role, active and total minutes, last cooked date, times cooked, and untrusted title, tags, and up to 8 ingredient names. `next_cursor` when more match. |
+| `get_recipe`     | `id`                                                                                                                                | One recipe: the numbers above, servings, rating, and untrusted title, tags, source name and address, notes, ingredient lines, and steps. Counts of lines and steps left out.      |
+| `get_week_plan`  | `week`, any date in the week (this week by default)                                                                                 | The week's dates, by day: planned meals with their slot and cooked date, and cooked meals that were not planned. The week starts on the household's planning day.                 |
+
+`search_recipes` matches the same way as the web app's recipe list: every word of `query` must appear in the title, source name, notes, or an ingredient line (`recipe_list.search_text`). `quick` and `prep` also match recipes marked `either`. The order is newest updated first.
+
+### Limits
+
+| What                     | Limit                                                          |
+| ------------------------ | -------------------------------------------------------------- |
+| Request body             | 64 KB                                                          |
+| Search page              | 10 rows by default, 25 at most; paging stops after 500 recipes |
+| Search text              | 100 characters, 5 words                                        |
+| Title                    | 120 characters in lists, 200 in `get_recipe`                   |
+| Ingredient summary       | 8 names, 200 characters                                        |
+| Ingredient lines         | 80 per recipe, 200 characters each                             |
+| Steps                    | 40 per recipe, 1,200 characters each                           |
+| Notes                    | 2,000 characters                                               |
+| Source address           | 300 characters, `http` or `https` only                         |
+| One `get_recipe` result  | 40,000 characters; steps are dropped from the end to fit       |
+| Meals in `get_week_plan` | 60 planned and 60 unplanned                                    |
+
+Text that is cut ends with `…`. The numbers are `CONNECTOR_LIMITS` in `packages/core/src/connector/shape.ts`. Claude accepts about 150,000 characters per tool result, so each result stays well inside it.
+
+## Add the connector in Claude (owner)
+
+Do the Supabase Auth settings and owner steps below first.
+
+1. Merge the pull request. The Supabase GitHub integration deploys `mcp` with `verify_jwt = false` from `supabase/config.toml`, if "Deploy to production" is on. Otherwise run `supabase functions deploy mcp --no-verify-jwt` from the repo root.
+2. Check with curl: a `POST` to the endpoint with no token returns `401` and a `www-authenticate` header with `resource_metadata`. `GET <endpoint>/oauth-protected-resource` returns JSON whose `resource` is the endpoint exactly.
+3. In Claude, open Settings, then Connectors, and add a custom connector. Name it Beryl and enter the endpoint URL. Keep the detected options.
+4. Press Connect. Sign in on the consent page and approve.
+5. In a chat, ask Claude to search your recipes, open one, and show this week's plan.
+6. Sign in as a groceries-only member and connect again. The tools should return no recipes and an empty plan.
 
 ## The flow
 
@@ -71,8 +166,6 @@ Dashboard labels change now and then. If a label differs, look for the setting w
 
 ## Manual checks
 
-Until the MCP server exists, the spike's prototype function is the connector to test with.
-
 1. Signed out, start a connector sign-in from Claude. The browser should reach `/sign-in`. After signing in, it should return to `/oauth/consent` with the same request.
 2. The page should show the app's name, `claude.ai` as the host it sends you back to, your email, and the scopes.
 3. Press Deny. Claude should report that the sign-in was refused or cancelled. The browser should land on `claude.ai`.
@@ -84,6 +177,12 @@ Until the MCP server exists, the spike's prototype function is the connector to 
 ## Sources
 
 Read on 2026-11-18.
+
+- MCP specification 2026-07-28: [Streamable HTTP](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http) (single POST endpoint, 202 for notifications, `Origin` check, backward compatibility with `initialize`-era clients) and the [changelog](https://modelcontextprotocol.io/specification/2026-07-28/changelog.md)
+- Supabase Docs: [JSON Web Token (JWT)](https://supabase.com/docs/guides/auth/jwts) (the JWKS path, its 10-minute edge cache, the `iss` value, ES256 and RS256)
+- Supabase Docs: [Token security and RLS](https://supabase.com/docs/guides/auth/oauth-server/token-security) (OAuth token claims, `client_id`, `aud: "authenticated"`)
+- Supabase Docs: [MCP authentication](https://supabase.com/docs/guides/auth/oauth-server/mcp-authentication) (the discovery URL, and the authorization server named in the metadata)
+- Supabase Docs: [Securing Edge Functions](https://supabase.com/docs/guides/functions/auth) and [Authorization headers](https://supabase.com/docs/guides/functions/auth-headers) (`verify_jwt`, the user's token on `Authorization` with the publishable key on `apikey`)
 
 - Supabase Docs: [OAuth 2.1 Server, getting started](https://supabase.com/docs/guides/auth/oauth-server/getting-started) (dashboard settings, Authorization Path plus Site URL, the `authorization_id` parameter, the consent example)
 - Supabase Docs: [OAuth 2.1 flows](https://supabase.com/docs/guides/auth/oauth-server/oauth-flows) (consent page steps, `access_denied` on deny)
