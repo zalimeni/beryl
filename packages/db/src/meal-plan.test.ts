@@ -130,16 +130,16 @@ describe('plan_entries access', () => {
   });
 
   it.each([
-    ['admin', ok(1)],
-    ['editor', ok(1)],
-    ['groceries', ok(0)],
-    ['outsider', ok(0)],
-    ['anon', denied],
-  ] as const)('delete as %s', async (name, expected) => {
+    ['admin', ok(1), 0],
+    ['editor', ok(1), 0],
+    ['groceries', ok(0), 1],
+    ['outsider', ok(0), 1],
+    ['anon', denied, 1],
+  ] as const)('delete as %s', async (name, expected, left) => {
     expect(
       await attempt(actors[name], 'delete from public.plan_entries where id = $1', [entryId]),
     ).toEqual(expected);
-    expect(await entryCount()).toBe(expected.status === 'ok' && expected.rows === 1 ? 0 : 1);
+    expect(await entryCount()).toBe(left);
   });
 
   it('lets the server key read and write', async () => {
