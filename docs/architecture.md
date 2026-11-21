@@ -57,7 +57,7 @@ flowchart LR
 | iPhone Shortcut for grocery sync                   | HTTPS calls to the `grocery-sync` Edge Function with a device token.                              | Pull queued items. Push a snapshot of the Reminders list.                 |
 | iPhone Shortcut for sharing a recipe link (manual) | The Share sheet opens Safari at `/import?url=`. A person then presses "Read recipe".              | Prefill the import form. It reads nothing until the person presses.       |
 | Claude                                             | The MCP connector: the `mcp` Edge Function, signed in through the Supabase Auth OAuth 2.1 server. | Read recipes and the week plan as the signed-in person. It cannot write.  |
-| GitHub Actions                                     | Three workflows in `.github/workflows/`.                                                          | Check each pull request. Two manual workflows write fixtures to a branch. |
+| GitHub Actions                                     | Four workflows in `.github/workflows/`.                                                           | Check each pull request. Two manual workflows write fixtures to a branch. |
 
 The Reminders "Groceries" list is the source of truth for groceries. Beryl never writes to Reminders. Beryl keeps a mirror of the list for display.
 
@@ -428,7 +428,7 @@ Details: [Corrections export](corrections-export.md) and [Fixture capture](fixtu
 
 ## 10. CI and workflows
 
-All three workflows are in `.github/workflows/`.
+All four workflows are in `.github/workflows/`.
 
 ### 10.1 `ci.yml`: on every pull request and push to `main`
 
@@ -455,6 +455,10 @@ Both use the automatic `GITHUB_TOKEN`. Neither has a schedule. Without `FIXTURE_
 - Every third-party action is pinned to a full commit SHA, with the version in a comment.
 - Dependabot updates the `github-actions` ecosystem weekly. It groups all updates into one pull request and uses the commit prefix `chore(ci)`. It does not update npm packages.
 - A pre-commit hook config runs gitleaks, Prettier, and ESLint on staged files.
+
+### 10.4 `e2e.yml`: browser tests on previews
+
+Each pull request gets a Supabase preview branch (migrations, then `supabase/seed.sql`) and a Vercel preview that points at it. When Vercel reports a successful `Preview` deployment, `e2e.yml` runs the Playwright journeys in `apps/web/e2e` against the deployment's target URL. It sends the Vercel automation bypass secret as a header. It uploads the report and traces as artifacts. It skips with a notice, and passes, until `VERCEL_AUTOMATION_BYPASS_SECRET` is set. It never runs for production. Details, local runs, and owner steps: [Testing](testing.md). **Not confirmed:** that branching and the Vercel integration are turned on. The repo cannot show dashboard settings.
 
 ## 11. Data flows
 

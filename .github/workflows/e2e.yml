@@ -1,0 +1,84 @@
+name: E2E
+
+# Browser tests on each Vercel preview. See docs/testing.md.
+#
+# Vercel reports a successful preview deployment to GitHub. This workflow
+# then runs the Playwright journeys against that preview. The preview points
+# at the Supabase preview branch of the pull request, which has the seed
+# data. Production is never a target: the job runs only for the Preview
+# environment.
+
+on:
+  deployment_status:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.event.deployment.sha }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    name: Playwright journeys
+    if: >-
+      github.event.deployment_status.state == 'success' &&
+      github.event.deployment_status.environment == 'Preview'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # Values pass through the environment, never into the script text.
+      E2E_BASE_URL: ${{ github.event.deployment_status.target_url }}
+      VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+      E2E_ALLOW_WRITES: 'true'
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      # Skip cleanly until the owner has set the bypass secret. Without it a
+      # protected preview answers every request with a login page.
+      - name: Check setup
+        id: setup
+        run: |
+          if [ -z "$VERCEL_AUTOMATION_BYPASS_SECRET" ]; then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=E2E skipped::VERCEL_AUTOMATION_BYPASS_SECRET is not set. Add it to the repository secrets to run the journeys (docs/testing.md)."
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # The commit that was deployed.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.setup.outputs.run == 'true'
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: steps.setup.outputs.run == 'true'
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: steps.setup.outputs.run == 'true'
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        if: steps.setup.outputs.run == 'true'
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Chromium
+        if: steps.setup.outputs.run == 'true'
+        run: pnpm --filter @beryl/web exec playwright install --with-deps chromium
+
+      - name: Run the journeys
+        if: steps.setup.outputs.run == 'true'
+        run: pnpm --filter @beryl/web e2e
+
+      - name: Upload report and traces
+        if: ${{ !cancelled() && steps.setup.outputs.run == 'true' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-${{ github.event.deployment.sha }}
+          path: |
+            apps/web/e2e-results/report
+            apps/web/e2e-results/artifacts
+          if-no-files-found: ignore
+          retention-days: 14

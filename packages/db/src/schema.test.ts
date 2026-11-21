@@ -177,6 +177,7 @@ describe('seed', () => {
         (await seeded.query<{ n: number }>(`select count(*)::int as n from ${table}`)).rows[0]!.n;
       expect(await countOf('canonical_ingredients')).toBeGreaterThanOrEqual(20);
       expect(await countOf('ingredient_aliases')).toBeGreaterThan(0);
+      // The test recipes need the seed's test people, which the shim lacks.
       expect(await countOf('recipes')).toBe(0);
 
       const { rows } = await seeded.query<{ canonical: string }>(
