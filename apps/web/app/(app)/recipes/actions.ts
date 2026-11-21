@@ -11,7 +11,7 @@ import { partialRecipeItem } from '../../../lib/recipes/import/attention';
 import { isIncompleteImport, INCOMPLETE_FIELD } from '../../../lib/recipes/import/partial';
 import { RECIPE_EDITOR_ROLES } from '../../../lib/recipes/access';
 import { parseActionInput } from '../../../lib/recipes/action-input';
-import { SAVED_PARAM, savedFlag } from '../../../lib/recipes/draft';
+import { DELETED_PARAM, SAVED_PARAM, savedFlag } from '../../../lib/recipes/draft';
 import { bulkStatusMessage, parseBulkStatusInput } from '../../../lib/recipes/bulk-status';
 import { buildIndex, buildIngredientRows } from '../../../lib/recipes/build-rows';
 import {
@@ -152,7 +152,8 @@ export async function deleteRecipeAction(
   if (!result.ok) return failure(result.message);
   // The recipe's flagged lines go with it, so the tab count changes. Refresh the layout.
   revalidatePath('/', 'layout');
-  redirect('/recipes');
+  // The list clears the draft the editor kept, now that the delete has worked.
+  redirect(`/recipes?${DELETED_PARAM}=${input.data.id}`);
 }
 
 /** "Cooked today" on a recipe page. A small confirmation shows by the button. */

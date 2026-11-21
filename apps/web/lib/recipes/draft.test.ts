@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   clearDraft,
+  deletedRecipeId,
   DRAFT_FIELDS,
   draftIdToClear,
   draftBaseline,
@@ -238,6 +239,19 @@ describe('the saved flag', () => {
 
   it.each([undefined, '', 'yes', ['new']])('clears nothing for %j', (flag) => {
     expect(draftIdToClear(flag, ID)).toBeUndefined();
+  });
+});
+
+describe('deletedRecipeId', () => {
+  it.each<[unknown, string | null]>([
+    [ID, ID],
+    [undefined, null],
+    ['', null],
+    ['yes', null],
+    [[ID], null],
+    [`${ID}x`, null],
+  ])('reads %j as %j', (flag, expected) => {
+    expect(deletedRecipeId(flag)).toBe(expected);
   });
 });
 

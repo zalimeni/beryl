@@ -16,6 +16,8 @@ import {
   searchKey,
   type SearchParamsInput,
 } from '../../../lib/recipes/filters';
+import { DELETED_PARAM, deletedRecipeId } from '../../../lib/recipes/draft';
+import { ClearRecipeDraft } from './[id]/clear-draft';
 import { RecipeResults } from './recipe-results';
 
 export const metadata: Metadata = { title: 'Recipes · Beryl' };
@@ -31,8 +33,11 @@ export default async function RecipesPage({
   // person to the same search with the empty ones dropped.
   if (hasEmptyParam(params)) redirect(`/recipes${filtersToQuery(filters)}`);
 
+  const deletedId = deletedRecipeId(params[DELETED_PARAM]);
+
   return (
     <Page>
+      {deletedId !== null ? <ClearRecipeDraft recipeId={deletedId} flag="edit" /> : null}
       <Card className="filters">
         <RecipeSearchForm
           q={filters.q}

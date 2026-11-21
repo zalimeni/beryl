@@ -257,6 +257,19 @@ export function draftIdToClear(flag: unknown, recipeId: string): string | null |
   return undefined;
 }
 
+/**
+ * The flag a successful delete adds to the recipe list's address, holding the
+ * deleted recipe's id, so the list can clear the draft the editor kept.
+ */
+export const DELETED_PARAM = 'deleted';
+
+const RECIPE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** The id of the deleted recipe from the flag, or null when it is missing or not an id. */
+export function deletedRecipeId(flag: unknown): string | null {
+  return typeof flag === 'string' && RECIPE_ID.test(flag) ? flag : null;
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
