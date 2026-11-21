@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { detailEntries, humanizeKey, MAX_ENTRIES, VALUE_MAX, webAddress } from './detail';
+import { detailEntries, humanizeKey, MAX_ENTRIES, truncate, VALUE_MAX, webAddress } from './detail';
 
 describe('humanizeKey', () => {
   it.each([
@@ -44,8 +44,14 @@ describe('webAddress', () => {
 describe('detailEntries', () => {
   it('turns keys into labels and keeps the order', () => {
     expect(detailEntries({ original_text: '2 cups flour', batch: 'b-1' })).toEqual([
-      { label: 'Original text', value: '2 cups flour', href: null },
-      { label: 'Batch', value: 'b-1', href: null },
+      {
+        label: 'Original text',
+        value: '2 cups flour',
+        full: '2 cups flour',
+        cut: false,
+        href: null,
+      },
+      { label: 'Batch', value: 'b-1', full: 'b-1', cut: false, href: null },
     ]);
   });
 
@@ -62,22 +68,28 @@ describe('detailEntries', () => {
 
   it('does not link a web address that is not a string', () => {
     expect(detailEntries({ n: 5, ok: true })).toEqual([
-      { label: 'N', value: '5', href: null },
-      { label: 'Ok', value: 'true', href: null },
+      { label: 'N', value: '5', full: '5', cut: false, href: null },
+      { label: 'Ok', value: 'true', full: 'true', cut: false, href: null },
     ]);
   });
 
   it('skips empty values', () => {
     expect(detailEntries({ a: null, b: undefined, c: '', d: '   ', e: 0, f: false })).toEqual([
-      { label: 'E', value: '0', href: null },
-      { label: 'F', value: 'false', href: null },
+      { label: 'E', value: '0', full: '0', cut: false, href: null },
+      { label: 'F', value: 'false', full: 'false', cut: false, href: null },
     ]);
   });
 
   it('shows objects and arrays as JSON text, not as markup', () => {
     expect(detailEntries({ list: [1, 'two'], inner: { a: '<b>x</b>' } })).toEqual([
-      { label: 'List', value: '[1,"two"]', href: null },
-      { label: 'Inner', value: '{"a":"<b>x</b>"}', href: null },
+      { label: 'List', value: '[1,"two"]', full: '[1,"two"]', cut: false, href: null },
+      {
+        label: 'Inner',
+        value: '{"a":"<b>x</b>"}',
+        full: '{"a":"<b>x</b>"}',
+        cut: false,
+        href: null,
+      },
     ]);
   });
 
@@ -108,5 +120,39 @@ describe('detailEntries', () => {
   it('handles a key that looks like a prototype property', () => {
     const detail = JSON.parse('{"__proto__": "x", "constructor": "y"}') as unknown;
     expect(detailEntries(detail).map((e) => e.value)).toEqual(['x', 'y']);
+  });
+});
+
+describe('long values', () => {
+  it.each([
+    [0, false],
+    [VALUE_MAX - 1, false],
+    [VALUE_MAX, false],
+    [VALUE_MAX + 1, true],
+    [5000, true],
+  ])('a value of %i characters is cut: %s', (length, cut) => {
+    const text = 'a'.repeat(length);
+    const [entry] = detailEntries({ note: text || 'x' });
+    const expected = text || 'x';
+    expect(entry?.cut).toBe(cut);
+    expect(entry?.full).toBe(expected);
+    expect(entry?.value).toHaveLength(Math.min(expected.length, VALUE_MAX));
+  });
+
+  it('keeps all 5,000 characters in full while showing 500', () => {
+    const text = 'ab'.repeat(2500);
+    const [entry] = detailEntries({ original_text: text });
+    expect(entry?.value).toHaveLength(500);
+    expect(entry?.value.endsWith('…')).toBe(true);
+    expect(entry?.full).toBe(text);
+    expect(entry?.full).toHaveLength(5000);
+  });
+
+  it.each([
+    ['short', 'short'],
+    ['x'.repeat(VALUE_MAX), 'x'.repeat(VALUE_MAX)],
+    ['x'.repeat(VALUE_MAX + 1), `${'x'.repeat(VALUE_MAX - 1)}…`],
+  ])('truncate gives the expected text', (text, expected) => {
+    expect(truncate(text)).toBe(expected);
   });
 });

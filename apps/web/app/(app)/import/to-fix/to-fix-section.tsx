@@ -21,6 +21,7 @@ import {
 } from '../../../../lib/attention/queries';
 import { getAttentionSummary } from '../../../../lib/attention/summary';
 import { NEW_INGREDIENTS_ID, showMoreHref } from '../../../../lib/nav/redirects';
+import { DetailValue } from './detail-value';
 import { ReopenItemForm, ResolveItemForm } from './item-actions';
 import { LineActions, MatchForm, NewIngredientForm } from './line-actions';
 import { ToFixNotice } from './notice';
@@ -249,13 +250,7 @@ function ItemCard({
             <div key={`${index}-${entry.label}`}>
               <dt>{entry.label}</dt>
               <dd>
-                {entry.href ? (
-                  <a href={entry.href} rel="noopener noreferrer">
-                    {entry.value}
-                  </a>
-                ) : (
-                  entry.value
-                )}
+                <DetailValue entry={entry} />
               </dd>
             </div>
           ))}
