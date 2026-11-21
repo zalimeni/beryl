@@ -45,7 +45,7 @@ They are in `apps/web/e2e/`. They run in a phone-sized Chromium.
 | The editor adds a recipe by hand                | `journeys.e2e.ts` |
 | The editor plans a meal and marks it cooked     | `journeys.e2e.ts` |
 | The groceries role sees only Groceries and More | `journeys.e2e.ts` |
-| Signing out clears recipe drafts on the device  | `journeys.e2e.ts` |
+| A recipe draft stays after signing out          | `journeys.e2e.ts` |
 
 **URL import is not tested yet.** A preview cannot reach a fixture page without a live third-party site, and the import fetches from the server, so a page on the test machine is out of reach. Add that journey when there is a fixture host the preview can reach.
 

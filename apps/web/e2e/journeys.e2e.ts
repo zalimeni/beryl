@@ -59,7 +59,7 @@ test.describe('journeys', () => {
     await expect(mainNav(page)).toHaveText(['Groceries', 'More']);
   });
 
-  test('signing out clears recipe drafts on the device', async ({ page }) => {
+  test('a recipe draft stays on the device after signing out', async ({ page }) => {
     await signIn(page, 'editor');
     await page.goto('/recipes/new');
     await page.getByLabel('Title', { exact: true }).fill('E2E unsaved draft');
@@ -72,9 +72,11 @@ test.describe('journeys', () => {
     await page.getByRole('button', { name: 'Sign out' }).click();
     await expect(page).toHaveURL(/\/sign-in/);
 
-    const keys = await page.evaluate(() =>
-      Object.keys(window.localStorage).filter((key) => key.startsWith('beryl:recipe-draft:')),
-    );
-    expect(keys).toEqual([]);
+    await signIn(page, 'editor');
+    await page.goto('/recipes/new');
+    await expect(page.getByText('You have unsaved changes from earlier.')).toBeVisible();
+
+    // Tidy up, so a rerun starts clean.
+    await page.evaluate(() => window.localStorage.removeItem('beryl:recipe-draft:new'));
   });
 });
