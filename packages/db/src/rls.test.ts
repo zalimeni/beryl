@@ -663,11 +663,6 @@ const SERVICE_FUNCTIONS = [
   'capture_save_recipe',
   'grocery_sync_pull',
   'grocery_sync_push',
-  // Pure helpers with no table access. Harmless, and not used by the key.
-  'is_tag_set',
-  'is_weekday_set',
-  // A trigger function. Execute is not checked when a trigger fires.
-  'set_updated_at',
 ];
 
 describe('service_role', () => {
@@ -698,9 +693,8 @@ describe('service_role', () => {
       `select c.relname as name
        from pg_class c join pg_namespace n on n.oid = c.relnamespace
        where n.nspname = 'public' and c.relkind in ('r', 'p', 'v', 'm', 'f', 'S')
-         and exists (
-           select 1 from aclexplode(coalesce(c.relacl, acldefault('r', c.relowner))) a
-           where a.grantee = 'service_role'::regrole
+         and has_table_privilege(
+           'service_role', c.oid, 'select, insert, update, delete, truncate, references, trigger'
          )`,
     );
     expect(rows).toEqual([]);
