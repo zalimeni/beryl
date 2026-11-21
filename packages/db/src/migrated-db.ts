@@ -12,11 +12,6 @@ export const seedFile = join(supabaseDir, 'seed.sql');
 export interface MigratedDbOptions {
   /** Apply supabase/seed.sql after the migrations. Defaults to false. */
   seed?: boolean;
-  /**
-   * Extra SQL to run after the shim and before the migrations. Tests use it
-   * to reproduce a platform setting the shim leaves out.
-   */
-  preludeSql?: string;
 }
 
 /**
@@ -31,10 +26,9 @@ export async function createMigratedDb(options: MigratedDbOptions = {}): Promise
   const db = new PGlite();
   try {
     await db.exec(supabaseShimSql);
-    if (options.preludeSql) await db.exec(options.preludeSql);
   } catch (error) {
     await db.close();
-    throw new Error('apply test-only Supabase shim or prelude', { cause: error });
+    throw new Error('apply test-only Supabase shim', { cause: error });
   }
 
   const files = (await readdir(migrationsDir)).filter((name) => name.endsWith('.sql')).sort();

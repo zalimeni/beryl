@@ -168,7 +168,7 @@ All buttons are at least 44px tall, weight 800. Use a real `button` for an actio
 
 **Logo bust.** `<LogoBust />` is the "empty counter" cook, head and shoulders. It is 128px on the not-found and no-access pages and 120px above the text of an empty state (`.empty`: the recipe list, the empty week, and "To fix"). It is `public/logo-bust.svg` or `logo-bust.png`, else the badge, else the mark. It has an empty alt. See "Logo and the cook" for where it goes and where it does not.
 
-**About page.** `/settings/about` is a row on the More page. It shows the badge at 96px, the name "Beryl", the version, and a line crediting the artwork to the owner. The version is read from `apps/web/package.json` at build time (`next.config.ts` sets `NEXT_PUBLIC_APP_VERSION`).
+**About page.** `/settings/about` is a row on the More page. It shows the badge at 96px, the name "Beryl", the version, and a credit line: "The picture of the cook was made for Beryl." The version is the first 7 characters of `VERCEL_GIT_COMMIT_SHA`, read by `apps/web/lib/brand/version.ts`.
 
 ### Logo and the cook
 
