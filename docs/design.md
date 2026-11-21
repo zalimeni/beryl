@@ -164,20 +164,22 @@ All buttons are at least 44px tall, weight 800. Use a real `button` for an actio
 
 **Logo mark.** `<LogoMark />` is a small picture with no name beside it. It is at the left of the app bar, and it is the picture for every small use (under about 64px). It is `public/logo-mark.svg` or `logo-mark.png`, SVG first. With neither, it falls back to the full badge `logo.svg` or `logo.png`. With none of the four, it is a placeholder: the heavy B of the install icons on a small surface tile with an outline, drawn inline as SVG with the colour tokens so it follows the theme. It is not a text wordmark. The mark has no alt text, because it sits in a link that carries the name "Beryl, home". `next.config.ts` checks for the files at build time, through `lib/brand/logo-file.ts`.
 
-**Logo badge.** `<LogoBadge />` is the full picture, 112px square, for the top of the sign-in, confirm, and no-access pages. It is above the heading, inside the page heading block, and it has an empty alt, because the page already names the app. It is `public/logo.svg` or `logo.png`, SVG first, and falls back to the mark. With no image it draws nothing, because the bar already shows the placeholder. Do not use the badge small: its fine detail is lost.
+**Logo badge.** `<LogoBadge />` is the large picture, 160px square, for the top of the sign-in, confirm, and no-access pages. It is above the heading, inside the page heading block, and it has an empty alt, because the page already names the app. It is the head-and-shoulders drawing `public/logo-bust.svg` or `logo-bust.png`, else `logo.svg` or `logo.png`, else the mark. With no image it draws nothing, because the bar already shows the placeholder. Do not use the badge small: its fine detail is lost.
 
 ### Logo files
 
 To change the logo, add files to `apps/web/public/`. No code change is needed.
 
-| File                      | Size and shape                                                                     | Used for                                                                  |
-| ------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| `logo-mark.svg` or `.png` | Square. A PNG is at least 256px. Transparent outside the picture. Readable at 24px | The app bar, the browser tab icons, and every install icon                |
-| `logo.svg` or `.png`      | Square. A PNG is at least 512px. Transparent background                            | The sign-in, confirm, and no-access pages. The mark when there is no mark |
+| File                      | Size and shape                                                                     | Used for                                                              |
+| ------------------------- | ---------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `logo-mark.svg` or `.png` | Square. A PNG is at least 256px. Transparent outside the picture. Readable at 24px | The app bar, the browser tab icons, and every install icon            |
+| `logo.svg` or `.png`      | Square. A PNG is at least 512px. Transparent background                            | The mark when there is no mark. The large pages when there is no bust |
+| `logo-bust.svg` or `.png` | Square. A PNG is at least 512px. Transparent background                            | The sign-in, confirm, no-access, consent, and not-found pages         |
 
 - If both an SVG and a PNG exist for a name, the SVG is used.
 - The mark should be simple and fill its square, such as a head in a circle, so it reads at 24px. A picture with parts that stick out past the edge (such as a rolling pin) belongs in the full badge, not the mark.
-- Either file alone is enough. With only `logo.*`, the small uses show the full badge. With only `logo-mark.*`, the sign-in pages show the mark.
+- `logo-bust.png` is the owner's head-and-shoulders drawing (`docs/design-assets/logo-bust-source.jpg`), cropped to a square, resized to 512px, and made transparent outside the outline. Its colours are the owner's own. The small mark stays the head in a circle, because the bust does not read at 24px.
+- Any one file is enough. With only `logo.*`, the small uses show the full badge. With only `logo-mark.*`, the sign-in pages show the mark.
 - A PNG is used at the size it has. A 256px mark is enlarged for the 512px install icon and looks soft there. For sharp large icons, supply an SVG, or a mark PNG of 512px or more.
 
 The install and tab icons are built from the mark at build time, in `app/pwa-icons/[file]/route.tsx`, using `sharp`. They are static files and nothing is drawn per request. The sizing rules are pure code in `lib/brand/icons.ts`, with tests. With no logo file, the same files are the placeholder B.

@@ -71,11 +71,11 @@
   height: 2rem;
 }
 
-/* The full badge above the title on the sign-in pages. Decorative. */
+/* The bust (or full badge) above the title on the sign-in pages. Decorative. */
 .logo-badge {
   display: block;
-  width: 7rem;
-  height: 7rem;
+  width: 10rem;
+  height: 10rem;
   margin-bottom: var(--space-3);
 }
 

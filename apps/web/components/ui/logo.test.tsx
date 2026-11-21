@@ -50,8 +50,8 @@ describe('LogoBadge', () => {
     const markup = renderToStaticMarkup(<LogoBadge src={src} />);
     expect(markup).toContain(`src="${src}"`);
     expect(markup).toContain('alt=""');
-    expect(markup).toContain('width="112"');
-    expect(markup).toContain('height="112"');
+    expect(markup).toContain('width="160"');
+    expect(markup).toContain('height="160"');
     expect(markup).not.toMatch(/Beryl/);
   });
 
