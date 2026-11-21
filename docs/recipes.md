@@ -542,7 +542,7 @@ The official Paprika pages for macOS and iOS show only headings for the export s
 
 ## Import from Instagram
 
-Issue: #246. The code is in `apps/web/app/(app)/import/` (`instagram-*`), `apps/web/lib/instagram/`, and `packages/core/src/recipe-import/instagram-*.ts`.
+Issues: #246, #251. The code is in `apps/web/app/(app)/import/` (`instagram-*`), `apps/web/lib/instagram/`, and `packages/core/src/recipe-import/instagram-*.ts`.
 
 Admins and editors can bring the recipes in one Instagram Saved collection into Beryl. A Saved collection is private to the account. It has no public link, and a server cannot sign in to Instagram (that breaks Instagram's terms and is blocked). So the import starts from the person's own data export. No AI is used.
 
@@ -601,7 +601,7 @@ A caption with a recipe is saved with `save_recipe`, the same save path as URL i
 
 | List            | When                                                                                                                                                                               | To fix |
 | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
-| Imported        | The caption has a recipe and it saved.                                                                                                                                             | No     |
+| Imported        | The caption has a recipe and it saved, or its one linked page had a recipe and it saved (shown as "imported from a linked page").                                                  | No     |
 | No recipe found | The caption has no ingredient list and does not mention a recipe. Not a failure.                                                                                                   | No     |
 | Failed          | The page could not be read (an error, a timeout, a sign-in page, no caption), or the caption mentions a recipe ("recipe", "ingredients", "method", "link in bio") but has no list. | Yes    |
 
@@ -609,7 +609,18 @@ A failure records one `import_failed` item with the post link, a reason code, an
 
 A post whose link matches a saved recipe's source address, in either the `/p/` or `/reel/` form, is skipped and counted as "already in the book".
 
-A caption that only links to a blog ("Get the recipe at …") mentions a recipe, so it fails. Import that link with "Add from a link".
+### A caption that links to a blog
+
+Issue: #251. When a caption mentions a recipe but has no ingredient list, `findCaptionLinks` (in `instagram-caption.ts`) lists its http(s) links that are not Instagram links (`instagram.com`, its sub-domains, and `instagr.am`), each once, with trailing punctuation removed.
+
+- **Exactly one link:** the page is imported with the URL import (`importRecipe`: same address checks, name checks, redirect and size limits, 8 s). The recipe keeps the blog as its source address and source name, and its notes say "Saved from Instagram: <post link>". Status To try, not yet reviewed. A page already saved (by URL import or an earlier run) is skipped and counted as "already in the book". Such a post is fetched again on a later run, then skipped.
+- **No link** ("link in bio", or an Instagram link only): the post fails with a message that says to import the blog link by hand with "Add from a link".
+- **Several links:** the post fails with the same advice, as we cannot tell which holds the recipe.
+- **The linked page fails or has no recipe:** the post fails, with a reason code (`linked-page-failed`, `linked-page-no-recipe`). The To fix item holds the post link and the code only.
+
+A caption with no mention of a recipe does not follow its links, even when it has one: it stays "No recipe found". A caption with its own ingredient list is read as before, and its links are ignored.
+
+**Open check (owner):** run one real collection from production and report how many posts hit the sign-in wall. If many do, file the share sheet or Claude in Chrome fallback.
 
 ### Limits
 

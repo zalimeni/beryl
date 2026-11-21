@@ -8,6 +8,7 @@ import { findImportedSourceUrls } from '../../../lib/instagram/saved';
 import { RECIPE_EDITOR_ROLES } from '../../../lib/recipes/access';
 import { buildIndex } from '../../../lib/recipes/build-rows';
 import { defaultDeps, fetchRecipePage } from '../../../lib/recipes/import/fetch-page';
+import { importRecipe } from '../../../lib/recipes/import/import-recipe';
 import { saveRecipe } from '../../../lib/recipes/mutations';
 import { loadCatalog } from '../../../lib/recipes/queries';
 
@@ -32,6 +33,7 @@ export async function importInstagramPostsAction(input: unknown): Promise<Instag
     const report = await runInstagramImport(request, {
       findImported: findImportedSourceUrls,
       fetchPage: (url) => fetchRecipePage(url, defaultDeps),
+      importLinked: (url) => importRecipe(url, defaultDeps),
       loadIndex: async () => buildIndex(await loadCatalog()),
       save: (recipe, rows) => saveRecipe(null, recipe, rows, { reviewed: false }),
       hasOpenFailure: hasOpenImportFailure,

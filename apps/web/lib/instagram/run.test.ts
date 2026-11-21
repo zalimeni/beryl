@@ -1,6 +1,8 @@
 import { buildCatalogIndex, pickCollection, readInstagramExport } from '@beryl/core';
 import { describe, expect, it, vi } from 'vitest';
+import { emptyValues } from '../recipes/validate';
 import type { AttentionInput } from '../attention/validate';
+import type { ImportOutcome } from '../recipes/import/import-recipe';
 import type { FetchResult } from '../recipes/import/fetch-page';
 import {
   INSTAGRAM_RUN_LIMITS,
@@ -35,11 +37,30 @@ const PAGES: Record<string, FetchResult> = {
   [BROKEN]: { ok: false, failure: { kind: 'http-error', status: 404 } },
 };
 
+const PIE_URL = 'https://example.test/pie';
+const PIE_OUTCOME: ImportOutcome = {
+  ok: true,
+  values: {
+    ...emptyValues,
+    title: 'Apple pie',
+    sourceName: 'Example Kitchen',
+    sourceUrl: PIE_URL,
+    status: 'to_try',
+    ingredients: '4 apples\n200 g flour',
+    steps: 'Bake it.',
+  },
+  warnings: [],
+  partial: false,
+  host: 'example.test',
+  lookupUrls: [PIE_URL, `${PIE_URL}/`],
+};
+
 function makeDeps(overrides: Partial<RunDeps> = {}) {
   const recorded: AttentionInput[] = [];
   let clock = 0;
   const deps: RunDeps = {
     findImported: vi.fn(async () => new Set<string>()),
+    importLinked: vi.fn(async (): Promise<ImportOutcome> => PIE_OUTCOME),
     fetchPage: vi.fn(async (link: string): Promise<FetchResult> => {
       clock += 100;
       return PAGES[link] ?? { ok: true, finalUrl: link, html: postPage('Nothing here #x') };
@@ -86,7 +107,7 @@ describe('runInstagramImport', () => {
     const report = await runInstagramImport(request(pick.posts.map((p) => p.url)), deps);
 
     expect(report).toEqual({
-      imported: [{ url: RECIPE, id: 'recipe-1', title: 'Weeknight dal' }],
+      imported: [{ url: RECIPE, id: 'recipe-1', title: 'Weeknight dal', from: 'caption' }],
       noRecipe: [PHOTO],
       failed: [{ url: BROKEN, reason: 'http-404' }],
       alreadyImported: 0,
@@ -190,6 +211,102 @@ describe('runInstagramImport', () => {
     const { deps } = makeDeps({ save: async () => ({ ok: false, message: 'no' }) });
     const report = await runInstagramImport(request([RECIPE]), deps);
     expect(report.failed).toEqual([{ url: RECIPE, reason: 'save-failed' }]);
+  });
+});
+
+describe('a caption that links to a recipe page', () => {
+  const withCaption = (caption: string) =>
+    makeDeps({
+      fetchPage: async (link) => ({ ok: true, finalUrl: link, html: postPage(caption) }),
+    });
+
+  it('imports the one linked page, with the post kept in the notes', async () => {
+    const { deps } = withCaption(`Apple pie! Recipe at ${PIE_URL} #pie`);
+    const report = await runInstagramImport(request([PHOTO]), deps);
+    expect(deps.importLinked).toHaveBeenCalledWith(PIE_URL);
+    expect(report.failed).toEqual([]);
+    expect(report.imported).toEqual([
+      { url: PHOTO, id: 'recipe-1', title: 'Apple pie', from: 'linked-page' },
+    ]);
+    const [input] = vi.mocked(deps.save).mock.calls[0] ?? [];
+    expect(input).toMatchObject({
+      sourceUrl: PIE_URL,
+      notes: `Saved from Instagram: ${PHOTO}`,
+      status: 'to_try',
+    });
+  });
+
+  it('skips a linked page that is already saved', async () => {
+    const { deps } = withCaption(`Full recipe at ${PIE_URL}`);
+    vi.mocked(deps.findImported)
+      .mockResolvedValueOnce(new Set())
+      .mockResolvedValueOnce(new Set([PIE_URL]));
+    const report = await runInstagramImport(request([PHOTO]), deps);
+    expect(report.alreadyImported).toBe(1);
+    expect(deps.save).not.toHaveBeenCalled();
+  });
+
+  it.each<[string, string, string]>([
+    ['no link', 'Full recipe on my blog', 'recipe-not-parsed'],
+    ['link in bio with no link', 'Recipe: link in bio', 'recipe-not-parsed'],
+    [
+      'Instagram links only',
+      'Recipe in https://www.instagram.com/p/OTHER00001/',
+      'recipe-not-parsed',
+    ],
+    ['several links', `Recipe at ${PIE_URL} or https://example.test/tart`, 'several-links'],
+  ])('fails, and fetches no linked page, for %s', async (_name, caption, reason) => {
+    const { deps } = withCaption(caption);
+    const report = await runInstagramImport(request([PHOTO]), deps);
+    expect(report.failed).toEqual([{ url: PHOTO, reason }]);
+    expect(deps.importLinked).not.toHaveBeenCalled();
+  });
+
+  it('does not follow a link from a caption with no mention of a recipe', async () => {
+    const { deps } = withCaption(`Shop my print at ${PIE_URL}`);
+    const report = await runInstagramImport(request([PHOTO]), deps);
+    expect(report.noRecipe).toEqual([PHOTO]);
+    expect(deps.importLinked).not.toHaveBeenCalled();
+  });
+
+  it.each<[string, ImportOutcome, string]>([
+    [
+      'a page with no recipe',
+      { ok: false, message: 'x', reason: 'no-recipe', noRecipe: true },
+      'linked-page-no-recipe',
+    ],
+    [
+      'a blocked page',
+      { ok: false, message: 'x', reason: 'blocked', noRecipe: false },
+      'linked-page-failed',
+    ],
+  ])('fails for %s', async (_name, outcome, reason) => {
+    const { deps } = withCaption(`Recipe at ${PIE_URL}`);
+    vi.mocked(deps.importLinked).mockResolvedValue(outcome);
+    const report = await runInstagramImport(request([PHOTO]), deps);
+    expect(report.failed).toEqual([{ url: PHOTO, reason }]);
+  });
+
+  it('fails the post when the linked import throws', async () => {
+    const { deps } = withCaption(`Recipe at ${PIE_URL}`);
+    vi.mocked(deps.importLinked).mockRejectedValue(new Error('boom'));
+    const report = await runInstagramImport(request([PHOTO]), deps);
+    expect(report.failed).toEqual([{ url: PHOTO, reason: 'linked-page-failed' }]);
+  });
+
+  it('prefers a recipe in the caption over its link', async () => {
+    const { deps } = makeDeps({
+      fetchPage: async (link) => ({
+        ok: true,
+        finalUrl: link,
+        html: postPage(
+          `Dal\n\nIngredients:\n1 cup lentils\n1 onion\n2 tsp cumin\n\nSee ${PIE_URL}`,
+        ),
+      }),
+    });
+    const report = await runInstagramImport(request([PHOTO]), deps);
+    expect(report.imported[0]?.from).toBe('caption');
+    expect(deps.importLinked).not.toHaveBeenCalled();
   });
 });
 
