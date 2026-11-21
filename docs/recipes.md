@@ -263,7 +263,7 @@ The recipe form keeps a draft in the browser's `localStorage`, so a phone that s
 - A draft that is not valid JSON, has an unknown version, or lacks a field or the `edited` flag is treated as no draft. The next write replaces it.
 - If the browser blocks storage or it is full, the form says so under the notice area: "This device is not keeping a draft. Save before you leave the page." The form still saves as normal.
 - A successful save redirects. The action adds `saved=new` or `saved=edit` to the recipe page's address. A small client component on that page (`app/(app)/recipes/[id]/clear-draft.tsx`) removes the matching draft and then drops the flag from the address. A failed save keeps the draft.
-- Signing out clears every `beryl:recipe-draft:` key on the device (`clearAllDrafts`), so the next person on a shared device does not see unsaved text. The Sign out button does it in the browser just before its form posts. If storage fails, sign-out goes ahead. Without JavaScript the drafts stay.
+- Signing out leaves drafts alone. They stay on the device, and the next visit to the form offers them (owner decision, #255). On a shared device, the next person signed in on that browser could see them.
 - Deleting a recipe removes that recipe's draft when the delete form is sent.
 
 The logic is in `apps/web/lib/recipes/draft.ts`, with tests beside it.
