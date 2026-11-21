@@ -63,7 +63,7 @@ export async function loadDevices(): Promise<GroceryDeviceRow[]> {
   const supabase = await createGroceriesClient();
   const { data, error } = await supabase
     .from('grocery_devices')
-    .select('id, name, created_at, last_used_at, last_pull_at, last_push_at, revoked_at')
+    .select('id, name, role, created_at, last_used_at, last_pull_at, last_push_at, revoked_at')
     .order('created_at', { ascending: false });
   if (error) throw new Error('load grocery devices', { cause: error });
   return data ?? [];
