@@ -19,7 +19,7 @@ import {
   type UnmatchedWording,
 } from '../../../../lib/attention/queries';
 import { getAttentionSummary } from '../../../../lib/attention/summary';
-import { showMoreHref } from '../../../../lib/nav/redirects';
+import { NEW_INGREDIENTS_ID, showMoreHref } from '../../../../lib/nav/redirects';
 import { ReopenItemForm, ResolveItemForm } from './item-actions';
 import { LineActions, MatchForm, NewIngredientForm } from './line-actions';
 import { ToFixNotice } from './notice';
@@ -103,7 +103,7 @@ export async function ToFixSection({ limit, pinnedRecipeId }: ToFixSectionProps)
       ) : null}
 
       {unmatched.wordings.length > 0 ? (
-        <section aria-labelledby="wordings-heading">
+        <section id={NEW_INGREDIENTS_ID} aria-labelledby="wordings-heading">
           <h3 id="wordings-heading">New ingredients</h3>
           <p className="hint">
             {countPhrase(wordingCount, 'wording')} not in the catalog yet. Match each one once, and

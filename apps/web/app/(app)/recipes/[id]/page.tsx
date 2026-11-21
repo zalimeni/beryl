@@ -18,8 +18,9 @@ import {
 import { groupBySection } from '../../../../lib/recipes/ingredients-text';
 import { tagHref } from '../../../../lib/recipes/filters';
 import { getRecipe } from '../../../../lib/recipes/queries';
-import { describeFlag } from '../../../../lib/recipes/review';
-import { recipeFixHref } from '../../../../lib/nav/redirects';
+import { listLinesToFixIds } from '../../../../lib/attention/queries';
+import { describeFlag, fixLinkFor } from '../../../../lib/recipes/review';
+import { newIngredientsHref, recipeFixHref } from '../../../../lib/nav/redirects';
 import { SAVED_PARAM } from '../../../../lib/recipes/draft';
 import { QuickActions } from '../quick-actions';
 import { ClearRecipeDraft } from './clear-draft';
@@ -55,7 +56,10 @@ export default async function RecipePage({
   // The role check and the recipe load run together. A redirect drops the load.
   const [, found] = await Promise.all([requireRole(RECIPE_EDITOR_ROLES), getRecipe(id)]);
   if (!found) notFound();
-  const stats = await getCookStats(found.recipe.id);
+  const [stats, linesToFix] = await Promise.all([
+    getCookStats(found.recipe.id),
+    listLinesToFixIds(found.recipe.id),
+  ]);
   const { recipe, ingredients } = found;
 
   const source = sourceLabel(recipe.source_name, recipe.source_url);
@@ -146,6 +150,7 @@ export default async function RecipePage({
                 <ul className="ingredients">
                   {group.lines.map((line) => {
                     const flag = describeFlag(line);
+                    const fix = fixLinkFor(line.id, linesToFix);
                     return (
                       <li key={line.id}>
                         <div className="line-row">
@@ -162,7 +167,15 @@ export default async function RecipePage({
                         {flag ? (
                           <p className="flag">
                             Check: {flag}.{' '}
-                            <Link href={recipeFixHref(recipe.id)}>Fix in the Import tab</Link>
+                            <Link
+                              href={
+                                fix.target === 'to-fix'
+                                  ? recipeFixHref(recipe.id)
+                                  : newIngredientsHref()
+                              }
+                            >
+                              {fix.label}
+                            </Link>
                           </p>
                         ) : null}
                       </li>

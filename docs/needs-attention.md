@@ -2,7 +2,7 @@
 
 This page explains the needs-attention list. It shows problems that a person should look at. It shows them quietly.
 
-Issues: #16, #12, #57, #69, #82, #84, #95, #129, #222. The list is the "To fix" section of the Import page. The code is in `apps/web/app/(app)/import/to-fix/` and `apps/web/lib/attention/`.
+Issues: #16, #12, #57, #69, #82, #84, #95, #129, #222, #223. The list is the "To fix" section of the Import page. The code is in `apps/web/app/(app)/import/to-fix/` and `apps/web/lib/attention/`.
 
 ## The rule: visible but quiet
 
@@ -56,6 +56,16 @@ Each row has "Match to ingredient" and "New ingredient". They are the same forms
 This also works when the ingredient's name is the wording itself, such as "New ingredient" with the name left as it starts. Nothing is remembered then, but every line with that wording is matched.
 
 Every flagged line is in exactly one of the two lists.
+
+### One rule for the marker and the badge
+
+A recipe needs attention when it has at least one line in `lines_to_fix`: a flagged line that is not a new wording. Three things use that one rule, so they always agree:
+
+- the count on the Import tab (`attention_summary.recipes_with_flagged_lines` and `flagged_lines`)
+- the "To fix" list
+- the marker on the recipe list (`recipe_list.needs_review`)
+
+A recipe with only new wordings has no marker and is not counted. Its wordings are counted separately, as new ingredients. On the recipe page, a line in `lines_to_fix` links to "Fix in the Import tab", which opens that recipe in the list. A flagged line that is a new wording links to "Match it under New ingredients in the Import tab", which opens `/import#new-ingredients`. If the page cannot read `lines_to_fix`, every flagged line gets the first link, as before.
 
 ### Other items
 

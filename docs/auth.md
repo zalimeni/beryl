@@ -56,12 +56,12 @@ We offer a code rather than a magic link because it suits phones better. On a ph
 
 Every person who may use the app has one row in the `members` table. The row holds their role.
 
-| Role        | What they can do                                       |
-| ----------- | ------------------------------------------------------ |
-| `admin`     | Everything, including managing members.                |
-| `editor`    | Recipes, plans, and groceries. Cannot manage members.  |
-| `groceries` | The grocery list only. No recipes or plans.            |
-| No row      | Nothing. They see a "No access" page after signing in. |
+| Role        | What they can do                                                           |
+| ----------- | -------------------------------------------------------------------------- |
+| `admin`     | Everything, including managing members.                                    |
+| `editor`    | Recipes, plans, and groceries. Cannot manage members.                      |
+| `groceries` | The grocery list only. No recipes or plans. Signing in lands on Groceries. |
+| No row      | Nothing. They see a "No access" page after signing in.                     |
 
 A role change takes effect on the person's next request. They do not need to sign in again.
 

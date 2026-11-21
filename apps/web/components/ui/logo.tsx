@@ -52,13 +52,14 @@ export function LogoMark({
  * page. Use `LogoMark` for anything under about 64px: the badge has fine
  * detail that is lost when small.
  *
- * It is the file `public/logo.svg` or `logo.png`, else the mark. When there is
+ * It is the head-and-shoulders drawing `public/logo-bust.svg` or `.png`, else
+ * the file `public/logo.svg` or `logo.png`, else the mark. When there is
  * no image it draws nothing, because the app bar already shows the placeholder.
  * The picture is decoration: the page names the app, so the alt text is empty.
  */
 export function LogoBadge({
   className,
-  src = process.env.NEXT_PUBLIC_LOGO_SRC,
+  src = process.env.NEXT_PUBLIC_LOGO_BUST_SRC,
 }: {
   className?: string;
   /** The image address. It defaults to the build-time setting. Empty means no image. */
@@ -66,5 +67,5 @@ export function LogoBadge({
 }) {
   if (!src) return null;
   // eslint-disable-next-line @next/next/no-img-element
-  return <img src={src} alt="" className={cx('logo-badge', className)} width={112} height={112} />;
+  return <img src={src} alt="" className={cx('logo-badge', className)} width={160} height={160} />;
 }

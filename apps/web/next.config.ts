@@ -5,7 +5,7 @@ import { logoSources } from './lib/brand/logo-file';
 import { buildSecurityHeaders } from './lib/security/headers';
 
 // The logo images are public/logo.* (the full badge) and public/logo-mark.*
-// (the small mark), SVG or PNG. Check once, at build time, because a
+// (the small mark), and public/logo-bust.* (the head and shoulders), SVG or PNG. Check once, at build time, because a
 // serverless function cannot see the public folder. The install icons are
 // built from the mark at build time too (see app/pwa-icons).
 const logo = logoSources((file) => existsSync(join(process.cwd(), 'public', file)));
@@ -13,7 +13,11 @@ const logo = logoSources((file) => existsSync(join(process.cwd(), 'public', file
 const nextConfig: NextConfig = {
   // @beryl/core ships TypeScript source, so Next must compile it.
   transpilePackages: ['@beryl/core'],
-  env: { NEXT_PUBLIC_LOGO_SRC: logo.logo, NEXT_PUBLIC_LOGO_MARK_SRC: logo.mark },
+  env: {
+    NEXT_PUBLIC_LOGO_SRC: logo.logo,
+    NEXT_PUBLIC_LOGO_MARK_SRC: logo.mark,
+    NEXT_PUBLIC_LOGO_BUST_SRC: logo.bust,
+  },
   // Security headers on every route. See docs/security.md.
   async headers() {
     const headers = buildSecurityHeaders({

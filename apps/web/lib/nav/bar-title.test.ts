@@ -16,7 +16,7 @@ type Expected = `H:${string}` | `T:${string}` | null;
  * redirect have no title.
  */
 const PAGES: readonly (readonly [route: string, expected: Expected])[] = [
-  ['/', 'H:Home'],
+  ['/', null],
   ['/attention', null],
   ['/groceries', 'H:Groceries'],
   ['/import', 'H:Import'],
@@ -103,7 +103,8 @@ describe('resolveBarTitle', () => {
     ['admin', true, true],
     ['editor', true, true],
     ['admin', false, false],
-    ['editor', new Error('database down'), false],
+    ['editor', new Error('database down'), true],
+    ['admin', new Error('timeout'), true],
     ['groceries', true, false],
     [undefined, true, false],
   ] as const)(

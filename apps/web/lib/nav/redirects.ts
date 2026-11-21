@@ -6,6 +6,9 @@ import { nextRecipeLimit } from '../attention/paging';
 /** The id of the "To fix" section on the Import page. */
 export const TO_FIX_ID = 'to-fix';
 
+/** The id of the "New ingredients" section on the Import page. */
+export const NEW_INGREDIENTS_ID = 'new-ingredients';
+
 type Params = Record<string, string | string[] | undefined>;
 
 function first(value: string | string[] | undefined): string | undefined {
@@ -55,6 +58,11 @@ export function toFixHref(options: { recipe?: string | null; limit?: number } = 
 /** One recipe's flagged lines in the "To fix" list, which pins that recipe first. */
 export function recipeFixHref(recipeId: string): string {
   return withQuery('/import', new URLSearchParams({ recipe: recipeId }), `recipe-${recipeId}`);
+}
+
+/** The "New ingredients" section of the Import page, where a new wording is matched. */
+export function newIngredientsHref(): string {
+  return `/import#${NEW_INGREDIENTS_ID}`;
 }
 
 /** The "Show more recipes" link: the next page size, keeping the pinned recipe. */

@@ -205,3 +205,29 @@ export async function loadHouseholdTimeZone(): Promise<string | null> {
   }
   return data?.timezone ?? null;
 }
+
+/**
+ * The ids of one recipe's lines that need reading (`lines_to_fix`). A flagged
+ * line of the recipe that is not in this set is a new wording. It returns
+ * `null` when the lookup fails, and logs only the error code, so the recipe
+ * page falls back to the single link it had before and never breaks on it.
+ */
+export async function listLinesToFixIds(recipeId: string): Promise<Set<string> | null> {
+  try {
+    const supabase = await createRecipesClient();
+    const { data, error } = await supabase
+      .from('lines_to_fix')
+      .select('id')
+      .eq('recipe_id', recipeId);
+    if (error) {
+      console.error('load lines to fix failed', { code: error.code });
+      return null;
+    }
+    return new Set(data.map((row) => row.id).filter((id): id is string => id !== null));
+  } catch (error) {
+    console.error('load lines to fix failed', {
+      name: error instanceof Error ? error.name : 'unknown',
+    });
+    return null;
+  }
+}

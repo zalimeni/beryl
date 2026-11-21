@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   attentionTarget,
+  newIngredientsHref,
+  NEW_INGREDIENTS_ID,
   recipeFixHref,
   recipesImportTarget,
   showMoreHref,
@@ -79,6 +81,11 @@ describe('links inside the app', () => {
 
   it('recipeFixHref pins the recipe and lands on it', () => {
     expect(recipeFixHref(ID)).toBe(`/import?recipe=${ID}#recipe-${ID}`);
+  });
+
+  it('newIngredientsHref lands on the New ingredients section', () => {
+    expect(NEW_INGREDIENTS_ID).toBe('new-ingredients');
+    expect(newIngredientsHref()).toBe('/import#new-ingredients');
   });
 
   it('showMoreHref asks for the next page and keeps the pin', () => {

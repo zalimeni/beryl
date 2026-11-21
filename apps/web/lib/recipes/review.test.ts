@@ -1,6 +1,6 @@
 import type { ReviewReason } from '@beryl/core';
 import { describe, expect, it } from 'vitest';
-import { describeFlag, GENERIC_REASON, REASON_PHRASES, reasonsForLine } from './review';
+import { describeFlag, fixLinkFor, GENERIC_REASON, REASON_PHRASES, reasonsForLine } from './review';
 
 const ALL_REASONS: ReviewReason[] = [
   'no-item',
@@ -92,5 +92,27 @@ describe('describeFlag', () => {
         canonical_ingredient_id: '20000000-0000-4000-8000-000000000001',
       }),
     ).toBe(GENERIC_REASON);
+  });
+});
+
+describe('fixLinkFor', () => {
+  const doubtful = 'line-a';
+  const wording = 'line-b';
+  const toFix = new Set([doubtful]);
+
+  it.each([
+    ['a line to read', doubtful, toFix, 'to-fix'],
+    ['a new wording', wording, toFix, 'new-ingredients'],
+    ['a new wording when nothing is in the list', wording, new Set<string>(), 'new-ingredients'],
+    ['any line when the lookup failed', wording, null, 'to-fix'],
+  ])('sends %s to %s', (_label, lineId, ids, target) => {
+    expect(fixLinkFor(lineId, ids).target).toBe(target);
+  });
+
+  it('says where the new-wording link goes, in plain words', () => {
+    expect(fixLinkFor(wording, toFix).label).toBe(
+      'Match it under New ingredients in the Import tab',
+    );
+    expect(fixLinkFor(doubtful, toFix).label).toBe('Fix in the Import tab');
   });
 });

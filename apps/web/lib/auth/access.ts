@@ -34,6 +34,22 @@ export const SIGN_IN_PATH = '/sign-in';
 export const NO_ACCESS_PATH = '/no-access';
 export const HOME_PATH = '/';
 
+/**
+ * The page a member lands on from the home address. Admins and editors start
+ * on the recipe list. The groceries role has no recipe access, so it starts on
+ * the shopping list. Neither page sends a member back to home, so there is no
+ * loop.
+ */
+export function landingPath(role: MemberRole): '/recipes' | '/groceries' {
+  switch (role) {
+    case 'admin':
+    case 'editor':
+      return '/recipes';
+    case 'groceries':
+      return '/groceries';
+  }
+}
+
 /** Who is asking, as far as the server knows. */
 export type Viewer =
   | { readonly kind: 'signed-out' }

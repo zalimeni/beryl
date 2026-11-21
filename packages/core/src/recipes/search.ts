@@ -14,11 +14,14 @@ export function tagArrayElement(tag: string): string {
 }
 
 /**
- * Escape `%`, `_`, and `\` so typed text matches literally inside an
- * `ilike` pattern.
+ * Make typed text safe inside an `ilike` pattern. `%`, `_`, and `\` are
+ * escaped so they match literally. `*` is removed: PostgREST turns every `*`
+ * in a `like` or `ilike` value into `%` after it reads the value, even after
+ * a backslash, so a literal `*` cannot be matched. Removing it means a typed
+ * `*` never widens the search.
  */
 export function escapeLikePattern(text: string): string {
-  return text.replace(/[\\%_]/g, (char) => `\\${char}`);
+  return text.replace(/\*/g, '').replace(/[\\%_]/g, (char) => `\\${char}`);
 }
 
 /** The most words of a search that the list matches on. Later words are ignored. */
@@ -27,12 +30,15 @@ export const MAX_SEARCH_WORDS = 5;
 /**
  * The `ilike` patterns for a search: one per word, split on white space,
  * at most MAX_SEARCH_WORDS. A recipe must match every pattern. Each word
- * is escaped, so `%` and `_` match literally.
+ * is escaped, so `%` and `_` match literally, and `*` is dropped. A word that
+ * is only `*` is dropped, and the five-word limit counts it.
  */
 export function searchPatterns(q: string): string[] {
   return q
     .split(/\s+/)
     .filter((word) => word !== '')
     .slice(0, MAX_SEARCH_WORDS)
-    .map((word) => `%${escapeLikePattern(word)}%`);
+    .map(escapeLikePattern)
+    .filter((word) => word !== '')
+    .map((word) => `%${word}%`);
 }
