@@ -214,16 +214,16 @@ A snapshot that is the same as the last one changes no row in the mirror, the pu
 
 ## What Beryl stores
 
-| Table                | What it holds                                                         | Who can read it                 |
-| -------------------- | --------------------------------------------------------------------- | ------------------------------- |
-| `grocery_devices`    | Device name, SHA-256 hash of the token, created, last used, revoked.  | Admins (not the hash)           |
-| `grocery_list_items` | The mirror: key, title, normalised title, notes, completed, date.     | Admins, editors, groceries role |
-| `grocery_queue`      | Items to add, who queued them, when, and which device delivered them. | Admins, editors, groceries role |
-| `grocery_purchases`  | Key, title, completion time, where the time came from, device.        | Admins, editors, groceries role |
+| Table                | What it holds                                                              | Who can read it                 |
+| -------------------- | -------------------------------------------------------------------------- | ------------------------------- |
+| `grocery_devices`    | Device name, role, SHA-256 hash of the token, created, last used, revoked. | Admins (not the hash)           |
+| `grocery_list_items` | The mirror: key, title, normalised title, notes, completed, date.          | Admins, editors, groceries role |
+| `grocery_queue`      | Items to add, who queued them, when, and which device delivered them.      | Admins, editors, groceries role |
+| `grocery_purchases`  | Key, title, completion time, where the time came from, device.             | Admins, editors, groceries role |
 
 Writes:
 
-- Admins issue devices (name and hash only), rename them, and revoke them. Nobody can change a hash or restore a revoked device. Nobody can delete a device through the API.
+- Admins issue devices (name, role, and hash only), rename them, and revoke them. Nobody can change a hash or a role, or restore a revoked device. Nobody can delete a device through the API.
 - Admins, editors, and the groceries role add items to the queue (title only), and remove items that are still pending.
 - Only the sync functions write the mirror and the purchases, and mark queue items delivered.
 - `anon` has no privilege on any of these tables. `service_role` has none either.
@@ -242,7 +242,7 @@ Beryl stores only the SHA-256 hash of the token. A slow password hash is not nec
 
 ### Life cycle
 
-1. **Issue.** An admin opens More, then Devices, enters a name, and presses "Issue token". The web server makes the token with `crypto.randomBytes`, stores the hash, and shows the token once, with a copy button. Beryl does not store or log the token. If the admin loses it, they issue a new device.
+1. **Issue.** An admin opens More, then Devices, enters a name, picks a role, and presses "Issue token". Groceries is selected first; it is all grocery sync needs. Editor also lets the device add recipes from the share sheet (see [Share to Beryl](share-to-beryl.md)). The role is never Admin, and never above the role of the member who adds the device. The web server makes the token with `crypto.randomBytes`, stores the hash, and shows the token once, with a copy button. Beryl does not store or log the token. If the admin loses it, they issue a new device.
 2. **Use.** The Shortcut sends the token in the `Authorization` header. The Edge Function checks its shape, hashes it, and passes the hash to the database. The database finds the active device with that hash, or refuses the call. Each accepted call records `last_used_at`, and `last_pull_at` or `last_push_at`.
 3. **Revoke.** An admin presses Revoke. The token stops working at once. A revoked device stays in the list for reference. It cannot be restored. Issue a new device instead.
 

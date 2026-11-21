@@ -29,7 +29,7 @@ The notification lines:
 
 ## Build the Shortcut
 
-You need a device token. An admin issues one in More, then Devices. A token from a grocery-sync device works too. See "Who may share" below.
+You need a device token with the Editor role. An admin issues one in More, then Devices, and picks Editor as its role. A Groceries device cannot share. See "Who may share" below.
 
 In the Shortcuts app, make a new Shortcut named **Send to Beryl**:
 
@@ -98,16 +98,16 @@ Every response is JSON with `version`, `ok`, and a one-line `summary`. A success
 
 ### Errors
 
-| Status | `error`              | When                                                                                                                       |
-| ------ | -------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| 400    | `bad_request`        | The body is not a JSON object, or it has no acceptable link.                                                               |
-| 401    | `unauthorized`       | No token, a token of the wrong shape, an unknown token, or a revoked device.                                               |
-| 403    | `forbidden`          | The member who issued the device is not an admin or an editor now (SQLSTATE `BR403`). Any other permission error is a 500. |
-| 404    | `not_found`          | The path does not end in `/v1/capture`.                                                                                    |
-| 405    | `method_not_allowed` | Not `POST`.                                                                                                                |
-| 413    | `too_large`          | The body is over 64 KB.                                                                                                    |
-| 429    | `rate_limited`       | The device made 30 requests in the last hour. `Retry-After` is 3600.                                                       |
-| 500    | `server_error`       | Anything else. The summary says to try again later. The log holds only a code.                                             |
+| Status | `error`              | When                                                                                                                                                                        |
+| ------ | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 400    | `bad_request`        | The body is not a JSON object, or it has no acceptable link.                                                                                                                |
+| 401    | `unauthorized`       | No token, a token of the wrong shape, an unknown token, or a revoked device.                                                                                                |
+| 403    | `forbidden`          | The device's effective role is not Editor: a Groceries device, or an issuer who is no longer an admin or an editor (SQLSTATE `BR403`). Any other permission error is a 500. |
+| 404    | `not_found`          | The path does not end in `/v1/capture`.                                                                                                                                     |
+| 405    | `method_not_allowed` | Not `POST`.                                                                                                                                                                 |
+| 413    | `too_large`          | The body is over 64 KB.                                                                                                                                                     |
+| 429    | `rate_limited`       | The device made 30 requests in the last hour. `Retry-After` is 3600.                                                                                                        |
+| 500    | `server_error`       | Anything else. The summary says to try again later. The log holds only a code.                                                                                              |
 
 Every 401 looks the same, whatever was wrong with the token. No error repeats the link, the text, or anything from the page.
 
@@ -125,14 +125,21 @@ Every 401 looks the same, whatever was wrong with the token. No error repeats th
 
 ## Who may share
 
-The `capture` function uses the grocery-sync devices (`grocery_devices`). A device may add recipes only while the member who issued it is an admin or an editor. The role is read on every call, so moving that member to the groceries role, or removing them, stops their devices at once. Only admins can issue devices today, so in practice every active device of a current admin or editor works.
+The `capture` function uses the devices in More, then Devices (`grocery_devices`). Each device has a role, picked when it is added, like a member's role on invite:
 
-A grocery-sync token can therefore also add recipes. That is the trade-off for using the existing Devices page. A per-device scope (sync only, or share only) needs a change to the Devices page and is not built.
+| Device role | Grocery sync | Share to Beryl |
+| ----------- | ------------ | -------------- |
+| Groceries   | Yes          | No (403)       |
+| Editor      | Yes          | Yes            |
+
+Admin is never a device role. Groceries is selected first in the picker, so a device made for the grocery Shortcut cannot add recipes unless an admin picks Editor for it.
+
+On every call the device acts with its effective role: the lower of its own role and the current role of the member who issued it. So an Editor device stops sharing at once when its issuer is moved to the groceries role or removed, and works again if the issuer becomes an editor again. A device's role is never above its issuer's role when it is added; the database checks this. Only admins can add devices today, so the cap matters only if that changes. A device's role cannot be changed later. Revoke it and add a new one.
 
 ## Security
 
 - **Device token.** The function checks the token's shape before it reads the body, then hashes it with SHA-256. Only the hash goes to the database, which finds the device by hash (see "Device tokens" in [Grocery sync](grocery-sync.md)). No code compares secrets, so no constant-time compare is needed. The function never logs a token, a header, a link, or shared text.
-- **Role.** The database checks the issuing member's role on every call, inside each function.
+- **Role.** The database works out the device's effective role (the lower of the device role and the issuer's current role) on every call, inside each function, and refuses anything below Editor.
 - **Order of checks.** Route, method, token shape, body size, then one database call that checks the device, the role, and the rate limit. Only after that does the function fetch a page.
 - **Rate limit.** 30 requests per device per hour, in `capture_rate_limits`. A refused request does not raise the count past the limit.
 - **SSRF.** Pages are fetched with the URL import's guard, copied into `packages/core/src/recipe-import/url-guard.ts` and `fetch-page.ts`: https only, public names only, every resolved address checked (private, loopback, link-local, metadata, and other special ranges are refused), redirects followed by hand and checked again, 8 seconds, 2 MB, HTML only, no cookies and no credentials. The secret key is never sent to a page.

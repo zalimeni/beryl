@@ -215,6 +215,54 @@ const policyCases: [string, string, Access][] = [
     },
   ],
   [
+    'issue an editor device',
+    `insert into public.grocery_devices (name, token_hash, role) values ('New phone', '${'d'.repeat(64)}', 'editor')`,
+    {
+      admin: ok(1),
+      editor: denied,
+      groceries: denied,
+      outsider: denied,
+      anon: denied,
+      service: denied,
+    },
+  ],
+  [
+    'issue an admin device',
+    `insert into public.grocery_devices (name, token_hash, role) values ('New phone', '${'d'.repeat(64)}', 'admin')`,
+    {
+      admin: { status: 'error', code: CHECK_VIOLATION },
+      editor: denied,
+      groceries: denied,
+      outsider: denied,
+      anon: denied,
+      service: denied,
+    },
+  ],
+  [
+    'read device roles',
+    'select id, role from public.grocery_devices',
+    {
+      admin: ok(2),
+      editor: ok(0),
+      groceries: ok(0),
+      outsider: ok(0),
+      anon: denied,
+      service: denied,
+    },
+  ],
+  [
+    'change a device role',
+    `update public.grocery_devices set role = 'editor'`,
+    {
+      admin: denied,
+      editor: denied,
+      groceries: denied,
+      outsider: denied,
+      anon: denied,
+      service: denied,
+    },
+  ],
+  [
     'revoke a device',
     `update public.grocery_devices set revoked_at = now() where id = '${ids.device}'`,
     {
@@ -392,6 +440,8 @@ describe('grocery function privileges', () => {
     ['grocery_sync_push(text, jsonb, uuid[])', { service: true }],
     ['grocery_sync_device(text)', {}],
     ['grocery_devices_keep_revoked()', {}],
+    ['grocery_devices_cap_role()', {}],
+    ['grocery_device_effective_role(uuid)', {}],
     ['grocery_last_sync()', { admin: true }],
   ])('%s', async (signature, allowed) => {
     const roles: Record<string, boolean> = {
@@ -874,5 +924,139 @@ describe('grocery_last_sync', () => {
 
   it('is denied to anon', async () => {
     expect(await attempt(anon, 'select * from public.grocery_last_sync()')).toEqual(denied);
+  });
+});
+
+// ---------------------------------------------------------------------
+// Device roles
+// ---------------------------------------------------------------------
+
+describe('device roles', () => {
+  const EDITOR_TOKEN = `bgs_${'D'.repeat(43)}`;
+  const editorDevice = '70000000-0000-4000-8000-000000000003';
+
+  // Runs as the owner, so created_by can be set to any issuer.
+  const addDevice = (issuer: string | null, role: string) =>
+    db.query(
+      `insert into public.grocery_devices (name, token_hash, created_by, role)
+       values ('Role phone', $1, $2, $3)`,
+      [unknownHash, issuer, role],
+    );
+
+  const effectiveRole = (device: string) =>
+    scalar<string | null>(`select public.grocery_device_effective_role($1) as v`, [device]);
+
+  it('gives a device the groceries role when none is picked', async () => {
+    expect(
+      await scalar<string>(`select role::text as v from public.grocery_devices where id = $1`, [
+        ids.device,
+      ]),
+    ).toBe('groceries');
+  });
+
+  it.each([
+    ['admin', ids.admin, 'groceries', true],
+    ['admin', ids.admin, 'editor', true],
+    ['editor', ids.editor, 'groceries', true],
+    ['editor', ids.editor, 'editor', true],
+    ['groceries', ids.groceries, 'groceries', true],
+    ['groceries', ids.groceries, 'editor', false],
+    ['non-member', ids.outsider, 'groceries', true],
+    ['non-member', ids.outsider, 'editor', false],
+    ['missing', null, 'groceries', true],
+    ['missing', null, 'editor', false],
+  ])('a %s issuer adding a %s device: %s', async (_issuer, issuerId, role, allowed) => {
+    const result = addDevice(issuerId, role);
+    if (allowed) await expect(result).resolves.toBeDefined();
+    else await expect(result).rejects.toMatchObject({ code: INSUFFICIENT_PRIVILEGE });
+  });
+
+  it.each([ids.admin])('never allows an admin device, even from an admin', async (issuer) => {
+    await expect(addDevice(issuer, 'admin')).rejects.toMatchObject({ code: CHECK_VIOLATION });
+  });
+
+  it('caps a later role change by the issuer role too', async () => {
+    await addDevice(ids.groceries, 'groceries');
+    await expect(
+      db.query(`update public.grocery_devices set role = 'editor' where token_hash = $1`, [
+        unknownHash,
+      ]),
+    ).rejects.toMatchObject({ code: INSUFFICIENT_PRIVILEGE });
+  });
+
+  it('still lets the issuer be deleted', async () => {
+    const issuer = '00000000-0000-4000-8000-0000000000d1';
+    await createAuthUser(db, issuer);
+    await db.query(`insert into public.members (user_id, role) values ($1, 'editor')`, [issuer]);
+    await addDevice(issuer, 'editor');
+    await db.query(`delete from auth.users where id = $1`, [issuer]);
+    expect(
+      await scalar<string | null>(
+        `select created_by::text as v from public.grocery_devices where token_hash = $1`,
+        [unknownHash],
+      ),
+    ).toBeNull();
+  });
+
+  it('acts with the lower of the device role and the issuer role', async () => {
+    await db.query(
+      `insert into public.grocery_devices (id, name, token_hash, created_by, role)
+       values ($1, 'Editor phone', $2, $3, 'editor')`,
+      [editorDevice, await hashDeviceToken(EDITOR_TOKEN), ids.editor],
+    );
+    expect(await effectiveRole(editorDevice)).toBe('editor');
+    await db.query(`update public.members set role = 'groceries' where user_id = $1`, [ids.editor]);
+    expect(await effectiveRole(editorDevice)).toBe('groceries');
+    await db.query(`delete from public.members where user_id = $1`, [ids.editor]);
+    expect(await effectiveRole(editorDevice)).toBeNull();
+  });
+
+  it('lets an admin issue an editor device through the API', async () => {
+    await queryAs(
+      db,
+      actors.admin,
+      `insert into public.grocery_devices (name, token_hash, role) values ('New phone', $1, 'editor')`,
+      [unknownHash],
+    );
+    expect(
+      await scalar<string | null>(
+        `select public.grocery_device_effective_role(id)::text as v
+      from public.grocery_devices where token_hash = $1`,
+        [unknownHash],
+      ),
+    ).toBe('editor');
+  });
+
+  it.each(['groceries', 'editor'])('syncs a %s device', async (role) => {
+    const token = `bgs_${'H'.repeat(43)}`;
+    const tokenHash = await hashDeviceToken(token);
+    await db.query(
+      `insert into public.grocery_devices (name, token_hash, created_by, role)
+       values ('Sync phone', $1, $2, $3)`,
+      [tokenHash, ids.admin, role],
+    );
+    expect(await attempt(service, `select public.grocery_sync_pull($1)`, [tokenHash])).toEqual(
+      ok(1),
+    );
+    expect(
+      await attempt(service, `select public.grocery_sync_push($1, '[]')`, [tokenHash]),
+    ).toEqual(ok(1));
+  });
+
+  it('syncs an editor device whose issuer was demoted or removed', async () => {
+    const tokenHash = await hashDeviceToken(EDITOR_TOKEN);
+    await db.query(
+      `insert into public.grocery_devices (name, token_hash, created_by, role)
+       values ('Editor phone', $1, $2, 'editor')`,
+      [tokenHash, ids.editor],
+    );
+    await db.query(`update public.members set role = 'groceries' where user_id = $1`, [ids.editor]);
+    expect(await attempt(service, `select public.grocery_sync_pull($1)`, [tokenHash])).toEqual(
+      ok(1),
+    );
+    await db.query(`delete from public.members where user_id = $1`, [ids.editor]);
+    expect(await attempt(service, `select public.grocery_sync_pull($1)`, [tokenHash])).toEqual(
+      ok(1),
+    );
   });
 });
