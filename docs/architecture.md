@@ -30,6 +30,7 @@ flowchart LR
     web["Web app<br/>Next.js on Vercel"]
     sync["Edge Function<br/>grocery-sync"]
     mcp["Edge Function<br/>mcp"]
+    capture["Edge Function<br/>capture"]
     auth["Supabase Auth"]
     db[("Supabase Postgres")]
   end
@@ -40,6 +41,9 @@ flowchart LR
   web -->|"URL import (server fetch)"| sites
   phone -->|"device token"| sync
   sync -->|"secret key, two RPCs only"| db
+  phone -->|"device token (share sheet)"| capture
+  capture -->|"secret key, four capture RPCs only"| db
+  capture -->|"URL import (guarded fetch)"| sites
   claude -->|"OAuth access token"| mcp
   claude -.->|"OAuth 2.1 sign-in"| auth
   auth -.->|"consent page"| web
@@ -56,6 +60,7 @@ flowchart LR
 | Household member on a phone or desktop             | A browser, or the web app added to the iPhone Home Screen. Both load the Vercel web app.          | Everything their role allows (see section 12.3).                          |
 | iPhone Shortcut for grocery sync                   | HTTPS calls to the `grocery-sync` Edge Function with a device token.                              | Pull queued items. Push a snapshot of the Reminders list.                 |
 | iPhone Shortcut for sharing a recipe link (manual) | The Share sheet opens Safari at `/import?url=`. A person then presses "Read recipe".              | Prefill the import form. It reads nothing until the person presses.       |
+| iPhone Shortcut "Send to Beryl"                    | HTTPS calls to the `capture` Edge Function with a device token.                                   | Save a recipe from a shared link or copied text, or add a To fix item.    |
 | Claude                                             | The MCP connector: the `mcp` Edge Function, signed in through the Supabase Auth OAuth 2.1 server. | Read recipes and the week plan as the signed-in person. It cannot write.  |
 | GitHub Actions                                     | Four workflows in `.github/workflows/`.                                                           | Check each pull request. Two manual workflows write fixtures to a branch. |
 
@@ -66,7 +71,7 @@ The Reminders "Groceries" list is the source of truth for groceries. Beryl never
 | System                    | Why                                                                                                                       | Who calls it                                            |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
 | Recipe web sites          | URL import fetches one page. Instagram import fetches public post pages. The fixture-capture workflow also fetches pages. | The web server (import). A GitHub runner (capture).     |
-| Supabase (Postgres, Auth) | All data, sign-in, and the OAuth server for the connector.                                                                | Web app, both Edge Functions, two tools in `tools/`.    |
+| Supabase (Postgres, Auth) | All data, sign-in, and the OAuth server for the connector.                                                                | Web app, the Edge Functions, two tools in `tools/`.     |
 | Vercel                    | Hosts the web app and builds a preview for each pull request.                                                             | GitHub (deploy hooks). Beryl code does not call Vercel. |
 | Claude (AI)               | Only through the connector. Claude calls Beryl. Beryl never calls an AI API.                                              | Claude calls the `mcp` function.                        |
 
@@ -81,6 +86,7 @@ The app makes no direct AI calls. Do not add any. See `CLAUDE.md`.
 | Supabase Auth          | Dashboard settings. Consent page in `apps/web/app/oauth`. | Supabase                       | Web app, Claude, `mcp`.                        |
 | `grocery-sync`         | `supabase/functions/grocery-sync`                         | Supabase Edge Functions (Deno) | Postgres (RPC, secret key).                    |
 | `mcp`                  | `supabase/functions/mcp`                                  | Supabase Edge Functions (Deno) | Auth (JWKS). Postgres (PostgREST, user token). |
+| `capture`              | `supabase/functions/capture`                              | Supabase Edge Functions (Deno) | Postgres (RPC, secret key). Recipe sites.      |
 | `@beryl/core`          | `packages/core`                                           | Inside web, tests, and copies  | Nothing. It is pure code.                      |
 | `@beryl/db`            | `packages/db`                                             | Tests only (PGlite)            | Nothing outside the process.                   |
 | Tools                  | `tools/*`                                                 | Developer machine and CI       | See section 9.                                 |
@@ -218,14 +224,15 @@ Other facts:
 
 **Security definer functions** run with their owner's rights. Each has an empty `search_path`. Each revokes `execute` from `public` and `anon`, then grants it to the roles that need it. These are the definer functions:
 
-| Function                                                                                                      | Who may run it                 | Why it is definer                                                |
-| ------------------------------------------------------------------------------------------------------------- | ------------------------------ | ---------------------------------------------------------------- |
-| `current_member_role()`                                                                                       | `authenticated`                | Lets policies read `members` without a loop.                     |
-| `claim_first_admin()`, `can_claim_first_admin()`                                                              | `authenticated`                | Bootstrap. See section 5.2.                                      |
-| `add_member_by_email()`                                                                                       | `authenticated`                | Reads `auth.users`. It checks first that the caller is an admin. |
-| `grocery_last_sync()`                                                                                         | `authenticated`                | Gives non-admins the last sync times without the device rows.    |
-| `grocery_sync_pull()`, `grocery_sync_push()`, `grocery_sync_device()`                                         | `service_role` (the first two) | The Edge Function calls them. Section 6.2.                       |
-| Triggers: `members_keep_last_admin`, `parse_corrections_before_insert`, `recipes_sync_corrections_exportable` | none (trigger only)            | They need rights the caller lacks.                               |
+| Function                                                                                                        | Who may run it                    | Why it is definer                                                |
+| --------------------------------------------------------------------------------------------------------------- | --------------------------------- | ---------------------------------------------------------------- |
+| `current_member_role()`                                                                                         | `authenticated`                   | Lets policies read `members` without a loop.                     |
+| `claim_first_admin()`, `can_claim_first_admin()`                                                                | `authenticated`                   | Bootstrap. See section 5.2.                                      |
+| `add_member_by_email()`                                                                                         | `authenticated`                   | Reads `auth.users`. It checks first that the caller is an admin. |
+| `grocery_last_sync()`                                                                                           | `authenticated`                   | Gives non-admins the last sync times without the device rows.    |
+| `grocery_sync_pull()`, `grocery_sync_push()`, `grocery_sync_device()`                                           | `service_role` (the first two)    | The Edge Function calls them. Section 6.2.                       |
+| `capture_begin()`, `capture_catalog()`, `capture_save_recipe()`, `capture_record_failure()`, `capture_device()` | `service_role` (all but the last) | The `capture` function calls them. Section 6.7.                  |
+| Triggers: `members_keep_last_admin`, `parse_corrections_before_insert`, `recipes_sync_corrections_exportable`   | none (trigger only)               | They need rights the caller lacks.                               |
 
 **Security invoker functions** run as the caller, so RLS applies to every row they touch. They are `save_recipe`, `save_recipe_recording_edits`, `set_recipes_status`, `resolve_ingredient_line`, `record_line_correction`, `fix_ingredient_line`, `match_ingredient_line`, `create_ingredient_for_line`, `correction_context_reasons`, and `household_today`. Each one does several writes in one transaction, so a failure changes nothing.
 
@@ -292,11 +299,11 @@ Beryl deploys functions from `supabase/functions/`. `supabase/config.toml` decla
 
 Supabase sets `SUPABASE_URL` and the project keys in every function. Beryl's functions need no secrets of their own. The only optional secrets are `MCP_RESOURCE_URL`, `MCP_AUTH_ISSUER`, and `MCP_ALLOWED_ORIGINS` for `mcp`.
 
-### 6.2 Why `verify_jwt` is false for both functions
+### 6.2 Why `verify_jwt` is false for every function
 
-By default the Supabase gateway rejects any call that has no valid Supabase JWT, before the function runs. Both functions set `verify_jwt = false`, for different reasons:
+By default the Supabase gateway rejects any call that has no valid Supabase JWT, before the function runs. Every function sets `verify_jwt = false`, for different reasons:
 
-- `grocery-sync`: The Shortcut sends a Beryl device token, not a Supabase JWT. The gateway would reject every call. The function checks the token itself.
+- `grocery-sync` and `capture`: The Shortcut sends a Beryl device token, not a Supabase JWT. The gateway would reject every call. The function checks the token itself.
 - `mcp`: Claude's first request has no token. It must reach the function to get the `401` with the metadata pointer that starts sign-in. The gateway would also accept a web-app session token. The function verifies every token itself.
 
 So each function carries its own authentication. Never remove that check from the code.
@@ -313,13 +320,13 @@ Each function has the same layout:
 | `core/`       | Generated copies of files from `packages/core` (section 6.4). All request logic lives here.       |
 | `deno.json`   | An empty import map.                                                                              |
 
-The split keeps the logic testable. `app.ts` takes the environment and `fetch` as arguments, so tests need no network.
+The split keeps the logic testable. `app.ts` takes the environment and `fetch` as arguments, so tests need no network. `capture` also takes the name lookup: `createApp(env, fetchFn, resolve)`.
 
 ### 6.4 Vendored `core/` copies
 
 Supabase deploys only `supabase/functions/`. A function cannot import `@beryl/core` as a package. So each function has a `core/` folder with copies of the files it needs.
 
-- The list of files is `packages/core/src/groceries/vendor/vendor.ts`. It has one target for `grocery-sync` (5 files) and one for `mcp` (12 files).
+- The list of files is `packages/core/src/groceries/vendor/vendor.ts`. It has one target for `grocery-sync` (5 files), one for `mcp` (12 files), and one for `capture` (37 files: the handler, the URL guard and guarded fetch, the recipe readers, and the ingredient parser). Two sources named `types.ts` get renamed copies.
 - `pnpm --filter @beryl/core vendor:functions` writes the copies. It adds a header (`GENERATED ... Do not edit`) and rewrites relative imports to `./name.ts`.
 - A test in `packages/core` (`vendor.test.ts`) fails when a copy is out of date.
 - Never edit a copy by hand. Edit the source, then run the command.
@@ -369,9 +376,21 @@ Tools (all read only):
 
 Untrusted text: recipe titles, tags, notes, sources, ingredient lines, and steps can come from web pages. The server returns each such field inside an `untrusted` object. It removes hidden characters and cuts text to a length cap. Every result starts with a fixed note that says the text is data and never an instruction. Ids, statuses, numbers, and dates stay outside `untrusted`. See [Connector threat model](connector-threats.md).
 
-### 6.7 Deno CI
+### 6.7 `capture`
 
-The CI job `deno` runs for each function (`grocery-sync` and `mcp`). It runs `deno check` on `index.ts` and `app.test.ts`, which also checks the vendored copies. Then it runs `deno test` on the function folder. Vitest in `packages/core` tests the request logic. The Deno tests cover the wiring in `app.ts`.
+Contract: [Share to Beryl](share-to-beryl.md). One call: `POST .../v1/capture` with `{url, text}`.
+
+1. The handler checks the route, the method, and the token shape, then reads at most 64 KB of body and checks the link with the URL import's rules.
+2. It hashes the token and calls `capture_begin` with the secret key. That checks the device by hash (`28000`, then `401`), checks that the member who issued the device is now an admin or an editor (`42501`, then `403`), and counts the request against 30 per device per hour (`53400`, then `429`). Nothing is fetched before this passes.
+3. It fetches the page with the guarded fetch in `packages/core/src/recipe-import/fetch-page.ts`, a port of the web app's. An Instagram link reads the caption. When the page gives no recipe, it reads the copied text.
+4. A recipe goes through `capture_catalog` (to match lines) and `capture_save_recipe`, which calls `save_recipe` as its owner: To try, not reviewed. No recipe goes to `capture_record_failure`: an `import_failed` To fix item with the link and the text.
+5. `service_role` reaches recipe data only through these functions, and each checks the device and role again.
+
+The web app and this function each have a copy of the URL guard. The core copy passes the web copy's tests.
+
+### 6.8 Deno CI
+
+The CI job `deno` runs for each function (`grocery-sync`, `mcp`, and `capture`). It runs `deno check` on `index.ts` and `app.test.ts`, which also checks the vendored copies. Then it runs `deno test` on the function folder. Vitest in `packages/core` tests the request logic. The Deno tests cover the wiring in `app.ts`.
 
 ## 7. `packages/core`
 
@@ -387,6 +406,7 @@ Package: `@beryl/core`. It is pure code with no side effects. It has no runtime 
 | `preferences/`   | Local-date helpers and note expiry.                                                                                                                                                                                                                                         |
 | `recipes/`       | Recipe search patterns, shared by the web list and the connector.                                                                                                                                                                                                           |
 | `groceries/`     | The grocery-sync request handler, snapshot cleaning, summaries, device tokens, and the vendor script.                                                                                                                                                                       |
+| `capture/`       | The `capture` request handler (share to Beryl), recipe limits and ingredient rows for a shared recipe, and its notification text. `recipe-import/` also holds the URL guard and guarded fetch it uses.                                                                      |
 | `connector/`     | The MCP handler, tool definitions, JWT checks, key cache, result shaping, and the untrusted-text helpers.                                                                                                                                                                   |
 | `text.ts`        | Shared text normalising.                                                                                                                                                                                                                                                    |
 
@@ -432,12 +452,12 @@ All four workflows are in `.github/workflows/`.
 
 ### 10.1 `ci.yml`: on every pull request and push to `main`
 
-| Job           | Runs on     | What it does                                                                                |
-| ------------- | ----------- | ------------------------------------------------------------------------------------------- |
-| `check`       | PR and push | `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`. |
-| `migrations`  | PR only     | Runs `check-migrations` against the base branch. It fetches full history.                   |
-| `deno`        | PR and push | A matrix of `grocery-sync` and `mcp`. It runs `deno check` and `deno test` (Deno v2.9.6).   |
-| `secret-scan` | PR and push | Installs a pinned gitleaks release, verifies its checksum, and scans the full git history.  |
+| Job           | Runs on     | What it does                                                                                          |
+| ------------- | ----------- | ----------------------------------------------------------------------------------------------------- |
+| `check`       | PR and push | `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`.           |
+| `migrations`  | PR only     | Runs `check-migrations` against the base branch. It fetches full history.                             |
+| `deno`        | PR and push | A matrix of `grocery-sync`, `mcp`, and `capture`. It runs `deno check` and `deno test` (Deno v2.9.6). |
+| `secret-scan` | PR and push | Installs a pinned gitleaks release, verifies its checksum, and scans the full git history.            |
 
 The workflow has read-only `contents` permission. A new push to the same ref cancels the older run. Checkouts do not keep credentials.
 
@@ -771,8 +791,8 @@ flowchart LR
 | Secret or key                      | Where it lives                                                                                    | Who uses it                                                                  |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
 | Supabase publishable key           | Vercel environment (`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`). Supabase gives it to Edge Functions. | Web app and `mcp`. It is safe in the browser, because RLS protects the data. |
-| Supabase secret (service role) key | Supabase function environment only                                                                | `grocery-sync` only, to call two RPCs. No other code reads it.               |
-| Device tokens                      | Shown once to an admin, then held in the Shortcut. The database holds only the SHA-256 hash.      | `grocery-sync` checks the hash.                                              |
+| Supabase secret (service role) key | Supabase function environment only                                                                | `grocery-sync` (two RPCs) and `capture` (four RPCs). No other code reads it. |
+| Device tokens                      | Shown once to an admin, then held in the Shortcut. The database holds only the SHA-256 hash.      | `grocery-sync` and `capture` check the hash.                                 |
 | User session tokens                | Cookies set by `@supabase/ssr`                                                                    | Web app. `mcp` never sees a web session token as valid (no `client_id`).     |
 | Connector access tokens            | Held by Claude. Issued by Supabase Auth.                                                          | `mcp` verifies them against the JWKS.                                        |
 | Export database login              | GitHub secret `FIXTURE_EXPORT_DATABASE_URL` (and `..._CA`)                                        | The `Export corrections` workflow. The role can only read one view.          |
@@ -797,6 +817,7 @@ The same limits apply to Claude, because the connector acts as the person who ap
 - Browser to web server: the session cookie. Every server action starts with `requireRole`, and RLS checks again.
 - Web server to Postgres: publishable key plus user session. No secret key.
 - Phone to `grocery-sync`: device token, hashed. The function calls Postgres with the secret key, but only through two functions that check the hash.
+- Phone to `capture`: device token, hashed. The function calls Postgres with the secret key, but only through four functions that check the hash and the issuing member's role. It fetches pages only through the SSRF guard, and never sends the key there.
 - Claude to `mcp`: an OAuth JWT checked against the JWKS. The function calls Postgres as the person.
 - Do not add a code path that uses the secret key in the web app.
 - Never render stored text as HTML.
@@ -812,18 +833,18 @@ Threat documents: [Security headers](security.md) and [Connector threat model](c
 
 Variables (names only):
 
-| Name                                                         | Where                                 | Purpose                                                                      |
-| ------------------------------------------------------------ | ------------------------------------- | ---------------------------------------------------------------------------- |
-| `NEXT_PUBLIC_SUPABASE_URL`                                   | Vercel, local                         | Supabase project base URL. Required.                                         |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`                       | Vercel, local                         | The publishable key. Required.                                               |
-| `NEXT_PUBLIC_AUTH_GOOGLE_ENABLED`                            | Vercel, local                         | Google sign-in is on only when the value is exactly `true`. Optional.        |
-| `SUPABASE_URL`                                               | Supabase gives it to both functions   | The project URL inside a function.                                           |
-| `SUPABASE_PUBLISHABLE_KEYS`, `SUPABASE_ANON_KEY`             | Supabase gives them to `mcp`          | The publishable key (new style, or the legacy key).                          |
-| `SUPABASE_SECRET_KEYS`, `SUPABASE_SERVICE_ROLE_KEY`          | Supabase gives them to `grocery-sync` | The secret key (new style, or the legacy key).                               |
-| `MCP_RESOURCE_URL`, `MCP_AUTH_ISSUER`, `MCP_ALLOWED_ORIGINS` | Supabase secret store, optional       | Override the endpoint URL, the token issuer, or the allowed browser origins. |
-| `FIXTURE_EXPORT_DATABASE_URL`, `FIXTURE_EXPORT_DATABASE_CA`  | GitHub secrets                        | The export login and its CA.                                                 |
-| `FIXTURE_CAPTURE_URLS`                                       | GitHub secret or variable             | The capture list.                                                            |
-| `CORRECTIONS_EXPORT_REPO`, `CORRECTIONS_EXPORT_BASE`         | GitHub variables, optional            | Where the export pull request goes.                                          |
+| Name                                                         | Where                                               | Purpose                                                                      |
+| ------------------------------------------------------------ | --------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_SUPABASE_URL`                                   | Vercel, local                                       | Supabase project base URL. Required.                                         |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`                       | Vercel, local                                       | The publishable key. Required.                                               |
+| `NEXT_PUBLIC_AUTH_GOOGLE_ENABLED`                            | Vercel, local                                       | Google sign-in is on only when the value is exactly `true`. Optional.        |
+| `SUPABASE_URL`                                               | Supabase gives it to both functions                 | The project URL inside a function.                                           |
+| `SUPABASE_PUBLISHABLE_KEYS`, `SUPABASE_ANON_KEY`             | Supabase gives them to `mcp`                        | The publishable key (new style, or the legacy key).                          |
+| `SUPABASE_SECRET_KEYS`, `SUPABASE_SERVICE_ROLE_KEY`          | Supabase gives them to `grocery-sync` and `capture` | The secret key (new style, or the legacy key).                               |
+| `MCP_RESOURCE_URL`, `MCP_AUTH_ISSUER`, `MCP_ALLOWED_ORIGINS` | Supabase secret store, optional                     | Override the endpoint URL, the token issuer, or the allowed browser origins. |
+| `FIXTURE_EXPORT_DATABASE_URL`, `FIXTURE_EXPORT_DATABASE_CA`  | GitHub secrets                                      | The export login and its CA.                                                 |
+| `FIXTURE_CAPTURE_URLS`                                       | GitHub secret or variable                           | The capture list.                                                            |
+| `CORRECTIONS_EXPORT_REPO`, `CORRECTIONS_EXPORT_BASE`         | GitHub variables, optional                          | Where the export pull request goes.                                          |
 
 Next.js inlines `NEXT_PUBLIC_` values at build time. Redeploy after you change one. The web app does not read `SUPABASE_SECRET_KEY`. [Configuration](configuration.md) lists the web variables. It does not list the function or workflow names. See this page for them.
 
@@ -867,7 +888,8 @@ The roadmap is issue #36. The "MVP cut" section sets the order. This list is sho
 - #17 Backup and restore drill (deferred by the owner).
 - #228 Revoke direct calls to `resolve_ingredient_line`. #231 Test rematch writes under RLS.
 - #161 Decide on emails and blind sets before the repo goes public.
-- Accepted risk: DNS rebinding in URL import.
+- Accepted risk: DNS rebinding in URL import and in `capture`.
+- A grocery-sync device token can also add recipes through `capture`. A per-device scope is not built.
 - There is no staging environment.
 
 ## 15. Where to read next
@@ -884,6 +906,7 @@ The roadmap is issue #36. The "MVP cut" section sets the order. This list is sho
 | Settings and preferences | [preferences.md](preferences.md)                                                                                           |
 | Plan and cooked log      | [plan.md](plan.md), [cooked-log.md](cooked-log.md)                                                                         |
 | Grocery sync             | [grocery-sync.md](grocery-sync.md)                                                                                         |
+| Share to Beryl           | [share-to-beryl.md](share-to-beryl.md)                                                                                     |
 | Connector                | [connector.md](connector.md), [connector-threats.md](connector-threats.md)                                                 |
 | Security headers         | [security.md](security.md)                                                                                                 |
 | Configuration and deploy | [configuration.md](configuration.md), [deploy.md](deploy.md)                                                               |

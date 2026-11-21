@@ -21,6 +21,7 @@ Project documentation. Put investigation notes in `docs/spikes/`. The top-level 
 - [Parsing corrections](corrections.md): how fixes to parsed lines are recorded as test cases, the privacy checkbox, the export view, and the parser version rule.
 - [Fixture capture](fixture-capture.md): the tool that collects anonymized real-world ingredient lines and JSON-LD structures for tests, and how to run it.
 - [Corrections export](corrections-export.md): the weekly workflow that turns corrections into fixtures, the export login, the one-time setup, and the open-source model.
+- [Share to Beryl](share-to-beryl.md): the share-sheet Shortcut that saves a recipe link with a device token, the `capture` function contract, the role and rate-limit checks, and the To fix fallback.
 - [Grocery sync](grocery-sync.md): the Shortcut contract for pull and push, device tokens, what is stored, how purchases are found, and how to deploy the function.
 - [Testing](testing.md): browser tests on preview branches with Playwright, the seed data and test people, how to run the tests locally, and the owner setup steps.
 - [Security headers](security.md): the headers every route sends, the Content Security Policy and why it is report-only for now, and how to enforce it.

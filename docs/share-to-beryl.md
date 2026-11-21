@@ -1,0 +1,175 @@
+# Share to Beryl
+
+This page describes how a recipe link goes from the iPhone share sheet straight into Beryl, with no Safari and no sign-in. It gives the Shortcut build steps, the contract of the `capture` Edge Function, what Beryl saves, the security checks, and how to deploy.
+
+Issue: #252. The older path, which opens the Import page in Safari, is in [Install](install.md).
+
+## What happens
+
+1. In Instagram, Safari, or any app, you press Share, then **Send to Beryl**.
+2. The Shortcut reads the clipboard. If you copied a caption first, it goes along with the link.
+3. The Shortcut posts the link and the text to the `capture` Edge Function with a device token.
+4. Beryl reads the recipe and answers with one line. The Shortcut shows it in a notification.
+
+What Beryl does with the link:
+
+- **An Instagram post or reel link.** Beryl fetches the public post and reads the caption, the same way as the Instagram import. Instagram often shows a sign-in page instead. Then Beryl reads the copied text instead.
+- **Any other link.** Beryl runs the normal URL import: it fetches the page with the same guards and reads its recipe data. If the page has none, Beryl tries the copied text.
+- **A recipe is found.** Beryl saves it as To try, not reviewed, with the link as its source. Its ingredient lines are read and matched like any import. A page that shows only a preview gets the same "may be incomplete" flag as the URL import.
+- **The link is already saved.** Beryl changes nothing and says so.
+- **No recipe is found.** Beryl adds a "To fix" item with the link, a reason code, and the copied text, so nothing is lost. Only one open item is kept per link.
+
+The notification lines:
+
+| Result        | Notification                                     |
+| ------------- | ------------------------------------------------ |
+| Saved         | `Beryl: saved "<title>" to try.`                 |
+| Already saved | `Beryl: "<title>" is already saved.`             |
+| To fix        | `Beryl: no recipe found. The link is in To fix.` |
+
+## Build the Shortcut
+
+You need a device token. An admin issues one in More, then Devices. A token from a grocery-sync device works too. See "Who may share" below.
+
+In the Shortcuts app, make a new Shortcut named **Send to Beryl**:
+
+1. Open the Shortcut's details (the **i** button). Turn on **Show in Share Sheet**. Under **Share Sheet Types**, choose **URLs** and **Text** only.
+2. Set **If there is no input** to **Stop and Respond**.
+3. Add **Get Clipboard**.
+4. Add **Get Contents of URL**:
+   - URL: `<your-supabase-url>/functions/v1/capture/v1/capture`
+   - Method: **POST**
+   - Headers: `Authorization` = `Bearer <device token>`
+   - Request Body: **JSON**, with two **Text** fields:
+     - `url` = **Shortcut Input**
+     - `text` = **Clipboard**
+5. Add **Get Dictionary Value**: get the value for `summary` in **Contents of URL**.
+6. Add **Show Notification** with **Dictionary Value**.
+
+Replace `<your-supabase-url>` with the project URL and `<device token>` with the token. Never put either in the repo, an issue, or a chat. The token is a secret: anyone who has it can add recipes until an admin revokes the device.
+
+From Instagram: if the post may be behind a sign-in wall, first press **...**, then copy the caption (or **Copy link**, then long-press the caption and copy it). Then press Share, then **Send to Beryl**. An old link on the clipboard does no harm: Beryl uses it only when the caption has a recipe.
+
+Owner test, not done yet: share a real Instagram post from the iPhone, and check the notification and the recipe. **Not confirmed.**
+
+## Contract
+
+One endpoint on the Supabase Edge Function `capture`:
+
+| Call    | Method | Path          |
+| ------- | ------ | ------------- |
+| Capture | `POST` | `/v1/capture` |
+
+`v1` is the contract version. A change that breaks the Shortcut gets a new version.
+
+### Request
+
+```
+Authorization: Bearer <device token>
+Content-Type: application/json
+```
+
+```json
+{ "url": "https://www.instagram.com/p/<code>/", "text": "<copied caption>" }
+```
+
+- `url`: the shared link. When it is missing or blank, Beryl uses the first `http` or `https` link in `text`. The link must pass the URL import's rules: `https` (an `http` link is upgraded), no user name or password, no port, no IP address, and not a local name such as `localhost` or `*.local`.
+- `text`: optional. Copied text, read only when the link gives no recipe. Cut to 20,000 characters.
+
+### Response
+
+Every response is JSON with `version`, `ok`, and a one-line `summary`. A success also has `result` (`saved`, `already_saved`, or `to_fix`) and, for the first two, `recipe_id`.
+
+```json
+{
+  "version": 1,
+  "ok": true,
+  "result": "saved",
+  "summary": "Beryl: saved \"Lentil soup\" to try.",
+  "recipe_id": "<id>"
+}
+```
+
+### Errors
+
+| Status | `error`              | When                                                                           |
+| ------ | -------------------- | ------------------------------------------------------------------------------ |
+| 400    | `bad_request`        | The body is not a JSON object, or it has no acceptable link.                   |
+| 401    | `unauthorized`       | No token, a token of the wrong shape, an unknown token, or a revoked device.   |
+| 403    | `forbidden`          | The member who issued the device is not an admin or an editor now.             |
+| 404    | `not_found`          | The path does not end in `/v1/capture`.                                        |
+| 405    | `method_not_allowed` | Not `POST`.                                                                    |
+| 413    | `too_large`          | The body is over 64 KB.                                                        |
+| 429    | `rate_limited`       | The device made 30 requests in the last hour. `Retry-After` is 3600.           |
+| 500    | `server_error`       | Anything else. The summary says to try again later. The log holds only a code. |
+
+Every 401 looks the same, whatever was wrong with the token. No error repeats the link, the text, or anything from the page.
+
+### Limits
+
+| What                       | Limit                                                  |
+| -------------------------- | ------------------------------------------------------ |
+| Request body               | 64 KB                                                  |
+| Link                       | 2,000 characters                                       |
+| Copied text read           | 20,000 characters                                      |
+| Copied text kept in To fix | 10,000 characters                                      |
+| Requests per device        | 30 in a one-hour window                                |
+| Page fetch                 | 8 seconds, 2 MB, 3 redirects, HTML                     |
+| Recipe                     | The recipe editor's limits (see [Recipes](recipes.md)) |
+
+## Who may share
+
+The `capture` function uses the grocery-sync devices (`grocery_devices`). A device may add recipes only while the member who issued it is an admin or an editor. The role is read on every call, so moving that member to the groceries role, or removing them, stops their devices at once. Only admins can issue devices today, so in practice every active device of a current admin or editor works.
+
+A grocery-sync token can therefore also add recipes. That is the trade-off for using the existing Devices page. A per-device scope (sync only, or share only) needs a change to the Devices page and is not built.
+
+## Security
+
+- **Device token.** The function checks the token's shape before it reads the body, then hashes it with SHA-256. Only the hash goes to the database, which finds the device by hash (see "Device tokens" in [Grocery sync](grocery-sync.md)). No code compares secrets, so no constant-time compare is needed. The function never logs a token, a header, a link, or shared text.
+- **Role.** The database checks the issuing member's role on every call, inside each function.
+- **Order of checks.** Route, method, token shape, body size, then one database call that checks the device, the role, and the rate limit. Only after that does the function fetch a page.
+- **Rate limit.** 30 requests per device per hour, in `capture_rate_limits`. A refused request does not raise the count past the limit.
+- **SSRF.** Pages are fetched with the URL import's guard, copied into `packages/core/src/recipe-import/url-guard.ts` and `fetch-page.ts`: https only, public names only, every resolved address checked (private, loopback, link-local, metadata, and other special ranges are refused), redirects followed by hand and checked again, 8 seconds, 2 MB, HTML only, no cookies and no credentials. The secret key is never sent to a page.
+- **Residual risk: DNS rebinding.** As in the URL import, the name is resolved, checked, and then resolved again by `fetch`. Accepted for the same reason: only devices that an admin issued can reach the fetch.
+- **Name lookup.** The function resolves names with `Deno.resolveDns` (A and AAAA). If the lookup fails, the page is refused and the link goes to To fix. That `Deno.resolveDns` works on the hosted Edge Runtime is **Not confirmed**.
+- **Untrusted text.** Page and clipboard text is read as data. Only the recipe fields read from it are saved. To fix keeps the copied text as a JSON string, which the To fix page shows as plain text. A title in a notification is cleaned of control and direction characters and cut to 80 characters.
+- **Least privilege.** The secret key can call only the four capture functions and the grocery-sync functions for this purpose. Each takes the token hash and refuses without a valid device. The save function reads only six recipe keys, always saves as To try and not reviewed, and repeats the editor's limits.
+
+## What Beryl stores
+
+- A recipe, through `save_recipe`, the same save path as every import. With it, a `capture_incomplete` To fix item when the page shows only a preview.
+- Or an `import_failed` To fix item with `detail` = `{url, reason, source: "share", text}`. The link has no user name, password, or fragment.
+- `grocery_devices.last_used_at` on each accepted call.
+- `capture_rate_limits`: one row per device with the window start and the count. No API role can read it.
+
+## How the parts fit
+
+| Part                                                            | What it does                                                                 |
+| --------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `packages/core/src/capture/handler.ts`                          | The request handler: checks, reading, and responses. Pure; tested by Vitest. |
+| `packages/core/src/capture/draft.ts`                            | Recipe limits, ingredient rows, and link variants.                           |
+| `packages/core/src/capture/summary.ts`                          | Notification and To fix text.                                                |
+| `packages/core/src/recipe-import/url-guard.ts`, `fetch-page.ts` | The SSRF guard and guarded fetch, ported from the web app.                   |
+| `supabase/functions/capture/app.ts`                             | Builds the handler: the secret key, PostgREST calls, fetch, the name lookup. |
+| `supabase/functions/capture/core/`                              | Generated copies of the core files. Do not edit.                             |
+| `supabase/migrations/20261121170000_capture_share.sql`          | The rate-limit table and the four functions.                                 |
+
+### Shared code
+
+The function runs the shared core code directly. Its files are copied into `supabase/functions/capture/core/` by `pnpm --filter @beryl/core vendor:functions`, as for grocery-sync. The list is `CAPTURE` in `packages/core/src/groceries/vendor/vendor.ts`. This keeps the function on the same reader, parser, and guard as the web app, needs no server-to-server secret, and keeps the web app out of the path.
+
+The web app still has its own copy of the URL guard and the fetch in `apps/web/lib/recipes/import/`. The core copies pass the web copies' tests. Moving the web app to the core copies is a follow-up.
+
+## Deploy
+
+The function is declared in `supabase/config.toml` with `verify_jwt = false`, so the GitHub integration deploys it on merge. The Shortcut sends a Beryl device token, not a Supabase JWT, so the gateway check would refuse every call. The function checks the token itself.
+
+The function reads `SUPABASE_URL` and the secret key (`SUPABASE_SECRET_KEYS`, else `SUPABASE_SERVICE_ROLE_KEY`) from the Edge Function environment. Supabase sets them. No other secret is needed.
+
+To deploy by hand: `supabase functions deploy capture --no-verify-jwt`.
+
+Check after deploy: a request with no token gets 401.
+
+```bash
+curl -s -X POST "<your-supabase-url>/functions/v1/capture/v1/capture" -d '{}'
+```
