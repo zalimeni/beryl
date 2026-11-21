@@ -50,7 +50,55 @@ const MCP: VendorTarget = {
   ],
 };
 
-export const VENDOR_TARGETS: readonly VendorTarget[] = [GROCERY_SYNC, MCP];
+/**
+ * The capture (share to Beryl) function's copies: the request handler, the
+ * guarded page fetch, the recipe readers, and the ingredient parser. Two
+ * sources share the name types.ts, so their copies are renamed.
+ */
+const CAPTURE: VendorTarget = {
+  dir: 'supabase/functions/capture/core',
+  files: [
+    { source: 'capture/draft.ts', copy: 'draft.ts' },
+    { source: 'capture/handler.ts', copy: 'handler.ts' },
+    { source: 'capture/summary.ts', copy: 'summary.ts' },
+    { source: 'groceries/token.ts', copy: 'token.ts' },
+    { source: 'ingredients/alternatives.ts', copy: 'alternatives.ts' },
+    { source: 'ingredients/amount-last.ts', copy: 'amount-last.ts' },
+    { source: 'ingredients/commas.ts', copy: 'commas.ts' },
+    { source: 'ingredients/equipment.ts', copy: 'equipment.ts' },
+    { source: 'ingredients/flag.ts', copy: 'flag.ts' },
+    { source: 'ingredients/label.ts', copy: 'label.ts' },
+    { source: 'ingredients/match.ts', copy: 'match.ts' },
+    { source: 'ingredients/measure.ts', copy: 'measure.ts' },
+    { source: 'ingredients/normalize.ts', copy: 'normalize.ts' },
+    { source: 'ingredients/notes.ts', copy: 'notes.ts' },
+    { source: 'ingredients/numbers.ts', copy: 'numbers.ts' },
+    { source: 'ingredients/parse.ts', copy: 'parse.ts' },
+    { source: 'ingredients/rows.ts', copy: 'rows.ts' },
+    { source: 'ingredients/singular.ts', copy: 'singular.ts' },
+    { source: 'ingredients/types.ts', copy: 'ingredient-types.ts' },
+    { source: 'ingredients/units.ts', copy: 'units.ts' },
+    { source: 'ingredients/words.ts', copy: 'words.ts' },
+    { source: 'recipe-import/detect-partial.ts', copy: 'detect-partial.ts' },
+    { source: 'recipe-import/duration.ts', copy: 'duration.ts' },
+    { source: 'recipe-import/extract.ts', copy: 'extract.ts' },
+    { source: 'recipe-import/fetch-page.ts', copy: 'fetch-page.ts' },
+    { source: 'recipe-import/find-recipe.ts', copy: 'find-recipe.ts' },
+    { source: 'recipe-import/html-text.ts', copy: 'html-text.ts' },
+    { source: 'recipe-import/instagram-caption.ts', copy: 'instagram-caption.ts' },
+    { source: 'recipe-import/instagram-export.ts', copy: 'instagram-export.ts' },
+    { source: 'recipe-import/json-ld.ts', copy: 'json-ld.ts' },
+    { source: 'recipe-import/json.ts', copy: 'json.ts' },
+    { source: 'recipe-import/limits.ts', copy: 'limits.ts' },
+    { source: 'recipe-import/lines.ts', copy: 'lines.ts' },
+    { source: 'recipe-import/servings.ts', copy: 'servings.ts' },
+    { source: 'recipe-import/split-steps.ts', copy: 'split-steps.ts' },
+    { source: 'recipe-import/types.ts', copy: 'import-types.ts' },
+    { source: 'recipe-import/url-guard.ts', copy: 'url-guard.ts' },
+  ],
+};
+
+export const VENDOR_TARGETS: readonly VendorTarget[] = [GROCERY_SYNC, MCP, CAPTURE];
 
 /** The grocery-sync copies, kept under their old names. */
 export const VENDOR_DIR = GROCERY_SYNC.dir;
