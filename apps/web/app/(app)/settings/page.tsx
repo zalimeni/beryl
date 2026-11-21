@@ -64,6 +64,13 @@ export default async function SettingsPage() {
             chevron
           />
           <ListRow
+            href="/settings/about"
+            title="About Beryl"
+            summary="The version, and who drew the cook."
+            wrapSummary
+            chevron
+          />
+          <ListRow
             href="/settings/account"
             title="Account"
             summary="Change your password."

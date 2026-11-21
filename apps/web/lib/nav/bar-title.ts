@@ -60,6 +60,7 @@ export const BAR_TITLES: readonly BarTitleRule[] = [
   { route: '/settings/preferences', text: 'Preferences', heading: true },
   { route: '/settings/appearance', text: 'Appearance', heading: true },
   { route: '/settings/account', text: 'Account', heading: true },
+  { route: '/settings/about', text: 'About Beryl', heading: true },
 ];
 
 /**
