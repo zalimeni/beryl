@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { Card } from '../../../components/ui/card';
 import { ListCard } from '../../../components/ui/list-card';
 import { ListRow } from '../../../components/ui/list-row';
+import { LogoBust } from '../../../components/ui/logo';
 import { RolePill, StatusPill } from '../../../components/ui/pill';
 import { getAppearance } from '../../../lib/appearance/server';
 import {
@@ -105,6 +106,7 @@ export async function RecipeResults({ filters }: { filters: RecipeFilters }) {
       {items.length > 0 ? <SelectToggle filters={filters} /> : null}
       {items.length === 0 ? (
         <div className="empty" role="status">
+          <LogoBust size={120} />
           <p>{filtered ? 'No recipes match these filters.' : 'No recipes in the book yet.'}</p>
           <Link href="/recipes/new" className="btn btn-dashed">
             Add recipe

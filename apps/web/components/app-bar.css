@@ -71,12 +71,40 @@
   height: 2rem;
 }
 
-/* The bust (or full badge) above the title on the sign-in pages. Decorative. */
+/* The rolling-pin badge above the title on the sign-in pages, and on the About
+   page. Decorative. Its size comes from the width and height attributes. */
 .logo-badge {
   display: block;
-  width: 10rem;
-  height: 10rem;
+  max-width: 100%;
+  height: auto;
   margin-bottom: var(--space-3);
+}
+
+/* The "empty counter" bust. Decorative. Its size comes from the width and
+   height attributes. */
+.logo-bust {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin-bottom: var(--space-3);
+}
+
+/* In the dark theme the bust's navy outline fades into the ground, so a soft
+   cream disc sits behind it. Two copies of one rule, as in tokens.css: a media
+   query for "follow device" and an attribute for a hand-picked Dark. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .logo-bust {
+    background: radial-gradient(circle closest-side, #fbf6ec 94%, transparent 100%);
+  }
+}
+
+:root[data-theme='dark'] .logo-bust {
+  background: radial-gradient(circle closest-side, #fbf6ec 94%, transparent 100%);
+}
+
+/* Inside an empty panel the bust leads the text, centred, with no extra gap. */
+.empty .logo-bust {
+  margin: 0;
 }
 
 /* The name as text. Only the pages outside the app shell show it. */

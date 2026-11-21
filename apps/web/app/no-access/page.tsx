@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { AppBar } from '../../components/app-bar';
 import { SignOutButton } from '../../components/sign-out-button';
-import { LogoBadge } from '../../components/ui/logo';
+import { LogoBust } from '../../components/ui/logo';
 import { Page } from '../../components/ui/page';
 import { requireSignedIn } from '../../lib/auth/session';
 import { createClient } from '../../lib/supabase/server';
@@ -29,7 +29,7 @@ export default async function NoAccessPage() {
   return (
     <>
       <AppBar showName />
-      <Page title="No access yet" lead={<LogoBadge />}>
+      <Page title="No access yet" lead={<LogoBust />}>
         <p>{VOICE.noAccess}</p>
         {canClaim === true ? (
           <ClaimAdminForm />

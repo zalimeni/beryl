@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { AppBar } from '../components/app-bar';
 import { NOT_FOUND_TITLE, NotFoundContent } from '../components/not-found-content';
-import { LogoBadge } from '../components/ui/logo';
+import { LogoBust } from '../components/ui/logo';
 import { Page } from '../components/ui/page';
 
 export const metadata: Metadata = { title: 'Not found · Beryl' };
@@ -16,7 +16,7 @@ export default function RootNotFound() {
   return (
     <>
       <AppBar showName />
-      <Page title={NOT_FOUND_TITLE} lead={<LogoBadge />}>
+      <Page title={NOT_FOUND_TITLE} lead={<LogoBust />}>
         <NotFoundContent />
       </Page>
     </>

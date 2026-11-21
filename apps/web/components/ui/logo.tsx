@@ -48,24 +48,56 @@ export function LogoMark({
 }
 
 /**
- * The full Beryl badge, for a large place such as the top of the sign-in
- * page. Use `LogoMark` for anything under about 64px: the badge has fine
- * detail that is lost when small.
+ * The rolling-pin badge: the owner's full logo, for a large place such as the
+ * top of the sign-in page, and small on the About page. Use `LogoMark` for the
+ * app bar and anything under about 48px: the badge's fine detail is lost there.
  *
- * It is the head-and-shoulders drawing `public/logo-bust.svg` or `.png`, else
- * the file `public/logo.svg` or `logo.png`, else the mark. When there is
- * no image it draws nothing, because the app bar already shows the placeholder.
- * The picture is decoration: the page names the app, so the alt text is empty.
+ * It is `public/logo.svg` or `logo.png`, else the mark. When there is no image
+ * it draws nothing, because the app bar already shows the placeholder. The
+ * picture is decoration: the page names the app, so the alt text is empty.
  */
 export function LogoBadge({
   className,
-  src = process.env.NEXT_PUBLIC_LOGO_BUST_SRC,
+  size = 160,
+  src = process.env.NEXT_PUBLIC_LOGO_SRC,
 }: {
   className?: string;
+  /** The side in pixels. */
+  size?: number;
   /** The image address. It defaults to the build-time setting. Empty means no image. */
   src?: string;
 }) {
   if (!src) return null;
-  // eslint-disable-next-line @next/next/no-img-element
-  return <img src={src} alt="" className={cx('logo-badge', className)} width={160} height={160} />;
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={src} alt="" className={cx('logo-badge', className)} width={size} height={size} />
+  );
+}
+
+/**
+ * The "empty counter" bust: the cook, head and shoulders. It is the picture
+ * for "nothing here" moments (not found, no access, an empty list) and for
+ * the voiced invitations to make something new. In the dark theme a soft
+ * cream disc sits behind it, in CSS, so the navy outline reads.
+ *
+ * It is `public/logo-bust.svg` or `.png`, else the badge, else the mark. With
+ * no image it draws nothing. The picture is decoration, so the alt text is
+ * empty.
+ */
+export function LogoBust({
+  className,
+  size = 128,
+  src = process.env.NEXT_PUBLIC_LOGO_BUST_SRC,
+}: {
+  className?: string;
+  /** The side in pixels. About 120 to 160 suits an empty state. */
+  size?: number;
+  /** The image address. It defaults to the build-time setting. Empty means no image. */
+  src?: string;
+}) {
+  if (!src) return null;
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={src} alt="" className={cx('logo-bust', className)} width={size} height={size} />
+  );
 }
