@@ -8,5 +8,5 @@ export { getAttentionSummary } from './summary';
 export { recordAttentionItem, hasOpenImportFailure, type RecordResult } from './record';
 export type { AttentionInput } from './validate';
 export type { AttentionSummary } from './plural';
-export { ATTENTION_KINDS, kindLabel } from './kinds';
+export { ATTENTION_KINDS, itemLabel, kindLabel } from './kinds';
 export type { AttentionKind } from './types';
