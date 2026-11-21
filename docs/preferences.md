@@ -100,7 +100,7 @@ Later features that need a date, such as meal plans and the cooked log, should u
 
 It runs as the caller. So it can only read the settings row if the caller may read it. Admins and editors can. Any other caller gets the UTC date. This matters little today, because only admins and editors reach the notes. Keep it in mind when you call it from a new place.
 
-Only signed-in users and the secret key can run it. Signed-out requests cannot.
+Only signed-in users can run it. Signed-out requests and the secret key cannot.
 
 ## When a note expires
 
