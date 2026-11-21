@@ -170,14 +170,15 @@ describe('migrations', () => {
 });
 
 describe('seed', () => {
-  it('applies on top of the migrations with generic data', async () => {
+  it('applies on top of the migrations with synthetic data', async () => {
     const seeded = await createMigratedDb({ seed: true });
     try {
       const countOf = async (table: string) =>
         (await seeded.query<{ n: number }>(`select count(*)::int as n from ${table}`)).rows[0]!.n;
       expect(await countOf('canonical_ingredients')).toBeGreaterThanOrEqual(20);
       expect(await countOf('ingredient_aliases')).toBeGreaterThan(0);
-      expect(await countOf('recipes')).toBe(0);
+      // The synthetic test recipes (docs/testing.md), not household data.
+      expect(await countOf('recipes')).toBe(3);
 
       const { rows } = await seeded.query<{ canonical: string }>(
         `select c.name as canonical from ingredient_aliases a

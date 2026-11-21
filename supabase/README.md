@@ -26,11 +26,14 @@ when a name does not match the pattern, or when a stamp is more than 24
 hours in the future. To run it locally, use
 `pnpm --filter @beryl/check-migrations check origin/main`.
 
-`supabase/seed.sql` holds generic seed data. It applies after all
+`supabase/seed.sql` holds synthetic test data: three test people (one
+for each role) and a few made-up recipes. It applies after all
 migrations and must contain nothing specific to any household.
-The hosted deploy does not apply it, so data that production needs,
-such as the starter ingredient catalog, ships as a migration instead
-(see `docs/ingredient-catalog.md`).
+Local stacks and the Supabase preview branch of each pull request apply
+it. The hosted deploy does not, so data that production needs, such as
+the starter ingredient catalog, ships as a migration instead (see
+`docs/ingredient-catalog.md`). The test people exist for the browser
+tests in `docs/testing.md`.
 
 ## How tests apply migrations
 
