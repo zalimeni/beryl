@@ -1,8 +1,11 @@
-import numpy as np, colorsys
+import os, colorsys
+import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
-SRC='/home/claude/beryl/docs/design-assets/logo-bust-source.jpg'
-OUT='/home/claude/logo-work/'
+HERE=os.path.dirname(os.path.abspath(__file__))
+SRC=os.path.join(HERE,'logo-bust-source.jpg')
+OUT=os.path.join(HERE,'work')+os.sep
+os.makedirs(OUT,exist_ok=True)
 S=np.array(Image.open(SRC).convert('RGB')).astype(np.float32)/255
 H,W,_=S.shape
 def rgb2hsv(a):

@@ -1,5 +1,8 @@
+import os
 from PIL import Image, ImageDraw, ImageFont
-P='/home/claude/beryl/apps/web/public/'; O='/home/claude/logo-work/'
+HERE=os.path.dirname(os.path.abspath(__file__))
+P=os.path.join(HERE,'..','..','apps','web','public')+os.sep; O=os.path.join(HERE,'work')+os.sep
+os.makedirs(O,exist_ok=True)
 rows=[('current: logo-mark.png',P+'logo-mark.png'),('current: logo-bust.png',P+'logo-bust.png'),('reference: logo.png',P+'logo.png'),
 ('bust-shifted-a',O+'bust-shifted-a.png'),('bust-shifted-b',O+'bust-shifted-b.png'),
 ('mark-wide-a',O+'mark-wide-a.png'),('mark-wide-b',O+'mark-wide-b.png'),
