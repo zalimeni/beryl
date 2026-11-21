@@ -106,6 +106,36 @@ describe('recipe_list view', () => {
     ]);
   });
 
+  // A new wording is a flagged line whose only flag is the missing catalog
+  // match. The marker and the Import badge both leave it out, so they agree.
+  it.each([
+    ['a new wording', { onlyUnmatched: true, item: 'sumac' }, false],
+    ['a flagged line with no item to group by', { onlyUnmatched: true, item: null }, true],
+    ['a doubtful reading', { onlyUnmatched: false, item: 'sumac' }, true],
+  ])('marks %s as needs_review: %s', async (_label, line, marked) => {
+    await db.query(`delete from public.recipe_ingredients`);
+    await db.query(
+      `insert into public.recipe_ingredients
+         (recipe_id, position, original_text, item, flag_only_unmatched, needs_review)
+       values ($1, 0, 'sumac', $2, $3, true)`,
+      [ids.empty, line.item, line.onlyUnmatched],
+    );
+    const { rows } = await queryAs<{ needs_review: boolean }>(
+      db,
+      actors.editor,
+      'select needs_review from public.recipe_list where id = $1',
+      [ids.empty],
+    );
+    expect(rows).toEqual([{ needs_review: marked }]);
+    const { rows: counts } = await queryAs<{ marked: number; badge: number }>(
+      db,
+      actors.editor,
+      `select (select count(*) from public.recipe_list where needs_review)::int as marked,
+              (select recipes_with_flagged_lines from public.attention_summary) as badge`,
+    );
+    expect(counts[0]?.marked).toBe(counts[0]?.badge);
+  });
+
   it.each([
     ['admin', 3],
     ['editor', 3],
