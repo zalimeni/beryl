@@ -64,6 +64,13 @@ Install the pre-commit hooks once:
 pip install pre-commit && pre-commit install
 ```
 
+The same hooks also run a few small file checks (trailing whitespace, final newline, YAML syntax, large files, and merge conflict markers) and two checks that use the repo's own pnpm install, so run `pnpm install` first:
+
+- The Prettier hook runs `prettier --check` on the staged files. It only checks. Run `pnpm format` to fix what it reports.
+- The ESLint hook runs ESLint with no warnings allowed on staged TypeScript and JavaScript files.
+
+These two are not about secrets. They give the same answer as `pnpm lint`, earlier.
+
 Run a scan of the whole history by hand with [gitleaks](https://github.com/gitleaks/gitleaks):
 
 ```bash
