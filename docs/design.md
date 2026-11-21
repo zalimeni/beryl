@@ -164,34 +164,56 @@ All buttons are at least 44px tall, weight 800. Use a real `button` for an actio
 
 **Logo mark.** `<LogoMark />` is a small picture with no name beside it. It is at the left of the app bar, and it is the picture for every small use (under about 64px). It is `public/logo-mark.svg` or `logo-mark.png`, SVG first. With neither, it falls back to the full badge `logo.svg` or `logo.png`. With none of the four, it is a placeholder: the heavy B of the install icons on a small surface tile with an outline, drawn inline as SVG with the colour tokens so it follows the theme. It is not a text wordmark. The mark has no alt text, because it sits in a link that carries the name "Beryl, home". `next.config.ts` checks for the files at build time, through `lib/brand/logo-file.ts`.
 
-**Logo badge.** `<LogoBadge />` is the large picture, 160px square, for the top of the sign-in, confirm, and no-access pages. It is above the heading, inside the page heading block, and it has an empty alt, because the page already names the app. It is the head-and-shoulders drawing `public/logo-bust.svg` or `logo-bust.png`, else `logo.svg` or `logo.png`, else the mark. With no image it draws nothing, because the bar already shows the placeholder. Do not use the badge small: its fine detail is lost.
+**Logo badge.** `<LogoBadge />` is the rolling-pin badge, centred: 160px square at the top of the sign-in, confirm, and consent pages, and 96px on the About page. It is above the heading, inside the page heading block, and it has an empty alt, because the page already names the app. It is `public/logo.svg` or `logo.png`, else the mark. With no image it draws nothing, because the bar already shows the placeholder. Do not use the badge under about 64px: its fine detail is lost.
+
+**Logo bust.** `<LogoBust />` is the "empty counter" cook, head and shoulders. It is 128px on the not-found and no-access pages and 120px above the text of an empty state (`.empty`: the recipe list, the empty week, and "To fix"). It is `public/logo-bust.svg` or `logo-bust.png`, else the badge, else the mark. It has an empty alt. See "Logo and the cook" for where it goes and where it does not.
+
+**About page.** `/settings/about` is a row on the More page. It shows the badge at 96px, the name "Beryl", the version, and a line crediting the artwork to the owner. The version is read from `apps/web/package.json` at build time (`next.config.ts` sets `NEXT_PUBLIC_APP_VERSION`).
+
+### Logo and the cook
+
+The owner's art is only cropped, scaled, and recoloured. It is never redrawn. The sources and spares are in `docs/design-assets/`.
+
+| Picture                           | File served     | Where it goes                                                     |
+| --------------------------------- | --------------- | ----------------------------------------------------------------- |
+| Badge (cook with the rolling pin) | `logo.png`      | Sign-in and confirm pages, and the About page (small)             |
+| Badge on cream                    | `logo-icon.png` | The Home Screen and install icons, the maskable one too           |
+| Circle mark (cook, wide, no pin)  | `logo-mark.png` | The app bar, the browser tab icons, and anything under about 48px |
+| "Empty counter" bust              | `logo-bust.png` | "Nothing here" pages and empty states, and invitations to create  |
+
+- **The bust is the voice of the cook.** Use it where she speaks: not found, no access, an empty list, and an empty panel that invites an action ("Add recipe", "Add a meal", an empty "To fix"). Do not use it on a list that is empty but invites nothing, such as the grocery list, which fills from Reminders. Do not use it as decoration elsewhere.
+- **Sizes.** The badge is 160px on the sign-in pages and 96px on About. The bust is 120 to 160px: 120px in an empty panel, so the action stays above the fold at 390 by 844, and 128px on a page. The mark is 32px tall in the bar.
+- **Dark theme.** The bust's navy outline fades into the dark ground, so in the dark theme only a soft cream disc (`#fbf6ec`, the light ground) sits behind it. It is CSS on `.logo-bust` in `components/app-bar.css`, not a second image. Both dark forms (device setting and hand-picked) carry the rule.
+- **Palette mapping.** The bust is recoloured to the app's palette: the outline to the badge's navy (the badge's `#1f3443` ring family; `#223545` is the ring colour of the marks), the hair and dress to a fixed hue in the greens, and the cap and apron left white. A last step matches the skin to the badge: mean face skin `#f1b79b`. `docs/design-assets/bust.py` and `marks.py` show how; the skin match was a final step from a script that is not kept here.
+- **Install icons.** The icon is the badge on the cream ground, kept inside the maskable safe zone (a circle of 40 percent radius), so one picture serves the plain and the maskable icons. The tab icons keep the circle mark, because the badge does not read at 16px.
 
 ### Logo files
 
 To change the logo, add files to `apps/web/public/`. No code change is needed.
 
-| File                      | Size and shape                                                                     | Used for                                                              |
-| ------------------------- | ---------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| `logo-mark.svg` or `.png` | Square. A PNG is at least 256px. Transparent outside the picture. Readable at 24px | The app bar, the browser tab icons, and every install icon            |
-| `logo.svg` or `.png`      | Square. A PNG is at least 512px. Transparent background                            | The mark when there is no mark. The large pages when there is no bust |
-| `logo-bust.svg` or `.png` | Square. A PNG is at least 512px. Transparent background                            | The sign-in, confirm, no-access, consent, and not-found pages         |
+| File                      | Size and shape                                                                     | Used for                                                                       |
+| ------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `logo-mark.svg` or `.png` | Square. A PNG is at least 256px. Transparent outside the picture. Readable at 24px | The app bar, the browser tab icons, and every install icon                     |
+| `logo.svg` or `.png`      | Square. A PNG is at least 512px. Transparent background                            | The sign-in, confirm, consent, and About pages. The mark when there is no mark |
+| `logo-bust.svg` or `.png` | Square. A PNG is at least 512px. Transparent background                            | The not-found and no-access pages, empty states, and invitations               |
+| `logo-icon.svg` or `.png` | Square. 512px or more. On the cream ground, no transparency, inside the safe zone  | The Home Screen and install icons. Without it the mark is used                 |
 
 - If both an SVG and a PNG exist for a name, the SVG is used.
 - The mark should be simple and fill its square, such as a head in a circle, so it reads at 24px. A picture with parts that stick out past the edge (such as a rolling pin) belongs in the full badge, not the mark.
-- `logo-bust.png` is the owner's head-and-shoulders drawing (`docs/design-assets/logo-bust-source.jpg`), cropped to a square, resized to 512px, and made transparent outside the outline. Its colours are the owner's own. The small mark stays the head in a circle, because the bust does not read at 24px.
+- `logo-bust.png` is the owner's head-and-shoulders drawing (`docs/design-assets/logo-bust-source.jpg`), cropped to a square, recoloured to the palette, resized to 512px, and made transparent outside the outline (see "Logo and the cook"). The small mark stays the head in a circle, because the bust does not read at 24px.
 - Any one file is enough. With only `logo.*`, the small uses show the full badge. With only `logo-mark.*`, the sign-in pages show the mark.
 - A PNG is used at the size it has. A 256px mark is enlarged for the 512px install icon and looks soft there. For sharp large icons, supply an SVG, or a mark PNG of 512px or more.
 
-The install and tab icons are built from the mark at build time, in `app/pwa-icons/[file]/route.tsx`, using `sharp`. They are static files and nothing is drawn per request. The sizing rules are pure code in `lib/brand/icons.ts`, with tests. With no logo file, the same files are the placeholder B.
+The install and tab icons are built at build time, in `app/pwa-icons/[file]/route.tsx`, using `sharp`. They are static files and nothing is drawn per request. The sizing rules are pure code in `lib/brand/icons.ts`, with tests. With no logo file, the same files are the placeholder B.
 
-| Icon                                   | Built as                                                                         |
-| -------------------------------------- | -------------------------------------------------------------------------------- |
-| `favicon-16.png`, `-32.png`, `-48.png` | The mark alone, transparent                                                      |
-| `icon-192.png`, `icon-512.png` (any)   | The mark filling the icon, on the cream ground colour                            |
-| `icon-maskable-512.png` (maskable)     | The mark scaled to the central 80 percent, on the aqua band colour               |
-| `apple-touch-icon.png` (180px)         | The mark filling the icon, on the cream ground colour, with no transparent pixel |
+| Icon                                   | Built as                                                                        |
+| -------------------------------------- | ------------------------------------------------------------------------------- |
+| `favicon-16.png`, `-32.png`, `-48.png` | The circle mark alone, transparent                                              |
+| `icon-192.png`, `icon-512.png` (any)   | `logo-icon.png` filling the icon (the mark on cream when there is no icon file) |
+| `icon-maskable-512.png` (maskable)     | `logo-icon.png` filling the icon, which keeps its picture inside the safe zone  |
+| `apple-touch-icon.png` (180px)         | `logo-icon.png` filling the icon, with no transparent pixel                     |
 
-The maskable icon keeps the mark inside the safe zone, a circle with a radius of 40 percent of the width, because a phone may crop it to a circle or a rounded square. The Apple icon has no transparency, because iOS fills transparent pixels with black. A phone keeps the icon it was given when the app was added, so after the logo changes, remove the Home Screen app and add it again (see [Install](install.md)).
+The maskable icon keeps the picture inside the safe zone (`logo-icon.png` already does; the mark fallback is scaled to 80 percent), a circle with a radius of 40 percent of the width, because a phone may crop it to a circle or a rounded square. The Apple icon has no transparency, because iOS fills transparent pixels with black. A phone keeps the icon it was given when the app was added, so after the logo changes, remove the Home Screen app and add it again (see [Install](install.md)).
 
 ## Navigation
 

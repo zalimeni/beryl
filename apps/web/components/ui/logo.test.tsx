@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { LogoBadge, LogoMark } from './logo';
+import { LogoBadge, LogoBust, LogoMark } from './logo';
 
 describe('LogoMark', () => {
   it.each([
@@ -60,5 +60,39 @@ describe('LogoBadge', () => {
     ['no setting at all', undefined],
   ])('with %s draws nothing, because the bar shows the placeholder', (_label, src) => {
     expect(renderToStaticMarkup(<LogoBadge src={src} />)).toBe('');
+  });
+});
+
+describe('LogoBadge size', () => {
+  it('takes a smaller side for the About page', () => {
+    const markup = renderToStaticMarkup(<LogoBadge src="/logo.png" size={96} />);
+    expect(markup).toContain('width="96"');
+    expect(markup).toContain('height="96"');
+  });
+});
+
+describe('LogoBust', () => {
+  it.each([
+    ['an SVG file', '/logo-bust.svg'],
+    ['a PNG file', '/logo-bust.png'],
+  ])('with %s draws a decorative image with the bust class', (_label, src) => {
+    const markup = renderToStaticMarkup(<LogoBust src={src} />);
+    expect(markup).toContain(`src="${src}"`);
+    expect(markup).toContain('alt=""');
+    expect(markup).toContain('class="logo-bust"');
+    expect(markup).toContain('width="128"');
+  });
+
+  it('takes a size for an empty state', () => {
+    expect(renderToStaticMarkup(<LogoBust src="/logo-bust.png" size={120} />)).toContain(
+      'height="120"',
+    );
+  });
+
+  it.each([
+    ['no file', ''],
+    ['no setting at all', undefined],
+  ])('with %s draws nothing', (_label, src) => {
+    expect(renderToStaticMarkup(<LogoBust src={src} />)).toBe('');
   });
 });

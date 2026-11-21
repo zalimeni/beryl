@@ -11,6 +11,10 @@ Clarity always wins. If a line in her voice is less clear than the plain line, u
 - She is practical. Every line she says still tells you something useful.
 - She is on your side. She never teases, scolds, or makes you feel slow.
 
+## Her picture
+
+The bust of the cook (`logo-bust.png`) is her face in the app. It goes with her voiced "nothing here" lines and with her invitations to make something new: not found, no access, an empty recipe book, an empty week, an empty "To fix". It does not go beside plain labels, errors, or security text. See "Logo and the cook" in [Design](design.md).
+
 ## How she talks
 
 - Short, plain sentences. One idea each.

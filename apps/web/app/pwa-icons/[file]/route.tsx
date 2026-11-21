@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { notFound } from 'next/navigation';
-import { ALL_ICONS, findIcon } from '../../../lib/brand/icons';
+import { ALL_ICONS, findIcon, fromIconSource } from '../../../lib/brand/icons';
 import { renderIcon } from '../../../lib/brand/render-icon';
 import { renderLogoIcon } from '../../../lib/brand/render-logo-icon';
 
@@ -17,12 +17,10 @@ export function generateStaticParams() {
 }
 
 /**
- * The logo image to build icons from, or null. `next.config.ts` chose it at
- * build time: the small mark, else the full badge. Its address is the file's
- * name under `public/`.
+ * The file for a build-time setting, or null. `next.config.ts` chose it. The
+ * address is the file's name under `public/`.
  */
-function logoFile(): string | null {
-  const src = process.env.NEXT_PUBLIC_LOGO_MARK_SRC;
+function logoFile(src: string | undefined): string | null {
   if (!src) return null;
   const path = join(process.cwd(), 'public', src);
   return existsSync(/* turbopackIgnore: true */ path) ? path : null;
@@ -33,9 +31,14 @@ export async function GET(_request: Request, { params }: { params: Promise<{ fil
   const icon = findIcon(file);
   if (!icon) notFound();
 
-  const path = logoFile();
+  // The full-size icons come from the Home Screen icon source when there is
+  // one. The tab icons, and every icon without one, come from the mark.
+  const iconSourceSpec = fromIconSource(icon);
+  const iconPath = iconSourceSpec ? logoFile(process.env.NEXT_PUBLIC_LOGO_ICON_SRC) : null;
+  const path = iconPath ?? logoFile(process.env.NEXT_PUBLIC_LOGO_MARK_SRC);
   if (path === null) return renderIcon(icon.size, icon.maskable);
 
-  const png = await renderLogoIcon(readFileSync(/* turbopackIgnore: true */ path), icon);
+  const spec = iconPath !== null && iconSourceSpec ? iconSourceSpec : icon;
+  const png = await renderLogoIcon(readFileSync(/* turbopackIgnore: true */ path), spec);
   return new Response(Buffer.from(png), { headers: { 'content-type': 'image/png' } });
 }

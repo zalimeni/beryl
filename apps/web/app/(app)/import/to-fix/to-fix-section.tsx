@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { LogoBust } from '../../../../components/ui/logo';
 import { formatDate } from '../../../../lib/attention/dates';
 import { detailEntries } from '../../../../lib/attention/detail';
 import { kindLabel } from '../../../../lib/attention/kinds';
@@ -67,7 +68,10 @@ export async function ToFixSection({ limit, pinnedRecipeId }: ToFixSectionProps)
       <RematchForm />
 
       {nothing ? (
-        <p className="empty">{VOICE.allInOrder} Nothing needs attention.</p>
+        <div className="empty">
+          <LogoBust size={120} />
+          <p>{VOICE.allInOrder} Nothing needs attention.</p>
+        </div>
       ) : (
         <p className="hint">
           {VOICE.noRush} Nothing here is urgent. Anything you leave stays saved and still works.
