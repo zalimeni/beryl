@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  hasEmptyParam,
   escapeLikePattern,
   filtersToQuery,
   hasActiveFilters,
@@ -168,6 +169,20 @@ describe('filtersToQuery', () => {
     };
     const params = Object.fromEntries(new URLSearchParams(filtersToQuery(filters)));
     expect(parseFilters(params)).toEqual(filters);
+  });
+});
+
+describe('hasEmptyParam', () => {
+  it.each([
+    [{}, false],
+    [{ q: 'soup' }, false],
+    [{ q: '' }, true],
+    [{ q: 'soup', role: '', maxActive: '' }, true],
+    [{ q: undefined }, false],
+    [{ tag: ['', 'x'] }, true],
+    [{ tag: ['a', 'b'] }, false],
+  ])('for %j returns %s', (params, expected) => {
+    expect(hasEmptyParam(params)).toBe(expected);
   });
 });
 

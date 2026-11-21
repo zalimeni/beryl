@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { redirect } from 'next/navigation';
 import { Suspense } from 'react';
 import { RecipeSearchForm } from '../../../components/recipe-search-form';
 import { Card } from '../../../components/ui/card';
@@ -9,6 +10,7 @@ import { RECIPE_EDITOR_ROLES } from '../../../lib/recipes/access';
 import {
   filtersToQuery,
   hasActiveFilters,
+  hasEmptyParam,
   PAGE_SIZE,
   parseFilters,
   searchKey,
@@ -25,6 +27,9 @@ export default async function RecipesPage({
 }) {
   const [, params] = await Promise.all([requireRole(RECIPE_EDITOR_ROLES), searchParams]);
   const filters = parseFilters(params);
+  // A form sent with scripting off carries every field, empty or not. Send the
+  // person to the same search with the empty ones dropped.
+  if (hasEmptyParam(params)) redirect(`/recipes${filtersToQuery(filters)}`);
 
   return (
     <Page>

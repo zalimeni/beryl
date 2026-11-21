@@ -64,6 +64,17 @@ export interface RecipeFilters {
 
 export type SearchParamsInput = Readonly<Record<string, string | string[] | undefined>>;
 
+/**
+ * True when any parameter is present but empty. A search form sent with
+ * scripting off carries every field, empty or not, so the page uses this to
+ * send the person to the same search with the empty ones dropped.
+ */
+export function hasEmptyParam(params: SearchParamsInput): boolean {
+  return Object.values(params).some((value) =>
+    Array.isArray(value) ? value.some((item) => item === '') : value === '',
+  );
+}
+
 function first(value: string | string[] | undefined): string {
   return (Array.isArray(value) ? value[0] : value) ?? '';
 }
