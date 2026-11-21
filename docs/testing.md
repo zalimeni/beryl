@@ -1,0 +1,100 @@
+# Testing
+
+Beryl has two kinds of tests.
+
+- **Unit and database tests** use Vitest. `pnpm test` runs them. They need no network. See `CLAUDE.md`.
+- **Browser tests** use Playwright. They sign in to a running copy of the app and click through the main journeys. This page covers them.
+
+The browser tests never touch production. They run against a Vercel preview that points at a Supabase preview branch, or against a local stack.
+
+## How it works
+
+1. A pull request opens. The Supabase GitHub integration creates a **preview branch**: a separate database with every migration applied, then `supabase/seed.sql`.
+2. Vercel builds a **preview** of the pull request. The Supabase Vercel integration gives the preview the keys of that branch (`NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`).
+3. Vercel protects previews. The tests pass **Protection Bypass for Automation**: the secret goes in the `x-vercel-protection-bypass` header.
+4. When Vercel reports the preview as ready, GitHub sends a `deployment_status` event. `.github/workflows/e2e.yml` runs for state `success` and environment `Preview`. It tests the deployment's `target_url`.
+5. The workflow uploads the HTML report and the traces as artifacts. Download them from the workflow run.
+
+The workflow skips, and passes, with a notice while the `VERCEL_AUTOMATION_BYPASS_SECRET` repository secret is not set.
+
+## The seed
+
+`supabase/seed.sql` adds synthetic data only:
+
+- Three test people, one for each role: `e2e-admin@example.test`, `e2e-editor@example.test`, and `e2e-groceries@example.test`. Each has a member row.
+- Three made-up recipes with ingredient lines, titled "Test lentil soup", "Test tray bake", and "Test bean salad".
+- The household settings row, if missing.
+
+**The test passwords are public and test-only.** They are in `apps/web/e2e/people.ts` and `supabase/seed.sql`: `beryl-e2e-admin-test`, `beryl-e2e-editor-test`, and `beryl-e2e-groceries-test`. They exist only on preview branches and local stacks. Set `E2E_ADMIN_PASSWORD`, `E2E_EDITOR_PASSWORD`, and `E2E_GROCERIES_PASSWORD` to use others, and change the seed to match.
+
+### Why the seed cannot reach production
+
+- The Supabase docs say a preview branch is seeded once, when it is created, from `./supabase/seed.sql` by default. They say persistent branches are seeded only when seeding is enabled in the config. The docs do not say whether the production project is seeded when a pull request merges. **Not confirmed.** The owner should check that the merge deployment does not run the seed (see the owner steps).
+- `supabase/config.toml` declares no seed settings for production. Production data that the app needs ships as a migration.
+- The seed does nothing anyway if `auth.users` already has a person, so it cannot add test accounts to a database with real accounts. It does the same for recipes.
+
+## The journeys
+
+They are in `apps/web/e2e/`. They run in a phone-sized Chromium.
+
+| Journey                                         | File              |
+| ----------------------------------------------- | ----------------- |
+| The sign-in page renders (read-only smoke)      | `smoke.e2e.ts`    |
+| A signed-out visit goes to sign-in (read-only)  | `smoke.e2e.ts`    |
+| The editor signs in and sees five tabs          | `journeys.e2e.ts` |
+| The editor adds a recipe by hand                | `journeys.e2e.ts` |
+| The editor plans a meal and marks it cooked     | `journeys.e2e.ts` |
+| The groceries role sees only Groceries and More | `journeys.e2e.ts` |
+| Signing out clears recipe drafts on the device  | `journeys.e2e.ts` |
+
+**URL import is not tested yet.** A preview cannot reach a fixture page without a live third-party site, and the import fetches from the server, so a page on the test machine is out of reach. Add that journey when there is a fixture host the preview can reach.
+
+The journeys that sign in write to the database. They run only when `E2E_ALLOW_WRITES=true`. The workflow sets it. Never set it for production. The smoke tests need no sign-in and write nothing.
+
+## Run the tests locally
+
+Install the browser once: `pnpm --filter @beryl/web exec playwright install chromium`. To use a Chrome you already have, set `E2E_CHROME_PATH`.
+
+Against a preview:
+
+```bash
+export E2E_BASE_URL=<the preview URL>
+export VERCEL_AUTOMATION_BYPASS_SECRET=<the secret>   # from your shell, never the repo
+export E2E_ALLOW_WRITES=true
+pnpm --filter @beryl/web e2e
+```
+
+Against a local stack (`supabase start` applies the migrations and the seed; run the web app with its keys):
+
+```bash
+pnpm --filter @beryl/web dev     # in one terminal
+E2E_ALLOW_WRITES=true pnpm --filter @beryl/web e2e
+```
+
+To run only the read-only checks, which are safe against any site: `pnpm --filter @beryl/web e2e --grep @smoke`.
+
+| Variable                          | Meaning                                                   | Default                 |
+| --------------------------------- | --------------------------------------------------------- | ----------------------- |
+| `E2E_BASE_URL`                    | The site to test.                                         | `http://localhost:3000` |
+| `VERCEL_AUTOMATION_BYPASS_SECRET` | Sent as `x-vercel-protection-bypass`. Not needed locally. | none                    |
+| `E2E_ALLOW_WRITES`                | `true` to run the journeys that sign in.                  | off                     |
+| `E2E_*_PASSWORD`                  | Test passwords for admin, editor, and groceries.          | the test defaults       |
+| `E2E_CHROME_PATH`                 | Use this Chrome.                                          | Playwright's Chromium   |
+
+An agent in a cloud session can run the same commands. Put the secret in the session environment, not in chat.
+
+## Owner steps
+
+1. **Supabase dashboard:** turn on Branching for the GitHub integration, so each pull request gets a preview branch. Check that production is not seeded when a branch merges.
+2. **Supabase dashboard:** connect the Vercel integration so previews get the branch keys. Check that Auth on preview branches allows email and password sign-in.
+3. **Vercel:** in the project's Deployment Protection settings, create a Protection Bypass for Automation secret.
+4. **GitHub:** add that secret to the repository's Actions secrets as `VERCEL_AUTOMATION_BYPASS_SECRET`.
+5. Optional, for agents in a cloud session: set the same secret in the session environment.
+
+Cost: a preview branch bills by the hour while it exists. Branches pause or go when the pull request closes.
+
+## Sources
+
+- Supabase [branching](https://supabase.com/docs/guides/deployment/branching/working-with-branches) and [seeding](https://supabase.com/docs/guides/local-development/seeding-your-database).
+- Vercel [Protection Bypass for Automation](https://vercel.com/docs/deployment-protection/methods-to-bypass-deployment-protection/protection-bypass-automation).
+- GitHub [`deployment_status` event](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#deployment_status).
