@@ -2,23 +2,17 @@ import type { PGlite } from '@electric-sql/pglite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createMigratedDb } from './migrated-db';
 
-// Issue #152: service_role (the secret key) reaches nothing in public by
-// default. The shim sets no default privileges on tables or sequences, but
-// production does: postgres grants all on new tables, sequences, and
-// functions in public to anon, authenticated, and service_role. This file
-// reproduces that before the migrations run, so the test proves the
-// migration removes service_role from those defaults.
-const PLATFORM_DEFAULTS = `
-alter default privileges for role postgres in schema public
-  grant all on tables to anon, authenticated, service_role;
-alter default privileges for role postgres in schema public
-  grant all on sequences to anon, authenticated, service_role;
-`;
+// Issues #152 and #280: a new object in public grants the API roles
+// nothing unless its migration grants it. The shim starts from the
+// platform's default privileges (all on new tables, sequences, and
+// functions for anon, authenticated, and service_role), so these tests
+// prove the migrations remove them.
+const apiRoles = ['anon', 'authenticated', 'service_role'] as const;
 
 let db: PGlite;
 
 beforeAll(async () => {
-  db = await createMigratedDb({ preludeSql: PLATFORM_DEFAULTS });
+  db = await createMigratedDb();
   await db.exec(`
     create table public.zz_new_table (id int primary key);
     create sequence public.zz_new_sequence;
@@ -36,53 +30,66 @@ async function privilege(sql: string, role: string): Promise<boolean> {
   return rows[0]!.v;
 }
 
-const checks = [
+const objects = [
   [
-    'zz_new_table',
+    'table',
     `select has_table_privilege($1, 'public.zz_new_table',
+       'select, insert, update, delete, truncate, references, trigger')
+     or has_any_column_privilege($1, 'public.zz_new_table', 'select, insert, update, references')
+     as v`,
+  ],
+  [
+    'view',
+    `select has_table_privilege($1, 'public.zz_new_view',
        'select, insert, update, delete, truncate, references, trigger') as v`,
   ],
   [
-    'zz_new_view',
-    `select has_table_privilege($1, 'public.zz_new_view', 'select, insert, update, delete') as v`,
-  ],
-  [
-    'zz_new_sequence',
+    'sequence',
     `select has_sequence_privilege($1, 'public.zz_new_sequence', 'usage, select, update') as v`,
   ],
 ] as const;
 
+const cases = apiRoles.flatMap((role) => objects.map(([kind, sql]) => [role, kind, sql] as const));
+
 describe('default privileges in public after the migrations', () => {
-  it.each(checks)('give service_role nothing on a new %s', async (_name, sql) => {
-    expect(await privilege(sql, 'service_role')).toBe(false);
+  it.each(cases)('give %s nothing on a new %s', async (role, _kind, sql) => {
+    expect(await privilege(sql, role)).toBe(false);
   });
 
-  // Only service_role changes. The other API roles keep the platform
-  // defaults, which each migration revokes table by table.
-  it.each(checks)('leave authenticated as it was on a new %s', async (_name, sql) => {
-    expect(await privilege(sql, 'authenticated')).toBe(true);
-  });
-
-  it('do not grant service_role execute on a new function once public is revoked', async () => {
-    await db.exec(
-      'revoke execute on function public.zz_new_function() from public, anon, authenticated',
+  it('grant no API role execute on a new function by name', async () => {
+    const { rows } = await db.query<{ grantee: string }>(
+      `select a.grantee::regrole::text as grantee
+       from pg_proc p, aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
+       where p.oid = 'public.zz_new_function()'::regprocedure and a.grantee <> 0
+         and a.grantee::regrole::text = any($1)`,
+      [apiRoles],
     );
-    expect(
-      await privilege(
-        `select has_function_privilege($1, 'public.zz_new_function()', 'execute') as v`,
-        'service_role',
-      ),
-    ).toBe(false);
+    expect(rows).toEqual([]);
   });
 
-  it('record no default grant to service_role for postgres in public', async () => {
-    const { rows } = await db.query<{ type: string }>(
-      `select d.defaclobjtype::text as type
-       from pg_default_acl d join pg_namespace n on n.oid = d.defaclnamespace
+  // Postgres grants execute on a new function to PUBLIC by its global
+  // default, which a per-schema default cannot remove. That is why each
+  // migration revokes execute from public on its new functions.
+  it.each(apiRoles)('let %s run a new function only through PUBLIC', async (role) => {
+    const sql = `select has_function_privilege($1, 'public.zz_new_function()', 'execute') as v`;
+    expect(await privilege(sql, role)).toBe(true);
+    await db.exec('revoke execute on function public.zz_new_function() from public');
+    try {
+      expect(await privilege(sql, role)).toBe(false);
+    } finally {
+      await db.exec('grant execute on function public.zz_new_function() to public');
+    }
+  });
+
+  it('record no default grant to an API role for postgres in public', async () => {
+    const { rows } = await db.query<{ type: string; grantee: string }>(
+      `select d.defaclobjtype::text as type, a.grantee::regrole::text as grantee
+       from pg_default_acl d
+       join pg_namespace n on n.oid = d.defaclnamespace,
+       aclexplode(d.defaclacl) a
        where n.nspname = 'public' and d.defaclrole = 'postgres'::regrole
-         and exists (
-           select 1 from aclexplode(d.defaclacl) a where a.grantee = 'service_role'::regrole
-         )`,
+         and a.grantee <> 0 and a.grantee::regrole::text = any($1)`,
+      [apiRoles],
     );
     expect(rows).toEqual([]);
   });
