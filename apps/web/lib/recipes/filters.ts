@@ -68,6 +68,26 @@ function first(value: string | string[] | undefined): string {
   return (Array.isArray(value) ? value[0] : value) ?? '';
 }
 
+/**
+ * The query string with every empty parameter left out, or null when none is
+ * empty. A form with scripting off sends each field, empty or not, so the
+ * page uses this to redirect to the clean address. A parameter with a value
+ * is kept as it is, in its order.
+ */
+export function withoutEmptyParams(params: SearchParamsInput): string | null {
+  const kept = new URLSearchParams();
+  let dropped = false;
+  for (const [name, raw] of Object.entries(params)) {
+    for (const value of Array.isArray(raw) ? raw : [raw]) {
+      if (value === undefined || value === '') dropped = dropped || value === '';
+      else kept.append(name, value);
+    }
+  }
+  if (!dropped) return null;
+  const query = kept.toString();
+  return query === '' ? '' : `?${query}`;
+}
+
 function wholeNumber(raw: string, min: number, max: number): number | null {
   if (!/^\d{1,6}$/.test(raw.trim())) return null;
   const value = Number(raw);
