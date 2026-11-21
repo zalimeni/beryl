@@ -1,9 +1,32 @@
 # Design assets
 
-Source artwork that the owner supplied. These files are inputs, not files the app serves.
+Source artwork and spares. These files are inputs, not files the app serves. The owner drew the art; the files here are crops, scales, and recolours of it.
 
-| File                   | What it is                                                                          |
-| ---------------------- | ----------------------------------------------------------------------------------- |
-| `logo-bust-source.jpg` | The cook, head and shoulders, on white. Source for `apps/web/public/logo-bust.png`. |
+| File                   | What it is                                                                                                               |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `logo-bust-source.jpg` | The cook, head and shoulders, on white. The original source for the bust.                                                |
+| `bust-final.png`       | The "empty counter" bust at 1024px, recoloured to the palette with skin matched to the badge. Source of `logo-bust.png`. |
+| `bust-shifted-a.png`   | Spare: an earlier recolour of the bust, with the colours shifted.                                                        |
+| `bust-shifted-b.png`   | Spare: a second shifted recolour.                                                                                        |
+| `mark-wide-a.png`      | The wide circle mark, 1024px. Source of `logo-mark.png`. (Not copied here: it is the file the app serves, scaled.)       |
+| `mark-wide-b.png`      | Spare: the bust in a cream circle with the badge's ring weight, as an alternative app bar mark.                          |
+| `icon-pin-1024.png`    | The rolling-pin badge on cream, 1024px, inside the safe zone. Source of `logo-icon.png`.                                 |
+| `icon-mark-1024.png`   | Spare: the circle mark on cream, as an alternative install icon.                                                         |
+| `bust.py`              | Makes the bust variants from `logo-bust-source.jpg`.                                                                     |
+| `marks.py`             | Makes the wide marks and the 1024px icon sources from the badge and the bust.                                            |
+| `sheet.py`             | Makes a contact sheet to compare the variants.                                                                           |
 
-The app serves `apps/web/public/logo.png`, `logo-mark.png`, and `logo-bust.png`. See [design.md](../design.md) for the file rules.
+The scripts were written in a scratch folder. Their paths (`/home/claude/...`) are from that session: change `SRC`, `OUT`, `P`, and `O` at the top to run them. They need Pillow, NumPy, and SciPy, which are not repository dependencies.
+
+## What the app serves
+
+All in `apps/web/public/`:
+
+| Served file     | Size  | Made from           | Used for                                            |
+| --------------- | ----- | ------------------- | --------------------------------------------------- |
+| `logo.png`      | 512px | The owner's badge   | Sign-in, confirm, and About                         |
+| `logo-mark.png` | 256px | `mark-wide-a.png`   | The app bar and the tab icons                       |
+| `logo-bust.png` | 512px | `bust-final.png`    | Not found, no access, empty states, and invitations |
+| `logo-icon.png` | 512px | `icon-pin-1024.png` | The Home Screen, install, and maskable icons        |
+
+See "Logo and the cook" in [design.md](../design.md) for the rules.
