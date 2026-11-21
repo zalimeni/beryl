@@ -23,6 +23,8 @@
  *   functions to `anon`, `authenticated`, and `service_role`. Migrations
  *   run as `postgres`, which cannot change them, and no object in
  *   `public` is owned by `supabase_admin`.
+ * - PGlite deletes the empty `postgres` and `public` rows in
+ *   `pg_default_acl`. On the platform they stay, as `{postgres=...}`.
  * - PGlite is a newer Postgres major version than production. Behaviour
  *   that changed between majors can differ.
  * - Security definer functions run as a superuser here (PGlite connects
