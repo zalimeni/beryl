@@ -72,12 +72,13 @@
 }
 
 /* The rolling-pin badge above the title on the sign-in pages, and on the About
-   page. Decorative. Its size comes from the width and height attributes. */
+   page. Decorative. Its size comes from the width and height attributes.
+   It is centred. */
 .logo-badge {
   display: block;
   max-width: 100%;
   height: auto;
-  margin-bottom: var(--space-3);
+  margin: 0 auto var(--space-3);
 }
 
 /* The "empty counter" bust. Decorative. Its size comes from the width and
