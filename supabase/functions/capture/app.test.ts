@@ -104,6 +104,7 @@ Deno.test('a new-style key goes on the apikey header only, and never to a page',
   const seen: Seen[] = [];
   const response = await createApp(newStyle, fakeFetch(seen), publicResolve)(share());
   await response.body?.cancel();
+  assertEquals(pageCalls(seen).length > 0, true);
   for (const call of rpcCalls(seen)) {
     assertEquals(call.headers.get('apikey'), 'sb_secret_test');
     assertEquals(call.headers.has('authorization'), false);
@@ -159,7 +160,7 @@ Deno.test('an unknown device gets 401 and nothing is fetched', async () => {
 
 Deno.test('a groceries-role device gets 403 and nothing is fetched', async () => {
   const seen: Seen[] = [];
-  const rpc = { ...RPC_OK, capture_begin: { status: 403, body: { code: '42501' } } };
+  const rpc = { ...RPC_OK, capture_begin: { status: 403, body: { code: 'BR403' } } };
   const response = await createApp(newStyle, fakeFetch(seen, rpc), publicResolve)(share());
   assertEquals(response.status, 403);
   await response.body?.cancel();
@@ -208,4 +209,53 @@ Deno.test('a missing URL throws at start', () => {
     Error,
     'SUPABASE_URL',
   );
+});
+
+const PLAIN_PAGE = '<html><head><title>About</title></head><body>Hi</body></html>';
+const CLIPBOARD_RECIPE = [
+  'Tomato pasta',
+  'Ingredients',
+  '200 g spaghetti',
+  '2 tbsp olive oil',
+  'Method',
+  'Cook the pasta.',
+].join('\n');
+
+Deno.test('clipboard text never saves a page that has no recipe', async () => {
+  const seen: Seen[] = [];
+  const app = createApp(newStyle, fakeFetch(seen, RPC_OK, PLAIN_PAGE), publicResolve);
+  const body = await (await app(share({ url: PAGE_URL, text: CLIPBOARD_RECIPE }))).json();
+  assertEquals(body.result, 'to_fix');
+  const names = rpcCalls(seen).map((call) => call.url.slice(`${URL_BASE}/rest/v1/rpc/`.length));
+  assertEquals(names, ['capture_begin', 'capture_record_failure']);
+  const failure = rpcCalls(seen).at(-1)?.body as { shared_text: string };
+  assertEquals(failure.shared_text, CLIPBOARD_RECIPE);
+});
+
+Deno.test('Instagram clipboard text without the post link goes to To fix', async () => {
+  const post = 'https://www.instagram.com/p/AbCdE12345/';
+  const seen: Seen[] = [];
+  const app = createApp(newStyle, fakeFetch(seen, RPC_OK, PLAIN_PAGE), publicResolve);
+  const body = await (await app(share({ url: post, text: CLIPBOARD_RECIPE }))).json();
+  assertEquals(body.result, 'to_fix');
+
+  const again: Seen[] = [];
+  const withLink = createApp(newStyle, fakeFetch(again, RPC_OK, PLAIN_PAGE), publicResolve);
+  const saved = await (
+    await withLink(share({ url: post, text: `${CLIPBOARD_RECIPE}\n${post}` }))
+  ).json();
+  assertEquals(saved.result, 'saved');
+});
+
+Deno.test('the database calls do not follow redirects', async () => {
+  const seen: Seen[] = [];
+  let redirect: RequestRedirect | undefined;
+  const inner = fakeFetch(seen);
+  const spy: typeof fetch = (input, init) => {
+    if (String(input).startsWith(`${URL_BASE}/rest/v1/rpc/`)) redirect = init?.redirect;
+    return inner(input, init);
+  };
+  const response = await createApp(newStyle, spy, publicResolve)(share());
+  await response.body?.cancel();
+  assertEquals(redirect, 'error');
 });

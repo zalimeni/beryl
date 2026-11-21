@@ -21,6 +21,7 @@ export const DRAFT_LIMITS = {
   ingredientsText: 20_000,
   ingredientLines: 300,
   stepsText: 20_000,
+  steps: 1000,
   servings: 1000,
   minutes: 10_080,
 } as const;
@@ -80,7 +81,9 @@ function foldLineBreaks(step: string): string {
 /**
  * Apply the editor's limits. A title that is blank or too long, or
  * ingredients or steps over the limits, refuse the draft, as the editor
- * would. A bad optional field is left empty instead.
+ * would. Every limit the SQL function repeats is checked here too, so a
+ * refused save does not reach the database. A bad optional field is left
+ * empty instead.
  */
 export function checkDraft(draft: RecipeDraft): DraftCheck {
   const title = draft.title.trim();
@@ -101,6 +104,13 @@ export function checkDraft(draft: RecipeDraft): DraftCheck {
     .filter((step) => step !== '')
     .join('\n');
   if (stepsText.length > DRAFT_LIMITS.stepsText) return { ok: false };
+  const steps = splitSteps(stepsText);
+  // The database's limits on the saved steps: a count, and the characters
+  // with no separator (never more than the text above).
+  if (steps.length > DRAFT_LIMITS.steps) return { ok: false };
+  if (steps.reduce((sum, step) => sum + step.length, 0) > DRAFT_LIMITS.stepsText) {
+    return { ok: false };
+  }
 
   return {
     ok: true,
@@ -111,7 +121,7 @@ export function checkDraft(draft: RecipeDraft): DraftCheck {
       source_url: httpAddress(draft.sourceUrl),
       servings: wholeNumber(draft.servings, 1, DRAFT_LIMITS.servings),
       active_minutes: wholeNumber(draft.activeMinutes, 0, DRAFT_LIMITS.minutes),
-      steps: splitSteps(stepsText),
+      steps,
     },
   };
 }

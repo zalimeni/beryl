@@ -7,6 +7,8 @@ import { anon, createAuthUser, queryAs, service, user, type Actor } from './rls'
 const INSUFFICIENT_PRIVILEGE = '42501';
 const INVALID_AUTHORIZATION = '28000';
 const INVALID_PARAMETER = '22023';
+// Custom code for "the issuing member may not add recipes". Not 42501.
+const ROLE_REFUSED = 'BR403';
 const RATE_LIMITED = '53400';
 
 // Fixed ids keep the fixtures readable. They are random, not real users.
@@ -256,9 +258,9 @@ describe('which devices may capture', () => {
   });
 
   it.each([
-    ['a groceries member', 'groceries', INSUFFICIENT_PRIVILEGE],
-    ['someone who is no longer a member', 'former', INSUFFICIENT_PRIVILEGE],
-    ['nobody (issuer deleted)', 'orphan', INSUFFICIENT_PRIVILEGE],
+    ['a groceries member', 'groceries', ROLE_REFUSED],
+    ['someone who is no longer a member', 'former', ROLE_REFUSED],
+    ['nobody (issuer deleted)', 'orphan', ROLE_REFUSED],
     ['a revoked device', 'revoked', INVALID_AUTHORIZATION],
     ['an unknown token', 'unknown', INVALID_AUTHORIZATION],
   ] as const)('%s is refused', async (_name, token, code) => {
@@ -272,7 +274,7 @@ describe('which devices may capture', () => {
   it('refuses a device once its issuer is moved to the groceries role', async () => {
     expect((await begin('editor')).status).toBe('ok');
     await db.query(`update public.members set role = 'groceries' where user_id = $1`, [ids.editor]);
-    expect(await begin('editor')).toEqual(failed(INSUFFICIENT_PRIVILEGE));
+    expect(await begin('editor')).toEqual(failed(ROLE_REFUSED));
   });
 
   it('records when the device was last used', async () => {
@@ -439,6 +441,7 @@ describe('capture_save_recipe', () => {
     ['zero servings', { ...RECIPE, servings: 0 }, ROWS],
     ['too many minutes', { ...RECIPE, active_minutes: 10_081 }, ROWS],
     ['long steps', { ...RECIPE, steps: ['a'.repeat(20_001)] }, ROWS],
+    ['too many steps', { ...RECIPE, steps: Array.from({ length: 1001 }, () => 'Stir.') }, ROWS],
     ['too many lines', RECIPE, Array.from({ length: 301 }, () => ROWS[0])],
   ])('refuses %s', async (_name, recipe, rows) => {
     expect(await save('admin', recipe, rows)).toEqual(failed(INVALID_PARAMETER));

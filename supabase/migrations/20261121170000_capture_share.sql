@@ -25,8 +25,13 @@
 --   recipe, with the link and the shared text.
 --
 -- Errors the Edge Function maps: 28000 (device not recognised: 401),
--- 42501 (issuer not an admin or editor: 403), 53400 (rate limit: 429),
--- 22023 (malformed input: 500, since the function builds the input).
+-- BR403 (issuer not an admin or editor: 403), 53400 (rate limit: 429),
+-- 22023 (a recipe outside the limits: kept as a To fix item; any other
+-- malformed input: 500, since the function builds the input).
+--
+-- BR403 is a custom SQLSTATE that Postgres does not use. The role refusal
+-- has its own code so that an ordinary 42501 (permission denied, from a
+-- missing grant) is never mistaken for it and shown as "ask an admin".
 
 -- ---------------------------------------------------------------------
 -- capture_rate_limits
@@ -62,7 +67,7 @@ revoke all on table public.capture_rate_limits from anon, authenticated, service
 
 -- Returns the active device id. Raises 28000 for a malformed, unknown, or
 -- revoked hash (via grocery_sync_device, which also locks the device row),
--- and 42501 when the member who issued the device is not now an admin or
+-- and BR403 when the member who issued the device is not now an admin or
 -- an editor.
 create function public.capture_device(device_token_hash text)
 returns uuid
@@ -81,13 +86,13 @@ begin
   where d.id = device;
 
   if issuer_role is null or issuer_role not in ('admin', 'editor') then
-    raise exception 'device may not add recipes' using errcode = '42501';
+    raise exception 'device may not add recipes' using errcode = 'BR403';
   end if;
   return device;
 end;
 $$;
 comment on function public.capture_device(text) is
-  'Internal. Returns the id of the active device with this token hash, and locks its row. Raises SQLSTATE 28000 when the hash is malformed, unknown, or revoked, and 42501 when the member who issued the device is not now an admin or an editor.';
+  'Internal. Returns the id of the active device with this token hash, and locks its row. Raises SQLSTATE 28000 when the hash is malformed, unknown, or revoked, and BR403 when the member who issued the device is not now an admin or an editor.';
 
 revoke execute on function public.capture_device(text)
   from public, anon, authenticated, service_role;
@@ -146,7 +151,7 @@ begin
 end;
 $$;
 comment on function public.capture_begin(text, text[]) is
-  'For the capture Edge Function, before it fetches anything. Checks the device (see capture_device), counts the request against the limit of 30 per device per hour, records last_used_at, and returns {existing: {id, title} | null}: a saved recipe whose source_url is one of source_urls (at most 8). Raises SQLSTATE 28000, 42501, or 53400 (over the limit).';
+  'For the capture Edge Function, before it fetches anything. Checks the device (see capture_device), counts the request against the limit of 30 per device per hour, records last_used_at, and returns {existing: {id, title} | null}: a saved recipe whose source_url is one of source_urls (at most 8). Raises SQLSTATE 28000, BR403, or 53400 (over the limit).';
 
 revoke execute on function public.capture_begin(text, text[])
   from public, anon, authenticated;
@@ -186,7 +191,7 @@ begin
 end;
 $$;
 comment on function public.capture_catalog(text) is
-  'For the capture Edge Function. Checks the device (see capture_device) and returns the ingredient catalog as [{id, name, aliases: [text]}], ordered by name, for matching ingredient lines. Raises SQLSTATE 28000 or 42501.';
+  'For the capture Edge Function. Checks the device (see capture_device) and returns the ingredient catalog as [{id, name, aliases: [text]}], ordered by name, for matching ingredient lines. Raises SQLSTATE 28000 or BR403.';
 
 revoke execute on function public.capture_catalog(text)
   from public, anon, authenticated;
@@ -299,7 +304,7 @@ begin
 end;
 $$;
 comment on function public.capture_save_recipe(text, jsonb, jsonb, boolean) is
-  'For the capture Edge Function. Checks the device (see capture_device). When a recipe with the same source_url is saved, returns it with already true and changes nothing. Otherwise saves a new recipe through save_recipe() from the keys title, source_name, source_url, servings, active_minutes, and steps only, as To try and not reviewed, with the given ingredient rows (at most 300), and adds a capture_incomplete To fix item when partial is true. Returns {id, title, already}. Raises SQLSTATE 28000, 42501, or 22023 (outside the limits).';
+  'For the capture Edge Function. Checks the device (see capture_device). When a recipe with the same source_url is saved, returns it with already true and changes nothing. Otherwise saves a new recipe through save_recipe() from the keys title, source_name, source_url, servings, active_minutes, and steps only, as To try and not reviewed, with the given ingredient rows (at most 300), and adds a capture_incomplete To fix item when partial is true. Returns {id, title, already}. Raises SQLSTATE 28000, BR403, or 22023 (outside the limits).';
 
 revoke execute on function public.capture_save_recipe(text, jsonb, jsonb, boolean)
   from public, anon, authenticated;
@@ -366,7 +371,7 @@ begin
 end;
 $$;
 comment on function public.capture_record_failure(text, text, text, text, text) is
-  'For the capture Edge Function. Checks the device (see capture_device) and adds an open import_failed To fix item with detail {url, reason, source: "share", text}, unless an open import_failed item already has that url. Returns {recorded}. Raises SQLSTATE 28000, 42501, or 22023 (outside the limits).';
+  'For the capture Edge Function. Checks the device (see capture_device) and adds an open import_failed To fix item with detail {url, reason, source: "share", text}, unless an open import_failed item already has that url. Returns {recorded}. Raises SQLSTATE 28000, BR403, or 22023 (outside the limits).';
 
 revoke execute on function public.capture_record_failure(text, text, text, text, text)
   from public, anon, authenticated;

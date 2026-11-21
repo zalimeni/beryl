@@ -8,16 +8,16 @@ Issue: #252. The older path, which opens the Import page in Safari, is in [Insta
 
 1. In Instagram, Safari, or any app, you press Share, then **Send to Beryl**.
 2. The Shortcut reads the clipboard. If you copied a caption first, it goes along with the link.
-3. The Shortcut posts the link and the text to the `capture` Edge Function with a device token.
+3. The Shortcut posts the link, the clipboard text, and where the text came from to the `capture` Edge Function with a device token.
 4. Beryl reads the recipe and answers with one line. The Shortcut shows it in a notification.
 
 What Beryl does with the link:
 
-- **An Instagram post or reel link.** Beryl fetches the public post and reads the caption, the same way as the Instagram import. Instagram often shows a sign-in page instead. Then Beryl reads the copied text instead.
-- **Any other link.** Beryl runs the normal URL import: it fetches the page with the same guards and reads its recipe data. If the page has none, Beryl tries the copied text.
+- **An Instagram post or reel link.** Beryl fetches the public post and reads the caption, the same way as the Instagram import. Instagram often shows a sign-in page instead. Then Beryl reads the copied text, but only when the text belongs to this post: it has this post's link (the `/p/` or `/reel/` form, with or without `?igsh=` and the like), or the request says the text is the shared input and not the clipboard (`text_source` is `share`). Any other text might be left over from something else, so it is never saved as this post's recipe. It goes to To fix with the link.
+- **Any other link.** Beryl runs the normal URL import: it fetches the page with the same guards and reads its recipe data. The copied text is never used to save a recipe from such a link. If the page has no recipe, or cannot be fetched, the link and the text go to To fix.
 - **A recipe is found.** Beryl saves it as To try, not reviewed, with the link as its source. Its ingredient lines are read and matched like any import. A page that shows only a preview gets the same "may be incomplete" flag as the URL import.
 - **The link is already saved.** Beryl changes nothing and says so.
-- **No recipe is found.** Beryl adds a "To fix" item with the link, a reason code, and the copied text, so nothing is lost. Only one open item is kept per link.
+- **No recipe is found, or the text does not belong to the post.** Beryl adds a "To fix" item with the link, a reason code, and the copied text, so nothing is lost. Only one open item is kept per link.
 
 The notification lines:
 
@@ -43,12 +43,13 @@ In the Shortcuts app, make a new Shortcut named **Send to Beryl**:
    - Request Body: **JSON**, with two **Text** fields:
      - `url` = **Shortcut Input**
      - `text` = **Clipboard**
+     - `text_source` = `clipboard` (type it as plain **Text**)
 5. Add **Get Dictionary Value**: get the value for `summary` in **Contents of URL**.
 6. Add **Show Notification** with **Dictionary Value**.
 
 Replace `<your-supabase-url>` with the project URL and `<device token>` with the token. Never put either in the repo, an issue, or a chat. The token is a secret: anyone who has it can add recipes until an admin revokes the device.
 
-From Instagram: if the post may be behind a sign-in wall, first press **...**, then copy the caption (or **Copy link**, then long-press the caption and copy it). Then press Share, then **Send to Beryl**. An old link on the clipboard does no harm: Beryl uses it only when the caption has a recipe.
+From Instagram: if the post may be behind a sign-in wall, first press **...**, then copy the caption. Then press **Copy link** and paste it under the caption, so the copied text has the post's link. Then press Share, then **Send to Beryl**. Beryl saves from the copied text only when it has this post's link (or the request has `text_source` = `share`, see the contract), so old clipboard text is never saved as the wrong recipe. When it does not, the post goes to To fix with the text, and you can fix it there.
 
 Owner test, not done yet: share a real Instagram post from the iPhone, and check the notification and the recipe. **Not confirmed.**
 
@@ -70,11 +71,16 @@ Content-Type: application/json
 ```
 
 ```json
-{ "url": "https://www.instagram.com/p/<code>/", "text": "<copied caption>" }
+{
+  "url": "https://www.instagram.com/p/<code>/",
+  "text": "<copied caption>",
+  "text_source": "clipboard"
+}
 ```
 
-- `url`: the shared link. When it is missing or blank, Beryl uses the first `http` or `https` link in `text`. The link must pass the URL import's rules: `https` (an `http` link is upgraded), no user name or password, no port, no IP address, and not a local name such as `localhost` or `*.local`.
-- `text`: optional. Copied text, read only when the link gives no recipe. Cut to 20,000 characters.
+- `url`: the shared link. When it is missing or blank, Beryl uses the first `http` or `https` link in `text`. When it holds words around a link ("Look at this https://..."), Beryl uses the first link inside it. The link must pass the URL import's rules: `https` (an `http` link is upgraded), no user name or password, no port, no IP address, and not a local name such as `localhost` or `*.local`.
+- `text`: optional. Copied or shared text. Cut to 20,000 characters. It is read only for an Instagram post whose caption gives no recipe, and only when it belongs to that post (see `text_source`). It is always kept on a To fix item.
+- `text_source`: optional, `share` or `clipboard`. Default `clipboard`, and any other value counts as `clipboard`. `share` says the text is the shared input itself and not the clipboard, which may be old. With `clipboard`, the text must have the post's link to be read. A page that is not Instagram never saves from the text, whatever this says.
 
 ### Response
 
@@ -92,16 +98,16 @@ Every response is JSON with `version`, `ok`, and a one-line `summary`. A success
 
 ### Errors
 
-| Status | `error`              | When                                                                           |
-| ------ | -------------------- | ------------------------------------------------------------------------------ |
-| 400    | `bad_request`        | The body is not a JSON object, or it has no acceptable link.                   |
-| 401    | `unauthorized`       | No token, a token of the wrong shape, an unknown token, or a revoked device.   |
-| 403    | `forbidden`          | The member who issued the device is not an admin or an editor now.             |
-| 404    | `not_found`          | The path does not end in `/v1/capture`.                                        |
-| 405    | `method_not_allowed` | Not `POST`.                                                                    |
-| 413    | `too_large`          | The body is over 64 KB.                                                        |
-| 429    | `rate_limited`       | The device made 30 requests in the last hour. `Retry-After` is 3600.           |
-| 500    | `server_error`       | Anything else. The summary says to try again later. The log holds only a code. |
+| Status | `error`              | When                                                                                                                       |
+| ------ | -------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| 400    | `bad_request`        | The body is not a JSON object, or it has no acceptable link.                                                               |
+| 401    | `unauthorized`       | No token, a token of the wrong shape, an unknown token, or a revoked device.                                               |
+| 403    | `forbidden`          | The member who issued the device is not an admin or an editor now (SQLSTATE `BR403`). Any other permission error is a 500. |
+| 404    | `not_found`          | The path does not end in `/v1/capture`.                                                                                    |
+| 405    | `method_not_allowed` | Not `POST`.                                                                                                                |
+| 413    | `too_large`          | The body is over 64 KB.                                                                                                    |
+| 429    | `rate_limited`       | The device made 30 requests in the last hour. `Retry-After` is 3600.                                                       |
+| 500    | `server_error`       | Anything else. The summary says to try again later. The log holds only a code.                                             |
 
 Every 401 looks the same, whatever was wrong with the token. No error repeats the link, the text, or anything from the page.
 

@@ -153,6 +153,13 @@ describe('a recipe link', () => {
     expect(body.result).toBe('already_saved');
   });
 
+  it('finds the link inside a url value with words around it', async () => {
+    const { handler, fetchedUrls } = setup(page(RECIPE_PAGE));
+    const response = await handler(post({ url: `Look at this ${PAGE_URL} later` }));
+    expect(response.status).toBe(200);
+    expect(fetchedUrls).toEqual([PAGE_URL]);
+  });
+
   it('takes the link from the text when there is no url', async () => {
     const { handler, fetchedUrls } = setup(page(RECIPE_PAGE));
     const response = await handler(post({ text: `Look at this ${PAGE_URL} later` }));
@@ -178,9 +185,11 @@ describe('an Instagram post', () => {
     ]);
   });
 
-  it('uses the clipboard text when the caption is behind a sign-in wall', async () => {
+  it('uses text with the post link when the caption is behind a sign-in wall', async () => {
     const { handler, calls } = setup(page(LOGIN_PAGE, 'https://www.instagram.com/accounts/login/'));
-    const body = await read(await handler(post({ url: POST_URL, text: CAPTION })));
+    const body = await read(
+      await handler(post({ url: POST_URL, text: `${CAPTION}\n${POST_URL}?igsh=abc` })),
+    );
     expect(body.result).toBe('saved');
     const save = argsOf(calls, 'capture_save_recipe')!;
     expect(save.recipe).toMatchObject({
@@ -190,10 +199,46 @@ describe('an Instagram post', () => {
     });
   });
 
-  it('uses the clipboard text when the post cannot be fetched', async () => {
+  it('uses the shared text when the post cannot be fetched', async () => {
     const { handler } = setup({ ok: false, failure: { kind: 'timeout' } });
-    const body = await read(await handler(post({ url: POST_URL, text: CAPTION })));
+    const body = await read(
+      await handler(post({ url: POST_URL, text: CAPTION, text_source: 'share' })),
+    );
     expect(body.result).toBe('saved');
+  });
+
+  it.each([
+    ['the post link in another form', `${CAPTION}\nhttps://instagram.com/reel/AbCdE12345/`],
+    ['the post link with no scheme', `${CAPTION}\n(instagram.com/p/AbCdE12345)`],
+    ['text marked as shared', CAPTION],
+  ])('saves from text with %s', async (name, text) => {
+    const { handler } = setup(page(LOGIN_PAGE, 'https://www.instagram.com/accounts/login/'));
+    const text_source = name === 'text marked as shared' ? 'share' : 'clipboard';
+    const body = await read(await handler(post({ url: POST_URL, text, text_source })));
+    expect(body.result).toBe('saved');
+  });
+
+  it.each([
+    ['no post link', CAPTION],
+    ['another post link', `${CAPTION}\nhttps://www.instagram.com/p/ZzZzZ99999/`],
+    ['a page link only', `${CAPTION}\n${PAGE_URL}`],
+    ['text_source of clipboard', CAPTION],
+  ])('an unreadable caption plus clipboard text with %s goes to To fix', async (_name, text) => {
+    const { handler, calls } = setup(page(LOGIN_PAGE, 'https://www.instagram.com/accounts/login/'));
+    const body = await read(await handler(post({ url: POST_URL, text, text_source: 'clipboard' })));
+    expect(body.result).toBe('to_fix');
+    expect(fnsOf(calls)).toEqual(['capture_begin', 'capture_record_failure']);
+    expect(argsOf(calls, 'capture_record_failure')).toMatchObject({
+      url: POST_URL,
+      reason: 'login-wall',
+      shared_text: text,
+    });
+  });
+
+  it('treats a missing text_source as the clipboard', async () => {
+    const { handler } = setup(page(LOGIN_PAGE, 'https://www.instagram.com/accounts/login/'));
+    const body = await read(await handler(post({ url: POST_URL, text: CAPTION })));
+    expect(body.result).toBe('to_fix');
   });
 
   it('puts a sign-in wall with no text in To fix', async () => {
@@ -233,10 +278,40 @@ describe('no recipe', () => {
     });
   });
 
-  it('reads the clipboard text when the page has no recipe', async () => {
-    const { handler } = setup(page(PLAIN_PAGE));
+  it.each([
+    ['clipboard', 'clipboard'],
+    ['share', 'share'],
+    ['the page link', 'clipboard'],
+  ])('never saves a page without a recipe from text (%s)', async (name, source) => {
+    const text = name === 'the page link' ? `${CAPTION}\n${PAGE_URL}` : CAPTION;
+    const { handler, calls } = setup(page(PLAIN_PAGE));
+    const body = await read(await handler(post({ url: PAGE_URL, text, text_source: source })));
+    expect(body.result).toBe('to_fix');
+    expect(fnsOf(calls)).toEqual(['capture_begin', 'capture_record_failure']);
+    expect(argsOf(calls, 'capture_record_failure')).toMatchObject({
+      url: PAGE_URL,
+      reason: 'no-recipe',
+      shared_text: text,
+    });
+  });
+
+  it('never saves a page that cannot be fetched from text', async () => {
+    const { handler, calls } = setup({ ok: false, failure: { kind: 'timeout' } });
     const body = await read(await handler(post({ url: PAGE_URL, text: CAPTION })));
-    expect(body.result).toBe('saved');
+    expect(body.result).toBe('to_fix');
+    expect(fnsOf(calls)).toEqual(['capture_begin', 'capture_record_failure']);
+  });
+
+  it('keeps the link when the database refuses a recipe as outside its limits', async () => {
+    const { handler, calls } = setup(page(RECIPE_PAGE), {
+      capture_save_recipe: { ok: false, code: '22023' },
+    });
+    const body = await read(await handler(post({ url: PAGE_URL })));
+    expect(body.result).toBe('to_fix');
+    expect(argsOf(calls, 'capture_record_failure')).toMatchObject({
+      url: PAGE_URL,
+      reason: 'invalid-recipe',
+    });
   });
 
   it('keeps at most the stored-text limit', async () => {
@@ -256,8 +331,9 @@ describe('no recipe', () => {
 describe('refusals', () => {
   it.each([
     ['28000', 401, 'unauthorized'],
-    ['42501', 403, 'forbidden'],
+    ['BR403', 403, 'forbidden'],
     ['53400', 429, 'rate_limited'],
+    ['42501', 500, 'server_error'],
     ['XX000', 500, 'server_error'],
   ])('a begin error %s gives %i and fetches nothing', async (code, status, error) => {
     const { handler, fetchedUrls } = setup(page(RECIPE_PAGE), {
@@ -359,16 +435,30 @@ describe('refusals', () => {
 
 describe('parseCaptureRequest', () => {
   it.each([
-    [{ url: PAGE_URL }, { url: PAGE_URL, text: '' }],
+    [{ url: PAGE_URL }, { url: PAGE_URL, text: '', textSource: 'clipboard' }],
     [
       { url: ` ${PAGE_URL} `, text: '  hi  ' },
-      { url: PAGE_URL, text: 'hi' },
+      { url: PAGE_URL, text: 'hi', textSource: 'clipboard' },
     ],
-    [{ url: 'http://recipes.example/a' }, { url: 'https://recipes.example/a', text: '' }],
+    [
+      { url: PAGE_URL, text: 'hi', text_source: 'share' },
+      { url: PAGE_URL, text: 'hi', textSource: 'share' },
+    ],
+    [
+      { url: PAGE_URL, text: 'hi', text_source: 'other' },
+      { url: PAGE_URL, text: 'hi', textSource: 'clipboard' },
+    ],
+    [
+      { url: 'http://recipes.example/a' },
+      { url: 'https://recipes.example/a', text: '', textSource: 'clipboard' },
+    ],
     [
       { url: '', text: `see ${PAGE_URL}` },
-      { url: PAGE_URL, text: `see ${PAGE_URL}` },
+      { url: PAGE_URL, text: `see ${PAGE_URL}`, textSource: 'clipboard' },
     ],
+    [{ url: `Look at this ${PAGE_URL}` }, { url: PAGE_URL, text: '', textSource: 'clipboard' }],
+    [{ url: 'Look at this, no link' }, null],
+    [{ url: 'Look at this https://localhost/x' }, null],
     [{ url: null, text: null }, null],
     [{ url: 'https://user:pw@recipes.example/' }, null],
     [{ url: 'https://recipes.example:8443/' }, null],

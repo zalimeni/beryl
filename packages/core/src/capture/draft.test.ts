@@ -43,8 +43,15 @@ describe('checkDraft', () => {
     ],
     ['long ingredient text', { ingredients: ['a'.repeat(DRAFT_LIMITS.ingredientsText + 1)] }],
     ['long steps', { steps: ['a'.repeat(DRAFT_LIMITS.stepsText + 1)] }],
+    ['too many steps', { steps: Array<string>(DRAFT_LIMITS.steps + 1).fill('Stir.') }],
   ])('refuses %s', (_name, change: Partial<RecipeDraft>) => {
     expect(checkDraft({ ...DRAFT, ...change }).ok).toBe(false);
+  });
+
+  it('accepts exactly the step count limit', () => {
+    expect(
+      checkDraft({ ...DRAFT, steps: Array<string>(DRAFT_LIMITS.steps).fill('Stir.') }).ok,
+    ).toBe(true);
   });
 
   it.each([

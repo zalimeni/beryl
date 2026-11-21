@@ -6,7 +6,8 @@
 //
 // Contract v1 (docs/share-to-beryl.md has the full text):
 //
-//   POST .../v1/capture   body: {"url": "<link>", "text": "<clipboard>"}
+//   POST .../v1/capture   body: {"url": "<link>", "text": "<text>",
+//                                "text_source": "share" | "clipboard"}
 //   Authorization: Bearer <device token>
 //
 // Every response is JSON with `ok`, `version`, and a one-line `summary` for
@@ -15,6 +16,10 @@
 // Order of checks: route, method, token shape, body size, then one database
 // call that checks the token hash, the role of the member who issued the
 // device, and the per-device rate limit. Only then is any page fetched.
+//
+// The text is read only for an Instagram post, and only when it belongs to
+// that post (it has the post's link, or the Shortcut says it was the shared
+// input and not the clipboard). Any other text is kept on a To fix item.
 //
 // Page and clipboard text is untrusted. Only the fields read from it are
 // kept. It is never logged and never put in an error.
@@ -31,7 +36,13 @@ import {
 } from '../recipe-import/instagram-export';
 import { bearerToken, hashDeviceToken } from '../groceries/token';
 import { validateImportUrl } from '../recipe-import/url-guard';
-import { checkDraft, ingredientRows, sourceUrlVariants, type RecipeDraft } from './draft';
+import {
+  checkDraft,
+  DRAFT_LIMITS,
+  ingredientRows,
+  sourceUrlVariants,
+  type RecipeDraft,
+} from './draft';
 import {
   alreadySavedSummary,
   failureItemSummary,
@@ -104,8 +115,11 @@ const ERROR_SUMMARY: Readonly<Record<ErrorCode, string>> = {
 /** Postgres error codes the capture functions raise on purpose. */
 const SQLSTATE = {
   deviceNotRecognised: '28000',
-  roleNotAllowed: '42501',
+  /** Custom code raised by capture_device(). Not 42501, which is any missing grant. */
+  roleNotAllowed: 'BR403',
   rateLimited: '53400',
+  /** A recipe or failure outside the SQL limits. */
+  outsideLimits: '22023',
 } as const;
 
 const JSON_HEADERS = {
@@ -169,11 +183,20 @@ async function readBody(request: Request): Promise<string> {
 export interface CaptureRequest {
   /** The shared link, checked by the URL guard's rules. */
   url: string;
-  /** Clipboard text, trimmed and cut to the limit. Empty when none. */
+  /** Shared or clipboard text, trimmed and cut to the limit. Empty when none. */
   text: string;
+  /**
+   * Where the text came from. `share` is the shared input itself; `clipboard`
+   * (the default) may be old. Only Instagram posts read the text, see `readInstagram`.
+   */
+  textSource: TextSource;
 }
 
+export type TextSource = 'share' | 'clipboard';
+
 const LINK_IN_TEXT = /https?:\/\/[^\s<>"']{1,2000}/i;
+// Any link in a text, with or without the scheme for an Instagram address.
+const LINKS_IN_TEXT = /(?:https?:\/\/)?(?:[\w-]+\.)?instagram\.com\/[^\s<>"']{1,500}/gi;
 
 /**
  * Read `{url, text}`. When `url` is missing or blank, the first web link
@@ -182,16 +205,49 @@ const LINK_IN_TEXT = /https?:\/\/[^\s<>"']{1,2000}/i;
  */
 export function parseCaptureRequest(body: unknown): CaptureRequest | null {
   if (typeof body !== 'object' || body === null || Array.isArray(body)) return null;
-  const { url, text } = body as { url?: unknown; text?: unknown };
+  const {
+    url,
+    text,
+    text_source: source,
+  } = body as {
+    url?: unknown;
+    text?: unknown;
+    text_source?: unknown;
+  };
   if (url !== undefined && url !== null && typeof url !== 'string') return null;
   if (text !== undefined && text !== null && typeof text !== 'string') return null;
   const cleanText = (text ?? '').trim().slice(0, CAPTURE_LIMITS.text);
   const typed = (url ?? '').trim();
-  const candidate = typed !== '' ? typed : (LINK_IN_TEXT.exec(cleanText)?.[0] ?? '');
-  if (candidate === '' || candidate.length > CAPTURE_LIMITS.url) return null;
-  const check = validateImportUrl(candidate);
-  if (!check.ok) return null;
-  return { url: check.url.href, text: cleanText };
+  const link = validShareLink(typed !== '' ? typed : (LINK_IN_TEXT.exec(cleanText)?.[0] ?? ''));
+  if (link === null) return null;
+  // Anything but a clear "share" is treated as the clipboard.
+  return { url: link, text: cleanText, textSource: source === 'share' ? 'share' : 'clipboard' };
+}
+
+/**
+ * A link that passes the URL guard. The share sheet sometimes passes the
+ * link with words around it ("Look at this https://..."), so when the whole
+ * value is not a link, the first link inside it is tried.
+ */
+function validShareLink(candidate: string): string | null {
+  if (candidate === '') return null;
+  const tries = [candidate, LINK_IN_TEXT.exec(candidate)?.[0] ?? ''];
+  for (const attempt of tries) {
+    if (attempt === '' || attempt.length > CAPTURE_LIMITS.url) continue;
+    const check = validateImportUrl(attempt);
+    if (check.ok) return check.url.href;
+  }
+  return null;
+}
+
+/** True when `text` has a link to this Instagram post, in either link form. */
+export function textHasPostLink(text: string, post: InstagramPostLink): boolean {
+  for (const match of text.matchAll(LINKS_IN_TEXT)) {
+    const raw = match[0].replace(/[.,;:!?)\]}>]+$/, '');
+    const link = parseInstagramPostUrl(/^https?:/i.test(raw) ? raw : `https://${raw}`);
+    if (link !== null && link.code === post.code) return true;
+  }
+  return false;
 }
 
 function parseJsonObject(text: string): unknown {
@@ -285,11 +341,17 @@ function fromText(
   };
 }
 
+/**
+ * The text is read only when it belongs to this post: the Shortcut sent it
+ * as the shared input, or it has the post's own link. Clipboard text with
+ * no such link may be from anything, so it is never saved from.
+ */
 async function readInstagram(
   link: InstagramPostLink,
-  text: string,
+  request: CaptureRequest,
   deps: CaptureDeps,
 ): Promise<Reading> {
+  const { text } = request;
   const fetched = await deps.fetchPage(link.url);
   let reason: CaptureFailReason;
   let author: string | null = null;
@@ -307,7 +369,11 @@ async function readInstagram(
       reason = reading.reason;
     }
   }
-  // The post could not be read, or held no recipe: try the clipboard.
+  // The post could not be read, or held no recipe: try the text, but only
+  // when it belongs to this post.
+  if (request.textSource !== 'share' && !textHasPostLink(text, link)) {
+    return { kind: 'none', reason };
+  }
   return fromText(text, link.url, instagramSource(author), reason);
 }
 
@@ -319,14 +385,13 @@ function hostOf(url: string): string {
   return new URL(url).hostname.replace(/^www\./, '');
 }
 
-async function readPage(url: string, text: string, deps: CaptureDeps): Promise<Reading> {
+/** Read the page's own recipe data. Text is never used for a page that is not Instagram. */
+async function readPage(url: string, deps: CaptureDeps): Promise<Reading> {
   const fetched = await deps.fetchPage(url);
-  if (!fetched.ok) return fromText(text, url, hostOf(url), fetchReason(fetched));
+  if (!fetched.ok) return { kind: 'none', reason: fetchReason(fetched) };
   const recipe = extractRecipeFromHtml(fetched.html, fetched.finalUrl);
   const { partial } = detectPartialRecipe(fetched.html, recipe);
-  if (recipe === null) {
-    return fromText(text, url, hostOf(url), partial ? 'paywalled' : 'no-recipe');
-  }
+  if (recipe === null) return { kind: 'none', reason: partial ? 'paywalled' : 'no-recipe' };
   return {
     kind: 'recipe',
     partial,
@@ -407,9 +472,7 @@ async function capture(
   }
 
   const reading =
-    link === null
-      ? await readPage(request.url, request.text, deps)
-      : await readInstagram(link, request.text, deps);
+    link === null ? await readPage(request.url, deps) : await readInstagram(link, request, deps);
   if (reading.kind === 'none') return toFix(hash, request, reading.reason, link !== null, deps);
 
   const checked = checkDraft(reading.draft);
@@ -421,16 +484,21 @@ async function capture(
     throw new RequestError('server_error');
   }
   const rows = ingredientRows(checked.ingredientsText, buildCatalogIndex(catalog));
-  const saved = await call(
-    'capture_save_recipe',
-    {
-      device_token_hash: hash,
-      recipe: checked.recipe,
-      ingredients: rows,
-      partial: reading.partial,
-    },
-    deps,
-  );
+  if (rows.length > DRAFT_LIMITS.ingredientLines) {
+    return toFix(hash, request, 'invalid-recipe', link !== null, deps);
+  }
+  const result = await deps.rpc('capture_save_recipe', {
+    device_token_hash: hash,
+    recipe: checked.recipe,
+    ingredients: rows,
+    partial: reading.partial,
+  });
+  // The database refused the recipe as outside its limits. Keep the link.
+  if (!result.ok && result.code === SQLSTATE.outsideLimits) {
+    return toFix(hash, request, 'invalid-recipe', link !== null, deps);
+  }
+  if (!result.ok) rpcFailure('capture_save_recipe', result.code, deps);
+  const saved = result.data;
   if (!isSavedRecipe(saved)) {
     deps.logError('capture save returned an unexpected shape', {});
     throw new RequestError('server_error');
