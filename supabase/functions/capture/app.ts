@@ -84,6 +84,8 @@ export function createApp(
       headers: { ...authHeaders, 'content-type': 'application/json', accept: 'application/json' },
       body: JSON.stringify(args),
       signal: AbortSignal.timeout(10_000),
+      // PostgREST never redirects. Refuse one rather than follow it with the key.
+      redirect: 'error',
     });
     const body: unknown = await response.json().catch(() => null);
     if (response.ok) return { ok: true, data: body };

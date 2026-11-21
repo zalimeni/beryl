@@ -12,6 +12,9 @@ describe('summaryTitle', () => {
     ['Lentil soup', 'Lentil soup'],
     ['  Two\nlines\t', 'Two lines'],
     ['Hidden‮mark​', 'Hidden mark'],
+    ['Mark\u061Cs', 'Mark s'],
+    ['Join\u2060er\u2062s\u2064', 'Join er s'],
+    ['\uFEFFSoup', 'Soup'],
     ['a'.repeat(100), `${'a'.repeat(79)}…`],
   ])('%j becomes %j', (title, expected) => {
     expect(summaryTitle(title)).toBe(expected);
