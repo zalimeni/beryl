@@ -16,7 +16,7 @@ Source artwork and spares. These files are inputs, not files the app serves. The
 | `marks.py`             | Makes the wide marks and the 1024px icon sources from the badge and the bust.                                            |
 | `sheet.py`             | Makes a contact sheet to compare the variants.                                                                           |
 
-The scripts were written in a scratch folder. Their paths (`/home/claude/...`) are from that session: change `SRC`, `OUT`, `P`, and `O` at the top to run them. They need Pillow, NumPy, and SciPy, which are not repository dependencies.
+The scripts find their files relative to their own folder, so run them from anywhere: `python3 docs/design-assets/bust.py`. They read the source and the app's `public/` folder and write their results into this folder. `bust.py` also leaves `.npy` working files here; do not commit those. They need Pillow, NumPy, and SciPy, which are not repository dependencies.
 
 ## What the app serves
 
