@@ -384,10 +384,6 @@ function instagramSource(author: string | null): string {
   return author === null ? 'Instagram' : `@${author} on Instagram`;
 }
 
-function hostOf(url: string): string {
-  return new URL(url).hostname.replace(/^www\./, '');
-}
-
 /** Read the page's own recipe data. Text is never used for a page that is not Instagram. */
 async function readPage(url: string, deps: CaptureDeps): Promise<Reading> {
   const fetched = await deps.fetchPage(url);

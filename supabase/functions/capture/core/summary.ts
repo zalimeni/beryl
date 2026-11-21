@@ -10,9 +10,10 @@ const TITLE_IN_SUMMARY = 80;
 
 // Control characters, zero-width and invisible marks (U+200B-200F, U+2060-2064,
 // U+FEFF), the Arabic letter mark (U+061C), and direction overrides.
-// eslint-disable-next-line no-control-regex
+/* eslint-disable no-control-regex */
 const HIDDEN =
   /[\u0000-\u001f\u007f-\u009f\u061c\u200b-\u200f\u2028-\u202e\u2060-\u2064\u2066-\u2069\ufeff]/g;
+/* eslint-enable no-control-regex */
 
 /** A title for a notification: no control characters, one line, at most 80 characters. */
 export function summaryTitle(title: string): string {
