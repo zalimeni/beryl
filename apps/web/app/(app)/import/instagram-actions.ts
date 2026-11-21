@@ -7,7 +7,8 @@ import { parseRunRequest, runInstagramImport, type RunReport } from '../../../li
 import { findImportedSourceUrls } from '../../../lib/instagram/saved';
 import { RECIPE_EDITOR_ROLES } from '../../../lib/recipes/access';
 import { buildIndex } from '../../../lib/recipes/build-rows';
-import { defaultDeps, fetchRecipePage } from '../../../lib/recipes/import/fetch-page';
+import { fetchRecipePage } from '@beryl/core';
+import { defaultDeps } from '../../../lib/recipes/import/node-deps';
 import { importRecipe } from '../../../lib/recipes/import/import-recipe';
 import { saveRecipe } from '../../../lib/recipes/mutations';
 import { loadCatalog } from '../../../lib/recipes/queries';

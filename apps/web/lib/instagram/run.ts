@@ -26,7 +26,7 @@ import {
 } from '@beryl/core';
 import type { AttentionInput } from '../attention/validate';
 import { buildIngredientRows, type RecipeIngredientRow } from '../recipes/build-rows';
-import type { FetchResult } from '../recipes/import/fetch-page';
+import type { FetchResult } from '@beryl/core';
 import type { ImportOutcome } from '../recipes/import/import-recipe';
 import { DEFAULT_ROLE } from '../recipes/options';
 import { parseRecipeForm, type RecipeFormValues, type RecipeInput } from '../recipes/validate';

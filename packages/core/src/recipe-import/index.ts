@@ -37,3 +37,20 @@ export {
   type InstagramExportRead,
   type InstagramPostLink,
 } from './instagram-export';
+export {
+  fetchRecipePage,
+  FETCH_LIMITS,
+  USER_AGENT as RECIPE_IMPORT_USER_AGENT,
+  type FetchDeps,
+  type FetchFailure,
+  type FetchResult,
+} from './fetch-page';
+export {
+  isBlockedAddress,
+  isBlockedHostname,
+  MAX_URL_LENGTH,
+  readTypedUrl,
+  validateImportUrl,
+  type UrlCheck,
+  type UrlRejection,
+} from './url-guard';

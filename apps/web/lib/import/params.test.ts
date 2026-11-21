@@ -104,7 +104,9 @@ describe('no fetch from the address', () => {
     ];
     for (const file of files) {
       const source = readFileSync(join(__dirname, '../..', file), 'utf8');
-      expect(source, file).not.toMatch(/import-recipe|fetch-page|importRecipe|importRecipeAction/);
+      expect(source, file).not.toMatch(
+        /import-recipe|fetch-page|node-deps|importRecipe|importRecipeAction/,
+      );
       expect(source, file).not.toMatch(/\bfetch\s*\(/);
     }
   });
