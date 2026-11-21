@@ -324,17 +324,33 @@ If a saved recipe has the same source address, a notice links to it. You can sti
 
 The form keeps what you typed and shows a plain message:
 
-| Problem             | What you see                                                                       |
-| ------------------- | ---------------------------------------------------------------------------------- |
-| Not a web address   | Paste the full address of the recipe page.                                         |
-| Address not allowed | We cannot read pages at that address.                                              |
-| Slow page           | The page took too long to answer.                                                  |
-| Large page          | That page is too large to read.                                                    |
-| Not a web page      | That address is not a web page.                                                    |
-| Error from the site | The page was not found, or the site had a problem.                                 |
-| No recipe data      | This page has no recipe data we can read. A link offers to add the recipe by hand. |
+| Problem             | What you see                                                                            |
+| ------------------- | --------------------------------------------------------------------------------------- |
+| Not a web address   | Paste the full address of the recipe page.                                              |
+| Address not allowed | We cannot read pages at that address.                                                   |
+| Slow page           | The page took too long to answer.                                                       |
+| Large page          | That page is too large to read.                                                         |
+| Not a web page      | That address is not a web page.                                                         |
+| Error from the site | The page was not found, or the site had a problem.                                      |
+| No recipe data      | This page has no recipe data we can read. A link offers to add the recipe by hand.      |
+| Paywalled page      | This recipe is behind a paywall, so we cannot read it. A link offers to add it by hand. |
 
-A failed import, or a page with no recipe data, is also added to the [needs-attention list](needs-attention.md) (the "To fix" section of the Import page) as "Import did not finish". It holds the address (without any password) and a short reason. If adding it fails, you see no change.
+A failed import, a paywalled page, or a page with no recipe data, is also added to the [needs-attention list](needs-attention.md) (the "To fix" section of the Import page) as "Import did not finish". It holds the address (without any password) and a short reason. If adding it fails, you see no change.
+
+### Paywalled and preview-only pages
+
+Some sites show a preview and keep the rest behind a paywall. After the recipe is read, `detectPartialRecipe` (in `packages/core/src/recipe-import/detect-partial.ts`) checks the page for these signals, strongest first:
+
+1. The page data says `isAccessibleForFree` is false, on the recipe, on the page, or on a part of the page with a `cssSelector`.
+2. Subscribe or sign-in wording, with a recipe that has fewer than two steps. With no recipe, only wording that belongs to a paywall counts ("paid subscribers", "members only", "subscribe to continue"), so a newsletter box is not taken for a paywall. The check reads the whole page text, not only the area near the recipe.
+3. A "this is a preview" marker. "Continue reading" counts only beside a recipe with fewer than two steps.
+
+A full recipe with no `isAccessibleForFree: false` is never flagged, whatever else the page says. When a page is flagged:
+
+- With no ingredients, the import fails as before, but the reason is "paywalled" and the message says the recipe is behind a paywall. The To fix item reads "Import found a recipe behind a paywall."
+- With some ingredients, the editor opens with what was read, and a note says the recipe may be incomplete. When you save it, the recipe is saved as To try and not reviewed, and a To fix item ("Capture is missing something") links to it. The recipe page shows "This recipe may be incomplete: the site shows only a preview." until you resolve that item in To fix.
+
+Detection is a guess from the page. It can miss a paywall that gives no signal, and it can flag a page that is whole. Resolve the To fix item once you have checked the recipe.
 
 ### Limits
 

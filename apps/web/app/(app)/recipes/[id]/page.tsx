@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
+import { Notice } from '../../../../components/ui/notice';
+import { PARTIAL_FLAG } from '../../../../lib/recipes/import/messages';
 import { Card } from '../../../../components/ui/card';
 import { Tile, Tiles } from '../../../../components/ui/definition-tile';
 import { Page } from '../../../../components/ui/page';
@@ -18,9 +20,9 @@ import {
 import { groupBySection } from '../../../../lib/recipes/ingredients-text';
 import { tagHref } from '../../../../lib/recipes/filters';
 import { getRecipe } from '../../../../lib/recipes/queries';
-import { listLinesToFixIds } from '../../../../lib/attention/queries';
+import { hasOpenPartialFlag, listLinesToFixIds } from '../../../../lib/attention/queries';
 import { describeFlag, fixLinkFor } from '../../../../lib/recipes/review';
-import { newIngredientsHref, recipeFixHref } from '../../../../lib/nav/redirects';
+import { newIngredientsHref, recipeFixHref, TO_FIX_ID } from '../../../../lib/nav/redirects';
 import { SAVED_PARAM } from '../../../../lib/recipes/draft';
 import { QuickActions } from '../quick-actions';
 import { ClearRecipeDraft } from './clear-draft';
@@ -56,9 +58,10 @@ export default async function RecipePage({
   // The role check and the recipe load run together. A redirect drops the load.
   const [, found] = await Promise.all([requireRole(RECIPE_EDITOR_ROLES), getRecipe(id)]);
   if (!found) notFound();
-  const [stats, linesToFix] = await Promise.all([
+  const [stats, linesToFix, incomplete] = await Promise.all([
     getCookStats(found.recipe.id),
     listLinesToFixIds(found.recipe.id),
+    hasOpenPartialFlag(found.recipe.id),
   ]);
   const { recipe, ingredients } = found;
 
@@ -68,6 +71,14 @@ export default async function RecipePage({
   return (
     <Page title={recipe.title} back={{ href: '/recipes', label: 'All recipes' }}>
       <ClearRecipeDraft recipeId={recipe.id} flag={query[SAVED_PARAM]} />
+      {incomplete ? (
+        <Notice role="status">
+          <p>{PARTIAL_FLAG}</p>
+          <p>
+            <Link href={`/import#${TO_FIX_ID}`}>See it in To fix</Link>
+          </p>
+        </Notice>
+      ) : null}
       <div className="pill-row detail-pills">
         <StatusPill status={recipe.status} />
         <RolePill role={recipe.role} />

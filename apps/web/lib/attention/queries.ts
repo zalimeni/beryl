@@ -1,3 +1,4 @@
+import { PARTIAL_DETAIL_REASON } from '../recipes/import/attention';
 import 'server-only';
 import { createPreferencesClient } from '../preferences/client';
 import { createRecipesClient } from '../recipes/db';
@@ -229,5 +230,35 @@ export async function listLinesToFixIds(recipeId: string): Promise<Set<string> |
       name: error instanceof Error ? error.name : 'unknown',
     });
     return null;
+  }
+}
+
+/**
+ * Whether a recipe has an open "may be incomplete" item, which a recipe saved
+ * from a preview-only page gets. The recipe page shows its flag while the item
+ * is open. It returns false when the lookup fails and logs only the error
+ * code, so the recipe page never breaks on it.
+ */
+export async function hasOpenPartialFlag(recipeId: string): Promise<boolean> {
+  try {
+    const supabase = await createRecipesClient();
+    const { data, error } = await supabase
+      .from('attention_items')
+      .select('id')
+      .eq('recipe_id', recipeId)
+      .eq('kind', 'capture_incomplete')
+      .is('resolved_at', null)
+      .eq('detail->>reason', PARTIAL_DETAIL_REASON)
+      .limit(1);
+    if (error) {
+      console.error('load incomplete flag failed', { code: error.code });
+      return false;
+    }
+    return data.length > 0;
+  } catch (error) {
+    console.error('load incomplete flag failed', {
+      name: error instanceof Error ? error.name : 'unknown',
+    });
+    return false;
   }
 }

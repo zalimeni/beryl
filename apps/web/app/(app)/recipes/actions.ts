@@ -6,6 +6,9 @@ import { requireRole } from '../../../lib/auth/session';
 import { parseCookedTodayInput } from '../../../lib/cooked/input';
 import { logCookedToday } from '../../../lib/cooked/mutations';
 import { failure, success, type FormState } from '../../../lib/forms';
+import { recordAttentionItem } from '../../../lib/attention';
+import { partialRecipeItem } from '../../../lib/recipes/import/attention';
+import { isIncompleteImport, INCOMPLETE_FIELD } from '../../../lib/recipes/import/partial';
 import { RECIPE_EDITOR_ROLES } from '../../../lib/recipes/access';
 import { parseActionInput } from '../../../lib/recipes/action-input';
 import { SAVED_PARAM, savedFlag } from '../../../lib/recipes/draft';
@@ -60,9 +63,19 @@ export async function saveRecipeAction(
 
   const index = buildIndex(await loadCatalog());
   const rows = buildIngredientRows(parsed.data.ingredients, index);
-  const saved = await saveRecipe(id, parsed.data, rows);
+  // A new recipe from a preview-only page is saved not reviewed, with a To fix
+  // item that links to it. The recipe page shows its flag while the item is open.
+  const incomplete = id === null && isIncompleteImport(formData.get(INCOMPLETE_FIELD));
+  const saved = await saveRecipe(id, parsed.data, rows, { reviewed: !incomplete });
   if (!saved.ok) {
     return { status: 'error', message: saved.message, fieldErrors: {}, values };
+  }
+  if (incomplete) {
+    // Best effort: the recipe is saved, so a failure here must not block the redirect.
+    const recorded = await recordAttentionItem(
+      partialRecipeItem(saved.value, parsed.data.sourceUrl),
+    );
+    if (!recorded.ok) console.error('record incomplete recipe item failed');
   }
 
   // A save can add or clear flagged lines, which changes the count on the Import

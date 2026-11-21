@@ -62,6 +62,7 @@ export async function importRecipeAction(
     attempt: (previous.status === 'ready' ? previous.attempt : 0) + 1,
     values: outcome.values,
     warnings: outcome.warnings,
+    partial: outcome.partial,
     host: outcome.host,
     duplicates,
   };

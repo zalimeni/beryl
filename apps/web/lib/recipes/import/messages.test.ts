@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { FetchFailure } from './fetch-page';
-import { describeFetchFailure, NO_RECIPE_MESSAGE, TIMES_REMINDER } from './messages';
+import {
+  describeFetchFailure,
+  NO_RECIPE_MESSAGE,
+  PARTIAL_FLAG,
+  PAYWALLED_MESSAGE,
+  TIMES_REMINDER,
+} from './messages';
 
 const failures: FetchFailure[] = [
   { kind: 'invalid-url', detail: 'invalid-url' },
@@ -54,5 +60,12 @@ describe('describeFetchFailure', () => {
     expect(NO_RECIPE_MESSAGE).toBe('This page has no recipe data we can read.');
     expect(TIMES_REMINDER).toMatch(/Check the times/);
     expect(TIMES_REMINDER).toMatch(/Unattended minutes is left empty/);
+  });
+
+  it('has plain messages for a paywalled page and a preview-only recipe', () => {
+    expect(PAYWALLED_MESSAGE).toBe(
+      'This recipe is behind a paywall, so we cannot read it. Add it by hand, or use a page that shows the whole recipe.',
+    );
+    expect(PARTIAL_FLAG).toBe('This recipe may be incomplete: the site shows only a preview.');
   });
 });

@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import type { FetchDeps } from './fetch-page';
 import { importRecipe } from './import-recipe';
-import { NO_RECIPE_MESSAGE } from './messages';
+import { NO_RECIPE_MESSAGE, PAYWALLED_MESSAGE } from './messages';
 import { parseRecipeForm } from '../validate';
 
 const FIXTURES = join(import.meta.dirname, '../../../../../packages/core/testdata/recipe-import');
@@ -142,5 +142,53 @@ describe('importRecipe', () => {
     );
     expect(outcome.ok && outcome.values.status).toBe('to_try');
     expect(outcome.ok && outcome.values.title).toBe('Plain Porridge');
+  });
+
+  describe('paywalled and preview-only pages', () => {
+    const ld = (recipe: object) =>
+      `<html><head><script type="application/ld+json">${JSON.stringify(recipe)}</script></head><body><p>Hello</p></body></html>`;
+    const run = (html: string) =>
+      importRecipe('https://recipes.example/p/', deps({ 'https://recipes.example/p/': html }).deps);
+
+    it('flags a recipe marked not free and keeps what was read', async () => {
+      const outcome = await run(
+        ld({
+          '@type': 'Recipe',
+          name: 'Preview Stew',
+          isAccessibleForFree: false,
+          recipeIngredient: ['1 onion', '2 carrots', '1 cup stock'],
+        }),
+      );
+      expect(outcome.ok).toBe(true);
+      if (!outcome.ok) return;
+      expect(outcome.partial).toBe(true);
+      expect(outcome.values).toMatchObject({ title: 'Preview Stew', status: 'to_try' });
+      expect(outcome.values.ingredients.split('\n')).toHaveLength(3);
+    });
+
+    it('fails a page with only a subscribe prompt as paywalled', async () => {
+      const outcome = await run(
+        '<html><body><h1>Stew</h1><p>Subscribe to continue reading.</p></body></html>',
+      );
+      expect(outcome).toEqual({
+        ok: false,
+        message: PAYWALLED_MESSAGE,
+        reason: 'paywalled',
+        noRecipe: true,
+      });
+    });
+
+    it('keeps the no-recipe failure for an ordinary page', async () => {
+      const outcome = await run('<html><body><p>Subscribe to our newsletter.</p></body></html>');
+      expect(outcome).toMatchObject({ ok: false, reason: 'no-recipe', message: NO_RECIPE_MESSAGE });
+    });
+
+    it('does not flag a full recipe', async () => {
+      const { deps: network } = deps({
+        'https://recipes.example/tomato-soup/': fixture('direct-object.html'),
+      });
+      const outcome = await importRecipe('https://recipes.example/tomato-soup/', network);
+      expect(outcome.ok && outcome.partial).toBe(false);
+    });
   });
 });
