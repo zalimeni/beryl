@@ -75,7 +75,8 @@ Tests catch some of these mistakes. They do not catch all of them. Follow each r
 2. **Parser version.** Raise `PARSER_VERSION` in `packages/core/src/ingredients/version.ts` when parse output or the flag rule can change.
 3. **Vendored copies.** `supabase/functions/grocery-sync/core/` and `supabase/functions/mcp/core/` are generated. Do not edit either by hand. `vendor.ts` keeps one file list per function. After you change a file listed in `packages/core/src/groceries/vendor/vendor.ts`, run `pnpm --filter @beryl/core vendor:functions`.
 4. **Migrations.** Name each file `<YYYYMMDDHHMMSS>_<snake_case_description>.sql`. Get the timestamp from `date -u +%Y%m%d%H%M%S`. If it does not sort after every migration already on `main`, use the last stamp plus one second. Never edit, rename, or delete a migration that has merged. Add a new one. CI checks this. See `supabase/README.md`. Run `pnpm db:types` after adding a migration.
-5. **SQL function grants.** In each new SQL function, revoke execute from `public` and `anon`. Then grant execute to the roles that need it. Do this in the same migration.
+5. **SQL function grants.** In each new SQL function, revoke execute from `public` and `anon`, then grant execute to the roles that need it, in the same migration. Default privileges in `public` grant the API roles nothing, but Postgres still grants execute to `PUBLIC` on every new function, and a per-schema default cannot remove that.
+6. **Keys.** Use `uuid` or `generated ... as identity` keys. A `serial` column needs an explicit `grant usage` on its sequence to the roles that insert, because default privileges in `public` grant the API roles nothing.
 
 ## TypeScript conventions
 
