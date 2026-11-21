@@ -10,16 +10,19 @@
  * - an `auth` schema with a minimal `auth.users` table;
  * - `auth.uid()` and `auth.jwt()`, which read the `request.jwt.claims`
  *   setting the same way Supabase's versions do;
- * - the default execute privilege on new functions in `public`, as on the
- *   platform.
+ * - the default privileges of `postgres` in `public` as a new project
+ *   has them (see `platformDefaultPrivilegesSql`).
  *
- * It deliberately sets NO default privileges on new tables or sequences.
- * Supabase no longer grants those to the API roles for projects, so new
- * tables are not exposed automatically. A migration must grant what it
- * needs, and a migration that forgets fails in tests instead of passing
- * here and failing in production.
+ * The migrations then change those defaults (#152, #280), so tests see
+ * what production sees: a new object grants the API roles nothing unless
+ * its migration grants it.
  *
  * Known differences from the platform:
+ * - There is no `supabase_admin` role. On the platform its default
+ *   privileges in `public` still grant all on new tables, sequences, and
+ *   functions to `anon`, `authenticated`, and `service_role`. Migrations
+ *   run as `postgres`, which cannot change them, and no object in
+ *   `public` is owned by `supabase_admin`.
  * - PGlite is a newer Postgres major version than production. Behaviour
  *   that changed between majors can differ.
  * - Security definer functions run as a superuser here (PGlite connects
@@ -32,6 +35,22 @@
  *   unique constraints, so tests can create two users with one email.
  * - `auth.uid()` and `auth.jwt()` are simplified versions of Supabase's.
  */
+/**
+ * The default privileges of `postgres` in `public` on a new Supabase
+ * project, before any Beryl migration: all on new tables, sequences, and
+ * functions for `anon`, `authenticated`, and `service_role`. New functions
+ * also get `EXECUTE` for `PUBLIC` from Postgres itself. PGlite connects
+ * as `postgres`, so these apply to every object the migrations create.
+ */
+export const platformDefaultPrivilegesSql = `
+alter default privileges for role postgres in schema public
+  grant all on tables to anon, authenticated, service_role;
+alter default privileges for role postgres in schema public
+  grant all on sequences to anon, authenticated, service_role;
+alter default privileges for role postgres in schema public
+  grant all on functions to anon, authenticated, service_role;
+`;
+
 export const supabaseShimSql = `
 create role anon nologin noinherit;
 create role authenticated nologin noinherit;
@@ -67,6 +86,4 @@ as $$
 $$;
 
 grant usage on schema public to anon, authenticated, service_role;
-alter default privileges in schema public
-  grant all on functions to anon, authenticated, service_role;
-`;
+${platformDefaultPrivilegesSql}`;
