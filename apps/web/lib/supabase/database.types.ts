@@ -193,6 +193,7 @@ export type Database = {
           last_used_at: string | null;
           name: string;
           revoked_at: string | null;
+          role: Database['public']['Enums']['member_role'];
           token_hash: string;
           updated_at: string;
         };
@@ -205,6 +206,7 @@ export type Database = {
           last_used_at?: string | null;
           name: string;
           revoked_at?: string | null;
+          role?: Database['public']['Enums']['member_role'];
           token_hash: string;
           updated_at?: string;
         };
@@ -217,6 +219,7 @@ export type Database = {
           last_used_at?: string | null;
           name?: string;
           revoked_at?: string | null;
+          role?: Database['public']['Enums']['member_role'];
           token_hash?: string;
           updated_at?: string;
         };
@@ -1087,6 +1090,12 @@ export type Database = {
           reading: Json;
         };
         Returns: undefined;
+      };
+      grocery_device_effective_role: {
+        Args: {
+          device: string;
+        };
+        Returns: Database['public']['Enums']['member_role'];
       };
       grocery_last_sync: { Args: never; Returns: { last_pull_at: string; last_push_at: string }[] };
       grocery_sync_device: {
