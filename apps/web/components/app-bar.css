@@ -108,6 +108,13 @@
   margin: 0;
 }
 
+/* On the not-found page the bust sits in the page heading, not in an empty
+   panel, so it centres itself to match the empty states. */
+.logo-bust-centre {
+  margin-left: auto;
+  margin-right: auto;
+}
+
 /* The name as text. Only the pages outside the app shell show it. */
 .app-bar-name {
   color: var(--accent);
