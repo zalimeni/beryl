@@ -19,6 +19,8 @@ const { version } = JSON.parse(readFileSync(join(process.cwd(), 'package.json'),
 const nextConfig: NextConfig = {
   // @beryl/core ships TypeScript source, so Next must compile it.
   transpilePackages: ['@beryl/core'],
+  // Stop `next dev` writing a generated AGENTS.md into this folder.
+  agentRules: false,
   env: {
     NEXT_PUBLIC_LOGO_SRC: logo.logo,
     NEXT_PUBLIC_LOGO_MARK_SRC: logo.mark,
