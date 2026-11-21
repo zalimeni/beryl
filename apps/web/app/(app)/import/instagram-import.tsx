@@ -44,6 +44,7 @@ function Report({ report, onAgain }: { report: RunReport; onAgain: () => void })
             {imported.map((post) => (
               <li key={post.url}>
                 <Link href={`/recipes/${post.id}`}>{post.title}</Link>
+                {post.from === 'linked-page' ? ' (imported from a linked page)' : null}
               </li>
             ))}
           </ul>

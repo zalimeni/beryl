@@ -6,7 +6,14 @@ describe('describeFailReason', () => {
   it.each<[FailReason, string]>([
     ['http-404', 'Instagram answered with an error (404).'],
     ['login-wall', 'Instagram asked for a sign-in, so the caption could not be read.'],
-    ['recipe-not-parsed', 'The caption mentions a recipe, but we found no ingredient list.'],
+    [
+      'recipe-not-parsed',
+      'The caption mentions a recipe, but we found no ingredient list or recipe link. Import the blog link by hand with "Add from a link".',
+    ],
+    [
+      'several-links',
+      'The caption has more than one link, so we could not tell which holds the recipe. Import the blog link by hand with "Add from a link".',
+    ],
   ])('%s', (reason, text) => {
     expect(describeFailReason(reason)).toBe(text);
   });

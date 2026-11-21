@@ -594,6 +594,9 @@ sequenceDiagram
     W->>I: GET post page (URL import guard)
     I-->>W: HTML
     W->>W: Caption from meta tags, find ingredient list
+    opt Recipe mentioned, no list, one non-Instagram link
+      W->>W: URL import of that page (same guard and limits)
+    end
     W->>D: rpc save_recipe (to_try, reviewed = false)
     W->>D: insert attention_items for failures (once per link)
   end
@@ -603,7 +606,7 @@ sequenceDiagram
 1. The browser reads only the collections file from the export, with size and ratio caps. The file never leaves the device.
 2. The server action checks every link again, skips posts already saved, and fetches each post through `fetchRecipePage`, the URL import's guarded fetch.
 3. The caption comes from `og:description` (else `description` or `og:title`). `captionToRecipe` in `@beryl/core` decides recipe, no recipe, or failed.
-4. A recipe is saved like a Paprika recipe. A failure records one `import_failed` item per link. The page sets `maxDuration = 300`. See [Import from Instagram](recipes.md#import-from-instagram).
+4. When a caption mentions a recipe but has no list and exactly one link that is not an Instagram link, that page is imported with `importRecipe` instead, and the post link goes in the notes (#251). A recipe is saved like a Paprika recipe. A failure records one `import_failed` item per link. The page sets `maxDuration = 300`. See [Import from Instagram](recipes.md#import-from-instagram).
 
 ### 11.4 Fixing a line, same-wording matches, and "Match again with the catalog"
 
