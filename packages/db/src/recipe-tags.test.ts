@@ -118,7 +118,7 @@ describe('is_tag_set()', () => {
     expect(rows).toEqual([{ provolatile: 'i', proconfig: ['search_path=""'] }]);
   });
 
-  it('limits execute to the roles that write recipes', async () => {
+  it('limits execute to the signed-in role', async () => {
     const { rows } = await db.query<{ role: string; allowed: boolean }>(
       `select r as role, has_function_privilege(r, 'public.is_tag_set(text[])', 'execute') as allowed
        from unnest(array['anon', 'authenticated', 'service_role']) as r order by r`,
@@ -126,7 +126,7 @@ describe('is_tag_set()', () => {
     expect(rows).toEqual([
       { role: 'anon', allowed: false },
       { role: 'authenticated', allowed: true },
-      { role: 'service_role', allowed: true },
+      { role: 'service_role', allowed: false },
     ]);
   });
 });

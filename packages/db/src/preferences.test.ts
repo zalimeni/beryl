@@ -857,7 +857,7 @@ describe('privileges and comments', () => {
   );
 
   it.each(['public.is_weekday_set(smallint[])'])(
-    'limits execute on %s to the writing roles',
+    'limits execute on %s to the signed-in role',
     async (fn) => {
       const { rows } = await db.query<{ role: string; allowed: boolean }>(
         `select r as role, has_function_privilege(r, $1, 'execute') as allowed
@@ -867,7 +867,7 @@ describe('privileges and comments', () => {
       expect(rows).toEqual([
         { role: 'anon', allowed: false },
         { role: 'authenticated', allowed: true },
-        { role: 'service_role', allowed: true },
+        { role: 'service_role', allowed: false },
       ]);
     },
   );

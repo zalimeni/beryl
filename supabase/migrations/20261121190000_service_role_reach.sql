@@ -29,7 +29,12 @@
 --    Execute on the six functions above is untouched.
 -- 2. Revokes execute on household_today() from service_role. It runs as
 --    the caller and reads household_settings, so it could only fail now.
---    No server code calls it with the secret key.
+--    No server code calls it with the secret key. Also revokes execute on
+--    is_tag_set(text[]), is_weekday_set(smallint[]), and set_updated_at()
+--    from service_role. They are check-constraint and trigger helpers.
+--    The six functions above run as postgres, which keeps execute, so
+--    the constraints and triggers still work inside them. Postgres does
+--    not check execute when a trigger fires.
 -- 3. Changes the default privileges of postgres (the role that applies
 --    migrations) in public, so new tables, sequences, and functions are
 --    not granted to service_role. A migration that wants service_role to
@@ -40,10 +45,19 @@
 -- their own roles and schemas; the dashboard and the GitHub integration
 -- use postgres. Defaults set by supabase_admin are left alone; Beryl's
 -- migrations never run as that role.
+--
+-- Note: the default privileges of supabase_admin in public still grant to
+-- anon, authenticated, and service_role. No current object in public is
+-- owned by supabase_admin, so they have no effect today. Keep extensions
+-- in the extensions schema: an extension that creates objects in public
+-- as supabase_admin would get those grants.
 
 revoke all on all tables in schema public from service_role;
 revoke all on all sequences in schema public from service_role;
 revoke execute on function public.household_today() from service_role;
+revoke execute on function public.is_tag_set(text[]) from service_role;
+revoke execute on function public.is_weekday_set(smallint[]) from service_role;
+revoke execute on function public.set_updated_at() from service_role;
 
 alter default privileges for role postgres in schema public
   revoke all on tables from service_role;
