@@ -297,8 +297,8 @@ describe('timezone access by role', () => {
     ).toMatchObject({ status: 'error', code: INVALID_PARAMETER_VALUE });
   });
 
-  it('lets service_role update it', async () => {
-    expect(await attempt(service, update)).toEqual(ok(1));
+  it('refuses service_role', async () => {
+    expect(await attempt(service, update)).toMatchObject(denied);
   });
 
   it('leaves the zone untouched after blocked writes', async () => {
@@ -308,15 +308,20 @@ describe('timezone access by role', () => {
     expect(await storedZone()).toBeNull();
   });
 
-  it.each(['admin', 'editor', 'service'] as const)('lets %s read it', async (name) => {
+  it.each(['admin', 'editor'] as const)('lets %s read it', async (name) => {
     await setZone('Asia/Kolkata');
-    const actor = name === 'service' ? service : actors[name];
     const { rows } = await queryAs<{ timezone: string }>(
       db,
-      actor,
+      actors[name],
       'select timezone from public.household_settings',
     );
     expect(rows).toEqual([{ timezone: 'Asia/Kolkata' }]);
+  });
+
+  it('does not let service_role read it', async () => {
+    expect(await attempt(service, 'select timezone from public.household_settings')).toMatchObject(
+      denied,
+    );
   });
 
   it.each(['groceries', 'outsider'] as const)('hides it from %s', async (name) => {
@@ -361,7 +366,7 @@ describe('household_today() definition', () => {
     expect(fn.description).toMatch(/UTC date/);
   });
 
-  it('limits execute to authenticated and service_role', async () => {
+  it('limits execute to authenticated', async () => {
     const { rows } = await db.query<{ role: string; allowed: boolean }>(
       `select r as role, has_function_privilege(r, 'public.household_today()', 'execute') as allowed
        from unnest(array['anon', 'authenticated', 'service_role']) as r order by r`,
@@ -369,7 +374,7 @@ describe('household_today() definition', () => {
     expect(rows).toEqual([
       { role: 'anon', allowed: false },
       { role: 'authenticated', allowed: true },
-      { role: 'service_role', allowed: true },
+      { role: 'service_role', allowed: false },
     ]);
   });
 
@@ -433,10 +438,8 @@ describe('household_today() at the real current time', () => {
     expect([admin.today, adminBehind.today].some((today) => today !== admin.utc)).toBe(true);
   });
 
-  it('works for service_role', async () => {
-    await setZone(FAR_BEHIND);
-    const row = await read(service);
-    expect(row.today).toBe(row.behind);
+  it('is not executable by service_role', async () => {
+    expect(await attempt(service, 'select public.household_today()')).toMatchObject(denied);
   });
 });
 
@@ -577,8 +580,8 @@ describe('active_preference_notes uses the household date', () => {
     'keeps exactly the notes dated on or after today in %s',
     async (zone) => {
       await setZone(zone);
-      for (const name of ['admin', 'editor', 'service'] as const) {
-        const { today, active } = await read(name === 'service' ? service : actors[name]);
+      for (const name of ['admin', 'editor'] as const) {
+        const { today, active } = await read(actors[name]);
         const expected = (
           await db.query<{ note_text: string }>(
             'select note_text from public.preference_notes where expires_on >= $1 order by expires_on',
@@ -651,7 +654,7 @@ describe('active_preference_notes stays intact', () => {
     expect(rows[0]!.description).toMatch(/household date/);
   });
 
-  it('grants select only, to authenticated and service_role', async () => {
+  it('grants select only, to authenticated', async () => {
     const { rows } = await db.query<{ role: string; privileges: string[] }>(
       `select r as role,
               array(select p from unnest(array['select', 'insert', 'update', 'delete',
@@ -663,7 +666,7 @@ describe('active_preference_notes stays intact', () => {
     expect(rows).toEqual([
       { role: 'anon', privileges: [] },
       { role: 'authenticated', privileges: ['select'] },
-      { role: 'service_role', privileges: ['select'] },
+      { role: 'service_role', privileges: [] },
     ]);
   });
 

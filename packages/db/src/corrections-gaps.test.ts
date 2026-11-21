@@ -916,7 +916,7 @@ describe('privileges of the new functions', () => {
     expect(privileges).toEqual([
       { role: 'anon', can_update: false, can_truncate: false, can_delete: false },
       { role: 'authenticated', can_update: false, can_truncate: false, can_delete: false },
-      { role: 'service_role', can_update: false, can_truncate: false, can_delete: true },
+      { role: 'service_role', can_update: false, can_truncate: false, can_delete: false },
     ]);
     const policies = await rows<{ cmd: string }>(
       `select cmd from pg_policies where tablename = 'parse_corrections' order by cmd`,

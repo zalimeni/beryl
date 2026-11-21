@@ -143,12 +143,20 @@ describe('recipes.tags', () => {
     expect(error.code).toBe('23502');
   });
 
-  it.each<[string, Actor]>([
-    ['an editor', actors.editor],
-    ['service_role', service],
-  ])('refuses bad tags written directly by %s', async (_name, actor) => {
+  it('refuses bad tags written directly by an editor', async () => {
     const error = await errorOf(() =>
-      queryAs(db, actor, `insert into public.recipes (title, tags) values ('Bad', '{Soup}')`),
+      queryAs(
+        db,
+        actors.editor,
+        `insert into public.recipes (title, tags) values ('Bad', '{Soup}')`,
+      ),
+    );
+    expect(error.code).toBe(CHECK_VIOLATION);
+  });
+
+  it('refuses bad tags written directly by the owner', async () => {
+    const error = await errorOf(() =>
+      db.query(`insert into public.recipes (title, tags) values ('Bad', '{Soup}')`),
     );
     expect(error.code).toBe(CHECK_VIOLATION);
   });

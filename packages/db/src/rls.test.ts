@@ -652,68 +652,74 @@ describe('claim_first_admin()', () => {
 // ---------------------------------------------------------------------
 
 // The secret key maps to service_role, which bypasses RLS on the platform.
-// It holds select, insert, update, and delete on the five tables, but not
-// truncate, and the last-admin trigger still applies to it.
+// It holds no right on any table, view, or sequence in public. It reaches
+// data only through the security definer functions of grocery-sync and
+// capture (issue #152). grocery-sync.test.ts and capture.test.ts check
+// those paths.
+const SERVICE_FUNCTIONS = [
+  'capture_begin',
+  'capture_catalog',
+  'capture_record_failure',
+  'capture_save_recipe',
+  'grocery_sync_pull',
+  'grocery_sync_push',
+  // Pure helpers with no table access. Harmless, and not used by the key.
+  'is_tag_set',
+  'is_weekday_set',
+  // A trigger function. Execute is not checked when a trigger fires.
+  'set_updated_at',
+];
+
 describe('service_role', () => {
-  it.each(Object.keys(contentTables))('has full row access to %s', async (table) => {
+  it.each(Object.keys(contentTables))('is denied every row on %s', async (table) => {
     const spec = contentTables[table as keyof typeof contentTables];
     const [insertSql, insertParams] = spec.insert;
-
-    expect(
-      await attempt(service, `select count(*)::int as n from public.${table}`, [], 'count'),
-    ).toEqual(ok(1));
-    expect(await attempt(service, insertSql, [...insertParams])).toEqual(ok(1));
-    expect(await attempt(service, spec.update)).toEqual(ok(2));
-    expect(await attempt(service, `delete from public.${table}`)).toEqual(ok(2));
+    expect(await attempt(service, `select * from public.${table}`)).toMatchObject(denied);
+    expect(await attempt(service, insertSql, [...insertParams])).toMatchObject(denied);
+    expect(await attempt(service, spec.update)).toMatchObject(denied);
+    expect(await attempt(service, `delete from public.${table}`)).toMatchObject(denied);
   });
 
-  it('can select, insert, update, and delete members', async () => {
-    expect(
-      await attempt(service, 'select count(*)::int as n from public.members', [], 'count'),
-    ).toEqual(ok(3));
+  it('is denied every row on members', async () => {
+    expect(await attempt(service, 'select * from public.members')).toMatchObject(denied);
     expect(
       await attempt(service, `insert into public.members (user_id, role) values ($1, 'editor')`, [
         ids.outsider,
       ]),
-    ).toEqual(ok(1));
-    expect(await attempt(service, `update public.members set display_name = 'Changed'`)).toEqual(
-      ok(4),
+    ).toMatchObject(denied);
+    expect(await attempt(service, `update public.members set display_name = 'x'`)).toMatchObject(
+      denied,
     );
-    expect(
-      await attempt(service, 'delete from public.members where user_id = $1', [ids.outsider]),
-    ).toEqual(ok(1));
+    expect(await attempt(service, 'delete from public.members')).toMatchObject(denied);
   });
 
-  it('cannot delete the last admin', async () => {
-    const result = await attempt(service, 'delete from public.members where user_id = $1', [
-      ids.admin,
-    ]);
-    expect(result).toEqual({ status: 'error', code: RAISE_EXCEPTION, message: LAST_ADMIN });
-  });
-
-  it.each(['editor', 'groceries'])('cannot demote the last admin to %s', async (role) => {
-    const result = await attempt(
-      service,
-      'update public.members set role = $1 where user_id = $2',
-      [role, ids.admin],
-    );
-    expect(result).toEqual({ status: 'error', code: RAISE_EXCEPTION, message: LAST_ADMIN });
-  });
-
-  it('holds no privilege beyond select, insert, update, and delete', async () => {
-    const { rows } = await db.query<{ table_name: string }>(
-      `select c.relname as table_name
+  it('holds no right on any relation in public', async () => {
+    const { rows } = await db.query<{ name: string }>(
+      `select c.relname as name
        from pg_class c join pg_namespace n on n.oid = c.relnamespace
-       where n.nspname = 'public' and c.relkind = 'r'
-         -- The grocery tables give service_role nothing at all; the sync
-         -- functions do its work. grocery-sync.test.ts checks them.
-         and c.relname not like 'grocery\\_%'
-         -- So does the capture rate-limit table. capture.test.ts checks it.
-         and c.relname <> 'capture_rate_limits'
-         and (has_table_privilege('service_role', c.oid, 'truncate, references, trigger')
-              or not has_table_privilege('service_role', c.oid, 'select, insert, update, delete'))`,
+       where n.nspname = 'public' and c.relkind in ('r', 'p', 'v', 'm', 'f', 'S')
+         and exists (
+           select 1 from aclexplode(coalesce(c.relacl, acldefault('r', c.relowner))) a
+           where a.grantee = 'service_role'::regrole
+         )`,
     );
     expect(rows).toEqual([]);
+    const columns = await db.query<{ name: string }>(
+      `select table_name || '.' || column_name as name
+       from information_schema.column_privileges
+       where table_schema = 'public' and grantee = 'service_role'`,
+    );
+    expect(columns.rows).toEqual([]);
+  });
+
+  it('can execute only the function entry points in public', async () => {
+    const { rows } = await db.query<{ name: string }>(
+      `select p.proname as name
+       from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+       where n.nspname = 'public' and has_function_privilege('service_role', p.oid, 'execute')
+       order by 1`,
+    );
+    expect(rows.map((row) => row.name)).toEqual([...SERVICE_FUNCTIONS].sort());
   });
 });
 
