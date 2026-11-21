@@ -29,8 +29,7 @@ export async function proxy(request: NextRequest) {
 export const config = {
   matcher: [
     // Every path except these: built files, images and fonts by extension, and
-    // the manifest and icon routes (a bare `icon` or `apple-icon`, or a folder
-    // of them).
-    '/((?!_next/static|_next/image|favicon\\.ico$|manifest\\.webmanifest$|icon(?:/|$)|apple-icon(?:/|$)|pwa-icons/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|txt|xml|woff2?)$).*)',
+    // the manifest and the install icon route (`pwa-icons`).
+    '/((?!_next/static|_next/image|favicon\\.ico$|manifest\\.webmanifest$|pwa-icons/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|txt|xml|woff2?)$).*)',
   ],
 };
