@@ -171,7 +171,7 @@ A recipe marked `either` suits both uses, so the role filter on the list include
 
 ## Search and filters
 
-The list is sorted by last change, newest first. The filters live in the web address, so you can bookmark a search.
+The list is sorted by title, so a change of status does not move a recipe. The filters live in the web address, so you can bookmark a search.
 
 | Filter             | Query string | Notes                                                                                              |
 | ------------------ | ------------ | -------------------------------------------------------------------------------------------------- |
@@ -192,7 +192,7 @@ The tag filter has no field. It comes from a tag pill on a recipe page. While it
 
 At 1000, with more recipes left, "Load more" gives way to "Showing the first 1000. Search or filter to see others."
 
-The list is one query, except at 1000: that page needs 1001 rows, one more than PostgREST returns per request, so it takes two requests. The order is newest updated first, then by id, so a longer page always starts with the shorter one. It reads the view `recipe_list`, which has the columns the list shows and a `needs_review` marker that is true when any ingredient line of the recipe is flagged. It also has `search_text`, the lowercase title, source name, notes, and ingredient lines in order, joined by spaces; the list filters on it but does not read it. Its last column is `tags`, for the tag filter. The view is `security_invoker`, so it runs with the caller's rights and row-level security on `recipes` and `recipe_ingredients` applies. Only `authenticated` can read it.
+The list is one query, except at 1000: that page needs 1001 rows, one more than PostgREST returns per request, so it takes two requests. The order is by title, then by id, so a longer page always starts with the shorter one. It reads the view `recipe_list`, which has the columns the list shows and a `needs_review` marker that is true when any ingredient line of the recipe is flagged. It also has `search_text`, the lowercase title, source name, notes, and ingredient lines in order, joined by spaces; the list filters on it but does not read it. Its last column is `tags`, for the tag filter. The view is `security_invoker`, so it runs with the caller's rights and row-level security on `recipes` and `recipe_ingredients` applies. Only `authenticated` can read it.
 
 A recipe is reviewed once a person saves it in the editor. Changing its status, on the recipe page or in select mode, does not mark it reviewed. A recipe from a Paprika import starts not reviewed.
 
@@ -486,7 +486,7 @@ The server does this with a few queries for the whole batch, not one per recipe.
 - One failure never stops the others.
 - Lines the parser is unsure about are flagged as usual. See [Flagged lines](#flagged-lines). The summary counts the recipes that have some, and links to "To fix".
 - The page refreshes the layout after each batch, so the count on the Import tab stays right.
-- The summary links to the recipes list filtered to the status you chose. The list is newest first, so the import is at the top. There is no filter for "this import". The list's **Review: Not reviewed yet** filter shows imported recipes that no one has reviewed, and [select mode](#change-many-at-once) sets the status of many at once (it does not mark them reviewed; opening and saving each recipe does).
+- The summary links to the recipes list filtered to the status you chose. The list is sorted by title, so imported recipes are among the rest. There is no filter for "this import". The list's **Review: Not reviewed yet** filter shows imported recipes that no one has reviewed, and [select mode](#change-many-at-once) sets the status of many at once (it does not mark them reviewed; opening and saving each recipe does).
 
 ### The privacy checkbox for a batch
 

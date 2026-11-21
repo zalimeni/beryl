@@ -130,8 +130,8 @@ export function PaprikaImport() {
             ))}
           </ul>
           <p>
-            <Link href={`/recipes?status=${status}`}>See the recipes</Link>, newest first. Imported
-            recipes are marked not yet reviewed.
+            <Link href={`/recipes?status=${status}`}>See the recipes</Link>. Imported recipes are
+            marked not yet reviewed.
           </p>
           <p>
             <Link href={`/import#${TO_FIX_ID}`}>Go to To fix</Link> for lines to check and recipes

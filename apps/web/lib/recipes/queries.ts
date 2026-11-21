@@ -41,8 +41,9 @@ const LIST_COLUMNS =
 const MAX_ROWS_PER_REQUEST = 1000;
 
 /**
- * List recipes, newest updated first, then by id, so the order is total and
- * a longer page starts with the shorter one. It reads the `recipe_list`
+ * List recipes by title, then by id, so the order is total and a longer page
+ * starts with the shorter one. A change of status or an edit does not move a
+ * recipe. It reads the `recipe_list`
  * view, which carries the flagged-line marker and runs with the caller's
  * rights, so row-level security applies. A search matches the view's
  * `search_text`: titles, sources, notes, and ingredient lines. A tag filter
@@ -57,7 +58,7 @@ export async function listRecipes(filters: RecipeFilters): Promise<RecipeList> {
     const from = rows.length;
     const to = Math.min(wanted, from + MAX_ROWS_PER_REQUEST) - 1;
     const { data, error } = await listQuery(supabase, filters)
-      .order('updated_at', { ascending: false })
+      .order('title')
       .order('id')
       .range(from, to)
       // `recipe_list` is a view, so every generated column allows null. The

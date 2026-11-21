@@ -252,12 +252,12 @@ describe('listRecipes paging', () => {
     ]);
   });
 
-  it('matches the full sort order: newest updated first, then id', async () => {
+  it('matches the full sort order: by title, then id', async () => {
     table = makeRecipes(450);
     const { items } = await listRecipes(parseFilters({ status: 'all', limit: '450' }));
     const sorted = [...table].sort(
       (a, b) =>
-        (a.updated_at < b.updated_at ? 1 : a.updated_at > b.updated_at ? -1 : 0) ||
+        (a.title < b.title ? -1 : a.title > b.title ? 1 : 0) ||
         (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
     );
     expect(items.map((item) => item.id)).toEqual(sorted.map((row) => row.id));
