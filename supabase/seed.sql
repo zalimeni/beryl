@@ -95,19 +95,30 @@ begin
 end
 $seed$;
 
+-- Everything below depends on the seed's own test people. The block above
+-- adds them only to an empty auth.users, so on a database with real
+-- accounts, or where the block was skipped, nothing below is added. An
+-- empty recipes table is not enough reason: production has one today.
+
 -- The household settings row. A migration already inserts it. This is a
 -- safety net for a database that lost it. It leaves an existing row alone.
-insert into public.household_settings (id) values (true)
+insert into public.household_settings (id)
+select true
+where exists (select 1 from auth.users where email = 'e2e-admin@example.test')
 on conflict (id) do nothing;
 
--- Synthetic recipes. Only when the book is empty, so a second run, or a
--- database with real recipes, gets nothing added.
+-- Synthetic recipes. Only when the test people exist and the book is empty,
+-- so a second run, or a database with real recipes, gets nothing added.
 do $recipes$
 declare
   soup_id constant uuid := '00000000-0000-4000-8000-0000000e2e11';
   bake_id constant uuid := '00000000-0000-4000-8000-0000000e2e12';
   salad_id constant uuid := '00000000-0000-4000-8000-0000000e2e13';
 begin
+  if not exists (select 1 from auth.users where email = 'e2e-admin@example.test') then
+    raise notice 'seed: no test people, skipping test recipes';
+    return;
+  end if;
   if exists (select 1 from public.recipes) then
     raise notice 'seed: recipes is not empty, skipping test recipes';
     return;

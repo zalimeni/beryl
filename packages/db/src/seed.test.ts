@@ -48,6 +48,14 @@ create function extensions.crypt(password text, salt text) returns text
   language sql as $$ select salt || ':hashed' $$;
 `;
 
+const NON_SEED_USER = `insert into auth.users (id, email)
+  values ('00000000-0000-4000-8000-000000000001', 'someone@example.test')`;
+
+async function count(conn: PGlite, table: string): Promise<number> {
+  const result = await conn.query<{ n: number }>(`select count(*)::int as n from ${table}`);
+  return result.rows[0]?.n ?? 0;
+}
+
 async function seeded(options: { platform: boolean }): Promise<PGlite> {
   db = await createMigratedDb();
   if (options.platform) await db.exec(PLATFORM_SHAPE);
@@ -56,24 +64,17 @@ async function seeded(options: { platform: boolean }): Promise<PGlite> {
 }
 
 describe('seed.sql', () => {
-  it('adds recipes with ingredient lines and one settings row', async () => {
-    const conn = await seeded({ platform: false });
-    const recipes = await conn.query<{ n: number }>('select count(*)::int as n from recipes');
-    const lines = await conn.query<{ n: number }>(
-      'select count(*)::int as n from recipe_ingredients',
-    );
-    const settings = await conn.query<{ n: number }>(
-      'select count(*)::int as n from household_settings',
-    );
-    expect(recipes.rows[0]?.n).toBe(3);
-    expect(lines.rows[0]?.n).toBe(12);
-    expect(settings.rows[0]?.n).toBe(1);
+  it('adds recipes, ingredient lines, and one settings row with the test people', async () => {
+    const conn = await seeded({ platform: true });
+    expect(await count(conn, 'recipes')).toBe(3);
+    expect(await count(conn, 'recipe_ingredients')).toBe(12);
+    expect(await count(conn, 'household_settings')).toBe(1);
   });
 
-  it('adds no people where auth.users has no password column', async () => {
+  it('adds no people and no recipes where auth.users has no password column', async () => {
     const conn = await seeded({ platform: false });
-    const users = await conn.query<{ n: number }>('select count(*)::int as n from auth.users');
-    expect(users.rows[0]?.n).toBe(0);
+    expect(await count(conn, 'auth.users')).toBe(0);
+    expect(await count(conn, 'recipes')).toBe(0);
   });
 
   it('adds one member for each role on a database shaped like the platform', async () => {
@@ -107,11 +108,21 @@ describe('seed.sql', () => {
   it('adds no people to a database that already has one', async () => {
     db = await createMigratedDb();
     await db.exec(PLATFORM_SHAPE);
-    await db.exec(
-      `insert into auth.users (id, email) values ('00000000-0000-4000-8000-000000000001', 'someone@example.test')`,
-    );
+    await db.exec(NON_SEED_USER);
     await db.exec(await readFile(seedFile, 'utf8'));
-    const members = await db.query<{ n: number }>('select count(*)::int as n from members');
-    expect(members.rows[0]?.n).toBe(0);
+    expect(await count(db, 'members')).toBe(0);
+  });
+
+  it('inserts nothing when a non-seed user exists and recipes is empty', async () => {
+    db = await createMigratedDb();
+    await db.exec(PLATFORM_SHAPE);
+    await db.exec(NON_SEED_USER);
+    await db.exec('delete from household_settings');
+    await db.exec(await readFile(seedFile, 'utf8'));
+    expect(await count(db, 'auth.users')).toBe(1);
+    expect(await count(db, 'members')).toBe(0);
+    expect(await count(db, 'recipes')).toBe(0);
+    expect(await count(db, 'recipe_ingredients')).toBe(0);
+    expect(await count(db, 'household_settings')).toBe(0);
   });
 });

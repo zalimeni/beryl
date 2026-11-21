@@ -31,7 +31,7 @@ The workflow skips, and passes, with a notice while the `VERCEL_AUTOMATION_BYPAS
 
 - The Supabase docs say a preview branch is seeded once, when it is created, from `./supabase/seed.sql` by default. They say persistent branches are seeded only when seeding is enabled in the config. The docs do not say whether the production project is seeded when a pull request merges. **Not confirmed.** The owner should check that the merge deployment does not run the seed (see the owner steps).
 - `supabase/config.toml` declares no seed settings for production. Production data that the app needs ships as a migration.
-- The seed does nothing anyway if `auth.users` already has a person, so it cannot add test accounts to a database with real accounts. It does the same for recipes.
+- The seed adds the test people only to an empty `auth.users`. It adds the recipes and the settings row only when those test people exist. An empty `recipes` table is not enough, because production has one today. So on a database with real accounts, the seed adds nothing.
 
 ## The journeys
 
