@@ -5,6 +5,15 @@ import type { FetchFailure } from './fetch-page';
 
 export const NO_RECIPE_MESSAGE = 'This page has no recipe data we can read.';
 
+export const PAYWALLED_MESSAGE =
+  'This recipe is behind a paywall, so we cannot read it. Add it by hand, or use a page that shows the whole recipe.';
+
+/** The flag on a recipe saved from a page that showed only a preview. */
+export const PARTIAL_FLAG = 'This recipe may be incomplete: the site shows only a preview.';
+
+/** The reason code for a page behind a paywall that gave no recipe. */
+export const PAYWALLED_REASON = 'paywalled';
+
 /** Shown with every import, because sites do not split hands-on time from waiting time. */
 export const TIMES_REMINDER =
   'Check the times. Web pages do not say which time is hands-on. Active minutes is prep plus cook time, or the total time when that is all the page gives. Unattended minutes is left empty.';

@@ -28,6 +28,7 @@ import {
   type FieldName,
   type RecipeFormValues,
 } from '../../../lib/recipes/validate';
+import { INCOMPLETE_FIELD, INCOMPLETE_PREVIEW } from '../../../lib/recipes/import/partial';
 import { saveRecipeAction } from './actions';
 
 interface RecipeFormProps {
@@ -36,6 +37,8 @@ interface RecipeFormProps {
   initialValues: RecipeFormValues;
   /** Where Cancel goes. */
   cancelHref: string;
+  /** The recipe was read from a preview-only page. A new recipe is then saved flagged. */
+  incomplete?: boolean;
 }
 
 /** The browser's localStorage, or null where it is missing or blocked. */
@@ -47,7 +50,12 @@ function deviceStorage(): DraftStorage | null {
   }
 }
 
-export function RecipeForm({ recipeId, initialValues, cancelHref }: RecipeFormProps) {
+export function RecipeForm({
+  recipeId,
+  initialValues,
+  cancelHref,
+  incomplete = false,
+}: RecipeFormProps) {
   const [state, action, pending] = useActionState(saveRecipeAction, idleRecipeForm);
   const formRef = useRef<HTMLFormElement>(null);
   const draft = useRecipeDraft(formRef, recipeId, initialValues);
@@ -85,6 +93,9 @@ export function RecipeForm({ recipeId, initialValues, cancelHref }: RecipeFormPr
       noValidate
     >
       {recipeId !== null ? <input type="hidden" name="id" value={recipeId} /> : null}
+      {incomplete && recipeId === null ? (
+        <input type="hidden" name={INCOMPLETE_FIELD} value={INCOMPLETE_PREVIEW} />
+      ) : null}
 
       {draft.offered !== null ? (
         <Notice role="status">

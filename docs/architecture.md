@@ -505,6 +505,7 @@ sequenceDiagram
   W->>S: GET (manual redirects, 8 s, 2 MB)
   S-->>W: HTML
   W->>W: extractRecipeFromHtml (JSON-LD)
+  W->>W: detectPartialRecipe (paywall or preview)
   W-->>P: Prefilled editor + duplicate warning
   P->>W: Save (saveRecipeAction)
   W->>W: parse lines, match catalog, build rows
@@ -518,11 +519,12 @@ sequenceDiagram
 3. The server resolves the name. If any returned address is private, loopback, link-local, or a metadata address, it refuses the whole name. This is the SSRF guard.
 4. The server fetches with `redirect: 'manual'`. It follows at most 3 redirects and applies the same checks on each hop. One 8 second limit covers every hop and the body. It reads at most 2 MB and only `text/html` or `application/xhtml+xml`. It sends no cookies. Accepted risk: DNS rebinding (see the header of `fetch-page.ts`).
 5. `extractRecipeFromHtml` reads the JSON-LD recipe. The page text then goes away. Only the extracted fields continue. It returns null when there is no recipe with a title and an ingredient.
-6. If the page has no recipe, or the site returns an HTTP error, the action records an `import_failed` item in `attention_items` (best effort). A typo, timeout, or blocked address records nothing.
-7. The action checks saved recipes for the same source address and warns about a duplicate. Nothing is saved yet.
-8. The person reviews the prefilled editor and presses Save. `saveRecipeAction` parses each ingredient line, matches each item to the catalog, and builds rows.
-9. `save_recipe` (security invoker) stores the recipe and replaces its lines in one transaction. A line that the parser doubts, or that has no catalog match, gets `needs_review = true`. A flag never blocks a save.
-10. Flagged lines appear in "To fix" on the Import page through the views `lines_to_fix` and `unmatched_wordings`. The save calls `revalidatePath('/', 'layout')`, so the Import count updates.
+6. `detectPartialRecipe` (pure, in `packages/core`) checks the page and the extracted recipe for a paywall or a preview: `isAccessibleForFree: false` in the JSON-LD, subscribe or sign-in wording beside a recipe with fewer than two steps, or a "this is a preview" marker. With no recipe and a paywall signal, the import fails with the reason `paywalled` and a plain message. With a recipe, the outcome carries `partial: true`.
+7. If the page has no recipe (or is paywalled), or the site returns an HTTP error, the action records an `import_failed` item in `attention_items` (best effort). A typo, timeout, or blocked address records nothing.
+8. The action checks saved recipes for the same source address and warns about a duplicate. Nothing is saved yet.
+9. The person reviews the prefilled editor and presses Save. `saveRecipeAction` parses each ingredient line, matches each item to the catalog, and builds rows. When the import was `partial`, the editor posts a hidden `incomplete` field. For a new recipe, the action then saves with `reviewed: false` and adds a `capture_incomplete` item that links to the recipe, with `detail.reason` of `preview-only` (best effort). The recipe page shows "This recipe may be incomplete: the site shows only a preview." while that item is open. No schema change is needed.
+10. `save_recipe` (security invoker) stores the recipe and replaces its lines in one transaction. A line that the parser doubts, or that has no catalog match, gets `needs_review = true`. A flag never blocks a save.
+11. Flagged lines appear in "To fix" on the Import page through the views `lines_to_fix` and `unmatched_wordings`. The save calls `revalidatePath('/', 'layout')`, so the Import count updates.
 
 ### 11.3 Paprika import
 

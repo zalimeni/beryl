@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { importFailedItem, safeAddress, shouldRecordImportFailure } from './attention';
+import {
+  importFailedItem,
+  partialRecipeItem,
+  safeAddress,
+  shouldRecordImportFailure,
+} from './attention';
 import { validateAttentionInput } from '../../attention/validate';
 
 describe('importFailedItem', () => {
@@ -15,6 +20,12 @@ describe('importFailedItem', () => {
     const item = importFailedItem('https://recipes.example/soup', 'no-recipe', true);
     expect(item.summary).toBe('Import found no recipe data on the page.');
     expect(item.detail).toEqual({ url: 'https://recipes.example/soup', reason: 'no-recipe' });
+  });
+
+  it('describes a page behind a paywall', () => {
+    const item = importFailedItem('https://recipes.example/soup', 'paywalled', true);
+    expect(item.summary).toBe('Import found a recipe behind a paywall.');
+    expect(item.detail).toEqual({ url: 'https://recipes.example/soup', reason: 'paywalled' });
   });
 
   it('is accepted by the attention validator', () => {
@@ -38,6 +49,7 @@ describe('shouldRecordImportFailure', () => {
     ['too-many-redirects', false, false],
     ['unreachable', false, false],
     ['no-recipe', true, true],
+    ['paywalled', true, true],
   ])('reason %s, noRecipe %s records: %s', (reason, noRecipe, expected) => {
     expect(shouldRecordImportFailure(reason, noRecipe)).toBe(expected);
   });
@@ -56,5 +68,28 @@ describe('safeAddress', () => {
 
   it('shortens a very long address', () => {
     expect(safeAddress(`https://recipes.example/${'a'.repeat(900)}`)).toHaveLength(500);
+  });
+});
+
+describe('partialRecipeItem', () => {
+  const id = '3f2b8c1e-6a4d-4e0b-9d57-1c2a3b4c5d6e';
+
+  it('links the recipe and holds the address without credentials', () => {
+    expect(partialRecipeItem(id, 'https://u:p@recipes.example/a#top')).toEqual({
+      kind: 'capture_incomplete',
+      summary: 'Recipe may be incomplete: the site shows only a preview.',
+      detail: { reason: 'preview-only', url: 'https://recipes.example/a' },
+      recipeId: id,
+    });
+  });
+
+  it('leaves the address out when the recipe has none', () => {
+    expect(partialRecipeItem(id, null).detail).toEqual({ reason: 'preview-only' });
+  });
+
+  it('is accepted by the attention validator', () => {
+    expect(validateAttentionInput(partialRecipeItem(id, 'https://recipes.example/a')).ok).toBe(
+      true,
+    );
   });
 });

@@ -25,6 +25,8 @@ export type ImportFormState =
       readonly attempt: number;
       readonly values: RecipeFormValues;
       readonly warnings: readonly string[];
+      /** The page looks paywalled or preview-only. The editor flags the recipe on save. */
+      readonly partial: boolean;
       /** The site the recipe was read from. */
       readonly host: string;
       /** Recipes already saved with the same source address. */

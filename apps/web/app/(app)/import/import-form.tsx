@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useActionState } from 'react';
 import { Notice } from '../../../components/ui/notice';
-import { TIMES_REMINDER } from '../../../lib/recipes/import/messages';
+import { PARTIAL_FLAG, TIMES_REMINDER } from '../../../lib/recipes/import/messages';
 import { idleImportForm } from '../../../lib/recipes/import/state';
 import { RecipeForm } from '../recipes/recipe-form';
 import { importRecipeAction } from './actions';
@@ -87,6 +87,9 @@ export function ImportForm({ initialUrl = '' }: ImportFormProps) {
               {VOICE.nearlyThere} Read from {state.host}. <strong>Nothing is saved yet.</strong>{' '}
               Check every field, then save.
             </p>
+            {state.partial ? (
+              <p>{PARTIAL_FLAG} It is saved flagged, with an item in To fix.</p>
+            ) : null}
             <p>{TIMES_REMINDER}</p>
             {state.warnings.length > 0 ? (
               <ul>
@@ -120,6 +123,7 @@ export function ImportForm({ initialUrl = '' }: ImportFormProps) {
             recipeId={null}
             initialValues={state.values}
             cancelHref="/recipes"
+            incomplete={state.partial}
           />
         </section>
       ) : null}

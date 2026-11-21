@@ -2,6 +2,7 @@
 // a database. The server action records it, best effort.
 
 import type { AttentionInput } from '../../attention/validate';
+import { PAYWALLED_REASON } from './messages';
 
 /** The address with credentials and fragment removed, so no secret reaches the list. */
 export function safeAddress(typed: string): string {
@@ -35,9 +36,32 @@ export function importFailedItem(
 ): AttentionInput {
   return {
     kind: 'import_failed',
-    summary: noRecipe
-      ? 'Import found no recipe data on the page.'
-      : 'Import from a web address did not finish.',
+    summary:
+      reason === PAYWALLED_REASON
+        ? 'Import found a recipe behind a paywall.'
+        : noRecipe
+          ? 'Import found no recipe data on the page.'
+          : 'Import from a web address did not finish.',
     detail: { url: safeAddress(typedUrl), reason },
+  };
+}
+
+/** The `detail.reason` of an item that marks a recipe saved from a preview-only page. */
+export const PARTIAL_DETAIL_REASON = 'preview-only';
+
+/**
+ * The To fix item for a recipe saved from a page that showed only a preview.
+ * It links to the recipe, and the recipe page shows its flag while the item
+ * is open. Never includes page text.
+ */
+export function partialRecipeItem(recipeId: string, sourceUrl: string | null): AttentionInput {
+  return {
+    kind: 'capture_incomplete',
+    summary: 'Recipe may be incomplete: the site shows only a preview.',
+    detail: {
+      reason: PARTIAL_DETAIL_REASON,
+      ...(sourceUrl ? { url: safeAddress(sourceUrl) } : {}),
+    },
+    recipeId,
   };
 }
