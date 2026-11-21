@@ -1,5 +1,6 @@
 // The kinds of attention item, with plain-word labels. Pure.
 
+import { PARTIAL_DETAIL_REASON } from '../recipes/import/attention';
 import type { AttentionKind } from './types';
 
 export const ATTENTION_KINDS = [
@@ -27,4 +28,26 @@ export function isAttentionKind(value: unknown): value is AttentionKind {
 /** The label for a kind, with a safe fallback for a value this app does not know yet. */
 export function kindLabel(kind: string): string {
   return isAttentionKind(kind) ? KIND_LABELS[kind] : KIND_LABELS.other;
+}
+
+/** The label for a recipe saved from a preview-only page. */
+export const PREVIEW_ONLY_LABEL = 'Recipe may be incomplete (preview only)';
+
+/**
+ * The label for an item. A capture_incomplete item whose `detail.reason` is
+ * `preview-only` gets its own label. Every other item gets its kind's label.
+ */
+export function itemLabel(kind: string, detail: unknown): string {
+  if (
+    kind === 'capture_incomplete' &&
+    isRecord(detail) &&
+    detail.reason === PARTIAL_DETAIL_REASON
+  ) {
+    return PREVIEW_ONLY_LABEL;
+  }
+  return kindLabel(kind);
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

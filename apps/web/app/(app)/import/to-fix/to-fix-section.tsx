@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { LogoBust } from '../../../../components/ui/logo';
 import { formatDate } from '../../../../lib/attention/dates';
 import { detailEntries } from '../../../../lib/attention/detail';
-import { kindLabel } from '../../../../lib/attention/kinds';
+import { itemLabel } from '../../../../lib/attention/kinds';
 import { valuesForLine } from '../../../../lib/corrections/fix-reading';
 import { describeLine } from '../../../../lib/attention/line-view';
 import { countPhrase, summarySentence } from '../../../../lib/attention/plural';
@@ -236,7 +236,7 @@ function ItemCard({
   const entries = detailEntries(item.detail);
   return (
     <li className="item card">
-      <p className="item-kind">{kindLabel(item.kind)}</p>
+      <p className="item-kind">{itemLabel(item.kind, item.detail)}</p>
       <p className="item-summary">{item.summary}</p>
       {item.recipe_id && item.recipe_title ? (
         <p className="hint">
