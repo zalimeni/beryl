@@ -8,8 +8,12 @@
 
 export interface DetailEntry {
   label: string;
-  /** Plain text to show. Cut at `VALUE_MAX` characters. */
+  /** Plain text to show when collapsed. Cut at `VALUE_MAX` characters. */
   value: string;
+  /** The whole text, never cut. */
+  full: string;
+  /** True when `value` is shorter than `full`. */
+  cut: boolean;
   /** Set only for an http or https address. */
   href: string | null;
 }
@@ -43,7 +47,8 @@ export function webAddress(value: string): string | null {
   return url.protocol === 'http:' || url.protocol === 'https:' ? url.href : null;
 }
 
-function truncate(text: string): string {
+/** The text cut to `VALUE_MAX` characters, ending in an ellipsis when cut. */
+export function truncate(text: string): string {
   return text.length > VALUE_MAX ? `${text.slice(0, VALUE_MAX - 1)}…` : text;
 }
 
@@ -70,7 +75,8 @@ export function detailEntries(detail: unknown): DetailEntry[] {
     const text = valueText(raw);
     if (text === null) continue;
     const href = typeof raw === 'string' ? webAddress(raw) : null;
-    entries.push({ label: humanizeKey(key), value: truncate(text), href });
+    const value = truncate(text);
+    entries.push({ label: humanizeKey(key), value, full: text, cut: value !== text, href });
     if (entries.length === MAX_ENTRIES) break;
   }
   return entries;
