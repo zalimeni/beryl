@@ -26,6 +26,18 @@ when a name does not match the pattern, or when a stamp is more than 24
 hours in the future. To run it locally, use
 `pnpm --filter @beryl/check-migrations check origin/main`.
 
+### Grants for `service_role`
+
+The secret key maps to `service_role`, which bypasses row-level
+security. It holds no right on any table, view, or sequence in
+`public`. The default privileges of `postgres` in `public` leave it
+out, so a new object stays closed to it (#152). When an Edge Function
+needs data, write a `security definer` function that checks the caller,
+revoke `execute` from `public` and `anon`, and grant it to
+`service_role`. Never grant `service_role` a table right.
+`packages/db/src/rls.test.ts` fails when it can reach a relation or run
+a function outside the known list.
+
 `supabase/seed.sql` holds synthetic test data: three test people (one
 for each role) and a few made-up recipes. It applies after all
 migrations and must contain nothing specific to any household.
