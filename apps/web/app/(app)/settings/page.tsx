@@ -33,7 +33,7 @@ export default async function SettingsPage() {
             <ListRow
               href="/settings/devices"
               title="Devices"
-              summary="Issue and revoke tokens for the grocery sync Shortcut."
+              summary="Issue and revoke tokens for the grocery sync and Share to Beryl Shortcuts."
               wrapSummary
               chevron
             />
