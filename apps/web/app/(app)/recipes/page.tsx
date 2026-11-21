@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { redirect } from 'next/navigation';
 import { Suspense } from 'react';
 import { RecipeSearchForm } from '../../../components/recipe-search-form';
 import { Card } from '../../../components/ui/card';
@@ -13,7 +14,10 @@ import {
   parseFilters,
   searchKey,
   type SearchParamsInput,
+  withoutEmptyParams,
 } from '../../../lib/recipes/filters';
+import { DELETED_PARAM } from '../../../lib/recipes/draft';
+import { ClearDeletedDraft } from './clear-deleted-draft';
 import { RecipeResults } from './recipe-results';
 
 export const metadata: Metadata = { title: 'Recipes · Beryl' };
@@ -24,10 +28,14 @@ export default async function RecipesPage({
   searchParams: Promise<SearchParamsInput>;
 }) {
   const [, params] = await Promise.all([requireRole(RECIPE_EDITOR_ROLES), searchParams]);
+  // Scripting off sends every field, so drop the empty ones from the address.
+  const clean = withoutEmptyParams(params);
+  if (clean !== null) redirect(`/recipes${clean}`);
   const filters = parseFilters(params);
 
   return (
     <Page>
+      <ClearDeletedDraft flag={params[DELETED_PARAM]} />
       <Card className="filters">
         <RecipeSearchForm
           q={filters.q}

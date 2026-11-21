@@ -1,6 +1,7 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import type { NextConfig } from 'next';
+import { appVersion } from './lib/brand/version';
 import { logoSources } from './lib/brand/logo-file';
 import { buildSecurityHeaders } from './lib/security/headers';
 
@@ -11,10 +12,9 @@ import { buildSecurityHeaders } from './lib/security/headers';
 // built at build time too (see app/pwa-icons).
 const logo = logoSources((file) => existsSync(join(process.cwd(), 'public', file)));
 
-// The version shown on the About page, read once from this package.
-const { version } = JSON.parse(readFileSync(join(process.cwd(), 'package.json'), 'utf8')) as {
-  version: string;
-};
+// The version shown on the About page: the short commit hash Vercel gives the
+// build. It is empty for a local build, and the page then shows no version.
+const version = appVersion(process.env.VERCEL_GIT_COMMIT_SHA);
 
 const nextConfig: NextConfig = {
   // @beryl/core ships TypeScript source, so Next must compile it.

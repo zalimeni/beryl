@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   clearDraft,
+  deletedDraftId,
   DRAFT_FIELDS,
   draftIdToClear,
   draftBaseline,
@@ -298,5 +299,19 @@ describe('typing marks a draft edited', () => {
     seedDraft(storage, null, typed, emptyValues);
     writeDraft(storage, null, { ...typed, notes: 'more salt' }, emptyValues);
     expect(parseStoredDraft(map.get(draftKey(null)) ?? null)?.edited).toBe(true);
+  });
+});
+
+describe('deletedDraftId', () => {
+  it.each<[unknown, string | undefined]>([
+    [ID, ID],
+    ['0f8fad5b-d9cb-469f-a165-70867728950e', '0f8fad5b-d9cb-469f-a165-70867728950e'],
+    [undefined, undefined],
+    ['', undefined],
+    ['abc', undefined],
+    ['../../x', undefined],
+    [['0f8fad5b-d9cb-469f-a165-70867728950e'], undefined],
+  ])('for %j gives %j', (value, expected) => {
+    expect(deletedDraftId(value)).toBe(expected);
   });
 });

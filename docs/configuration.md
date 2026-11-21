@@ -11,6 +11,8 @@ Two checks enforce the rule:
 - A pre-commit hook runs gitleaks on each commit.
 - CI runs gitleaks over the full git history on every pull request and every push to `main`.
 
+The pre-commit setup has two more hooks, for style, which are not about secrets. Prettier checks the formatting of each staged file. ESLint checks each staged TypeScript or JavaScript file, with no warnings allowed. Both use the repo's own `pnpm install`, so run `pnpm install` first. See "Secret scanning" below to install the hooks.
+
 If a real value is ever committed, treat it as leaked. Rotate it first. Then remove it from history.
 
 ## Variables
