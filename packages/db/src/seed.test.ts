@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import type { PGlite } from '@electric-sql/pglite';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { createMigratedDb, seedFile } from './migrated-db';
 
 // Tests for supabase/seed.sql: test people and recipes for local stacks and
@@ -9,12 +9,33 @@ import { createMigratedDb, seedFile } from './migrated-db';
 // stand-ins for the pgcrypto functions. They check the seed's own logic,
 // not the Supabase Auth server.
 
+// Applying every migration takes seconds, and the full `pnpm test` runs every
+// package at once on a few cores. Building a fresh database in each test took
+// longer than the 5 s default test timeout under that load (issue #276). So
+// migrate once, in a hook with room to spare, and give each test a clone.
+const MIGRATE_TIMEOUT_MS = 120_000;
+
+let base: PGlite;
 let db: PGlite | undefined;
+
+beforeAll(async () => {
+  base = await createMigratedDb();
+}, MIGRATE_TIMEOUT_MS);
+
+afterAll(async () => {
+  await base?.close();
+});
 
 afterEach(async () => {
   await db?.close();
   db = undefined;
 });
+
+/** A fresh, isolated copy of the migrated database. */
+async function freshDb(): Promise<PGlite> {
+  db = (await base.clone()) as PGlite;
+  return db;
+}
 
 /** Give the shim the auth parts the seed writes, as on the platform. */
 const PLATFORM_SHAPE = `
@@ -57,10 +78,10 @@ async function count(conn: PGlite, table: string): Promise<number> {
 }
 
 async function seeded(options: { platform: boolean }): Promise<PGlite> {
-  db = await createMigratedDb();
-  if (options.platform) await db.exec(PLATFORM_SHAPE);
-  await db.exec(await readFile(seedFile, 'utf8'));
-  return db;
+  const conn = await freshDb();
+  if (options.platform) await conn.exec(PLATFORM_SHAPE);
+  await conn.exec(await readFile(seedFile, 'utf8'));
+  return conn;
 }
 
 describe('seed.sql', () => {
@@ -106,23 +127,23 @@ describe('seed.sql', () => {
   });
 
   it('adds no people to a database that already has one', async () => {
-    db = await createMigratedDb();
-    await db.exec(PLATFORM_SHAPE);
-    await db.exec(NON_SEED_USER);
-    await db.exec(await readFile(seedFile, 'utf8'));
-    expect(await count(db, 'members')).toBe(0);
+    const conn = await freshDb();
+    await conn.exec(PLATFORM_SHAPE);
+    await conn.exec(NON_SEED_USER);
+    await conn.exec(await readFile(seedFile, 'utf8'));
+    expect(await count(conn, 'members')).toBe(0);
   });
 
   it('inserts nothing when a non-seed user exists and recipes is empty', async () => {
-    db = await createMigratedDb();
-    await db.exec(PLATFORM_SHAPE);
-    await db.exec(NON_SEED_USER);
-    await db.exec('delete from household_settings');
-    await db.exec(await readFile(seedFile, 'utf8'));
-    expect(await count(db, 'auth.users')).toBe(1);
-    expect(await count(db, 'members')).toBe(0);
-    expect(await count(db, 'recipes')).toBe(0);
-    expect(await count(db, 'recipe_ingredients')).toBe(0);
-    expect(await count(db, 'household_settings')).toBe(0);
+    const conn = await freshDb();
+    await conn.exec(PLATFORM_SHAPE);
+    await conn.exec(NON_SEED_USER);
+    await conn.exec('delete from household_settings');
+    await conn.exec(await readFile(seedFile, 'utf8'));
+    expect(await count(conn, 'auth.users')).toBe(1);
+    expect(await count(conn, 'members')).toBe(0);
+    expect(await count(conn, 'recipes')).toBe(0);
+    expect(await count(conn, 'recipe_ingredients')).toBe(0);
+    expect(await count(conn, 'household_settings')).toBe(0);
   });
 });
