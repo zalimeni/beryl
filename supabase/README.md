@@ -38,6 +38,18 @@ revoke `execute` from `public` and `anon`, and grant it to
 `packages/db/src/rls.test.ts` fails when it can reach a relation or run
 a function outside the known list.
 
+### Default privileges for `anon` and `authenticated`
+
+The default privileges of `postgres` in `public` grant `anon` and
+`authenticated` nothing on a new table, view, sequence, or function
+(#280). A migration must grant what each object needs. Postgres still
+grants `execute` on a new function to `PUBLIC`, and a per-schema default
+cannot remove that, so revoke `execute` from `public` and `anon` on each
+new function in the same migration. The default privileges of
+`supabase_admin` in `public` still grant to all three API roles; the
+migration role cannot change them, so keep extensions out of `public`.
+`packages/db/src/default-privileges.test.ts` checks all of this.
+
 `supabase/seed.sql` holds synthetic test data: three test people (one
 for each role) and a few made-up recipes. It applies after all
 migrations and must contain nothing specific to any household.
@@ -67,7 +79,9 @@ Before the migrations, it runs a test-only shim
 (`packages/db/src/supabase-shim.ts`). The shim adds what a Supabase
 database already has: the `anon`, `authenticated`, and `service_role`
 roles, a minimal `auth.users` table, `auth.uid()`, `auth.jwt()`, and the
-default grants on `public`. Never copy the shim into a migration.
+default privileges that `postgres` has in `public` on a new Supabase
+project. The migrations then change those defaults, as they do on
+production. Never copy the shim into a migration.
 
 To test row-level security, run statements as a user with `queryAs` or
 `asActor`:

@@ -1,6 +1,8 @@
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
-P='/home/claude/beryl/apps/web/public/'; O='/home/claude/logo-work/'
+import os
+HERE=os.path.dirname(os.path.abspath(__file__))+'/'  # this folder
+P=HERE+'../../apps/web/public/'; O=HERE  # O: the variants, read and written here
 CREAM=(0xfb,0xf6,0xec); RING=(0x22,0x35,0x45); RIM=(219,199,174); INNER=(243,231,215)
 logo=Image.open(P+'logo.png').convert('RGBA')
 def bbox(im,t=8): return im.getchannel('A').point(lambda v:255 if v>t else 0).getbbox()

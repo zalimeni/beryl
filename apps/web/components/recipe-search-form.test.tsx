@@ -41,3 +41,13 @@ describe('RecipeSearchForm tag filter', () => {
     expect(markup).toMatch(/<a [^>]*href="\/recipes\?q=leek"[^>]*>Remove tag filter<\/a>/);
   });
 });
+
+describe('RecipeSearchForm max active minutes', () => {
+  it('says beside the field that recipes with no active time are left out', () => {
+    const markup = render(null);
+    expect(markup).toContain('aria-describedby="maxActive-hint"');
+    expect(markup).toContain(
+      '<p id="maxActive-hint" class="hint">Recipes with no active time are left out.</p>',
+    );
+  });
+});

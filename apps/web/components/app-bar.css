@@ -103,6 +103,12 @@
   background: radial-gradient(circle closest-side, #fbf6ec 94%, transparent 100%);
 }
 
+/* On the not-found page the bust sits centred above the heading, as it does
+   in an empty panel. */
+.logo-bust-centred {
+  margin-inline: auto;
+}
+
 /* Inside an empty panel the bust leads the text, centred, with no extra gap. */
 .empty .logo-bust {
   margin: 0;

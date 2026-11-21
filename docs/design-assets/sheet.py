@@ -1,5 +1,7 @@
 from PIL import Image, ImageDraw, ImageFont
-P='/home/claude/beryl/apps/web/public/'; O='/home/claude/logo-work/'
+import os
+HERE=os.path.dirname(os.path.abspath(__file__))+'/'  # this folder
+P=HERE+'../../apps/web/public/'; O=HERE  # O: the variants, read and written here
 rows=[('current: logo-mark.png',P+'logo-mark.png'),('current: logo-bust.png',P+'logo-bust.png'),('reference: logo.png',P+'logo.png'),
 ('bust-shifted-a',O+'bust-shifted-a.png'),('bust-shifted-b',O+'bust-shifted-b.png'),
 ('mark-wide-a',O+'mark-wide-a.png'),('mark-wide-b',O+'mark-wide-b.png'),

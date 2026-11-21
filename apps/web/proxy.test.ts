@@ -25,6 +25,9 @@ describe('proxy matcher', () => {
     '/icons',
     '/iconography',
     '/apple-iconic',
+    // These routes no longer exist, so they get the session check too.
+    '/icon',
+    '/apple-icon',
     '/manifest',
   ])('runs for the page %s', (path) => {
     expect(runs(path)).toBe(true);
@@ -43,13 +46,10 @@ describe('proxy matcher', () => {
     expect(runs(path)).toBe(false);
   });
 
-  it.each([
-    '/manifest.webmanifest',
-    '/icon',
-    '/icon/192',
-    '/apple-icon',
-    '/pwa-icons/icon-192.png',
-  ])('skips the install file %s, which a browser fetches with no cookies', (path) => {
-    expect(runs(path)).toBe(false);
-  });
+  it.each(['/manifest.webmanifest', '/pwa-icons/icon-192.png'])(
+    'skips the install file %s, which a browser fetches with no cookies',
+    (path) => {
+      expect(runs(path)).toBe(false);
+    },
+  );
 });

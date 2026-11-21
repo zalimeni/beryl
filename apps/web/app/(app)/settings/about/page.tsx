@@ -20,8 +20,8 @@ export default async function AboutPage() {
         {VERSION ? ` · Version ${VERSION}` : null}
       </p>
       <p>
-        Family meals and the shopping list, kept in one kitchen. The cook&apos;s artwork is the
-        owner&apos;s own.
+        Family meals and the shopping list, kept in one kitchen. The picture of the cook was made
+        for Beryl.
       </p>
     </Page>
   );

@@ -227,6 +227,30 @@ const policyCases: [string, string, Access][] = [
     },
   ],
   [
+    'issue a device as another member (editor)',
+    `insert into public.grocery_devices (name, token_hash, created_by) values ('New phone', '${'d'.repeat(64)}', '${ids.editor}')`,
+    {
+      admin: denied,
+      editor: denied,
+      groceries: denied,
+      outsider: denied,
+      anon: denied,
+      service: denied,
+    },
+  ],
+  [
+    'issue a device as another member (admin)',
+    `insert into public.grocery_devices (name, token_hash, created_by) values ('New phone', '${'d'.repeat(64)}', '${ids.admin}')`,
+    {
+      admin: denied,
+      editor: denied,
+      groceries: denied,
+      outsider: denied,
+      anon: denied,
+      service: denied,
+    },
+  ],
+  [
     'issue an admin device',
     `insert into public.grocery_devices (name, token_hash, role) values ('New phone', '${'d'.repeat(64)}', 'admin')`,
     {
@@ -971,8 +995,8 @@ describe('device roles', () => {
     else await expect(result).rejects.toMatchObject({ code: INSUFFICIENT_PRIVILEGE });
   });
 
-  it.each([ids.admin])('never allows an admin device, even from an admin', async (issuer) => {
-    await expect(addDevice(issuer, 'admin')).rejects.toMatchObject({ code: CHECK_VIOLATION });
+  it('never allows an admin device, even from an admin', async () => {
+    await expect(addDevice(ids.admin, 'admin')).rejects.toMatchObject({ code: CHECK_VIOLATION });
   });
 
   it('caps a later role change by the issuer role too', async () => {

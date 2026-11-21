@@ -257,6 +257,18 @@ export function draftIdToClear(flag: unknown, recipeId: string): string | null |
   return undefined;
 }
 
+/**
+ * The parameter a successful delete adds to the recipe list's address, with
+ * the deleted recipe's id, so the list can clear that recipe's draft. The
+ * draft stays until then, so a failed delete does not lose it.
+ */
+export const DELETED_PARAM = 'deleted';
+
+/** The id to clear from `deleted`, or undefined when it is missing or not an id. */
+export function deletedDraftId(value: unknown): string | undefined {
+  return typeof value === 'string' && /^[0-9a-f-]{8,64}$/i.test(value) ? value : undefined;
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

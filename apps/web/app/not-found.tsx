@@ -16,7 +16,7 @@ export default function RootNotFound() {
   return (
     <>
       <AppBar showName />
-      <Page title={NOT_FOUND_TITLE} lead={<LogoBust />}>
+      <Page title={NOT_FOUND_TITLE} lead={<LogoBust className="logo-bust-centred" />}>
         <NotFoundContent />
       </Page>
     </>

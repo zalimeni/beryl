@@ -146,7 +146,11 @@ export function RecipeSearchForm({
             inputMode="numeric"
             defaultValue={values.maxActive}
             autoComplete="off"
+            aria-describedby="maxActive-hint"
           />
+          <p id="maxActive-hint" className="hint">
+            Recipes with no active time are left out.
+          </p>
         </div>
       </div>
       <div className="form-actions">

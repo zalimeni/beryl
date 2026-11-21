@@ -16,6 +16,8 @@ import {
   tagArrayElement,
   tagHref,
   type RecipeFilters,
+  type SearchParamsInput,
+  withoutEmptyParams,
 } from './filters';
 
 const defaults: RecipeFilters = {
@@ -312,4 +314,22 @@ describe('listPaging', () => {
       expect(filters.limit).toBeGreaterThanOrEqual(total);
     },
   );
+});
+
+describe('withoutEmptyParams', () => {
+  it.each<[string, SearchParamsInput, string | null]>([
+    ['nothing at all', {}, null],
+    ['only filled values', { q: 'leek', status: 'active' }, null],
+    ['an undefined value', { q: undefined }, null],
+    [
+      'empty fields beside a value',
+      { q: '', status: 'active', role: '', maxActive: '' },
+      '?status=active',
+    ],
+    ['only empty fields', { q: '', role: '' }, ''],
+    ['a repeated name with an empty copy', { tag: ['soup', ''] }, '?tag=soup'],
+    ['a value needing escape', { q: 'a&b', role: '' }, '?q=a%26b'],
+  ])('with %s gives %j', (_name, params, expected) => {
+    expect(withoutEmptyParams(params)).toBe(expected);
+  });
 });
