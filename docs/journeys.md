@@ -57,15 +57,17 @@ Done when: a person with no account reaches the Recipes tab, and an admin can ad
 
 Goal: move recipes in from another app or from the web.
 
-| Step | What the person does                                   | Page                         | Taps | State                                                                                     |
-| ---- | ------------------------------------------------------ | ---------------------------- | ---- | ----------------------------------------------------------------------------------------- |
-| 1    | Export recipes from Paprika. Choose the file.          | `/import`, "From Paprika"    | 3    | Exists. Not checked with a real export (#131).                                            |
-| 2    | Read the result. See how many recipes came in.         | `/import`                    | 0    | Exists. Not checked on a phone.                                                           |
-| 3    | Add one recipe from a web link.                        | `/import`, "Add from a link" | 3    | Exists. Not measured on real links (#138).                                                |
-| 4    | Send a link from Safari with the share-sheet Shortcut. | Safari, then `/import`       | 3    | Exists as a manual Shortcut in [install.md](install.md). The Shortcut spike (#5) is open. |
-| 5    | See why a link gave no recipe.                         | `/import`, "To fix"          | 1    | Planned: #78. Today the page shows a short error.                                         |
+| Step | What the person does                                                    | Page                         | Taps | State                                                                                     |
+| ---- | ----------------------------------------------------------------------- | ---------------------------- | ---- | ----------------------------------------------------------------------------------------- |
+| 1    | Export recipes from Paprika. Choose the file.                           | `/import`, "From Paprika"    | 3    | Exists. Not checked with a real export (#131).                                            |
+| 2    | Read the result. See how many recipes came in.                          | `/import`                    | 0    | Exists. Not checked on a phone.                                                           |
+| 3    | Add one recipe from a web link.                                         | `/import`, "Add from a link" | 3    | Exists. Not measured on real links (#138).                                                |
+| 4    | Send a link from Safari with the share-sheet Shortcut.                  | Safari, then `/import`       | 3    | Exists as a manual Shortcut in [install.md](install.md). The Shortcut spike (#5) is open. |
+| 5    | See why a link gave no recipe.                                          | `/import`, "To fix"          | 1    | Planned: #78. Today the page shows a short error.                                         |
+| 6    | Export Saved from Instagram. Choose the file, type the collection name. | `/import`, "From Instagram"  | 4    | Exists (#246). Not checked with a real export or from Vercel. Reads 50 posts a run.       |
+| 7    | Read the report: imported, no recipe, failed. Carry on for the rest.    | `/import`                    | 1    | Exists. Failures go to To fix once per post.                                              |
 
-Done when: a real Paprika export and twenty real links give recipes with the right title and lines, and the person sees what failed.
+Done when: a real Paprika export, a real Instagram collection, and twenty real links give recipes with the right title and lines, and the person sees what failed.
 
 ## Journey 3: Mark recipes
 
