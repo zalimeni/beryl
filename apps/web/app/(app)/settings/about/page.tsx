@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { CookPicture, LogoBadge } from '../../../../components/ui/logo';
+import { LogoBadge } from '../../../../components/ui/logo';
 import { Page } from '../../../../components/ui/page';
 import { requireSignedIn } from '../../../../lib/auth/session';
 
@@ -14,10 +14,7 @@ export default async function AboutPage() {
 
   return (
     <Page back={{ href: '/settings', label: 'Settings' }}>
-      <div className="cook-row">
-        <LogoBadge size={96} />
-        <CookPicture pose="welcome" size={96} />
-      </div>
+      <LogoBadge size={96} />
       <p>
         <strong>Beryl</strong>
         {VERSION ? ` · Version ${VERSION}` : null}

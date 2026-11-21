@@ -110,8 +110,9 @@ const COOK_SOURCES = parseCookSources(process.env.NEXT_PUBLIC_COOK_SRCS);
  * `welcome`. It looks like `LogoBust` (same classes, sizes, empty alt, and the
  * cream disc in the dark theme) and takes its place where a pose fits the
  * moment. It is `public/cook-<pose>.svg` or `.png`. With no file for the pose it
- * shows the bust, and with no bust it draws nothing. Use at most one cook
- * picture on a page view, and never in the grocery list. See "Logo and the cook"
+ * shows the bust, and with no bust it draws nothing. Use one only in an empty,
+ * error, or success panel, at most one on a page view, never in the app bar, a
+ * page header, or the grocery list. See "Logo and the cook"
  * in docs/design.md for which pose goes where.
  */
 export function CookPicture({
@@ -123,7 +124,7 @@ export function CookPicture({
 }: {
   pose: CookPose;
   className?: string;
-  /** The side in pixels. About 120 to 160 suits an empty state, 72 to 96 a page header. */
+  /** The side in pixels. About 120 to 160 suits an empty state, 72 a result panel. */
   size?: number;
   /** The image address. It defaults to the build-time setting. Empty means no image. */
   src?: string;

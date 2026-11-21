@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
-import { CookPicture } from '../../../components/ui/logo';
 import { Page } from '../../../components/ui/page';
 import { SkeletonCards } from '../../../components/ui/skeleton';
 import { requireRole } from '../../../lib/auth/session';
@@ -36,10 +35,7 @@ export default async function ImportPage({
 
   return (
     <Page>
-      <div className="cook-row">
-        <CookPicture pose="sheet" size={80} />
-        <p>Bring your recipes in from a web page, a Paprika file, or Instagram.</p>
-      </div>
+      <p>Bring your recipes in from a web page, a Paprika file, or Instagram.</p>
 
       <section aria-labelledby="link-heading">
         <h2 id="link-heading">Add from a link</h2>
