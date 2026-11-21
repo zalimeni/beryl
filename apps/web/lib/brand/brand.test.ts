@@ -13,6 +13,7 @@ import {
   findIcon,
   glyphScale,
   groundColor,
+  fromIconSource,
   markPlacement,
   MASKABLE_SAFE_ZONE,
   PWA_ICONS,
@@ -145,6 +146,18 @@ describe('logo icon rules', () => {
       if (!icon.maskable) expect(icon.markScale).toBe(1);
     }
     for (const icon of FAVICONS) expect(icon.ground).toBe('none');
+  });
+});
+
+describe('fromIconSource', () => {
+  it('shows every full-size icon edge to edge on the cream ground, the maskable one too', () => {
+    for (const icon of [...PWA_ICONS, APPLE_TOUCH_ICON]) {
+      expect(fromIconSource(icon)).toMatchObject({ ground: 'ground', markScale: 1 });
+    }
+  });
+
+  it('leaves the tab icons on the mark', () => {
+    for (const icon of FAVICONS) expect(fromIconSource(icon)).toBeNull();
   });
 });
 

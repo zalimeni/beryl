@@ -103,6 +103,18 @@ export function markPlacement(size: number, scale: number): MarkPlacement {
   return { inner, offset: (size - inner) / 2 };
 }
 
+/**
+ * The icon as drawn from the Home Screen icon source (`logo-icon.*`). That
+ * picture is already on the cream ground with its own margin, inside the
+ * maskable safe zone, so every full-size icon, the maskable one too, shows it
+ * edge to edge. The tab icons (no ground) keep the small mark, because the
+ * badge does not read at 16px.
+ */
+export function fromIconSource(icon: PwaIcon): PwaIcon | null {
+  if (icon.ground === 'none') return null;
+  return { ...icon, ground: 'ground', markScale: 1 };
+}
+
 /** A `<link>` for the page head: where the icon is, and its size. */
 export interface IconLink {
   url: string;
