@@ -87,3 +87,13 @@ export function summaryLines(totals: Totals): string[] {
     lines.push(`${recipes(unseen)} in the file ${unseen === 1 ? 'was' : 'were'} not reached.`);
   return lines;
 }
+
+/**
+ * The cook's pose for a finished import summary, or `null` for none. A run that
+ * stopped early or had failures is `worried`. A clean finish is `thumbs-up`. A
+ * run the person cancelled gets no picture.
+ */
+export function outcomePose(outcome: Outcome, failed: number): 'worried' | 'thumbs-up' | null {
+  if (outcome === 'interrupted' || failed > 0) return 'worried';
+  return outcome === 'done' ? 'thumbs-up' : null;
+}

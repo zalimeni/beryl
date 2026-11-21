@@ -3,6 +3,7 @@
 import { pickCollection } from '@beryl/core';
 import Link from 'next/link';
 import { useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
+import { CookPicture } from '../../../components/ui/logo';
 import { Notice } from '../../../components/ui/notice';
 import { carryOnText, describeFailReason } from '../../../lib/instagram/messages';
 import { describeExportFailure, readInstagramExportFile } from '../../../lib/instagram/read-export';
@@ -32,7 +33,14 @@ function Report({ report, onAgain }: { report: RunReport; onAgain: () => void })
   return (
     <Notice role="status">
       <div className="paprika-summary">
-        <h3>{imported.length > 0 ? 'There we are.' : 'All read.'}</h3>
+        <div className="cook-row cook-result">
+          {failed.length > 0 ? (
+            <CookPicture pose="worried" size={72} />
+          ) : imported.length > 0 ? (
+            <CookPicture pose="thumbs-up" size={72} />
+          ) : null}
+          <h3>{imported.length > 0 ? 'There we are.' : 'All read.'}</h3>
+        </div>
         {nextStart !== null ? <p>{carryOnText(nextStart, total)}</p> : null}
         {alreadyImported > 0 ? (
           <p>{`${alreadyImported} already in the book, so skipped.`}</p>

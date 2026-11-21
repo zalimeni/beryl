@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useActionState } from 'react';
+import { CookPicture } from '../../../components/ui/logo';
 import { Notice } from '../../../components/ui/notice';
 import { PARTIAL_FLAG, TIMES_REMINDER } from '../../../lib/recipes/import/messages';
 import { idleImportForm } from '../../../lib/recipes/import/state';
@@ -23,9 +24,12 @@ export function ImportForm({ initialUrl = '' }: ImportFormProps) {
     <>
       <form action={action} className="import-form form" noValidate>
         {state.status === 'error' ? (
-          <p id="url-error" role="alert" className="error">
-            {state.message}
-          </p>
+          <div className="cook-row cook-alert">
+            <CookPicture pose="worried" size={72} />
+            <p id="url-error" role="alert" className="error">
+              {state.message}
+            </p>
+          </div>
         ) : null}
 
         <div className="field">

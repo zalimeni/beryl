@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { CookPicture } from './ui/logo';
 import { Page } from './ui/page';
 
 /**
@@ -23,7 +24,10 @@ interface ErrorContentProps {
 
 export function ErrorContent({ onRetry, heading }: ErrorContentProps) {
   return (
-    <Page title={heading ? ERROR_LINE : undefined}>
+    <Page
+      title={heading ? ERROR_LINE : undefined}
+      lead={<CookPicture pose="worried" size={120} className="logo-bust-centred" />}
+    >
       {heading ? null : <p>{ERROR_LINE}</p>}
       <div className="form-actions">
         <button type="button" className="btn btn-primary" onClick={onRetry}>

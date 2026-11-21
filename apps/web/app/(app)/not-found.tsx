@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { NOT_FOUND_TITLE, NotFoundContent } from '../../components/not-found-content';
+import { CookPicture } from '../../components/ui/logo';
 import { Page } from '../../components/ui/page';
 
 export const metadata: Metadata = { title: 'Not found · Beryl' };
@@ -12,7 +13,10 @@ export const metadata: Metadata = { title: 'Not found · Beryl' };
  */
 export default function NotFound() {
   return (
-    <Page title={NOT_FOUND_TITLE}>
+    <Page
+      title={NOT_FOUND_TITLE}
+      lead={<CookPicture pose="worried" className="logo-bust-centred" />}
+    >
       <NotFoundContent />
     </Page>
   );

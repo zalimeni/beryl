@@ -339,3 +339,28 @@
     display: block;
   }
 }
+
+/* A cook picture beside text, such as in a page header or a result panel. It
+   keeps its size and sits to the left of the text. */
+.cook-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.cook-row .logo-bust,
+.cook-row .logo-badge {
+  flex: none;
+  margin: 0;
+}
+
+/* One cook picture to a page view. On the Import page several places can show
+   one: a failed import, a finished import, the empty "To fix" list, and the
+   header. The first in this list wins and the rest are hidden. The two classes
+   mark the import messages (`cook-alert`, `cook-result`). */
+.page:has([data-pose='worried']) :is([data-pose='thumbs-up'], [data-pose='sheet']),
+.page:has([data-pose='thumbs-up']) [data-pose='sheet'],
+.page:has(.cook-alert [data-pose='worried']) .cook-result [data-pose='worried'],
+.page:has(.cook-result [data-pose='thumbs-up']) .empty [data-pose='thumbs-up'] {
+  display: none;
+}
