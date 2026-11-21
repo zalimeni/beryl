@@ -288,22 +288,13 @@ describe('household_settings policies', () => {
   });
 
   describe('service_role', () => {
-    it('can read and update but not insert or delete', async () => {
-      expect(
-        await attempt(
-          service,
-          'select count(*)::int as n from public.household_settings',
-          [],
-          'count',
-        ),
-      ).toEqual(ok(1));
-      expect(await attempt(service, 'update public.household_settings set adults = 2')).toEqual(
-        ok(1),
-      );
-      expect(
-        await attempt(service, 'insert into public.household_settings (id) values (true)'),
-      ).toMatchObject(denied);
-      expect(await attempt(service, 'delete from public.household_settings')).toMatchObject(denied);
+    it.each([
+      'select count(*)::int as n from public.household_settings',
+      'update public.household_settings set adults = 2',
+      'insert into public.household_settings (id) values (true)',
+      'delete from public.household_settings',
+    ])('is denied: %s', async (sql) => {
+      expect(await attempt(service, sql)).toMatchObject(denied);
     });
   });
 });
@@ -493,14 +484,16 @@ describe('preferences and notes policies', () => {
     expect(rows[0]!.texts).toEqual(['fixture rule', 'fixture note']);
   });
 
-  it.each(listTableNames)('gives service_role full row access to %s', async (table) => {
+  it.each(listTableNames)('gives service_role no row access to %s', async (table) => {
     const spec = listTables[table];
-    expect(
-      await attempt(service, `select count(*)::int as n from public.${table}`, [], 'count'),
-    ).toEqual(ok(1));
-    expect(await attempt(service, spec.insert)).toEqual(ok(1));
-    expect(await attempt(service, spec.update)).toEqual(ok(2));
-    expect(await attempt(service, `delete from public.${table}`)).toEqual(ok(2));
+    for (const sql of [
+      `select count(*)::int as n from public.${table}`,
+      spec.insert,
+      spec.update,
+      `delete from public.${table}`,
+    ]) {
+      expect(await attempt(service, sql)).toMatchObject(denied);
+    }
   });
 
   it('takes effect at once when a role changes', async () => {
@@ -796,8 +789,10 @@ describe('active_preference_notes view', () => {
     ).toMatchObject(denied);
   });
 
-  it('lets service_role read it', async () => {
-    expect(await notesIn(service)).toEqual(['today', 'later']);
+  it('is denied to service_role', async () => {
+    expect(
+      await attempt(service, 'select count(*)::int as n from public.active_preference_notes'),
+    ).toMatchObject(denied);
   });
 
   it('is read only for every API role', async () => {
@@ -862,7 +857,7 @@ describe('privileges and comments', () => {
   );
 
   it.each(['public.is_weekday_set(smallint[])'])(
-    'limits execute on %s to the writing roles',
+    'limits execute on %s to the signed-in role',
     async (fn) => {
       const { rows } = await db.query<{ role: string; allowed: boolean }>(
         `select r as role, has_function_privilege(r, $1, 'execute') as allowed
@@ -872,7 +867,7 @@ describe('privileges and comments', () => {
       expect(rows).toEqual([
         { role: 'anon', allowed: false },
         { role: 'authenticated', allowed: true },
-        { role: 'service_role', allowed: true },
+        { role: 'service_role', allowed: false },
       ]);
     },
   );

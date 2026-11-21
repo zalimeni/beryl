@@ -213,7 +213,7 @@ Check before you record when the same problem can come back. A failed import rec
 
 It returns `{ ok: true, id }` or `{ ok: false, message }`. It never throws. Still show your own error when something fails. Do not rely on the list alone.
 
-It acts as the signed-in user. A server job with no user, such as a sync, should insert with the secret key instead. The table allows that.
+It acts as the signed-in user. A server job with no user, such as a sync, cannot insert directly. The secret key has no right on this table. Give the job a `security definer` function that checks its caller, and grant `execute` on it to `service_role`.
 
 `getAttentionSummary()` from the same place returns the counts. It returns `null` if the query fails.
 
@@ -252,7 +252,7 @@ Notes on `attention_items`:
 - A new item starts open. Insert cannot set `resolved_at` or `resolved_by`.
 - `resolved_by` can only be set together with `resolved_at`.
 - `detail` must be a JSON object. `summary` must not be blank and has at most 300 characters.
-- The secret key (`service_role`) can read, insert, update, and delete. No API role can truncate.
+- The secret key (`service_role`) has no right on the table. No API role can truncate.
 
 ## Linking to a recipe's lines
 

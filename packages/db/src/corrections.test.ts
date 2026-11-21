@@ -447,16 +447,14 @@ describe('parse_corrections access', () => {
   });
 
   describe('service_role', () => {
-    it('can read, add, and delete, but not update or truncate', async () => {
-      expect(await attempt(service, insertSql)).toEqual(ok(1));
-      expect(await attempt(service, 'select * from public.parse_corrections')).toEqual(ok(1));
-      expect(
-        await attempt(service, `update public.parse_corrections set parser_version = '9'`),
-      ).toMatchObject(fails(INSUFFICIENT_PRIVILEGE));
-      expect(await attempt(service, 'truncate public.parse_corrections')).toMatchObject(
-        fails(INSUFFICIENT_PRIVILEGE),
-      );
-      expect(await attempt(service, 'delete from public.parse_corrections')).toEqual(ok(1));
+    it.each([
+      insertSql,
+      'select * from public.parse_corrections',
+      `update public.parse_corrections set parser_version = '9'`,
+      'truncate public.parse_corrections',
+      'delete from public.parse_corrections',
+    ])('is denied: %s', async (sql) => {
+      expect(await attempt(service, sql)).toMatchObject(fails(INSUFFICIENT_PRIVILEGE));
     });
   });
 });

@@ -437,25 +437,13 @@ describe('attention_items policies', () => {
   });
 
   describe('service_role', () => {
-    it('can read, write, and delete', async () => {
-      expect(
-        await attempt(
-          service,
-          'select count(*)::int as n from public.attention_items',
-          [],
-          'count',
-        ),
-      ).toEqual(ok(1));
-      expect(
-        await attempt(
-          service,
-          `insert into public.attention_items (kind, summary) values ('import_failed', 'From a job')`,
-        ),
-      ).toEqual(ok(1));
-      expect(
-        await attempt(service, `update public.attention_items set summary = 'edited'`),
-      ).toEqual(ok(2));
-      expect(await attempt(service, 'delete from public.attention_items')).toEqual(ok(2));
+    it.each([
+      'select count(*)::int as n from public.attention_items',
+      `insert into public.attention_items (kind, summary) values ('import_failed', 'From a job')`,
+      `update public.attention_items set summary = 'edited'`,
+      'delete from public.attention_items',
+    ])('is denied: %s', async (sql) => {
+      expect(await attempt(service, sql)).toMatchObject(denied);
     });
 
     it('cannot truncate', async () => {

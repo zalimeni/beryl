@@ -147,9 +147,9 @@ describe('cooked_meals access', () => {
     expect(await attempt(actors.editor, sql)).toEqual(denied);
   });
 
-  it('lets the server key read and write', async () => {
-    expect(await attempt(service, insertCooked)).toEqual(ok(1));
-    expect(await attempt(service, 'select * from public.cooked_meals')).toEqual(ok(2));
+  it('denies the server key', async () => {
+    expect(await attempt(service, insertCooked)).toEqual(denied);
+    expect(await attempt(service, 'select * from public.cooked_meals')).toEqual(denied);
   });
 
   it('has row-level security on', async () => {

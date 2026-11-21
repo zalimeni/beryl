@@ -142,9 +142,9 @@ describe('plan_entries access', () => {
     expect(await entryCount()).toBe(left);
   });
 
-  it('lets the server key read and write', async () => {
-    expect(await attempt(service, insertEntry)).toEqual(ok(1));
-    expect(await attempt(service, 'select * from public.plan_entries')).toEqual(ok(2));
+  it('denies the server key', async () => {
+    expect(await attempt(service, insertEntry)).toEqual(denied);
+    expect(await attempt(service, 'select * from public.plan_entries')).toEqual(denied);
   });
 
   it.each([

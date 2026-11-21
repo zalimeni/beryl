@@ -118,7 +118,7 @@ describe('is_tag_set()', () => {
     expect(rows).toEqual([{ provolatile: 'i', proconfig: ['search_path=""'] }]);
   });
 
-  it('limits execute to the roles that write recipes', async () => {
+  it('limits execute to the signed-in role', async () => {
     const { rows } = await db.query<{ role: string; allowed: boolean }>(
       `select r as role, has_function_privilege(r, 'public.is_tag_set(text[])', 'execute') as allowed
        from unnest(array['anon', 'authenticated', 'service_role']) as r order by r`,
@@ -126,7 +126,7 @@ describe('is_tag_set()', () => {
     expect(rows).toEqual([
       { role: 'anon', allowed: false },
       { role: 'authenticated', allowed: true },
-      { role: 'service_role', allowed: true },
+      { role: 'service_role', allowed: false },
     ]);
   });
 });
@@ -143,12 +143,20 @@ describe('recipes.tags', () => {
     expect(error.code).toBe('23502');
   });
 
-  it.each<[string, Actor]>([
-    ['an editor', actors.editor],
-    ['service_role', service],
-  ])('refuses bad tags written directly by %s', async (_name, actor) => {
+  it('refuses bad tags written directly by an editor', async () => {
     const error = await errorOf(() =>
-      queryAs(db, actor, `insert into public.recipes (title, tags) values ('Bad', '{Soup}')`),
+      queryAs(
+        db,
+        actors.editor,
+        `insert into public.recipes (title, tags) values ('Bad', '{Soup}')`,
+      ),
+    );
+    expect(error.code).toBe(CHECK_VIOLATION);
+  });
+
+  it('refuses bad tags written directly by the owner', async () => {
+    const error = await errorOf(() =>
+      db.query(`insert into public.recipes (title, tags) values ('Bad', '{Soup}')`),
     );
     expect(error.code).toBe(CHECK_VIOLATION);
   });

@@ -41,7 +41,7 @@ A recipe save keeps the reading of a fixed line whose text is unchanged. See [Th
 | `reported_wrong`     | You use "Report wrong reading" on a line that had no flag.                                   |
 | `line_edited`        | You save the recipe editor after rewriting a line's text. See [Edited lines](#edited-lines). |
 
-The append-only rule: the app and the API can add records and read them. They cannot change or delete a record. The secret key can also delete, for housekeeping. No role can truncate the table.
+The append-only rule: the app and the API can add records and read them. They cannot change or delete a record. The secret key has no right on the table. No role can truncate it.
 
 ### How the first reading is made
 
@@ -113,15 +113,15 @@ No API role may read the view. Only the export login, `fixture_export`, can. See
 
 ## Access
 
-| Object                        | admin     | editor    | groceries    | Signed in, no row | anon   | secret key        | `fixture_export`              |
-| ----------------------------- | --------- | --------- | ------------ | ----------------- | ------ | ----------------- | ----------------------------- |
-| `parse_corrections`           | Read, add | Read, add | None         | None              | Denied | Read, add, delete | Some columns, exportable rows |
-| `fix_ingredient_line`         | Yes       | Yes       | Refused      | Refused           | Denied | Denied            | Denied                        |
-| `record_line_correction`      | Yes       | Yes       | Refused      | Refused           | Denied | Denied            | Denied                        |
-| `match_ingredient_line`       | Yes       | Yes       | Refused      | Refused           | Denied | Denied            | Denied                        |
-| `create_ingredient_for_line`  | Yes       | Yes       | Denied (RLS) | Denied (RLS)      | Denied | Denied            | Denied                        |
-| `save_recipe_recording_edits` | Yes       | Yes       | Refused      | Refused           | Denied | Denied            | Denied                        |
-| `fixture_export_lines`        | Denied    | Denied    | Denied       | Denied            | Denied | Denied            | Read                          |
+| Object                        | admin     | editor    | groceries    | Signed in, no row | anon   | secret key | `fixture_export`              |
+| ----------------------------- | --------- | --------- | ------------ | ----------------- | ------ | ---------- | ----------------------------- |
+| `parse_corrections`           | Read, add | Read, add | None         | None              | Denied | Denied     | Some columns, exportable rows |
+| `fix_ingredient_line`         | Yes       | Yes       | Refused      | Refused           | Denied | Denied     | Denied                        |
+| `record_line_correction`      | Yes       | Yes       | Refused      | Refused           | Denied | Denied     | Denied                        |
+| `match_ingredient_line`       | Yes       | Yes       | Refused      | Refused           | Denied | Denied     | Denied                        |
+| `create_ingredient_for_line`  | Yes       | Yes       | Denied (RLS) | Denied (RLS)      | Denied | Denied     | Denied                        |
+| `save_recipe_recording_edits` | Yes       | Yes       | Refused      | Refused           | Denied | Denied     | Denied                        |
+| `fixture_export_lines`        | Denied    | Denied    | Denied       | Denied            | Denied | Denied     | Read                          |
 
 "None" means row-level security hides the rows. "Refused" means the function raises `ingredient line not found` (for `save_recipe_recording_edits`, `recipe not found`). "Denied (RLS)" means row-level security refuses the new ingredient. "Denied" means the role has no privilege.
 

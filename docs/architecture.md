@@ -211,6 +211,7 @@ Other facts:
 - Every table has RLS on. Policies apply to the `authenticated` role only.
 - `anon` has no privilege on any table. A signed-out request gets a permission error.
 - Each migration revokes all table rights from `anon`, `authenticated`, and `service_role`. It then grants only what is needed. Column-level grants limit which columns a person can insert or update. For example, nobody can set a timestamp or move a `members` row to another user.
+- `service_role` (the secret key) has no right on any table, view, or sequence in `public`. It bypasses RLS, so a table right would reach every row. It can only run the six definer functions that `grocery-sync` and `capture` call. The default privileges of `postgres` in `public` no longer include `service_role`, so a new table, sequence, or function stays closed to it unless a migration grants it. Migration `20261121190000_service_role_reach.sql` set this up (#152).
 - Policies call `current_member_role()`. It is a `security definer` function that returns the caller's role or null. Policies wrap it in `(select ...)`, so Postgres evaluates it once for each statement.
 - Admin and editor can read and write recipes, the catalog, attention items, corrections, settings, preferences, the plan, and the cooked log.
 - The `groceries` role can only use the grocery tables. It can read the mirror, the queue, and purchases. It can add queue items and delete pending ones.
@@ -343,9 +344,9 @@ Authentication and data access:
 1. The handler reads `Authorization: Bearer <token>`. It checks that the token has the shape `bgs_` plus 43 base64url characters.
 2. It hashes the token with SHA-256.
 3. It calls one of two RPCs through PostgREST: `grocery_sync_pull` or `grocery_sync_push`. It passes the hash.
-4. The call uses the project secret key. `app.ts` reads `SUPABASE_SECRET_KEYS` (the `default` key) or the legacy `SUPABASE_SERVICE_ROLE_KEY`. This is the only place in Beryl that uses a secret key.
+4. The call uses the project secret key. `app.ts` reads `SUPABASE_SECRET_KEYS` (the `default` key) or the legacy `SUPABASE_SERVICE_ROLE_KEY`. Only this function and `capture` use a secret key.
 5. The RPC functions are `security definer`. They look up an active device by hash. They raise SQLSTATE `28000` for an unknown or revoked device, and the handler returns `401`.
-6. `service_role` has no rights on the grocery tables. It can only run these two functions. A leaked hash alone cannot sync.
+6. `service_role` has no rights on any table in `public`, the grocery tables included (section 4.2). It can run these two functions and the four `capture` functions. A leaked hash alone cannot sync.
 
 What it reads and writes:
 
@@ -430,7 +431,7 @@ The fixture sets under `packages/core/testdata/ingredients/` include blind sets.
 
 Package: `@beryl/db`. It gives tests an in-process Postgres (PGlite), so tests need no Docker and no running database.
 
-- `createMigratedDb()` starts an empty database. It first runs a test-only shim (`supabase-shim.ts`) that adds the `anon`, `authenticated`, and `service_role` roles, a minimal `auth.users`, `auth.uid()`, `auth.jwt()`, and the default grants. It then applies every migration in filename order. It can also apply `seed.sql`.
+- `createMigratedDb()` starts an empty database. It first runs a test-only shim (`supabase-shim.ts`) that adds the `anon`, `authenticated`, and `service_role` roles, a minimal `auth.users`, `auth.uid()`, `auth.jwt()`, and the default grants. It then applies every migration in filename order. It can also apply `seed.sql`. The `preludeSql` option runs extra SQL before the migrations. `service-role.test.ts` uses it to add the platform's default table and sequence grants.
 - `queryAs`, `asActor`, `user`, `anon`, and `createAuthUser` run statements as a given role or user. Tests use them to check RLS and grants.
 - The tests cover the schema, RLS for every table, `save_recipe`, corrections, the starter catalog, the meal plan, the cooked log, and the grocery sync functions.
 - Never copy the shim into a migration. The shim is not Supabase.
@@ -825,6 +826,7 @@ The same limits apply to Claude, because the connector acts as the person who ap
 - Phone to `capture`: device token, hashed. The function calls Postgres with the secret key, but only through four functions that check the hash and the issuing member's role. It fetches pages only through the SSRF guard, and never sends the key there.
 - Claude to `mcp`: an OAuth JWT checked against the JWKS. The function calls Postgres as the person.
 - Do not add a code path that uses the secret key in the web app.
+- Do not grant `service_role` a table right. Give a server job a `security definer` function that checks its caller, and grant `execute` on that function to `service_role`.
 - Never render stored text as HTML.
 - A stored recipe is untrusted even when a household member typed it. The connector treats all stored free text as untrusted.
 
