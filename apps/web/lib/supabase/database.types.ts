@@ -111,6 +111,32 @@ export type Database = {
         };
         Relationships: [];
       };
+      capture_rate_limits: {
+        Row: {
+          device_id: string;
+          request_count: number;
+          window_start: string;
+        };
+        Insert: {
+          device_id: string;
+          request_count: number;
+          window_start: string;
+        };
+        Update: {
+          device_id?: string;
+          request_count?: number;
+          window_start?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'capture_rate_limits_device_id_fkey';
+            columns: ['device_id'];
+            isOneToOne: true;
+            referencedRelation: 'grocery_devices';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       cooked_meals: {
         Row: {
           cooked_on: string;
@@ -999,6 +1025,44 @@ export type Database = {
         Returns: string;
       };
       can_claim_first_admin: { Args: never; Returns: boolean };
+      capture_begin: {
+        Args: {
+          device_token_hash: string;
+          source_urls: string[];
+        };
+        Returns: Json;
+      };
+      capture_catalog: {
+        Args: {
+          device_token_hash: string;
+        };
+        Returns: Json;
+      };
+      capture_device: {
+        Args: {
+          device_token_hash: string;
+        };
+        Returns: string;
+      };
+      capture_record_failure: {
+        Args: {
+          device_token_hash: string;
+          reason: string;
+          shared_text?: string;
+          summary: string;
+          url: string;
+        };
+        Returns: Json;
+      };
+      capture_save_recipe: {
+        Args: {
+          device_token_hash: string;
+          ingredients: Json;
+          partial?: boolean;
+          recipe: Json;
+        };
+        Returns: Json;
+      };
       claim_first_admin: { Args: never; Returns: undefined };
       correction_context_reasons: {
         Args: {

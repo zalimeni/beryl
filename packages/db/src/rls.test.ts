@@ -708,6 +708,8 @@ describe('service_role', () => {
          -- The grocery tables give service_role nothing at all; the sync
          -- functions do its work. grocery-sync.test.ts checks them.
          and c.relname not like 'grocery\\_%'
+         -- So does the capture rate-limit table. capture.test.ts checks it.
+         and c.relname <> 'capture_rate_limits'
          and (has_table_privilege('service_role', c.oid, 'truncate, references, trigger')
               or not has_table_privilege('service_role', c.oid, 'select, insert, update, delete'))`,
     );
