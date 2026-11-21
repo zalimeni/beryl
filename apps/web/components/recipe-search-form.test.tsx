@@ -24,6 +24,15 @@ function render(tag: string | null, clearTagHref = '/recipes') {
   );
 }
 
+describe('RecipeSearchForm active minutes', () => {
+  it('says beside the field that recipes with no active time are left out', () => {
+    const markup = render(null);
+    expect(markup).toContain('aria-describedby="maxActive-hint"');
+    expect(markup).toContain('id="maxActive-hint"');
+    expect(markup).toContain('Recipes with no active time are left out.');
+  });
+});
+
 describe('RecipeSearchForm tag filter', () => {
   it('shows nothing about tags when none is chosen', () => {
     const markup = render(null);
