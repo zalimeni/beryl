@@ -85,8 +85,9 @@ export function barTitleFor(segments: readonly string[]): BarTitle | null {
  * when the viewer's role may open recipes and the recipe exists. Otherwise the
  * page is the not-found page, or a redirect, and it brings its own `h1`, so
  * the bar shows the words as plain text and the page still has one `h1`. A
- * failed lookup does the same, because the bar must not throw. The page runs
- * the same cached lookup and shows the error itself.
+ * failed lookup keeps the heading, because the bar must not throw and the
+ * error page (or the edit form) has no `h1` of its own where the bar holds
+ * the fixed title. So "Edit recipe" stays the one `h1`.
  */
 export async function resolveBarTitle(
   title: BarTitle,
@@ -99,6 +100,6 @@ export async function resolveBarTitle(
   try {
     return { text, heading: await recipeExists(recipeId) };
   } catch {
-    return { text, heading: false };
+    return { text, heading: true };
   }
 }

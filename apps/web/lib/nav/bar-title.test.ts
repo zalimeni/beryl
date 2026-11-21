@@ -103,7 +103,8 @@ describe('resolveBarTitle', () => {
     ['admin', true, true],
     ['editor', true, true],
     ['admin', false, false],
-    ['editor', new Error('database down'), false],
+    ['editor', new Error('database down'), true],
+    ['admin', new Error('timeout'), true],
     ['groceries', true, false],
     [undefined, true, false],
   ] as const)(
