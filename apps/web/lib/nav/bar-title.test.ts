@@ -16,7 +16,7 @@ type Expected = `H:${string}` | `T:${string}` | null;
  * redirect have no title.
  */
 const PAGES: readonly (readonly [route: string, expected: Expected])[] = [
-  ['/', 'H:Home'],
+  ['/', null],
   ['/attention', null],
   ['/groceries', 'H:Groceries'],
   ['/import', 'H:Import'],

@@ -55,7 +55,7 @@ describe('the error page in the signed-in app', () => {
   // Where the bar holds the page's fixed title as its `h1`, the page adds
   // none. Elsewhere the sentence is the page's `h1`.
   it.each([
-    ['/', 0],
+    ['/', 1],
     ['/recipes', 0],
     ['/settings/members', 0],
     [`/recipes/${ID}`, 1],
