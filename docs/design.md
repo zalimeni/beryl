@@ -170,7 +170,7 @@ All buttons are at least 44px tall, weight 800. Use a real `button` for an actio
 
 **Cook poses.** `<CookPicture pose="worried" />` is the cook in one of six poses. It has the same sizes, the same empty alt, and the same classes as `<LogoBust />`, so the dark-theme disc applies. Each pose is `public/cook-<pose>.svg` or `.png`. With no file for a pose, it shows the bust. `next.config.ts` finds the files at build time (`cookSources` in `lib/brand/logo-file.ts`) and passes them in `NEXT_PUBLIC_COOK_SRCS`.
 
-**About page.** `/settings/about` is a row on the More page. It shows the badge at 96px, the name "Beryl", the version, and a line crediting the artwork to the owner. The version is read from `apps/web/package.json` at build time (`next.config.ts` sets `NEXT_PUBLIC_APP_VERSION`).
+**About page.** `/settings/about` is a row on the More page. It shows the badge at 96px, the name "Beryl", the version, and a credit line: "The picture of the cook was made for Beryl." The version is the first 7 characters of `VERCEL_GIT_COMMIT_SHA`, read by `apps/web/lib/brand/version.ts`.
 
 ### Logo and the cook
 

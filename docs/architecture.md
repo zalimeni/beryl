@@ -432,7 +432,7 @@ The fixture sets under `packages/core/testdata/ingredients/` include blind sets.
 
 Package: `@beryl/db`. It gives tests an in-process Postgres (PGlite), so tests need no Docker and no running database.
 
-- `createMigratedDb()` starts an empty database. It first runs a test-only shim (`supabase-shim.ts`) that adds the `anon`, `authenticated`, and `service_role` roles, a minimal `auth.users`, `auth.uid()`, `auth.jwt()`, and the default privileges that `postgres` has in `public` on a new Supabase project. It then applies every migration in filename order. It can also apply `seed.sql`. The `preludeSql` option runs extra SQL before the migrations. `default-privileges.test.ts` checks that a new object grants the API roles nothing.
+- `createMigratedDb()` starts an empty database. It first runs a test-only shim (`supabase-shim.ts`) that adds the `anon`, `authenticated`, and `service_role` roles, a minimal `auth.users`, `auth.uid()`, `auth.jwt()`, and the default privileges that `postgres` has in `public` on a new Supabase project. It then applies every migration in filename order. It can also apply `seed.sql`. `default-privileges.test.ts` checks that a new object grants the API roles nothing.
 - `queryAs`, `asActor`, `user`, `anon`, and `createAuthUser` run statements as a given role or user. Tests use them to check RLS and grants.
 - The tests cover the schema, RLS for every table, `save_recipe`, corrections, the starter catalog, the meal plan, the cooked log, and the grocery sync functions.
 - Never copy the shim into a migration. The shim is not Supabase.

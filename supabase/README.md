@@ -50,6 +50,9 @@ new function in the same migration. The default privileges of
 migration role cannot change them, so keep extensions out of `public`.
 `packages/db/src/default-privileges.test.ts` checks all of this.
 
+A table made in the Dashboard Table Editor gets no API-role grants.
+Grant access in a migration.
+
 `supabase/seed.sql` holds synthetic test data: three test people (one
 for each role) and a few made-up recipes. It applies after all
 migrations and must contain nothing specific to any household.
