@@ -11,7 +11,7 @@ import {
 } from '../../../lib/recipes/import/attention';
 import { findRecipesBySourceUrl } from '../../../lib/recipes/import/duplicates';
 import { importRecipe } from '../../../lib/recipes/import/import-recipe';
-import { readTypedUrl } from '../../../lib/recipes/import/url-guard';
+import { readTypedUrl } from '@beryl/core';
 import type { DuplicateRecipe, ImportFormState } from '../../../lib/recipes/import/state';
 
 // requireRole is a convenience here, as on the other recipe pages. This action

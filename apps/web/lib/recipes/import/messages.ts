@@ -1,7 +1,7 @@
 // Plain messages for import failures. Pure. None of them repeat what the
 // person typed or anything from the fetched page.
 
-import type { FetchFailure } from './fetch-page';
+import type { FetchFailure } from '@beryl/core';
 
 export const NO_RECIPE_MESSAGE = 'This page has no recipe data we can read.';
 

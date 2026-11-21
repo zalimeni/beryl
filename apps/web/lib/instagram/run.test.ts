@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { emptyValues } from '../recipes/validate';
 import type { AttentionInput } from '../attention/validate';
 import type { ImportOutcome } from '../recipes/import/import-recipe';
-import type { FetchResult } from '../recipes/import/fetch-page';
+import type { FetchResult } from '@beryl/core';
 import {
   INSTAGRAM_RUN_LIMITS,
   parseRunRequest,

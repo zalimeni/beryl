@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { FetchFailure } from './fetch-page';
+import type { FetchFailure } from '@beryl/core';
 import {
   describeFetchFailure,
   NO_RECIPE_MESSAGE,

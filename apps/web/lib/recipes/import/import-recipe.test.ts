@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import type { FetchDeps } from './fetch-page';
+import type { FetchDeps } from '@beryl/core';
 import { importRecipe } from './import-recipe';
 import { NO_RECIPE_MESSAGE, PAYWALLED_MESSAGE } from './messages';
 import { parseRecipeForm } from '../validate';

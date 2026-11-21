@@ -8,7 +8,7 @@
 // does not import the code that fetches.
 
 import { parseRecipeLimit } from '../attention/paging';
-import { readTypedUrl, validateImportUrl } from '../recipes/import/url-guard';
+import { readTypedUrl, validateImportUrl } from '@beryl/core';
 
 export type SearchParamsInput = Record<string, string | string[] | undefined>;
 

@@ -3,8 +3,13 @@
 // result to the form. Network access is injected, so this is tested with a
 // mocked fetch and resolver.
 
-import { detectPartialRecipe, extractRecipeFromHtml } from '@beryl/core';
-import { defaultDeps, fetchRecipePage, type FetchDeps } from './fetch-page';
+import {
+  detectPartialRecipe,
+  extractRecipeFromHtml,
+  fetchRecipePage,
+  type FetchDeps,
+} from '@beryl/core';
+import { defaultDeps } from './node-deps';
 import {
   describeFetchFailure,
   NO_RECIPE_MESSAGE,
