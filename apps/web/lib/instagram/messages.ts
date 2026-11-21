@@ -13,7 +13,14 @@ const REASONS: Readonly<Record<Exclude<FailReason, `http-${number}`>, string>> =
   'invalid-url': 'The link is not a post link.',
   'login-wall': 'Instagram asked for a sign-in, so the caption could not be read.',
   'no-caption': 'The page had no caption we could read.',
-  'recipe-not-parsed': 'The caption mentions a recipe, but we found no ingredient list.',
+  'recipe-not-parsed':
+    'The caption mentions a recipe, but we found no ingredient list or recipe link. Import the blog link by hand with "Add from a link".',
+  'several-links':
+    'The caption has more than one link, so we could not tell which holds the recipe. Import the blog link by hand with "Add from a link".',
+  'linked-page-failed':
+    'The caption links to a page we could not read. Import the blog link by hand with "Add from a link".',
+  'linked-page-no-recipe':
+    'The caption links to a page with no recipe we could read. Import the blog link by hand with "Add from a link".',
   'invalid-recipe': 'The recipe in the caption did not pass the editor checks.',
   'save-failed': 'The recipe could not be saved.',
 };

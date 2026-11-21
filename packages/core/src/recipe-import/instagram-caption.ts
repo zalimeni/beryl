@@ -215,3 +215,37 @@ export function captionToRecipe(caption: string, postTitle: string | null = null
     recipe: { title: titleFrom(lines.slice(0, block.introEnd), postTitle), ingredients, steps },
   };
 }
+
+const LINK = /https?:\/\/[^\s<>"'\u00a0]{1,2000}/gi;
+const MAX_LINKS = 20;
+const MAX_LINK_CHARS = 2048;
+
+const isInstagramHost = (host: string) =>
+  host === 'instagram.com' || host.endsWith('.instagram.com') || host === 'instagr.am';
+
+/**
+ * The http(s) links in a caption that are not Instagram links, in order, each
+ * once (a fragment does not make a new link). Trailing punctuation is not part
+ * of a link. A link that does not parse is dropped. The caption is untrusted:
+ * the links are only candidates, and the caller fetches one through the URL
+ * import guard.
+ */
+export function findCaptionLinks(caption: string): string[] {
+  const found = new Map<string, string>();
+  for (const [raw] of caption.slice(0, MAX_CAPTION_CHARS).matchAll(LINK)) {
+    let url: URL;
+    try {
+      url = new URL(raw.replace(/[.,;:!?)\]}]+$/, ''));
+    } catch {
+      continue;
+    }
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') continue;
+    const host = url.hostname.toLowerCase().replace(/\.$/, '');
+    if (host === '' || isInstagramHost(host) || url.href.length > MAX_LINK_CHARS) continue;
+    const bare = new URL(url.href);
+    bare.hash = '';
+    if (!found.has(bare.href)) found.set(bare.href, url.href);
+    if (found.size >= MAX_LINKS) break;
+  }
+  return [...found.values()];
+}

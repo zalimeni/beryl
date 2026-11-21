@@ -215,6 +215,7 @@ Other facts:
 - Admin and editor can read and write recipes, the catalog, attention items, corrections, settings, preferences, the plan, and the cooked log.
 - The `groceries` role can only use the grocery tables. It can read the mirror, the queue, and purchases. It can add queue items and delete pending ones.
 - Only admins read or change `grocery_devices` (and never the token hash), and only admins write `members`.
+- Each device has a role (`groceries` or `editor`, never `admin`), picked when it is added. A trigger (`grocery_devices_cap_role()`) refuses a device role above the role of the member who adds it. On each call a device acts with the lower of its role and its issuer's current role (`grocery_device_effective_role()`). Grocery sync accepts any role. Share to Beryl needs `editor`.
 - A trigger blocks deleting or demoting the last admin. It applies to everyone, including the dashboard.
 - No role can truncate a table.
 
@@ -224,15 +225,16 @@ Other facts:
 
 **Security definer functions** run with their owner's rights. Each has an empty `search_path`. Each revokes `execute` from `public` and `anon`, then grants it to the roles that need it. These are the definer functions:
 
-| Function                                                                                                        | Who may run it                    | Why it is definer                                                |
-| --------------------------------------------------------------------------------------------------------------- | --------------------------------- | ---------------------------------------------------------------- |
-| `current_member_role()`                                                                                         | `authenticated`                   | Lets policies read `members` without a loop.                     |
-| `claim_first_admin()`, `can_claim_first_admin()`                                                                | `authenticated`                   | Bootstrap. See section 5.2.                                      |
-| `add_member_by_email()`                                                                                         | `authenticated`                   | Reads `auth.users`. It checks first that the caller is an admin. |
-| `grocery_last_sync()`                                                                                           | `authenticated`                   | Gives non-admins the last sync times without the device rows.    |
-| `grocery_sync_pull()`, `grocery_sync_push()`, `grocery_sync_device()`                                           | `service_role` (the first two)    | The Edge Function calls them. Section 6.2.                       |
-| `capture_begin()`, `capture_catalog()`, `capture_save_recipe()`, `capture_record_failure()`, `capture_device()` | `service_role` (all but the last) | The `capture` function calls them. Section 6.7.                  |
-| Triggers: `members_keep_last_admin`, `parse_corrections_before_insert`, `recipes_sync_corrections_exportable`   | none (trigger only)               | They need rights the caller lacks.                               |
+| Function                                                                                                        | Who may run it                    | Why it is definer                                                                   |
+| --------------------------------------------------------------------------------------------------------------- | --------------------------------- | ----------------------------------------------------------------------------------- |
+| `current_member_role()`                                                                                         | `authenticated`                   | Lets policies read `members` without a loop.                                        |
+| `claim_first_admin()`, `can_claim_first_admin()`                                                                | `authenticated`                   | Bootstrap. See section 5.2.                                                         |
+| `add_member_by_email()`                                                                                         | `authenticated`                   | Reads `auth.users`. It checks first that the caller is an admin.                    |
+| `grocery_last_sync()`                                                                                           | `authenticated`                   | Gives non-admins the last sync times without the device rows.                       |
+| `grocery_sync_pull()`, `grocery_sync_push()`, `grocery_sync_device()`                                           | `service_role` (the first two)    | The Edge Function calls them. Section 6.2.                                          |
+| `capture_begin()`, `capture_catalog()`, `capture_save_recipe()`, `capture_record_failure()`, `capture_device()` | `service_role` (all but the last) | The `capture` function calls them. Section 6.7.                                     |
+| `grocery_device_effective_role()`, `grocery_devices_cap_role()`                                                 | none                              | Internal: a device's effective role, and the trigger that caps a new device's role. |
+| Triggers: `members_keep_last_admin`, `parse_corrections_before_insert`, `recipes_sync_corrections_exportable`   | none (trigger only)               | They need rights the caller lacks.                                                  |
 
 **Security invoker functions** run as the caller, so RLS applies to every row they touch. They are `save_recipe`, `save_recipe_recording_edits`, `set_recipes_status`, `resolve_ingredient_line`, `record_line_correction`, `fix_ingredient_line`, `match_ingredient_line`, `create_ingredient_for_line`, `correction_context_reasons`, and `household_today`. Each one does several writes in one transaction, so a failure changes nothing.
 
@@ -381,7 +383,7 @@ Untrusted text: recipe titles, tags, notes, sources, ingredient lines, and steps
 Contract: [Share to Beryl](share-to-beryl.md). One call: `POST .../v1/capture` with `{url, text}`.
 
 1. The handler checks the route, the method, and the token shape, then reads at most 64 KB of body and checks the link with the URL import's rules.
-2. It hashes the token and calls `capture_begin` with the secret key. That checks the device by hash (`28000`, then `401`), checks that the member who issued the device is now an admin or an editor (`42501`, then `403`), and counts the request against 30 per device per hour (`53400`, then `429`). Nothing is fetched before this passes.
+2. It hashes the token and calls `capture_begin` with the secret key. That checks the device by hash (`28000`, then `401`), checks that the device's effective role is Editor: the lower of the device's own role and the current role of the member who issued it (`BR403`, then `403`), and counts the request against 30 per device per hour (`53400`, then `429`). Nothing is fetched before this passes.
 3. It fetches the page with the guarded fetch in `packages/core/src/recipe-import/fetch-page.ts`, a port of the web app's. An Instagram link reads the caption. When the page gives no recipe, it reads the copied text.
 4. A recipe goes through `capture_catalog` (to match lines) and `capture_save_recipe`, which calls `save_recipe` as its owner: To try, not reviewed. No recipe goes to `capture_record_failure`: an `import_failed` To fix item with the link and the text.
 5. `service_role` reaches recipe data only through these functions, and each checks the device and role again.
@@ -592,6 +594,9 @@ sequenceDiagram
     W->>I: GET post page (URL import guard)
     I-->>W: HTML
     W->>W: Caption from meta tags, find ingredient list
+    opt Recipe mentioned, no list, one non-Instagram link
+      W->>W: URL import of that page (same guard and limits)
+    end
     W->>D: rpc save_recipe (to_try, reviewed = false)
     W->>D: insert attention_items for failures (once per link)
   end
@@ -601,7 +606,7 @@ sequenceDiagram
 1. The browser reads only the collections file from the export, with size and ratio caps. The file never leaves the device.
 2. The server action checks every link again, skips posts already saved, and fetches each post through `fetchRecipePage`, the URL import's guarded fetch.
 3. The caption comes from `og:description` (else `description` or `og:title`). `captionToRecipe` in `@beryl/core` decides recipe, no recipe, or failed.
-4. A recipe is saved like a Paprika recipe. A failure records one `import_failed` item per link. The page sets `maxDuration = 300`. See [Import from Instagram](recipes.md#import-from-instagram).
+4. When a caption mentions a recipe but has no list and exactly one link that is not an Instagram link, that page is imported with `importRecipe` instead, and the post link goes in the notes (#251). A recipe is saved like a Paprika recipe. A failure records one `import_failed` item per link. The page sets `maxDuration = 300`. See [Import from Instagram](recipes.md#import-from-instagram).
 
 ### 11.4 Fixing a line, same-wording matches, and "Match again with the catalog"
 

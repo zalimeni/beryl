@@ -16,6 +16,7 @@ export { splitSteps } from './split-steps';
 export type { ExtractedRecipe } from './types';
 export {
   captionFromInstagramHtml,
+  findCaptionLinks,
   captionToRecipe,
   looksLikeIngredient,
   MAX_CAPTION_CHARS,

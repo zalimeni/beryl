@@ -7,10 +7,17 @@
 // fetch (SSRF checks, 8 s, 2 MB), one at a time with a pause between, and at
 // most `postsPerRun` in one run. The caption is untrusted text: only the
 // recipe read from it is kept.
+//
+// A caption that says the recipe is on a blog, with no ingredient list and
+// exactly one link that is not an Instagram link, imports that page instead.
+// The link goes through the URL import (same guard and limits). The recipe
+// keeps the blog as its source and the post link in its notes. One link only:
+// with two or more, we cannot tell which is the recipe, so the post fails.
 
 import {
   captionFromInstagramHtml,
   captionToRecipe,
+  findCaptionLinks,
   instagramPostUrlVariants,
   parseInstagramPostUrl,
   type CaptionRecipe,
@@ -20,6 +27,7 @@ import {
 import type { AttentionInput } from '../attention/validate';
 import { buildIngredientRows, type RecipeIngredientRow } from '../recipes/build-rows';
 import type { FetchResult } from '../recipes/import/fetch-page';
+import type { ImportOutcome } from '../recipes/import/import-recipe';
 import { DEFAULT_ROLE } from '../recipes/options';
 import { parseRecipeForm, type RecipeFormValues, type RecipeInput } from '../recipes/validate';
 
@@ -75,6 +83,9 @@ export type FailReason =
   | 'login-wall'
   | 'no-caption'
   | 'recipe-not-parsed'
+  | 'several-links'
+  | 'linked-page-failed'
+  | 'linked-page-no-recipe'
   | 'invalid-recipe'
   | 'save-failed';
 
@@ -82,6 +93,8 @@ export interface ImportedPost {
   url: string;
   id: string;
   title: string;
+  /** Where the recipe came from: the caption, or a page the caption linked to. */
+  from: 'caption' | 'linked-page';
 }
 
 export interface FailedPost {
@@ -105,6 +118,8 @@ export interface RunDeps {
   findImported(urls: readonly string[]): Promise<Set<string>>;
   /** The guarded page fetch from URL import. */
   fetchPage(url: string): Promise<FetchResult>;
+  /** The URL import of one page: fetch with the same guard and limits, read the recipe. Never throws. */
+  importLinked(url: string): Promise<ImportOutcome>;
   loadIndex(): Promise<CatalogIndex>;
   /** Save with `save_recipe`, as not yet reviewed. Gives the new recipe's id. */
   save(
@@ -120,8 +135,24 @@ export interface RunDeps {
 
 type PostOutcome =
   | { kind: 'recipe'; recipe: CaptionRecipe; author: string | null }
+  | { kind: 'linked'; outcome: Extract<ImportOutcome, { ok: true }> }
   | { kind: 'no-recipe' }
   | { kind: 'failed'; reason: FailReason };
+
+/** Import the one page a caption links to. Never throws. */
+async function readLinkedPage(url: string, deps: RunDeps): Promise<PostOutcome> {
+  let outcome: ImportOutcome;
+  try {
+    outcome = await deps.importLinked(url);
+  } catch {
+    return { kind: 'failed', reason: 'linked-page-failed' };
+  }
+  if (outcome.ok) return { kind: 'linked', outcome };
+  return {
+    kind: 'failed',
+    reason: outcome.noRecipe ? 'linked-page-no-recipe' : 'linked-page-failed',
+  };
+}
 
 /** Fetch one post page and read its caption. Never throws. */
 async function readPost(link: InstagramPostLink, deps: RunDeps): Promise<PostOutcome> {
@@ -146,7 +177,17 @@ async function readPost(link: InstagramPostLink, deps: RunDeps): Promise<PostOut
   if (reading.kind === 'recipe') {
     return { kind: 'recipe', recipe: reading.recipe, author: caption.author };
   }
-  return reading.kind === 'no-recipe' ? reading : { kind: 'failed', reason: reading.reason };
+  if (reading.kind === 'no-recipe') return reading;
+  const links = findCaptionLinks(caption.text);
+  if (links.length === 0) return { kind: 'failed', reason: reading.reason };
+  const [only] = links;
+  if (links.length > 1 || only === undefined) return { kind: 'failed', reason: 'several-links' };
+  return readLinkedPage(only, deps);
+}
+
+/** The editor's values for a linked page's recipe: the blog is the source, the post a note. */
+export function linkedFormValues(values: RecipeFormValues, postUrl: string): RecipeFormValues {
+  return { ...values, notes: `Saved from Instagram: ${postUrl}` };
 }
 
 /** The editor's values for a caption recipe: To try, with the post as its source. */
@@ -173,14 +214,18 @@ export function captionFormValues(
   };
 }
 
+const SUMMARIES: Partial<Record<FailReason, string>> = {
+  'recipe-not-parsed': 'An Instagram post mentions a recipe, but we could not read one.',
+  'several-links': 'An Instagram post links to several pages, so we could not pick the recipe.',
+  'linked-page-failed': 'An Instagram post links to a page we could not read.',
+  'linked-page-no-recipe': 'An Instagram post links to a page with no recipe we could read.',
+};
+
 /** The To fix item for a post that failed. It holds the link and a code, never caption text. */
 export function instagramFailedItem(url: string, reason: FailReason): AttentionInput {
   return {
     kind: 'import_failed',
-    summary:
-      reason === 'recipe-not-parsed'
-        ? 'An Instagram post mentions a recipe, but we could not read one.'
-        : 'Import from an Instagram post did not finish.',
+    summary: SUMMARIES[reason] ?? 'Import from an Instagram post did not finish.',
     detail: { url, reason, source: 'instagram' },
   };
 }
@@ -233,7 +278,27 @@ export async function runInstagramImport(request: RunRequest, deps: RunDeps): Pr
       await fail(link.url, outcome.reason);
       continue;
     }
-    const parsed = parseRecipeForm(captionFormValues(outcome.recipe, link.url, outcome.author));
+    let from: ImportedPost['from'] = 'caption';
+    let values: RecipeFormValues;
+    if (outcome.kind === 'linked') {
+      from = 'linked-page';
+      // The page may be saved already, from URL import or an earlier run.
+      let known: Set<string>;
+      try {
+        known = await deps.findImported(outcome.outcome.lookupUrls);
+      } catch {
+        await fail(link.url, 'save-failed');
+        continue;
+      }
+      if (outcome.outcome.lookupUrls.some((url) => known.has(url))) {
+        report.alreadyImported += 1;
+        continue;
+      }
+      values = linkedFormValues(outcome.outcome.values, link.url);
+    } else {
+      values = captionFormValues(outcome.recipe, link.url, outcome.author);
+    }
+    const parsed = parseRecipeForm(values);
     if (!parsed.ok) {
       await fail(link.url, 'invalid-recipe');
       continue;
@@ -251,7 +316,7 @@ export async function runInstagramImport(request: RunRequest, deps: RunDeps): Pr
       continue;
     }
     saved.add(link.url);
-    report.imported.push({ url: link.url, id: result.value, title: parsed.data.title });
+    report.imported.push({ url: link.url, id: result.value, title: parsed.data.title, from });
   }
   report.nextStart = position < links.length ? position : null;
   return report;

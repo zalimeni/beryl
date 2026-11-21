@@ -2,6 +2,12 @@
 
 import { useActionState, useState } from 'react';
 import { idle, type FormState } from '../../../../lib/forms';
+import {
+  DEFAULT_DEVICE_ROLE,
+  DEVICE_ROLE_HINTS,
+  deviceRoleLabel,
+  type DeviceRole,
+} from '../../../../lib/groceries/device-roles';
 import { issueDevice, revokeDevice, type IssueState } from './actions';
 
 const issueIdle: IssueState = { status: 'idle' };
@@ -33,7 +39,37 @@ function CopyButton({ text }: { text: string }) {
   );
 }
 
-export function IssueDeviceForm() {
+/** The role picker. Groceries is listed and selected first. */
+function DeviceRoleField({ choices }: { choices: readonly DeviceRole[] }) {
+  const [role, setRole] = useState<DeviceRole>(
+    choices.includes(DEFAULT_DEVICE_ROLE)
+      ? DEFAULT_DEVICE_ROLE
+      : (choices[0] ?? DEFAULT_DEVICE_ROLE),
+  );
+  return (
+    <div className="field">
+      <label htmlFor="device-role">Role</label>
+      <select
+        id="device-role"
+        name="role"
+        value={role}
+        aria-describedby="device-role-hint"
+        onChange={(event) => setRole(event.target.value as DeviceRole)}
+      >
+        {choices.map((choice) => (
+          <option key={choice} value={choice}>
+            {deviceRoleLabel(choice)}
+          </option>
+        ))}
+      </select>
+      <p id="device-role-hint" className="hint">
+        {DEVICE_ROLE_HINTS[role]}
+      </p>
+    </div>
+  );
+}
+
+export function IssueDeviceForm({ roles }: { roles: readonly DeviceRole[] }) {
   const [state, action, pending] = useActionState(issueDevice, issueIdle);
   return (
     <>
@@ -50,6 +86,7 @@ export function IssueDeviceForm() {
             required
           />
         </div>
+        <DeviceRoleField choices={roles} />
         {state.status === 'error' ? (
           <p className="error" role="alert">
             {state.message}
@@ -61,7 +98,10 @@ export function IssueDeviceForm() {
       </form>
       {state.status === 'issued' ? (
         <div className="card device-token" role="status">
-          <p>Token for {state.name}. Copy it into the sync Shortcut now. It is shown only once.</p>
+          <p>
+            Token for {state.name} ({deviceRoleLabel(state.role)}). Copy it into the Shortcut now.
+            It is shown only once.
+          </p>
           <code className="device-token-value">{state.token}</code>
           <div className="inline">
             <CopyButton text={state.token} />
