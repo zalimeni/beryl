@@ -1,4 +1,5 @@
 export { activeMinutesFrom, MAX_MINUTES, parseIsoDuration, type ActiveMinutes } from './duration';
+export { detectPartialRecipe, type PartialReading, type PartialSignal } from './detect-partial';
 export { extractRecipeFromHtml } from './extract';
 export { cleanTextLine, decodeEntities, htmlToLines, htmlToText } from './html-text';
 export {
