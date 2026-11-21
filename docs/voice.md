@@ -13,7 +13,7 @@ Clarity always wins. If a line in her voice is less clear than the plain line, u
 
 ## Her picture
 
-The bust of the cook (`logo-bust.png`) is her face in the app. It goes with her voiced "nothing here" lines and with her invitations to make something new: not found, no access, an empty recipe book, an empty week, an empty "To fix". It does not go beside plain labels, errors, or security text. See "Logo and the cook" in [Design](design.md).
+The bust of the cook (`logo-bust.png`) is her face in the app. It goes with her voiced "nothing here" lines and with her invitations to make something new: not found, no access, an empty recipe book, an empty week, an empty "To fix". The worried pose may sit beside error text, in an error panel. The error text itself stays plain. The cook does not go beside plain labels or security text, with one exception: the empty Devices list may have the bust, and its line stays plain. See "Logo and the cook" in [Design](design.md).
 
 ## How she talks
 

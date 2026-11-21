@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
+import { CookPicture } from '../../../components/ui/logo';
 import { Notice } from '../../../components/ui/notice';
 import { TO_FIX_ID } from '../../../lib/nav/redirects';
 import { keepScreenAwake } from '../../../lib/paprika/wake-lock';
@@ -9,6 +10,7 @@ import { runPaprikaImport, type Progress } from '../../../lib/paprika/run';
 import {
   headline,
   progressText,
+  outcomePose,
   summaryLines,
   type Outcome,
   type Totals,
@@ -119,10 +121,14 @@ export function PaprikaImport() {
 
   if (view.kind === 'finished') {
     const { totals, outcome, message, status } = view;
+    const pose = outcomePose(outcome, totals.failed);
     return (
       <Notice role="status">
         <div className="paprika-summary">
-          <h3>{headline(outcome)}</h3>
+          <div className="cook-row cook-result">
+            {pose ? <CookPicture pose={pose} size={72} /> : null}
+            <h3>{headline(outcome)}</h3>
+          </div>
           {message !== null ? <p>{message}</p> : null}
           <ul>
             {summaryLines(totals).map((line) => (

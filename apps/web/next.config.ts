@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import type { NextConfig } from 'next';
 import { appVersion } from './lib/brand/version';
-import { logoSources } from './lib/brand/logo-file';
+import { cookSources, logoSources } from './lib/brand/logo-file';
 import { buildSecurityHeaders } from './lib/security/headers';
 
 // The logo images are public/logo.* (the full badge) and public/logo-mark.*
@@ -10,7 +10,10 @@ import { buildSecurityHeaders } from './lib/security/headers';
 // public/logo-icon.* (the Home Screen icon source), SVG or PNG. Check once, at build time, because a
 // serverless function cannot see the public folder. The install icons are
 // built at build time too (see app/pwa-icons).
-const logo = logoSources((file) => existsSync(join(process.cwd(), 'public', file)));
+const inPublic = (file: string) => existsSync(join(process.cwd(), 'public', file));
+const logo = logoSources(inPublic);
+// The cook's pose pictures, public/cook-<pose>.*, as a JSON object of pose to address.
+const cook = cookSources(inPublic);
 
 // The version shown on the About page: the short commit hash Vercel gives the
 // build. It is empty for a local build, and the page then shows no version.
@@ -25,6 +28,7 @@ const nextConfig: NextConfig = {
     NEXT_PUBLIC_LOGO_SRC: logo.logo,
     NEXT_PUBLIC_LOGO_MARK_SRC: logo.mark,
     NEXT_PUBLIC_LOGO_BUST_SRC: logo.bust,
+    NEXT_PUBLIC_COOK_SRCS: JSON.stringify(cook),
     NEXT_PUBLIC_APP_VERSION: version,
     NEXT_PUBLIC_LOGO_ICON_SRC: logo.icon,
   },

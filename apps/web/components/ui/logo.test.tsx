@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { LogoBadge, LogoBust, LogoMark } from './logo';
+import { CookPicture, LogoBadge, LogoBust, LogoMark } from './logo';
 
 describe('LogoMark', () => {
   it.each([
@@ -94,5 +94,34 @@ describe('LogoBust', () => {
     ['no setting at all', undefined],
   ])('with %s draws nothing', (_label, src) => {
     expect(renderToStaticMarkup(<LogoBust src={src} />)).toBe('');
+  });
+});
+
+describe('CookPicture', () => {
+  it('draws a decorative image with the bust class, so the dark disc rule applies', () => {
+    const markup = renderToStaticMarkup(
+      <CookPicture pose="book" src="/cook-book.png" size={120} />,
+    );
+    expect(markup).toContain('src="/cook-book.png"');
+    expect(markup).toContain('alt=""');
+    expect(markup).toContain('class="logo-bust"');
+    expect(markup).toContain('data-pose="book"');
+    expect(markup).toContain('width="120"');
+    expect(markup).toContain('height="120"');
+  });
+
+  it('is 128px by default, like the bust', () => {
+    expect(renderToStaticMarkup(<CookPicture pose="worried" src="/x.png" />)).toContain(
+      'width="128"',
+    );
+  });
+
+  it('falls back to the bust when the pose has no file', () => {
+    const markup = renderToStaticMarkup(<CookPicture pose="sheet" bustSrc="/logo-bust.png" />);
+    expect(markup).toContain('src="/logo-bust.png"');
+  });
+
+  it('draws nothing with no pose file and no bust', () => {
+    expect(renderToStaticMarkup(<CookPicture pose="sheet" bustSrc="" />)).toBe('');
   });
 });

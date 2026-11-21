@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { LogoBust } from '../../../../components/ui/logo';
 import { Page } from '../../../../components/ui/page';
 import { requireRole } from '../../../../lib/auth/session';
 import {
@@ -31,7 +32,10 @@ export default async function DevicesPage() {
       <IssueDeviceForm roles={deviceRoleChoices(member.role)} />
       <h2>Devices</h2>
       {devices.length === 0 ? (
-        <p>No devices yet.</p>
+        <div className="empty">
+          <LogoBust size={120} />
+          <p>No devices yet.</p>
+        </div>
       ) : (
         <ul className="settings-list">
           {devices.map((device) => {

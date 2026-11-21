@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { logoSources } from './logo-file';
+import { cookSources, cookSrc, parseCookSources, logoSources } from './logo-file';
 
 describe('logoSources', () => {
   it.each([
@@ -72,5 +72,49 @@ describe('logoSources', () => {
     ],
   ])('with %s gives %j', (_label, files, expected) => {
     expect(logoSources((file) => files.includes(file))).toEqual(expected);
+  });
+});
+
+describe('cookSources', () => {
+  it.each([
+    ['no file', [] as string[], {}],
+    ['one PNG', ['cook-worried.png'], { worried: '/cook-worried.png' }],
+    ['an SVG and a PNG, SVG first', ['cook-book.png', 'cook-book.svg'], { book: '/cook-book.svg' }],
+    [
+      'two poses and a stray file',
+      ['cook-sheet.png', 'cook-thumbs-up.png', 'cook-sad.png'],
+      { sheet: '/cook-sheet.png', 'thumbs-up': '/cook-thumbs-up.png' },
+    ],
+  ])('with %s finds the right files', (_label, files, expected) => {
+    expect(cookSources((file) => files.includes(file))).toEqual(expected);
+  });
+});
+
+describe('parseCookSources', () => {
+  it.each([
+    ['nothing', undefined, {}],
+    ['an empty string', '', {}],
+    ['bad JSON', '{oops', {}],
+    ['a non-object', '"x"', {}],
+    ['null', 'null', {}],
+    ['a good map', '{"book":"/cook-book.png"}', { book: '/cook-book.png' }],
+    ['an unknown pose and an empty address', '{"sad":"/a.png","book":""}', {}],
+  ])('reads %s', (_label, json, expected) => {
+    expect(parseCookSources(json)).toEqual(expected);
+  });
+});
+
+describe('cookSrc', () => {
+  it.each([
+    [
+      'the pose file when it exists',
+      { worried: '/cook-worried.png' },
+      '/logo-bust.png',
+      '/cook-worried.png',
+    ],
+    ['the bust when the pose file is missing', {}, '/logo-bust.png', '/logo-bust.png'],
+    ['nothing when there is no bust either', {}, '', ''],
+  ])('gives %s', (_label, sources, bust, expected) => {
+    expect(cookSrc('worried', sources, bust)).toBe(expected);
   });
 });

@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import AppNotFound from '../app/(app)/not-found';
@@ -47,4 +48,19 @@ describe('the bar on the not-found page', () => {
       expect(shown.heading).toBe(false);
     },
   );
+});
+
+describe.each([
+  ['the signed-in app', AppNotFound],
+  ['the root', RootNotFound],
+])('the cook on the not-found page for %s', (_label, Component) => {
+  it('is the worried pose', () => {
+    const tree = Component() as ReactElement<{ children: unknown }>;
+    const page = (
+      Array.isArray(tree.props.children) ? tree.props.children[1] : tree
+    ) as ReactElement<{
+      lead: ReactElement<{ pose: string }>;
+    }>;
+    expect(page.props.lead.props.pose).toBe('worried');
+  });
 });

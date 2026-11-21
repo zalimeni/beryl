@@ -1,6 +1,7 @@
 'use client';
 
 import { useActionState } from 'react';
+import { CookPicture, LogoBust } from '../../../../components/ui/logo';
 import { idle } from '../../../../lib/forms';
 import { PLAN_SLOTS, SLOT_LABELS } from '../../../../lib/plan/options';
 import { logCookedAction, pickRecipeAction } from '../actions';
@@ -92,6 +93,7 @@ export function PickRecipeForm({
 
         {choices.length === 0 ? (
           <div className="empty">
+            {searched ? <LogoBust size={120} /> : <CookPicture pose="book" size={120} />}
             <p>{searched ? 'No recipes match that search.' : 'No recipes in the book yet.'}</p>
           </div>
         ) : (

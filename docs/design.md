@@ -166,7 +166,9 @@ All buttons are at least 44px tall, weight 800. Use a real `button` for an actio
 
 **Logo badge.** `<LogoBadge />` is the rolling-pin badge, centred: 160px square at the top of the sign-in, confirm, and consent pages, and 96px on the About page. It is above the heading, inside the page heading block, and it has an empty alt, because the page already names the app. It is `public/logo.svg` or `logo.png`, else the mark. With no image it draws nothing, because the bar already shows the placeholder. Do not use the badge under about 64px: its fine detail is lost.
 
-**Logo bust.** `<LogoBust />` is the "empty counter" cook, head and shoulders. It is 128px on the not-found and no-access pages and 120px above the text of an empty state (`.empty`: the recipe list, the empty week, and "To fix"). It is `public/logo-bust.svg` or `logo-bust.png`, else the badge, else the mark. It has an empty alt. See "Logo and the cook" for where it goes and where it does not.
+**Logo bust.** `<LogoBust />` is the "empty counter" cook, head and shoulders. It is the picture to use when no pose fits. It is 128px on a page and 120px above the text of an empty panel. It is the picture for an empty panel that has no pose of its own: a recipe search or filter with no match, and the empty Devices list. It is `public/logo-bust.svg` or `logo-bust.png`, else the badge, else the mark. It has an empty alt. See "Logo and the cook" for where it goes and where it does not.
+
+**Cook poses.** `<CookPicture pose="worried" />` is the cook in one of six poses. It has the same sizes, the same empty alt, and the same classes as `<LogoBust />`, so the dark-theme disc applies. Each pose is `public/cook-<pose>.svg` or `.png`. With no file for a pose, it shows the bust. `next.config.ts` finds the files at build time (`cookSources` in `lib/brand/logo-file.ts`) and passes them in `NEXT_PUBLIC_COOK_SRCS`.
 
 **About page.** `/settings/about` is a row on the More page. It shows the badge at 96px, the name "Beryl", the version, and a credit line: "The picture of the cook was made for Beryl." The version is the first 7 characters of `VERCEL_GIT_COMMIT_SHA`, read by `apps/web/lib/brand/version.ts`.
 
@@ -174,33 +176,45 @@ All buttons are at least 44px tall, weight 800. Use a real `button` for an actio
 
 The owner's art is only cropped, scaled, and recoloured. It is never redrawn. The sources and spares are in `docs/design-assets/`.
 
-| Picture                           | File served     | Where it goes                                                     |
-| --------------------------------- | --------------- | ----------------------------------------------------------------- |
-| Badge (cook with the rolling pin) | `logo.png`      | Sign-in and confirm pages, and the About page (small)             |
-| Badge on cream                    | `logo-icon.png` | The Home Screen and install icons, the maskable one too           |
-| Circle mark (cook, wide, no pin)  | `logo-mark.png` | The app bar, the browser tab icons, and anything under about 48px |
-| "Empty counter" bust              | `logo-bust.png` | "Nothing here" pages and empty states, and invitations to create  |
+| Picture                           | File served          | Where it goes                                                     |
+| --------------------------------- | -------------------- | ----------------------------------------------------------------- |
+| Badge (cook with the rolling pin) | `logo.png`           | Sign-in and confirm pages, and the About page (small)             |
+| Badge on cream                    | `logo-icon.png`      | The Home Screen and install icons, the maskable one too           |
+| Circle mark (cook, wide, no pin)  | `logo-mark.png`      | The app bar, the browser tab icons, and anything under about 48px |
+| "Empty counter" bust              | `logo-bust.png`      | An empty panel with no pose of its own (see below)                |
+| Cook pose: `notepad`              | `cook-notepad.png`   | The empty week on Plan                                            |
+| Cook pose: `worried`              | `cook-worried.png`   | Error pages, import failures, not found, and no access            |
+| Cook pose: `thumbs-up`            | `cook-thumbs-up.png` | The empty "To fix" list, and a clean import summary               |
+| Cook pose: `book`                 | `cook-book.png`      | The empty recipe list, and the empty list on the add-a-meal page  |
+| Cook pose: `sheet`                | `cook-sheet.png`     | Nowhere yet. Kept for the shared recipe page                      |
+| Cook pose: `welcome`              | `cook-welcome.png`   | The first-admin claim on the no-access page                       |
 
-- **The bust is the voice of the cook.** Use it where she speaks: not found, no access, an empty list, and an empty panel that invites an action ("Add recipe", "Add a meal", an empty "To fix"). Do not use it on a list that is empty but invites nothing, such as the grocery list, which fills from Reminders. Do not use it as decoration elsewhere.
-- **Sizes.** The badge is 160px on the sign-in pages and 96px on About. The bust is 120 to 160px: 120px in an empty panel, so the action stays above the fold at 390 by 844, and 128px on a page. The mark is 32px tall in the bar.
-- **Dark theme.** The bust's navy outline fades into the dark ground, so in the dark theme only a soft cream disc (`#fbf6ec`, the light ground) sits behind it. It is CSS on `.logo-bust` in `components/app-bar.css`, not a second image. Both dark forms (device setting and hand-picked) carry the rule.
+- **The cook goes in a panel, never in a header.** Pose pictures go only in empty, error, and success panels. Never put one in the top app bar, which holds only the circle mark. Never put one in a page intro or a page header. Never put one in the grocery list. The pose says how she feels. Use the bust in an empty panel that has no pose of its own.
+- **One picture a view.** A page view shows at most one cook picture. On the Import page several panels can show one, so CSS (`.cook-alert`, `.cook-result`, and `:has()` in `components/app-bar.css`) shows only the first of: a failed import, a finished import, the empty "To fix" list. The two import summaries and the URL error are in a `cook-row`: the picture (72px) beside the text.
+- **Where the bust goes.** In an empty panel (`.empty`) with a line of text: a recipe search or filter that finds no match (on Recipes and on the add-a-meal page; a truly empty recipe list keeps the `book` pose), and the empty Devices list. The Members list is never empty, because it always holds the signed-in admin. The preferences and notes lists are lines under a heading, not panels, so they have no picture. The text beside the bust stays in the voice, except where `voice.md` says it stays plain (the Devices line is plain).
+- **Pose rules.** `worried` replaces the bust on error, not-found, and no-access pages and beside a failed import. It is beside plain error text: the text stays plain. A cancelled import has no picture. A toast has no cook. The global error page shows the same worried picture as the app error page, through `ErrorContent`. It is a plain `img` from `public/`, so it needs no layout.
+- **Sizes.** The badge is 160px on the sign-in pages and 96px on About, alone. The bust and the poses are 120 to 160px: 120px in an empty panel, so the action stays above the fold at 390 by 844, and 128px on a page. In a result panel or beside a URL error they are 72px. The mark is 32px tall in the bar.
+- **Dark theme.** The bust's and the poses' navy outline fades into the dark ground, so in the dark theme only a soft cream disc (`#fbf6ec`, the light ground) sits behind it. It is CSS on `.logo-bust` in `components/app-bar.css`, not a second image. Both dark forms (device setting and hand-picked) carry the rule.
 - **Palette mapping.** The bust is recoloured to the app's palette: the outline to the badge's navy (the badge's `#1f3443` ring family; `#223545` is the ring colour of the marks), the hair and dress to a fixed hue in the greens, and the cap and apron left white. A last step matches the skin to the badge: mean face skin `#f1b79b`. `docs/design-assets/bust.py` and `marks.py` show how; the skin match was a final step from a script that is not kept here.
+- **Recolour of the poses.** `docs/design-assets/poses.py` crops the six drawings of `cook-poses-source.jpg`, all at one scale, keeping her counter line. It makes the background transparent by flood fill from the sheet edge (and one named gap, the white between the raised arm and the head in `worried`). Then it recolours each region to the bust's measured mean colour: outline, hair, dress, skin, pencil, white, and the blue-grey shade of the cap and apron. A region is found by hue, saturation, and value (the hair and the dress by the piece they belong to). The change is a shift in CIE Lab, weighted by a soft mask, so the shading stays. It is not a flat fill. The pencil matches the bust's pencil. The script prints the before and after mean of each region and the distance (delta E, CIE76) from the bust. After the shift every region is within 1.5 of the bust, from 6 before. The art is not redrawn.
 - **Install icons.** The icon is the badge on the cream ground, kept inside the maskable safe zone (a circle of 40 percent radius), so one picture serves the plain and the maskable icons. The tab icons keep the circle mark, because the badge does not read at 16px.
 
 ### Logo files
 
 To change the logo, add files to `apps/web/public/`. No code change is needed.
 
-| File                      | Size and shape                                                                     | Used for                                                                       |
-| ------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| `logo-mark.svg` or `.png` | Square. A PNG is at least 256px. Transparent outside the picture. Readable at 24px | The app bar, the browser tab icons, and every install icon                     |
-| `logo.svg` or `.png`      | Square. A PNG is at least 512px. Transparent background                            | The sign-in, confirm, consent, and About pages. The mark when there is no mark |
-| `logo-bust.svg` or `.png` | Square. A PNG is at least 512px. Transparent background                            | The not-found and no-access pages, empty states, and invitations               |
-| `logo-icon.svg` or `.png` | Square. 512px or more. On the cream ground, no transparency, inside the safe zone  | The Home Screen and install icons. Without it the mark is used                 |
+| File                        | Size and shape                                                                                                                                 | Used for                                                                       |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `logo-mark.svg` or `.png`   | Square. A PNG is at least 256px. Transparent outside the picture. Readable at 24px                                                             | The app bar, the browser tab icons, and every install icon                     |
+| `logo.svg` or `.png`        | Square. A PNG is at least 512px. Transparent background                                                                                        | The sign-in, confirm, consent, and About pages. The mark when there is no mark |
+| `logo-bust.svg` or `.png`   | Square. A PNG is at least 512px. Transparent background                                                                                        | The not-found and no-access pages, empty states, and invitations               |
+| `cook-<pose>.svg` or `.png` | Square. A PNG is at least 512px. Transparent background. One file for each pose: `notepad`, `worried`, `thumbs-up`, `book`, `sheet`, `welcome` | `<CookPicture>`. A pose with no file shows the bust                            |
+| `logo-icon.svg` or `.png`   | Square. 512px or more. On the cream ground, no transparency, inside the safe zone                                                              | The Home Screen and install icons. Without it the mark is used                 |
 
 - If both an SVG and a PNG exist for a name, the SVG is used.
 - The mark should be simple and fill its square, such as a head in a circle, so it reads at 24px. A picture with parts that stick out past the edge (such as a rolling pin) belongs in the full badge, not the mark.
 - `logo-bust.png` is the owner's head-and-shoulders drawing (`docs/design-assets/logo-bust-source.jpg`), cropped to a square, recoloured to the palette, resized to 512px, and made transparent outside the outline (see "Logo and the cook"). The small mark stays the head in a circle, because the bust does not read at 24px.
+- The six `cook-<pose>.png` files come from `docs/design-assets/cook-poses-source.jpg`, by `docs/design-assets/poses.py` (see "Logo and the cook"). Each pose falls back on its own: a missing file shows the bust, and with no bust, nothing.
 - Any one file is enough. With only `logo.*`, the small uses show the full badge. With only `logo-mark.*`, the sign-in pages show the mark.
 - A PNG is used at the size it has. A 256px mark is enlarged for the 512px install icon and looks soft there. For sharp large icons, supply an SVG, or a mark PNG of 512px or more.
 

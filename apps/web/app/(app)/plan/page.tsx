@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { addDays, canLogCookedOn, planVersusActual } from '@beryl/core';
 import { Card } from '../../../components/ui/card';
-import { LogoBust } from '../../../components/ui/logo';
+import { CookPicture } from '../../../components/ui/logo';
 import { Page } from '../../../components/ui/page';
 import { Pill } from '../../../components/ui/pill';
 import { requireRole } from '../../../lib/auth/session';
@@ -58,7 +58,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
       </p>
       {entries.length === 0 ? (
         <div className="empty">
-          <LogoBust size={120} />
+          <CookPicture pose="notepad" size={120} />
           <p>Nothing planned for this week yet. Add a meal to any day.</p>
         </div>
       ) : null}

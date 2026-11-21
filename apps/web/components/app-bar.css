@@ -339,3 +339,26 @@
     display: block;
   }
 }
+
+/* A cook picture beside the text of an import message (a failed import or a
+   finished one). It keeps its size and sits to the left of the text. */
+.cook-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.cook-row .logo-bust {
+  flex: none;
+  margin: 0;
+}
+
+/* One cook picture to a page view. On the Import page three places can show
+   one: a failed import, a finished import, and the empty "To fix" list. The
+   first in that order wins and the rest are hidden. The two classes mark the
+   import messages (`cook-alert`, `cook-result`). */
+.page:has([data-pose='worried']) [data-pose='thumbs-up'],
+.page:has(.cook-alert [data-pose='worried']) .cook-result [data-pose='worried'],
+.page:has(.cook-result [data-pose]) .empty [data-pose='thumbs-up'] {
+  display: none;
+}

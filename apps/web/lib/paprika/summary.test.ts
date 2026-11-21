@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { addBatchResult, emptyTotals, headline, progressText, summaryLines } from './summary';
+import {
+  addBatchResult,
+  emptyTotals,
+  headline,
+  outcomePose,
+  progressText,
+  summaryLines,
+} from './summary';
 
 describe('addBatchResult', () => {
   it('adds each batch to the totals', () => {
@@ -105,5 +112,17 @@ describe('headline', () => {
     for (const outcome of ['done', 'cancelled', 'interrupted'] as const) {
       expect(headline(outcome).length).toBeGreaterThan(10);
     }
+  });
+});
+
+describe('outcomePose', () => {
+  it.each([
+    ['done', 0, 'thumbs-up'],
+    ['done', 2, 'worried'],
+    ['interrupted', 0, 'worried'],
+    ['cancelled', 0, null],
+    ['cancelled', 3, 'worried'],
+  ] as const)('%s with %i failed gives %s', (outcome, failed, expected) => {
+    expect(outcomePose(outcome, failed)).toBe(expected);
   });
 });

@@ -139,3 +139,12 @@ describe('the digest', () => {
     log.mockRestore();
   });
 });
+
+describe('the cook on the error page', () => {
+  it.each([true, false])('is the worried pose, with heading %s', (heading) => {
+    const page = ErrorContent({ onRetry: noop, heading }) as ReactElement<{
+      lead: ReactElement<{ pose: string }>;
+    }>;
+    expect(page.props.lead.props.pose).toBe('worried');
+  });
+});

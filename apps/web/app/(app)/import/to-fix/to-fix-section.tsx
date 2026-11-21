@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { LogoBust } from '../../../../components/ui/logo';
+import { CookPicture } from '../../../../components/ui/logo';
 import { formatDate } from '../../../../lib/attention/dates';
 import { detailEntries } from '../../../../lib/attention/detail';
 import { itemLabel } from '../../../../lib/attention/kinds';
@@ -70,7 +70,7 @@ export async function ToFixSection({ limit, pinnedRecipeId }: ToFixSectionProps)
 
       {nothing ? (
         <div className="empty">
-          <LogoBust size={120} />
+          <CookPicture pose="thumbs-up" size={120} />
           <p>{VOICE.allInOrder} Nothing needs attention.</p>
         </div>
       ) : (

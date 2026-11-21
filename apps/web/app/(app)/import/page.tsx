@@ -35,6 +35,8 @@ export default async function ImportPage({
 
   return (
     <Page>
+      <p>Bring your recipes in from a web page, a Paprika file, or Instagram.</p>
+
       <section aria-labelledby="link-heading">
         <h2 id="link-heading">Add from a link</h2>
         {/* The key makes a new `?url=` start a fresh field, not keep the old one. */}
