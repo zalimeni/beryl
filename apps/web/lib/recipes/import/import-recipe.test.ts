@@ -110,7 +110,14 @@ describe('importRecipe', () => {
   it('returns only plain fields, never the page text', async () => {
     const { deps: network } = deps({ 'https://recipes.example/p': fixture('direct-object.html') });
     const outcome = await importRecipe('https://recipes.example/p', network);
-    expect(Object.keys(outcome).sort()).toEqual(['host', 'lookupUrls', 'ok', 'values', 'warnings']);
+    expect(Object.keys(outcome).sort()).toEqual([
+      'host',
+      'lookupUrls',
+      'ok',
+      'partial',
+      'values',
+      'warnings',
+    ]);
     expect(JSON.stringify(outcome)).not.toContain('<script');
     expect(JSON.stringify(outcome)).not.toContain('<h1>');
   });
