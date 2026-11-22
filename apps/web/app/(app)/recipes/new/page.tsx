@@ -6,6 +6,7 @@ import { RECIPE_EDITOR_ROLES } from '../../../../lib/recipes/access';
 import { pickIntro } from '../../../../lib/voice/intros';
 import { emptyValues } from '../../../../lib/recipes/validate';
 import { RecipeForm } from '../recipe-form';
+import { ImportHint } from './import-hint';
 
 export const metadata: Metadata = { title: 'Add recipe · Beryl' };
 
@@ -17,6 +18,7 @@ export default async function NewRecipePage() {
   return (
     <Page back={{ href: '/recipes', label: 'All recipes' }}>
       <PageIntro pose="notepad">{pickIntro('addRecipe')}</PageIntro>
+      <ImportHint />
       <RecipeForm recipeId={null} initialValues={emptyValues} cancelHref="/recipes" />
     </Page>
   );
