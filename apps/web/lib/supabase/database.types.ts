@@ -1238,7 +1238,19 @@ export type Database = {
         };
         Returns: undefined;
       };
+      grocery_format_notes: {
+        Args: {
+          p_titles: string[];
+        };
+        Returns: string;
+      };
       grocery_last_sync: { Args: never; Returns: { last_pull_at: string; last_push_at: string }[] };
+      grocery_queue_send: {
+        Args: {
+          p_lines: Json;
+        };
+        Returns: Json;
+      };
       grocery_sync_device: {
         Args: {
           device_token_hash: string;
@@ -1249,6 +1261,13 @@ export type Database = {
         Args: {
           device_token_hash: string;
           max_items?: number;
+        };
+        Returns: Json;
+      };
+      grocery_sync_pull_v2: {
+        Args: {
+          p_max_items?: number;
+          p_token_hash: string;
         };
         Returns: Json;
       };
