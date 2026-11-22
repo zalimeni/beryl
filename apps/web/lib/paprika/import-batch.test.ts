@@ -1,4 +1,4 @@
-import { buildCatalogIndex, type PaprikaFields } from '@beryl/core';
+import { buildCatalogIndex, type PaprikaFields, type RecipeCourse } from '@beryl/core';
 import { describe, expect, it, vi } from 'vitest';
 import type { AttentionInput } from '../attention/validate';
 import { validateAttentionInput } from '../attention/validate';
@@ -106,6 +106,19 @@ describe('importPaprikaBatch', () => {
     const { full, saved } = deps();
     const result = await importPaprikaBatch(batch({}, fields({ categories })), full);
     expect(result).toMatchObject({ imported: 1, failed: 0, withWarnings });
+    expect(saved[0]!.tags).toEqual(tags);
+  });
+
+  it.each<[string, string[], string[], string[]]>([
+    ['Dinner and a cuisine', ['Dinner', 'Italian'], ['main'], ['italian']],
+    ['a course only', ['Dessert'], ['dessert'], []],
+    ['two courses and a tag', ['Side dish', 'Pudding', 'Soup'], ['side', 'dessert'], ['soup']],
+    ['no course', ['Soup'], [], ['soup']],
+  ])('saves categories as courses with %s', async (_name, categories, courses, tags) => {
+    const { full, saved } = deps();
+    const result = await importPaprikaBatch(batch({}, fields({ categories })), full);
+    expect(result).toMatchObject({ imported: 1, failed: 0, withWarnings: 0 });
+    expect(saved[0]!.courses).toEqual(courses);
     expect(saved[0]!.tags).toEqual(tags);
   });
 
@@ -303,11 +316,13 @@ describe('draftToFormValues', () => {
       sourceName: null,
       sourceUrl: null,
       rating: 3,
-      tags: ['soup', 'main dish'],
+      tags: ['soup', 'slow cooker'],
+      courses: ['main', 'side'] satisfies RecipeCourse[],
     };
-    expect(draftToFormValues(draft, { status: 'keep', excludeFromFixtures: false }).tags).toBe(
-      'soup, main dish',
-    );
+    expect(draftToFormValues(draft, { status: 'keep', excludeFromFixtures: false })).toMatchObject({
+      tags: 'soup, slow cooker',
+      courses: 'main,side',
+    });
     expect(draftToFormValues(draft, { status: 'keep', excludeFromFixtures: true })).toMatchObject({
       excludeFromFixtures: 'on',
       rating: '3',

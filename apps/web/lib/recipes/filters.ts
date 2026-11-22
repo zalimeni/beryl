@@ -1,8 +1,8 @@
 // Read and write the recipe list's query string. Pure.
 
 import { normalizeTag } from '@beryl/core';
-import type { RecipeRole, RecipeStatus } from './types';
-import { isRecipeRole } from './options';
+import type { RecipeCourse, RecipeRole, RecipeStatus } from './types';
+import { isRecipeCourse, isRecipeRole } from './options';
 
 /** Status choices for the list. `active` hides retired recipes. */
 export const STATUS_FILTERS = ['active', 'to_try', 'keep', 'retired', 'all'] as const;
@@ -56,6 +56,8 @@ export interface RecipeFilters {
   reviewed: ReviewFilter | null;
   /** Show only recipes with this tag, cleaned with the tag rules. Null means any. */
   tag: string | null;
+  /** Show only recipes with this course. Null means any. */
+  course: RecipeCourse | null;
   /** True in select mode, where rows are checkboxes for a bulk status change. */
   select: boolean;
   /** How many recipes to show. Grows by PAGE_SIZE with "Load more", up to MAX_LIMIT. */
@@ -133,6 +135,7 @@ export function parseFilters(params: SearchParamsInput): RecipeFilters {
   const statusRaw = first(params.status);
   const roleRaw = first(params.role);
   const reviewedRaw = first(params.reviewed);
+  const courseRaw = first(params.course);
   return {
     q: first(params.q).replace(/\s+/g, ' ').trim().slice(0, MAX_QUERY_LENGTH),
     status: (STATUS_FILTERS as readonly string[]).includes(statusRaw)
@@ -144,6 +147,7 @@ export function parseFilters(params: SearchParamsInput): RecipeFilters {
       ? (reviewedRaw as ReviewFilter)
       : null,
     tag: normalizeTag(first(params.tag)),
+    course: isRecipeCourse(courseRaw) ? courseRaw : null,
     select: first(params.select) === '1',
     limit: pageLimit(first(params.limit)),
   };
@@ -169,7 +173,8 @@ export function hasActiveFilters(filters: RecipeFilters): boolean {
     filters.role !== null ||
     filters.maxActive !== null ||
     filters.reviewed !== null ||
-    filters.tag !== null
+    filters.tag !== null ||
+    filters.course !== null
   );
 }
 
@@ -189,6 +194,7 @@ export function filtersToQuery(
   if (merged.maxActive !== null) params.set('maxActive', String(merged.maxActive));
   if (merged.reviewed !== null) params.set('reviewed', merged.reviewed);
   if (merged.tag !== null) params.set('tag', merged.tag);
+  if (merged.course !== null) params.set('course', merged.course);
   if (merged.select) params.set('select', '1');
   if (merged.limit !== PAGE_SIZE) params.set('limit', String(merged.limit));
   const query = params.toString();
@@ -198,6 +204,12 @@ export function filtersToQuery(
 /** The list filtered by one tag, with every other filter at its default. */
 export function tagHref(tag: string): string {
   const params = new URLSearchParams({ tag });
+  return `/recipes?${params.toString()}`;
+}
+
+/** The list filtered by one course, with every other filter at its default. */
+export function courseHref(course: RecipeCourse): string {
+  const params = new URLSearchParams({ course });
   return `/recipes?${params.toString()}`;
 }
 

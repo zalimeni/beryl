@@ -5,6 +5,7 @@ import type { Enums, Tables } from '../supabase/database.types';
 
 export type RecipeRole = Enums<'recipe_role'>;
 export type RecipeStatus = Enums<'recipe_status'>;
+export type RecipeCourse = Enums<'recipe_course'>;
 
 export type RecipeRow = Tables<'recipes'>;
 

@@ -52,6 +52,7 @@ export function draftToFormValues(
     ingredients: draft.ingredients.join('\n'),
     steps: draft.steps.join('\n'),
     tags: joinTags(draft.tags),
+    courses: draft.courses.join(','),
     excludeFromFixtures: options.excludeFromFixtures ? 'on' : '',
   };
 }

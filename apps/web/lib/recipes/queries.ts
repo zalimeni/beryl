@@ -46,7 +46,8 @@ const MAX_ROWS_PER_REQUEST = 1000;
  * view, which carries the flagged-line marker and runs with the caller's
  * rights, so row-level security applies. A search matches the view's
  * `search_text`: titles, sources, notes, and ingredient lines. A tag filter
- * matches recipes whose `tags` contain it. Every filter applies to every
+ * matches recipes whose `tags` contain it, and a course filter those whose
+ * `courses` contain it. Every filter applies to every
  * request. Fetches one extra row to know if more remain. A page larger than the server's row cap is fetched in parts.
  */
 export async function listRecipes(filters: RecipeFilters): Promise<RecipeList> {
@@ -85,6 +86,8 @@ function listQuery(supabase: SupabaseClient<Database>, filters: RecipeFilters) {
   for (const pattern of searchPatterns(filters.q)) query = query.ilike('search_text', pattern);
   // tags @> {tag}. The element is quoted, so the tag is read as text.
   if (filters.tag !== null) query = query.contains('tags', [tagArrayElement(filters.tag)]);
+  // courses @> {course}. The value is one of the fixed course names.
+  if (filters.course !== null) query = query.contains('courses', [filters.course]);
   return query;
 }
 

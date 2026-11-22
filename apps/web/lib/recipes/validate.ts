@@ -4,10 +4,16 @@
 // when the form in the page looks safe. Errors are short sentences meant to
 // be shown next to the field.
 
-import { normalizeTag, splitTagText, TAG_LIMITS } from '@beryl/core';
+import { applyCourseRule, normalizeTag, splitTagText, TAG_LIMITS } from '@beryl/core';
 import { z } from 'zod';
-import type { RecipeRole, RecipeStatus } from './types';
-import { DEFAULT_ROLE, DEFAULT_STATUS, RECIPE_ROLES, RECIPE_STATUSES } from './options';
+import type { RecipeCourse, RecipeRole, RecipeStatus } from './types';
+import {
+  DEFAULT_ROLE,
+  DEFAULT_STATUS,
+  isRecipeCourse,
+  RECIPE_ROLES,
+  RECIPE_STATUSES,
+} from './options';
 
 export const LIMITS = {
   title: 200,
@@ -37,6 +43,7 @@ export const FIELD_NAMES = [
   'ingredients',
   'steps',
   'tags',
+  'courses',
   'excludeFromFixtures',
 ] as const;
 export type FieldName = (typeof FIELD_NAMES)[number];
@@ -44,6 +51,8 @@ export type FieldName = (typeof FIELD_NAMES)[number];
 /**
  * What a form posts: every field as text, so it can be shown again. The
  * checkbox `excludeFromFixtures` is "on" when ticked and empty when not.
+ * `courses` is the chosen course names joined by commas, such as
+ * "main,side", or empty for none.
  */
 export type RecipeFormValues = Record<FieldName, string>;
 
@@ -67,6 +76,11 @@ export interface RecipeInput {
   steps: string;
   /** Cleaned tags: lowercase, no repeats, in the order typed. */
   tags: string[];
+  /**
+   * The courses, in standard order, with no repeats. Includes those that a
+   * tag stood for (see `applyCourseRule`); those tags are not in `tags`.
+   */
+  courses: RecipeCourse[];
   /** Keep this recipe's lines out of shared test data. */
   excludeFromFixtures: boolean;
 }
@@ -85,6 +99,7 @@ export const emptyValues: RecipeFormValues = {
   ingredients: '',
   steps: '',
   tags: '',
+  courses: '',
   excludeFromFixtures: '',
 };
 
@@ -92,7 +107,15 @@ export const emptyValues: RecipeFormValues = {
 export function readFormValues(
   form: FormData | Readonly<Record<string, unknown>>,
 ): RecipeFormValues {
-  const get = (name: string): unknown => (form instanceof FormData ? form.get(name) : form[name]);
+  // The course chips are checkboxes with one name, so they post one entry each.
+  const get = (name: string): unknown => {
+    if (!(form instanceof FormData)) return form[name];
+    if (name !== 'courses') return form.get(name);
+    return form
+      .getAll(name)
+      .filter((entry): entry is string => typeof entry === 'string')
+      .join(',');
+  };
   const values = { ...emptyValues };
   for (const name of FIELD_NAMES) {
     const value = get(name);
@@ -182,6 +205,24 @@ const tags = z
     return cleaned;
   });
 
+/**
+ * The courses field: course names separated by commas, as the chips post
+ * them. A name that is not a course is an error. Repeats are merged.
+ */
+const courses = z.string().transform((text, ctx) => {
+  const chosen: RecipeCourse[] = [];
+  for (const part of text.split(',')) {
+    const name = part.trim().toLowerCase();
+    if (name === '') continue;
+    if (!isRecipeCourse(name)) {
+      ctx.addIssue({ code: 'custom', message: 'Choose from the courses listed.' });
+      return z.NEVER;
+    }
+    if (!chosen.includes(name)) chosen.push(name);
+  }
+  return chosen;
+});
+
 const schema = z.object({
   title: z
     .string()
@@ -220,6 +261,7 @@ const schema = z.object({
     .string()
     .max(LIMITS.stepsText, `The steps must be ${LIMITS.stepsText} characters or fewer.`),
   tags,
+  courses,
   // A ticked checkbox posts "on". Anything else, including no value, is off.
   excludeFromFixtures: z.string().transform((value) => value === 'on'),
 });
@@ -234,7 +276,14 @@ export type ParsedRecipeForm =
  */
 export function parseRecipeForm(values: RecipeFormValues): ParsedRecipeForm {
   const result = schema.safeParse(values);
-  if (result.success) return { ok: true, data: result.data };
+  if (result.success) {
+    // The tag rule: a tag that is a course name or synonym becomes a course.
+    const { courses: allCourses, tags: keptTags } = applyCourseRule(
+      result.data.tags,
+      result.data.courses,
+    );
+    return { ok: true, data: { ...result.data, tags: keptTags, courses: allCourses } };
+  }
   const errors: FieldErrors = {};
   for (const issue of result.error.issues) {
     const field = issue.path[0];

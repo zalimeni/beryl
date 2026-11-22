@@ -20,11 +20,12 @@ export interface SearchFormValues {
   role: string;
   maxActive: string;
   reviewed: string;
+  course: string;
 }
 
 /** The field values that show `filters`. An unset filter is an empty string. */
 export function searchFormValues(
-  filters: Pick<RecipeFilters, 'q' | 'status' | 'role' | 'maxActive' | 'reviewed'>,
+  filters: Pick<RecipeFilters, 'q' | 'status' | 'role' | 'maxActive' | 'reviewed' | 'course'>,
 ): SearchFormValues {
   return {
     q: filters.q,
@@ -32,6 +33,7 @@ export function searchFormValues(
     role: filters.role ?? '',
     maxActive: filters.maxActive === null ? '' : String(filters.maxActive),
     reviewed: filters.reviewed ?? '',
+    course: filters.course ?? '',
   };
 }
 

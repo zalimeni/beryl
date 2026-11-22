@@ -27,6 +27,7 @@ export const DRAFT_FIELDS = [
   'ingredients',
   'steps',
   'tags',
+  'courses',
   'excludeFromFixtures',
 ] as const satisfies readonly FieldName[];
 
@@ -84,7 +85,8 @@ export function parseStoredDraft(raw: string | null): StoredDraft | null {
   const stored = parsed.values;
   const values = {} as RecipeFormValues;
   for (const name of DRAFT_FIELDS) {
-    const value = stored[name];
+    // A draft kept before courses existed has no such field: it means none.
+    const value = name === 'courses' && stored[name] === undefined ? '' : stored[name];
     if (typeof value !== 'string') return null;
     values[name] = value;
   }

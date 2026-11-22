@@ -59,6 +59,51 @@
   margin-bottom: var(--space-4);
 }
 
+/* Course chips in the editor: a checkbox that looks like a pill. The input is
+   hidden but still takes focus, and its state shows on the pill. */
+.course-chips {
+  margin: var(--space-2) 0;
+  padding: 0;
+  list-style: none;
+}
+
+.course-chip {
+  position: relative;
+  display: inline-flex;
+  cursor: pointer;
+}
+
+.course-chip input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.course-chip .pill {
+  min-height: 2.75rem;
+}
+
+.course-chip input:checked + .pill {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.course-chip input:focus-visible + .pill {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Courses on the recipe page, and the course on the list's filter. */
+.course-list {
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  list-style: none;
+}
+
 /* Tags: each pill is a link to the list filtered by it, with a full-size
    touch target. */
 .tag-list {

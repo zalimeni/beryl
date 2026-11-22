@@ -93,6 +93,43 @@ describe('searchParams', () => {
   });
 });
 
+describe('courses in the output', () => {
+  const row = {
+    id: ID,
+    title: 'Soup',
+    status: 'keep',
+    role: 'quick',
+    courses: ['main', 'side'],
+    tags: ['soup'],
+    steps: [],
+  };
+
+  it('asks for courses in the search and in the single recipe', async () => {
+    const search = fakeDb({ recipe_list: [row] });
+    await runTool(search.db, 'search_recipes', {});
+    expect(search.queries[0]!.params).toMatch(/select=[^&]*\bcourses\b/);
+    const one = fakeDb({ recipes: [row] });
+    await runTool(one.db, 'get_recipe', { id: ID });
+    expect(one.queries[0]!.params).toMatch(/select=[^&]*\bcourses\b/);
+  });
+
+  it('returns courses next to role, outside untrusted', async () => {
+    const found = (await runTool(fakeDb({ recipe_list: [row] }).db, 'search_recipes', {})) as {
+      recipes: { courses: string[]; untrusted: object }[];
+    };
+    expect(found.recipes[0]!.courses).toEqual(['main', 'side']);
+    expect(found.recipes[0]!.untrusted).not.toHaveProperty('courses');
+    const one = (await runTool(fakeDb({ recipes: [row] }).db, 'get_recipe', { id: ID })) as {
+      recipe: { courses: string[] };
+    };
+    expect(one.recipe.courses).toEqual(['main', 'side']);
+  });
+
+  it('describes courses in the search tool', () => {
+    expect(TOOL_DEFINITIONS[0]!.description).toContain('courses');
+  });
+});
+
 describe('TOOL_DEFINITIONS', () => {
   it('has three read-only tools in a fixed order', () => {
     expect(TOOL_DEFINITIONS.map((tool) => tool.name)).toEqual([

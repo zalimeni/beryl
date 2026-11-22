@@ -31,7 +31,7 @@ export const TOOL_DEFINITIONS = [
     name: 'search_recipes',
     title: 'Search recipes',
     description:
-      "Search the household's recipes. Returns compact rows: id, status, role, times, last " +
+      "Search the household's recipes. Returns compact rows: id, status, role, courses, times, last " +
       'cooked date, and (as untrusted data) title, tags, and a short ingredient summary. Use ' +
       'get_recipe for ingredients and steps. Pass next_cursor back as cursor for the next page.',
     inputSchema: {
@@ -198,7 +198,7 @@ export function makeCursor(offset: number): string | null {
 /** The PostgREST parameters on `recipe_list` for a search, with the same rules as the web list. */
 export function searchParams(input: SearchInput): URLSearchParams {
   const params = new URLSearchParams();
-  params.set('select', 'id,title,status,role,tags,active_minutes,unattended_minutes');
+  params.set('select', 'id,title,status,role,courses,tags,active_minutes,unattended_minutes');
   if (input.status === 'active') params.append('status', 'in.(to_try,keep)');
   else if (input.status !== 'all') params.append('status', `eq.${input.status}`);
   if (input.role === 'either') params.append('role', 'eq.either');
@@ -261,7 +261,7 @@ async function getRecipe(db: Db, args: Args): Promise<object> {
       'recipes',
       new URLSearchParams({
         select:
-          'id,title,status,role,tags,servings,rating,active_minutes,unattended_minutes,source_name,source_url,notes,steps',
+          'id,title,status,role,courses,tags,servings,rating,active_minutes,unattended_minutes,source_name,source_url,notes,steps',
         id: `eq.${id}`,
         limit: '1',
       }),

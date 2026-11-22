@@ -10,6 +10,7 @@ import { MAX_MINUTES } from '../recipe-import/duration';
 import { htmlToLines, htmlToText } from '../recipe-import/html-text';
 import { LIMITS, limitList, truncateText, type LimitedList } from '../recipe-import/limits';
 import { parseServings } from '../recipe-import/servings';
+import { applyCourseRule, type RecipeCourse } from '../recipes/courses';
 import { splitSteps } from '../recipe-import/split-steps';
 import { parseLooseDuration } from './duration';
 import { pickPaprikaFields, type PaprikaValue } from './fields';
@@ -36,8 +37,13 @@ export interface PaprikaDraft {
   sourceUrl: string | null;
   /** 1 to 5, or null. Paprika's 0 means "not rated". */
   rating: number | null;
-  /** Paprika's categories as tags: cleaned, with no repeats, at most 20. */
+  /**
+   * Paprika's categories as tags: cleaned, with no repeats, at most 20.
+   * A category that is a course name or synonym is a course instead.
+   */
   tags: string[];
+  /** Courses from the categories that match a course name or synonym, in standard order. */
+  courses: RecipeCourse[];
 }
 
 export interface PaprikaMapResult {
@@ -126,12 +132,17 @@ function readActiveMinutes(
 }
 
 /**
- * Paprika's categories as tags. Each is read as plain text, then cleaned with
- * the tag rules. A category that breaks a rule is left out with a warning,
- * and so are those past the limit. It never fails the recipe.
+ * Paprika's categories as courses and tags. Each is read as plain text, then
+ * cleaned with the tag rules. A category that matches a course name or
+ * synonym becomes a course and not a tag ("Dinner" gives `main`). A category
+ * that breaks a rule is left out with a warning, and so are those past the
+ * limit. It never fails the recipe.
  */
-function readTags(categories: readonly string[] | null, warnings: string[]): string[] {
-  if (categories === null) return [];
+function readTags(
+  categories: readonly string[] | null,
+  warnings: string[],
+): { tags: string[]; courses: RecipeCourse[] } {
+  if (categories === null) return { tags: [], courses: [] };
   const { tags, dropped } = cleanTags(categories.map((category) => htmlToText(category)));
   if (dropped === 1) {
     warnings.push(
@@ -142,7 +153,7 @@ function readTags(categories: readonly string[] | null, warnings: string[]): str
       `${dropped} categories were left out. A tag has at most ${TAG_LIMITS.length} characters and no comma, and a recipe has at most ${TAG_LIMITS.tags} tags.`,
     );
   }
-  return tags;
+  return applyCourseRule(tags);
 }
 
 /**
@@ -159,8 +170,9 @@ function readTags(categories: readonly string[] | null, warnings: string[]): str
  * - `rating` is 1 to 5. Paprika's 0 means "not rated", so it is null.
  * - `source` is the source name. `source_url` is the source address when it
  *   is an http or https address.
- * - `categories` become tags, cleaned with the tag rules. One that cannot be
- *   a tag is left out with a warning.
+ * - `categories` become tags, cleaned with the tag rules, except that one
+ *   matching a course name or synonym (case ignored) becomes a course and
+ *   not a tag. One that cannot be a tag is left out with a warning.
  *
  * Any other field is ignored, so a photo is never read. Never throws.
  */
@@ -242,6 +254,7 @@ export function paprikaToRecipeDraft(value: unknown): PaprikaMapResult {
     }
   }
 
+  const { tags, courses } = readTags(fields.categories, warnings);
   return {
     draft: {
       title: title.text,
@@ -253,7 +266,8 @@ export function paprikaToRecipeDraft(value: unknown): PaprikaMapResult {
       sourceName: sourceName?.text ?? null,
       sourceUrl,
       rating: readRating(fields.rating, warnings),
-      tags: readTags(fields.categories, warnings),
+      tags,
+      courses,
     },
     warnings,
   };

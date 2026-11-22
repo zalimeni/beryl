@@ -49,6 +49,7 @@ export default async function RecipesPage({
           role={filters.role}
           maxActive={filters.maxActive}
           reviewed={filters.reviewed}
+          course={filters.course}
           tag={filters.tag}
           clearTagHref={`/recipes${filtersToQuery(filters, { tag: null, limit: PAGE_SIZE })}`}
           select={filters.select}

@@ -46,6 +46,7 @@ describe('shapeSearchRows', () => {
           status: 'keep',
           role: 'quick',
           tags: ['soup', 'winter'],
+          courses: ['main', 'side'],
           active_minutes: 20,
           unattended_minutes: 40,
           search_text: 'never returned',
@@ -60,6 +61,7 @@ describe('shapeSearchRows', () => {
         id: ID,
         status: 'keep',
         role: 'quick',
+        courses: ['main', 'side'],
         active_minutes: 20,
         total_minutes: 60,
         last_cooked_on: '2026-11-01',
@@ -100,6 +102,23 @@ describe('shapeRecipe', () => {
     expect(shapeRecipe({ ...recipe, source_url: url }, [], [])?.untrusted.source_url).toBe(
       expected,
     );
+  });
+
+  it.each<[string, unknown, string[]]>([
+    ['courses in order', ['main', 'dessert'], ['main', 'dessert']],
+    ['no courses', [], []],
+    ['no courses key', undefined, []],
+    ['repeats', ['main', 'main'], ['main']],
+    [
+      'values that are not short lowercase words',
+      ['Main', 'a b', '', 'x'.repeat(21), 'side'],
+      ['side'],
+    ],
+    ['values that are not text', ['main', 4, null, { a: 1 }], ['main']],
+  ])('puts %s outside untrusted', (_name, courses, expected) => {
+    const detail = shapeRecipe({ ...recipe, courses }, [], []);
+    expect(detail?.courses).toEqual(expected);
+    expect(detail?.untrusted).not.toHaveProperty('courses');
   });
 
   it('caps the lines and the steps, and counts what it left out', () => {

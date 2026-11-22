@@ -2,7 +2,7 @@
 
 This page explains how recipes work in Beryl: the pages, the fields, how ingredient lines are typed and read, and how saving works.
 
-Issues: #11, #15, #91, #136, #141. The code is in `apps/web/app/(app)/recipes/` and `apps/web/lib/recipes/`.
+Issues: #11, #15, #91, #136, #141, #306. The code is in `apps/web/app/(app)/recipes/` and `apps/web/lib/recipes/`.
 
 ## Who can use it
 
@@ -12,10 +12,10 @@ Admins and editors can see and change recipes. The groceries role cannot. The da
 
 | Page                 | What it does                                                                                                                                                           |
 | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/recipes`           | The list. Search by title or ingredient and filter by status, role, review, active time, and tag. Change the status of many recipes at once.                           |
+| `/recipes`           | The list. Search by title or ingredient and filter by status, role, course, review, active time, and tag. Change the status of many recipes at once.                   |
 | `/recipes/new`       | Add a recipe.                                                                                                                                                          |
 | `/import`            | Add a recipe from a web address or a Paprika file, and fix flagged items. See [Import from a URL](#import-from-a-url) and [Import from Paprika](#import-from-paprika). |
-| `/recipes/[id]`      | Read a recipe. Change its status and rating with one tap. Each tag links to the list filtered by it.                                                                   |
+| `/recipes/[id]`      | Read a recipe. Change its status and rating with one tap. Each course and each tag links to the list filtered by it.                                                   |
 | `/recipes/[id]/edit` | Change any field. Delete the recipe here, after a second confirmation.                                                                                                 |
 
 The home page `/` sends admins and editors to `/recipes`. The groceries role stays on the home page, because it has no recipe access.
@@ -34,6 +34,7 @@ The home page `/` sends admins and editors to `/recipes`. The groceries role sta
 | Ingredients           | One ingredient per line. See [Typing ingredients](#typing-ingredients).                                                                                 |
 | Steps                 | One step per line. See [Typing steps](#typing-steps).                                                                                                   |
 | Notes                 | Free text. Optional.                                                                                                                                    |
+| Courses               | Chips to tick, any number. Optional. See [Courses](#courses).                                                                                           |
 | Tags                  | Separated by commas, such as `soup, weeknight`. Optional. See [Tags](#tags).                                                                            |
 | Source name           | Where the recipe came from, such as a book or site name. Optional.                                                                                      |
 | Source web address    | Must start with `http://` or `https://`. Optional.                                                                                                      |
@@ -55,6 +56,57 @@ A tag is a short label that groups recipes, such as `soup` or `weeknight`. The e
 The recipe page shows the tags as pills. Each pill links to the list filtered by that tag (`/recipes?tag=soup`). There is no screen to rename or delete a tag. Edit the recipes instead.
 
 The rules are in `packages/core/src/paprika/tags.ts` (`normalizeTag`, `cleanTags`). The database checks the same rules with `public.is_tag_set(text[])`, in the check constraint `recipes_tags_valid`: at most 20 elements, each 1 to 40 characters, lowercase, no space at either end, no comma, no control character, and no repeats. The column is `recipes.tags text[] not null default '{}'`, with a GIN index for the filter.
+
+## Courses
+
+A course says what a recipe is for. The plan and the suggestions need to know which recipes can be a meal on their own and which only go with one. The fixed courses are:
+
+| Course      | Meaning                                                                          |
+| ----------- | -------------------------------------------------------------------------------- |
+| `main`      | Can be a meal on its own.                                                        |
+| `side`      | Goes with a main.                                                                |
+| `dessert`   | Pudding or something sweet.                                                      |
+| `breakfast` | Breakfast or brunch.                                                             |
+| `baking`    | Bread, cakes, biscuits, and cookies.                                             |
+| `snack`     | A bite between meals.                                                            |
+| `drink`     | Drinks and cocktails.                                                            |
+| `component` | Sauces, stocks, dressings, condiments, spice mixes, and marinades to keep ready. |
+
+There is no "starter". A soup or a salad is `main`, `side`, or both.
+
+A recipe can have more than one course, so a soup can be `main` and `side`. It can also have none. A recipe with no course is allowed, and shows no course on its page.
+
+- **Editor.** A group of chips labelled "Course", just above Tags. Each chip is a checkbox, so tick as many as fit. With scripting off they are plain checkboxes. A draft kept on the device before courses existed counts as having none.
+- **Recipe page.** The courses show above the tags. Each links to the list filtered by it (`/recipes?course=main`).
+- **List.** A "Course" menu in the filters (query string `course`). It shows recipes that have that course, among others. Searching does not look at courses.
+- **Connector.** `search_recipes` and `get_recipe` return `courses`, a list of course names, next to `role`. See [connector.md](connector.md).
+
+### The tag rule
+
+A tag that matches a course name or a known synonym, ignoring case, becomes that course and is dropped from the tags. So `Dinner, italian` gives the course `main` and the tag `italian`. The rule runs:
+
+- when you save in the editor (`parseRecipeForm`, which every import also goes through),
+- in the Paprika mapper, for each category (see [Categories](#categories)),
+- once, in the migration `20261122020000_recipe_courses.sql`, on the tags of every recipe that already existed.
+
+A tag that matches and a chip that is ticked for the same course give that course once. A tag such as `dinner party` is not a match: the whole tag must be a course name or synonym, after spaces are tidied.
+
+The synonym map is in one place, `packages/core/src/recipes/courses.ts` (`COURSE_SYNONYMS`). The migration holds the same list as SQL for the one-off step, and a test in `packages/db/src/courses.test.ts` fails if the two differ.
+
+| Course      | Names and synonyms                                                                                                                                          |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `main`      | main, mains, main course, main courses, main dish, main dishes, dinner, dinners, supper, entree, entrees                                                    |
+| `side`      | side, sides, side dish, side dishes                                                                                                                         |
+| `dessert`   | dessert, desserts, pudding, puddings, sweet, sweets                                                                                                         |
+| `breakfast` | breakfast, breakfasts, brunch                                                                                                                               |
+| `baking`    | baking, bread, breads, cake, cakes, biscuit, biscuits, cookie, cookies                                                                                      |
+| `snack`     | snack, snacks                                                                                                                                               |
+| `drink`     | drink, drinks, beverage, beverages, cocktail, cocktails                                                                                                     |
+| `component` | component, components, basic, basics, sauce, sauces, stock, stocks, dressing, dressings, condiment, condiments, spice mix, spice mixes, marinade, marinades |
+
+### Storage
+
+`recipes.courses` is `public.recipe_course[] not null default '{}'`. The enum `public.recipe_course` has the eight values in the order above. The check constraint `recipes_courses_valid` uses `public.is_course_set(recipe_course[])`: one dimension, no null, no repeats. The list filters with `courses @> array[course]`. The `recipe_list` view has `courses` as its last column.
 
 ## Typing ingredients
 
@@ -181,6 +233,7 @@ The list is sorted by last change, newest first. The filters live in the web add
 | Max active minutes | `maxActive`  | Shows recipes with at most this many active minutes. Recipes with no active time set are left out. |
 | Review             | `reviewed`   | `no` shows recipes not reviewed yet (`reviewed_at` is empty). `yes` shows the rest.                |
 | Tag                | `tag`        | Shows recipes with this tag. It is cleaned with the tag rules, so `Soup` finds `soup`. See below.  |
+| Course             | `course`     | Shows recipes with this course: one of the eight in [Courses](#courses). Anything else is ignored. |
 | Select mode        | `select`     | `1` turns on select mode. See [Change many at once](#change-many-at-once). It is not a filter.     |
 | Page size          | `limit`      | Starts at 20. "Load more" adds 20, up to 1000. A larger value is cut to 1000.                      |
 
@@ -192,7 +245,7 @@ The tag filter has no field. It comes from a tag pill on a recipe page. While it
 
 At 1000, with more recipes left, "Load more" gives way to "Showing the first 1000. Search or filter to see others."
 
-The list is one query, except at 1000: that page needs 1001 rows, one more than PostgREST returns per request, so it takes two requests. The order is newest updated first, then by id, so a longer page always starts with the shorter one. It reads the view `recipe_list`, which has the columns the list shows and a `needs_review` marker that is true when any ingredient line of the recipe is flagged. It also has `search_text`, the lowercase title, source name, notes, and ingredient lines in order, joined by spaces; the list filters on it but does not read it. Its last column is `tags`, for the tag filter. The view is `security_invoker`, so it runs with the caller's rights and row-level security on `recipes` and `recipe_ingredients` applies. Only `authenticated` can read it.
+The list is one query, except at 1000: that page needs 1001 rows, one more than PostgREST returns per request, so it takes two requests. The order is newest updated first, then by id, so a longer page always starts with the shorter one. It reads the view `recipe_list`, which has the columns the list shows and a `needs_review` marker that is true when any ingredient line of the recipe is flagged. It also has `search_text`, the lowercase title, source name, notes, and ingredient lines in order, joined by spaces; the list filters on it but does not read it. Its last columns are `tags`, for the tag filter, and `courses`, for the course filter. The view is `security_invoker`, so it runs with the caller's rights and row-level security on `recipes` and `recipe_ingredients` applies. Only `authenticated` can read it.
 
 A recipe is reviewed once a person saves it in the editor. Changing its status, on the recipe page or in select mode, does not mark it reviewed. A recipe from a Paprika import starts not reviewed.
 
@@ -233,8 +286,9 @@ Saving a recipe replaces all of its ingredient lines. That must be all or nothin
 
 - It runs as the caller (`security invoker`), so row-level security applies. Only admins and editors can use it. Only `authenticated` can run it. Signed-out requests cannot.
 - If `recipe` has no `id`, it creates a recipe. If it has an `id`, it updates that recipe. If no row is updated, it raises `recipe not found`. This also covers a recipe that row-level security hides.
-- A missing field clears that field on update. The exceptions are `role`, `status`, `steps`, `exclude_from_fixtures`, and `tags`, which keep their current values.
+- A missing field clears that field on update. The exceptions are `role`, `status`, `steps`, `exclude_from_fixtures`, `tags`, and `courses`, which keep their current values.
 - `tags` is an array of text. A missing or null key keeps the current tags on update and gives none on a new recipe. The editor always sends it, so clearing the field removes the tags. A tag that breaks the rules fails the save (`recipes_tags_valid`).
+- `courses` is an array of course names. A missing or null key keeps the current courses on update and gives none on a new recipe. The editor always sends it, so clearing every chip removes the courses. A name that is not a course fails the save (`22P02`), and so does a repeat (`recipes_courses_valid`). The function does not apply the tag rule. The editor and the importers do, before they call it.
 - `"exclude_from_fixtures": true` keeps the recipe's line fixes out of shared test data. A missing key means false on a new recipe. The editor always sends it.
 - `"reviewed": true` sets `reviewed_at` to now. The editor sends it on every save, because a person just looked at the recipe. Without it, `reviewed_at` does not change.
 - `ingredients` must be a JSON array. A `null` is refused, so a mistake cannot wipe a recipe's lines. Each element may have `position`, `section`, `original_text`, `quantity`, `quantity_max`, `unit`, `canonical_ingredient_id`, `note`, `needs_review`, `item`, and `flag_only_unmatched`. A missing `position` uses the place in the array. Other keys are ignored.
@@ -451,7 +505,7 @@ If you cancel, or the phone sleeps, or the network stops, no further batches are
 | `source`                    | Source name                                                                                                      |
 | `source_url`                | Source web address. Only `http` and `https`. A user name, password, and `#fragment` are removed                  |
 | `rating`                    | Rating. Paprika uses 0 to 5. 0 means "not rated", so it becomes none                                             |
-| `categories`                | Tags. See below                                                                                                  |
+| `categories`                | Courses and tags. See below                                                                                      |
 
 Every imported recipe has the role "either". Unattended minutes is left empty, as in the [time rule](#the-time-rule) for web pages. The status is the one you chose. Each recipe is saved as "not yet reviewed" (`reviewed: false`), so it can be found later.
 
@@ -463,7 +517,7 @@ If no time can be read, the mapper adds a warning. Warnings are not stored, and 
 
 #### Categories
 
-Paprika's `categories` is a list of names. Each one becomes a tag with the [tag rules](#tags): markup is removed, then it is made lowercase with single spaces, and repeats are merged. The file is untrusted, so the browser keeps at most 50 categories, each cut to 200 characters, and the server checks those limits again. A category that cannot be a tag (over 40 characters, or with a comma) is left out, and so are those past 20. The import does not fail. The mapper adds a warning such as "2 categories were left out.", so the recipe counts in the summary's "had warnings" line.
+Paprika's `categories` is a list of names. Each one becomes a tag with the [tag rules](#tags): markup is removed, then it is made lowercase with single spaces, and repeats are merged. Then the [tag rule for courses](#the-tag-rule) runs: a category that is a course name or synonym becomes a course and is not a tag, so `Dinner, Italian` gives the course `main` and the tag `italian`. The file is untrusted, so the browser keeps at most 50 categories, each cut to 200 characters, and the server checks those limits again. A category that cannot be a tag (over 40 characters, or with a comma) is left out, and so are those past 20. The import does not fail. The mapper adds a warning such as "2 categories were left out.", so the recipe counts in the summary's "had warnings" line.
 
 #### What is not read
 
@@ -660,5 +714,6 @@ Checked on 2026-11-18. Instagram does not publish the format, so it rests on ope
 - Import from pages with no schema.org data, and from apps other than Paprika and Instagram
 - Paprika photos and nutrition. See [Not read](#what-is-not-read).
 - Scaling servings
+- A "No course yet" item in To fix for recipes with no course (#306 decided it; the scope did not build it)
 - A cook view
 - A search index. Search uses `ilike` on `search_text`, which scans every recipe and its lines (#73). That is fine for a household collection. Add a trigram index if the list grows large.

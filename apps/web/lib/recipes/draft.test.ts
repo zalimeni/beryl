@@ -90,6 +90,18 @@ describe('parseStoredDraft', () => {
     expect(parseStoredDraft(raw)?.edited ?? null).toBe(edited);
   });
 
+  it('reads a draft kept before courses existed as having none', () => {
+    const before: Partial<RecipeFormValues> = { ...typed };
+    delete before.courses;
+    expect(parseDraft(v2(before))).toEqual({ ...typed, courses: '' });
+  });
+
+  it('keeps the courses of a draft', () => {
+    expect(parseDraft(serializeDraft({ ...typed, courses: 'main,side' }))?.courses).toBe(
+      'main,side',
+    );
+  });
+
   it('ignores extra keys and keeps only the form fields', () => {
     expect(parseDraft(v2({ ...typed, extra: 'x' }))).toEqual(typed);
   });

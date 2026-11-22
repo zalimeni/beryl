@@ -59,6 +59,7 @@ describe('parseRecipeForm', () => {
         ingredients: '',
         steps: '',
         tags: [],
+        courses: [],
         excludeFromFixtures: false,
       },
     });
@@ -93,6 +94,7 @@ describe('parseRecipeForm', () => {
         ingredients: '1 onion\n2 tbsp oil',
         steps: 'Chop.\nSimmer.',
         tags: [],
+        courses: [],
         excludeFromFixtures: false,
       },
     });
@@ -199,8 +201,8 @@ describe('parseRecipeForm', () => {
     ['one tag', 'soup', ['soup']],
     [
       'tags with commas and spaces',
-      ' Soup ,  Main   Dish,weeknight ',
-      ['soup', 'main dish', 'weeknight'],
+      ' Soup ,  Slow   Cooker,weeknight ',
+      ['soup', 'slow cooker', 'weeknight'],
     ],
     ['repeats', 'soup, Soup, SOUP', ['soup']],
     ['empty parts', ',, soup ,,', ['soup']],
@@ -233,5 +235,60 @@ describe('parseRecipeForm', () => {
       ok: false,
       errors: { tags: message },
     });
+  });
+});
+
+describe('courses', () => {
+  function formWith(entries: [string, string][]): FormData {
+    const data = new FormData();
+    for (const [key, value] of entries) data.append(key, value);
+    return data;
+  }
+
+  it('reads every ticked chip as one comma-separated value', () => {
+    const data = formWith([
+      ['courses', 'main'],
+      ['courses', 'side'],
+    ]);
+    expect(readFormValues(data).courses).toBe('main,side');
+  });
+
+  it('reads no chip as empty', () => {
+    expect(readFormValues(formWith([['title', 'Soup']])).courses).toBe('');
+  });
+
+  it.each<[string, string, string[]]>([
+    ['nothing', '', []],
+    ['one course', 'dessert', ['dessert']],
+    ['two, put in standard order', 'drink,main', ['main', 'drink']],
+    ['a repeat', 'main,main', ['main']],
+    ['spaces and capitals', ' Main , SIDE ', ['main', 'side']],
+    ['empty parts', ',main,,', ['main']],
+  ])('reads courses from %s', (_name, text, expected) => {
+    const result = parseRecipeForm({ ...valid, courses: text });
+    expect(result.ok && result.data.courses).toEqual(expected);
+  });
+
+  it.each<[string, string]>([
+    ['a name that is not a course', 'starter'],
+    ['one good and one bad', 'main,starter'],
+    ['a synonym that is not a course name', 'dinner'],
+  ])('refuses %s', (_name, text) => {
+    expect(parseRecipeForm({ ...valid, courses: text })).toEqual({
+      ok: false,
+      errors: { courses: 'Choose from the courses listed.' },
+    });
+  });
+
+  it.each<[string, string, string, string[], string[]]>([
+    ['a tag that is a course', 'Dinner, italian', '', ['main'], ['italian']],
+    ['a synonym in capitals', 'DESSERT', '', ['dessert'], []],
+    ['a tag and the same chip', 'dinner', 'main', ['main'], []],
+    ['a tag and another chip', 'cake', 'main', ['main', 'baking'], []],
+    ['no matching tag', 'soup', 'side', ['side'], ['soup']],
+    ['a two-word synonym', 'Main  Dish, soup', '', ['main'], ['soup']],
+  ])('applies the tag rule: %s', (_name, tags, courses, wantCourses, wantTags) => {
+    const result = parseRecipeForm({ ...valid, tags, courses });
+    expect(result.ok && [result.data.courses, result.data.tags]).toEqual([wantCourses, wantTags]);
   });
 });
