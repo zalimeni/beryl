@@ -67,6 +67,8 @@ function sourceFiles(dir: string): string[] {
     if (entry.isDirectory()) return entry.name === 'node_modules' ? [] : sourceFiles(path);
     if (!/\.tsx?$/.test(entry.name) || /\.test\.tsx?$/.test(entry.name)) return [];
     if (entry.name === 'database.types.ts') return [];
+    // Ingredient names, as data: "duck fat" and "beef chuck" are food, not dialect.
+    if (entry.name === 'buy-as.ts') return [];
     return [path];
   });
 }
