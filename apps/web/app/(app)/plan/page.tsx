@@ -6,6 +6,7 @@ import { Card } from '../../../components/ui/card';
 import { CookPicture } from '../../../components/ui/logo';
 import { Page } from '../../../components/ui/page';
 import { Pill } from '../../../components/ui/pill';
+import { pickIntro } from '../../../lib/voice/intros';
 import { requireRole } from '../../../lib/auth/session';
 import { TAB_ROLES } from '../../../lib/nav/tabs';
 import { dayLabel, planVersusActualLabel, weekRangeLabel } from '../../../lib/plan/format';
@@ -19,11 +20,15 @@ import { RemoveMealButton } from './remove-meal-button';
 
 export const metadata: Metadata = { title: 'Plan · Beryl' };
 
+// The intro line is picked at random for each visit, so never cache the page.
+export const dynamic = 'force-dynamic';
+
 type SearchParams = Readonly<Record<string, string | string[] | undefined>>;
 
 export default async function PlanPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   // Convenience check. It uses the same roles that decide who sees the tab.
   const [, params] = await Promise.all([requireRole(TAB_ROLES.plan), searchParams]);
+  const intro = pickIntro('plan');
   const week = await loadPlanWeek(params.week);
   const last = addDays(week.start, 6);
   const [entries, unplanned] = await Promise.all([
@@ -41,7 +46,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
   return (
     <Page>
       <PageIntro pose="notepad" picture={entries.length > 0}>
-        What is for tea this week.
+        {intro}
       </PageIntro>
       <nav className="plan-week-nav" aria-label="Weeks">
         <Link className="btn btn-secondary" href={weekHref(week.previous)}>

@@ -7,6 +7,7 @@ import { requireRole } from '../../../lib/auth/session';
 import { readImportParams, type SearchParamsInput } from '../../../lib/import/params';
 import { TO_FIX_ID } from '../../../lib/nav/redirects';
 import { TAB_ROLES } from '../../../lib/nav/tabs';
+import { pickIntro } from '../../../lib/voice/intros';
 import '../recipes/recipes.css';
 import { ImportForm } from './import-form';
 import { InstagramSection } from './instagram-section';
@@ -19,6 +20,9 @@ export const metadata: Metadata = { title: 'Import · Beryl' };
 // 50 posts one at a time and stops starting new ones after 240 seconds, so
 // it needs more than the default limit. Seconds.
 export const maxDuration = 300;
+
+// The intro line is picked at random for each visit, so never cache the page.
+export const dynamic = 'force-dynamic';
 
 // This page reads `?url=` to fill the link field and nothing more. It never
 // fetches a page itself. A fetch starts only when the person presses the
@@ -36,9 +40,7 @@ export default async function ImportPage({
 
   return (
     <Page>
-      <PageIntro pose="sheet">
-        Bring your recipes in from a web page, a Paprika file, or Instagram.
-      </PageIntro>
+      <PageIntro pose="sheet">{pickIntro('import')}</PageIntro>
 
       <section aria-labelledby="link-heading">
         <h2 id="link-heading">Add from a link</h2>
