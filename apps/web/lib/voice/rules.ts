@@ -88,3 +88,31 @@ export function plainProblems(text: string, kind: PlainKind = 'label'): string[]
   }
   return problems;
 }
+
+/** The first-person words ("I", "me") in `text`. Only intro and empty-state lines may use them. */
+export function firstPersonIn(text: string): string[] {
+  return [...text.matchAll(/\bI\b|\bme\b/gi)]
+    .map((match) => match[0])
+    .filter((word) => word === 'I' || word.toLowerCase() === 'me');
+}
+
+/** How many exclamation marks `text` has. */
+export const exclamationsIn = (text: string): number => (text.match(/!/g) ?? []).length;
+
+/** Why `text` is not a good intro or empty-state line: first person is allowed, one "!" at most. */
+export function introProblems(text: string): string[] {
+  const problems = voiceProblems(text);
+  for (const word of endearmentsIn(text)) problems.push(`endearment "${word}"`);
+  if (exclamationsIn(text) > 1) problems.push('more than one exclamation mark');
+  if (/['’]/.test(text)) problems.push('contraction or apostrophe');
+  return problems;
+}
+
+/** Why `text` may not use first person or "!" (all other text), or an empty list. */
+export function thirdPersonProblems(text: string): string[] {
+  const problems: string[] = [];
+  for (const word of firstPersonIn(text)) problems.push(`first person "${word}"`);
+  // A "!" before a letter is code, such as the `!inner` join in a query.
+  if (/!(?!\w)/.test(text)) problems.push('exclamation mark');
+  return problems;
+}

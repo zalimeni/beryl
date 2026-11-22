@@ -7,7 +7,7 @@ This page explains how people sign in, what each role may do, and how to set up 
 The sign-in page at `/sign-in` offers two ways in by default, in this order. Google sign-in is a third way, and it is off by default (see [Google sign-in](#google-sign-in)).
 
 1. **Email and password.** This works once the account has a password. The owner can set one in the dashboard, and each person can change theirs at `/settings/account`.
-2. **Email me a code instead.** The person enters their email. Supabase emails them a one-time code, and they type it into the same page.
+2. **Use a code instead.** The person enters their email. Supabase emails them a one-time code, and they type it into the same page.
 
 When Google sign-in is on, the page shows "Continue with Google" above both. The person picks a Google account. Its email must match an account that already exists.
 
@@ -248,7 +248,7 @@ Setup:
 
 Sign-in:
 
-5. Open the app while signed out. Confirm it sends you to `/sign-in`, and that the page shows email and password, then "Email me a code instead". Confirm there is no Google button and no sign-up link.
+5. Open the app while signed out. Confirm it sends you to `/sign-in`, and that the page shows email and password, then "Use a code instead". Confirm there is no Google button and no sign-up link.
 6. Open `/settings/members` while signed out. After you sign in with each method below, confirm you land on `/settings/members` (or "No access" if you are not a member yet).
 7. **Code:** enter an email that has no account. Confirm the page says a code was sent "if it has access", and that no email arrives. Then sign in with your own email and code.
 8. **Password:** create a second account in the dashboard with a password and "Auto Confirm User" on. Sign in with a wrong password, then with an email that has no account. Confirm both show the same message. Then sign in with the right password.
@@ -305,7 +305,7 @@ Set `NEXT_PUBLIC_AUTH_GOOGLE_ENABLED=true` in Vercel and in `apps/web/.env.local
 
 ### Manual checks
 
-1. Open `/sign-in`. Confirm the page shows "Continue with Google" first, then email and password, then "Email me a code instead".
+1. Open `/sign-in`. Confirm the page shows "Continue with Google" first, then email and password, then "Use a code instead".
 2. **Existing account:** sign out. Press "Continue with Google" and pick the Google account whose email matches your account. Confirm you are signed in as the same user (not a new one) in Authentication, then Users.
 3. **No account:** sign out. Press "Continue with Google" with a Google account whose email has no account. Confirm the page shows the "no account" notice, and that no new user appears in the dashboard.
 4. Open `/auth/callback?next=https://example.com` and `/auth/callback?code=bad`. Confirm both end on `/sign-in` with the Google notice, never on another site.
