@@ -343,15 +343,15 @@ Item text is untrusted. Before Beryl uses any text, it removes control character
 
 Beryl stores its own lines, their states, and one purchase per bought line. It stores nothing about hand-added items: no title, no count per item, no notes, no URL.
 
-This section is the data plan. No migration is written yet. Each change below names its build issue. Every migration follows `CLAUDE.md` rules 4 to 6 and [the migration workflow](../supabase/README.md).
+This section is the data plan. The #295 changes are built (`supabase/migrations/20261122170000_grocery_sync_v2_tables.sql`): the `grocery_line_status` enum, the new `grocery_queue`, `grocery_devices`, and `grocery_purchases` columns, and the `grocery_queue_recipes` table. The functions are not written yet (#296, #126, #125). Each change below names its build issue. Every migration follows `CLAUDE.md` rules 4 to 6 and [the migration workflow](../supabase/README.md).
 
 ### New enums
 
-| Enum                  | Values                                               | Issue |
-| --------------------- | ---------------------------------------------------- | ----- |
-| `device_purpose`      | `sync`, `capture` (replaces the device role)         | #303  |
-| `grocery_buy_as`      | `pantry`, `whole`, `measured`                        | #293  |
-| `grocery_line_status` | `pending`, `claimed`, `on_list`, `bought`, `removed` | #295  |
+| Enum                  | Values                                               | Issue        |
+| --------------------- | ---------------------------------------------------- | ------------ |
+| `device_purpose`      | `sync`, `capture` (replaces the device role)         | #303         |
+| `grocery_buy_as`      | `pantry`, `whole`, `measured`                        | #293         |
+| `grocery_line_status` | `pending`, `claimed`, `on_list`, `bought`, `removed` | #295 (built) |
 
 ### Changed and new tables
 
@@ -365,7 +365,15 @@ This section is the data plan. No migration is written yet. Each change below na
 | `grocery_list_items`    | Dropped. Only the removed first contract wrote it. #300 also drops `grocery_queue.delivered_at`, `delivered_device_id`, and their check, and the old pull and push functions.                                                                                                                                                                                                                                                                                                                                                                                                                                                              | #300       |
 | `recipe_ingredients`    | Add `buy_as grocery_buy_as` (nullable): the optional per-line override. `save_recipe` carries it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | #304       |
 
-The queue has no insert grant for people: typed items do not exist. Lines enter through `grocery_queue_send` only (#295 revokes the old insert grant and policy).
+The queue has no insert grant for people: typed items do not exist. Lines enter through `grocery_queue_send` only. #295 revoked the old insert grant and dropped the insert policy.
+
+Built in #295, in addition to the columns above:
+
+- A check: a `claimed` line has `claimed_device_id` and `claimed_at` set.
+- Length checks: `amount_text` 200, `url_path` 300, `list_name` 100, `last_seen_title` 200, `reminder_id` 200. `amounts` must be a JSON array. The three device list names are not blank when set, and at most 100.
+- Two indexes on `grocery_queue`: `(status, created_at)` where the status is `pending` or `claimed`, and `(canonical_ingredient_id)` where the status is open (`pending`, `claimed`, or `on_list`). `grocery_queue_recipes` has an index on `recipe_id`. `grocery_purchases` has a unique index on `queue_id` where it is not null.
+
+Also in #317: `set_updated_at()` no longer grants execute to any API role. It is a trigger function, so triggers still run it.
 
 ### Grants and RLS
 

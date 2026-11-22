@@ -194,8 +194,11 @@ export type Database = {
           last_pull_at: string | null;
           last_push_at: string | null;
           last_used_at: string | null;
+          list_name: string | null;
           name: string;
           purpose: Database['public']['Enums']['device_purpose'];
+          reported_list_name: string | null;
+          reported_list_name_at: string | null;
           revoked_at: string | null;
           token_hash: string;
           updated_at: string;
@@ -207,8 +210,11 @@ export type Database = {
           last_pull_at?: string | null;
           last_push_at?: string | null;
           last_used_at?: string | null;
+          list_name?: string | null;
           name: string;
           purpose: Database['public']['Enums']['device_purpose'];
+          reported_list_name?: string | null;
+          reported_list_name_at?: string | null;
           revoked_at?: string | null;
           token_hash: string;
           updated_at?: string;
@@ -220,8 +226,11 @@ export type Database = {
           last_pull_at?: string | null;
           last_push_at?: string | null;
           last_used_at?: string | null;
+          list_name?: string | null;
           name?: string;
           purpose?: Database['public']['Enums']['device_purpose'];
+          reported_list_name?: string | null;
+          reported_list_name_at?: string | null;
           revoked_at?: string | null;
           token_hash?: string;
           updated_at?: string;
@@ -274,33 +283,46 @@ export type Database = {
       };
       grocery_purchases: {
         Row: {
+          canonical_ingredient_id: string | null;
           completed_at: string;
           completed_at_source: string;
           device_id: string | null;
           id: string;
           item_key: string;
+          queue_id: string | null;
           recorded_at: string;
           title: string;
         };
         Insert: {
+          canonical_ingredient_id?: string | null;
           completed_at: string;
           completed_at_source: string;
           device_id?: string | null;
           id?: string;
           item_key: string;
+          queue_id?: string | null;
           recorded_at?: string;
           title: string;
         };
         Update: {
+          canonical_ingredient_id?: string | null;
           completed_at?: string;
           completed_at_source?: string;
           device_id?: string | null;
           id?: string;
           item_key?: string;
+          queue_id?: string | null;
           recorded_at?: string;
           title?: string;
         };
         Relationships: [
+          {
+            foreignKeyName: 'grocery_purchases_canonical_ingredient_id_fkey';
+            columns: ['canonical_ingredient_id'];
+            isOneToOne: false;
+            referencedRelation: 'canonical_ingredients';
+            referencedColumns: ['id'];
+          },
           {
             foreignKeyName: 'grocery_purchases_device_id_fkey';
             columns: ['device_id'];
@@ -308,34 +330,97 @@ export type Database = {
             referencedRelation: 'grocery_devices';
             referencedColumns: ['id'];
           },
+          {
+            foreignKeyName: 'grocery_purchases_queue_id_fkey';
+            columns: ['queue_id'];
+            isOneToOne: false;
+            referencedRelation: 'grocery_queue';
+            referencedColumns: ['id'];
+          },
         ];
       };
       grocery_queue: {
         Row: {
+          amount_text: string | null;
+          amounts: Json;
+          buy_as: Database['public']['Enums']['grocery_buy_as'] | null;
+          canonical_ingredient_id: string | null;
+          claimed_at: string | null;
+          claimed_device_id: string | null;
           created_at: string;
           created_by: string | null;
           delivered_at: string | null;
           delivered_device_id: string | null;
           id: string;
+          item_norm: string | null;
+          last_seen_at: string | null;
+          last_seen_title: string | null;
+          list_name: string | null;
+          reminder_id: string | null;
+          status: Database['public']['Enums']['grocery_line_status'];
+          status_at: string;
           title: string;
+          url_path: string | null;
         };
         Insert: {
+          amount_text?: string | null;
+          amounts?: Json;
+          buy_as?: Database['public']['Enums']['grocery_buy_as'] | null;
+          canonical_ingredient_id?: string | null;
+          claimed_at?: string | null;
+          claimed_device_id?: string | null;
           created_at?: string;
           created_by?: string | null;
           delivered_at?: string | null;
           delivered_device_id?: string | null;
           id?: string;
+          item_norm?: string | null;
+          last_seen_at?: string | null;
+          last_seen_title?: string | null;
+          list_name?: string | null;
+          reminder_id?: string | null;
+          status?: Database['public']['Enums']['grocery_line_status'];
+          status_at?: string;
           title: string;
+          url_path?: string | null;
         };
         Update: {
+          amount_text?: string | null;
+          amounts?: Json;
+          buy_as?: Database['public']['Enums']['grocery_buy_as'] | null;
+          canonical_ingredient_id?: string | null;
+          claimed_at?: string | null;
+          claimed_device_id?: string | null;
           created_at?: string;
           created_by?: string | null;
           delivered_at?: string | null;
           delivered_device_id?: string | null;
           id?: string;
+          item_norm?: string | null;
+          last_seen_at?: string | null;
+          last_seen_title?: string | null;
+          list_name?: string | null;
+          reminder_id?: string | null;
+          status?: Database['public']['Enums']['grocery_line_status'];
+          status_at?: string;
           title?: string;
+          url_path?: string | null;
         };
         Relationships: [
+          {
+            foreignKeyName: 'grocery_queue_canonical_ingredient_id_fkey';
+            columns: ['canonical_ingredient_id'];
+            isOneToOne: false;
+            referencedRelation: 'canonical_ingredients';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'grocery_queue_claimed_device_id_fkey';
+            columns: ['claimed_device_id'];
+            isOneToOne: false;
+            referencedRelation: 'grocery_devices';
+            referencedColumns: ['id'];
+          },
           {
             foreignKeyName: 'grocery_queue_created_by_fkey';
             columns: ['created_by'];
@@ -348,6 +433,43 @@ export type Database = {
             columns: ['delivered_device_id'];
             isOneToOne: false;
             referencedRelation: 'grocery_devices';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      grocery_queue_recipes: {
+        Row: {
+          queue_id: string;
+          recipe_id: string;
+        };
+        Insert: {
+          queue_id: string;
+          recipe_id: string;
+        };
+        Update: {
+          queue_id?: string;
+          recipe_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'grocery_queue_recipes_queue_id_fkey';
+            columns: ['queue_id'];
+            isOneToOne: false;
+            referencedRelation: 'grocery_queue';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'grocery_queue_recipes_recipe_id_fkey';
+            columns: ['recipe_id'];
+            isOneToOne: false;
+            referencedRelation: 'recipe_list';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'grocery_queue_recipes_recipe_id_fkey';
+            columns: ['recipe_id'];
+            isOneToOne: false;
+            referencedRelation: 'recipes';
             referencedColumns: ['id'];
           },
         ];
@@ -1218,6 +1340,7 @@ export type Database = {
         | 'beverage'
         | 'other';
       grocery_buy_as: 'pantry' | 'whole' | 'measured';
+      grocery_line_status: 'pending' | 'claimed' | 'on_list' | 'bought' | 'removed';
       member_role: 'admin' | 'editor';
       plan_slot: 'prep_session' | 'weeknight_meal' | 'leftovers';
       preference_rule_type: 'reduce' | 'avoid_as_main';
@@ -1280,6 +1403,7 @@ export const Constants = {
         'other',
       ],
       grocery_buy_as: ['pantry', 'whole', 'measured'],
+      grocery_line_status: ['pending', 'claimed', 'on_list', 'bought', 'removed'],
       member_role: ['admin', 'editor'],
       plan_slot: ['prep_session', 'weeknight_meal', 'leftovers'],
       preference_rule_type: ['reduce', 'avoid_as_main'],

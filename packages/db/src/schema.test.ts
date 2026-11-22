@@ -87,6 +87,7 @@ describe('migrations', () => {
       'grocery_list_items',
       'grocery_purchases',
       'grocery_queue',
+      'grocery_queue_recipes',
       'household_settings',
       'ingredient_aliases',
       'lines_to_fix',
@@ -135,6 +136,7 @@ describe('migrations', () => {
         'other',
       ],
       grocery_buy_as: ['pantry', 'whole', 'measured'],
+      grocery_line_status: ['pending', 'claimed', 'on_list', 'bought', 'removed'],
       device_purpose: ['sync', 'capture'],
       member_role: ['admin', 'editor'],
       plan_slot: ['prep_session', 'weeknight_meal', 'leftovers'],
@@ -177,7 +179,7 @@ describe('migrations', () => {
        from pg_class c join pg_namespace n on n.oid = c.relnamespace
        where n.nspname = 'public' and c.relkind = 'r'`,
     );
-    expect(rows).toHaveLength(17);
+    expect(rows).toHaveLength(18);
     for (const row of rows) expect(row.description, row.relname).toBeTruthy();
   });
 });

@@ -86,9 +86,9 @@ beforeEach(async () => {
     ],
   );
   await db.query(
-    `insert into public.grocery_queue (id, title, created_at, delivered_at, delivered_device_id)
-     values ($1, 'Rice', now() - interval '1 hour', null, null),
-            ($2, 'Beans', now() - interval '2 hours', now(), $3)`,
+    `insert into public.grocery_queue (id, title, created_at, delivered_at, delivered_device_id, status)
+     values ($1, 'Rice', now() - interval '1 hour', null, null, 'pending'),
+            ($2, 'Beans', now() - interval '2 hours', now(), $3, 'on_list')`,
     [ids.queued, ids.delivered, ids.device],
   );
 });
@@ -371,10 +371,11 @@ const policyCases: [string, string, Access][] = [
     'queue an item',
     `insert into public.grocery_queue (title) values ('Lentils')`,
     {
-      admin: ok(1),
-      editor: ok(1),
-      editor2: ok(1),
-      outsider: { status: 'error', code: '42501' },
+      // #295: only grocery_queue_send writes a line, so nobody inserts.
+      admin: denied,
+      editor: denied,
+      editor2: denied,
+      outsider: denied,
       anon: denied,
       service: denied,
     },
@@ -465,19 +466,6 @@ describe('grocery policies', () => {
     const outcome = await attempt(actors[name], sql);
     // An RLS check failure on insert is 42501 too, so compare codes only.
     expect(outcome).toEqual(expected);
-  });
-
-  it('records the caller as the one who queued an item', async () => {
-    await queryAs(
-      db,
-      actors.editor2,
-      `insert into public.grocery_queue (title) values ('Lentils')`,
-    );
-    expect(
-      await scalar<string>(
-        `select created_by::text as v from public.grocery_queue where title = 'Lentils'`,
-      ),
-    ).toBe(ids.editor2);
   });
 
   it('keeps a revoked device revoked', async () => {
