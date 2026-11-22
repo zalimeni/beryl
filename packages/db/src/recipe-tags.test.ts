@@ -245,12 +245,12 @@ describe('recipe_list tags', () => {
     return rows.map((row) => row.id);
   }
 
-  it('adds tags as the last column', async () => {
+  it('has tags after search_text', async () => {
     const { rows } = await db.query<{ column_name: string }>(
       `select column_name from information_schema.columns
        where table_schema = 'public' and table_name = 'recipe_list' order by ordinal_position`,
     );
-    expect(rows.map((row) => row.column_name).slice(-2)).toEqual(['search_text', 'tags']);
+    expect(rows.map((row) => row.column_name).slice(-3, -1)).toEqual(['search_text', 'tags']);
   });
 
   it('stays security_invoker and readable by authenticated only', async () => {
