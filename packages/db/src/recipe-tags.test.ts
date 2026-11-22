@@ -11,13 +11,13 @@ const INVALID_TEXT_REPRESENTATION = '22P02';
 const ids = {
   admin: '00000000-0000-4000-8000-00000000000a',
   editor: '00000000-0000-4000-8000-00000000000e',
-  groceries: '00000000-0000-4000-8000-000000000009',
+  outsider: '00000000-0000-4000-8000-000000000000',
 };
 
 const actors = {
   admin: user(ids.admin),
   editor: user(ids.editor),
-  groceries: user(ids.groceries),
+  outsider: user(ids.outsider),
 } satisfies Record<string, Actor>;
 
 let db: PGlite;
@@ -30,8 +30,8 @@ beforeAll(async () => {
 beforeEach(async () => {
   await db.exec('truncate public.members, public.recipes cascade');
   await db.query(
-    `insert into public.members (user_id, role) values ($1, 'admin'), ($2, 'editor'), ($3, 'groceries')`,
-    [ids.admin, ids.editor, ids.groceries],
+    `insert into public.members (user_id, role) values ($1, 'admin'), ($2, 'editor')`,
+    [ids.admin, ids.editor],
   );
 });
 
@@ -208,9 +208,9 @@ describe('save_recipe tags', () => {
     expect(await tagsOf(id)).toEqual(['soup']);
   });
 
-  it('stops the groceries role and anon', async () => {
-    const groceries = await errorOf(() => save(actors.groceries, { title: 'x', tags: ['a'] }));
-    expect(groceries.code).toBe(INSUFFICIENT_PRIVILEGE);
+  it('stops a non-member and anon', async () => {
+    const outsider = await errorOf(() => save(actors.outsider, { title: 'x', tags: ['a'] }));
+    expect(outsider.code).toBe(INSUFFICIENT_PRIVILEGE);
     const signedOut = await errorOf(() => save(anon, { title: 'x', tags: ['a'] }));
     expect(signedOut.code).toBe(INSUFFICIENT_PRIVILEGE);
   });
@@ -321,11 +321,11 @@ describe('recipe_list tags', () => {
     expect(await list(`tags @> $1::text::text[]`, [literal])).toEqual([rows[0]!.id]);
   });
 
-  it('shows the groceries role nothing', async () => {
+  it('shows a non-member nothing', async () => {
     await addRecipes();
     const { rows } = await queryAs(
       db,
-      actors.groceries,
+      actors.outsider,
       `select id from public.recipe_list where tags @> '{soup}'`,
     );
     expect(rows).toEqual([]);

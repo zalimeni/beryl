@@ -51,7 +51,7 @@ it('the empty "To fix" list has no picture', () => {
 });
 
 describe.each([
-  ['the empty Devices list', 'app/(app)/settings/devices/page.tsx', 'LogoBust'],
+  ['the empty Devices list', 'app/(app)/settings/devices/device-list.tsx', 'LogoBust'],
   ['the recipe list', 'app/(app)/recipes/recipe-results.tsx', 'LogoBust'],
   ['the recipe list', 'app/(app)/recipes/recipe-results.tsx', 'pose="book"'],
   ['the empty grocery list', 'app/(app)/groceries/page.tsx', 'pose="thumbs-up"'],

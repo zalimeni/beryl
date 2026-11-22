@@ -29,7 +29,7 @@ The notification lines:
 
 ## Build the Shortcut
 
-You need a device token with the Editor role. An admin issues one in More, then Devices, and picks Editor as its role. A Groceries device cannot share. See "Who may share" below.
+You need a Send to Beryl device token. An admin or an editor issues one in More, then Devices, and picks "Send to Beryl" under "Used for". A Grocery sync token cannot share. See "Who may share" below.
 
 In the Shortcuts app, make a new Shortcut named **Send to Beryl**:
 
@@ -47,7 +47,7 @@ In the Shortcuts app, make a new Shortcut named **Send to Beryl**:
 5. Add **Get Dictionary Value**: get the value for `summary` in **Contents of URL**.
 6. Add **Show Notification** with **Dictionary Value**.
 
-Replace `<your-supabase-url>` with the project URL and `<device token>` with the token. Never put either in the repo, an issue, or a chat. The token is a secret: anyone who has it can add recipes until an admin revokes the device.
+Replace `<your-supabase-url>` with the project URL and `<device token>` with the token. Never put either in the repo, an issue, or a chat. The token is a secret: anyone who has it can add recipes until the device is revoked.
 
 From Instagram: if the post may be behind a sign-in wall, first press **...**, then copy the caption. Then press **Copy link** and paste it under the caption, so the copied text has the post's link. Then press Share, then **Send to Beryl**. Beryl saves from the copied text only when it has this post's link (or the request has `text_source` = `share`, see the contract), so old clipboard text is never saved as the wrong recipe. When it does not, the post goes to To fix with the text, and you can fix it there.
 
@@ -98,16 +98,16 @@ Every response is JSON with `version`, `ok`, and a one-line `summary`. A success
 
 ### Errors
 
-| Status | `error`              | When                                                                                                                                                                        |
-| ------ | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 400    | `bad_request`        | The body is not a JSON object, or it has no acceptable link.                                                                                                                |
-| 401    | `unauthorized`       | No token, a token of the wrong shape, an unknown token, or a revoked device.                                                                                                |
-| 403    | `forbidden`          | The device's effective role is not Editor: a Groceries device, or an issuer who is no longer an admin or an editor (SQLSTATE `BR403`). Any other permission error is a 500. |
-| 404    | `not_found`          | The path does not end in `/v1/capture`.                                                                                                                                     |
-| 405    | `method_not_allowed` | Not `POST`.                                                                                                                                                                 |
-| 413    | `too_large`          | The body is over 64 KB.                                                                                                                                                     |
-| 429    | `rate_limited`       | The device made 30 requests in the last hour. `Retry-After` is 3600.                                                                                                        |
-| 500    | `server_error`       | Anything else. The summary says to try again later. The log holds only a code.                                                                                              |
+| Status | `error`              | When                                                                                                                                               |
+| ------ | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 400    | `bad_request`        | The body is not a JSON object, or it has no acceptable link.                                                                                       |
+| 401    | `unauthorized`       | No token, a token of the wrong shape, an unknown token, or a revoked device.                                                                       |
+| 403    | `forbidden`          | The device is not a Send to Beryl (`capture`) device, or its issuer is no longer a member (SQLSTATE `BR403`). Any other permission error is a 500. |
+| 404    | `not_found`          | The path does not end in `/v1/capture`.                                                                                                            |
+| 405    | `method_not_allowed` | Not `POST`.                                                                                                                                        |
+| 413    | `too_large`          | The body is over 64 KB.                                                                                                                            |
+| 429    | `rate_limited`       | The device made 30 requests in the last hour. `Retry-After` is 3600.                                                                               |
+| 500    | `server_error`       | Anything else. The summary says to try again later. The log holds only a code.                                                                     |
 
 Every 401 looks the same, whatever was wrong with the token. No error repeats the link, the text, or anything from the page.
 
@@ -125,25 +125,27 @@ Every 401 looks the same, whatever was wrong with the token. No error repeats th
 
 ## Who may share
 
-The `capture` function uses the devices in More, then Devices (`grocery_devices`). Each device has a role, picked when it is added, like a member's role on invite:
+The `capture` function uses the devices in More, then Devices (`grocery_devices`). Each device has a purpose, picked when it is added and never changed. No token does both (#303):
 
-| Device role | Grocery sync | Share to Beryl |
-| ----------- | ------------ | -------------- |
-| Groceries   | Yes          | No (403)       |
-| Editor      | Yes          | Yes            |
+| Purpose   | Label in the app | Grocery sync | Share to Beryl |
+| --------- | ---------------- | ------------ | -------------- |
+| `sync`    | Grocery sync     | Yes          | No (403)       |
+| `capture` | Send to Beryl    | No (401)     | Yes            |
 
-Admin is never a device role. Groceries is selected first in the picker, so a device made for the grocery Shortcut cannot add recipes unless an admin picks Editor for it.
+Grocery sync is selected first in the picker, so a device made for the grocery Shortcut cannot add recipes unless the person adding it picks Send to Beryl.
 
-On every call the device acts with its effective role: the lower of its own role and the current role of the member who issued it. So an Editor device stops sharing at once when its issuer is moved to the groceries role or removed, and works again if the issuer becomes an editor again. A device's role is never above its issuer's role when it is added; the database checks this. Only admins can add devices today, so the cap matters only if that changes. A device's role cannot be changed later. Revoke it and add a new one.
+A device works only while the member who issued it is a member now. So a Send to Beryl device stops at once when its issuer is removed, and works again if they are added back. Admins and editors may add devices. An editor sees and revokes only the devices they added; an admin sees and revokes every device. A device's purpose cannot be changed later. Revoke it and add a new one.
+
+Until 21 Nov a device had a member role instead (`groceries` or `editor`, #268). The migration of #303 gave each `groceries` device the purpose `sync` and each `editor` device the purpose `capture`.
 
 ## Security
 
 - **Device token.** The function checks the token's shape before it reads the body, then hashes it with SHA-256. Only the hash goes to the database, which finds the device by hash (see "Device tokens" in [Grocery sync](grocery-sync.md)). No code compares secrets, so no constant-time compare is needed. The function never logs a token, a header, a link, or shared text.
-- **Role.** The database works out the device's effective role (the lower of the device role and the issuer's current role) on every call, inside each function, and refuses anything below Editor.
-- **Order of checks.** Route, method, token shape, body size, then one database call that checks the device, the role, and the rate limit. Only after that does the function fetch a page.
+- **Purpose.** On every call, inside each function, the database checks that the device is a `capture` device and that its issuer is a member now, and refuses it otherwise.
+- **Order of checks.** Route, method, token shape, body size, then one database call that checks the device, its purpose and issuer, and the rate limit. Only after that does the function fetch a page.
 - **Rate limit.** 30 requests per device per hour, in `capture_rate_limits`. A refused request does not raise the count past the limit.
 - **SSRF.** Pages are fetched with the URL import's guard, copied into `packages/core/src/recipe-import/url-guard.ts` and `fetch-page.ts`: https only, public names only, every resolved address checked (private, loopback, link-local, metadata, and other special ranges are refused), redirects followed by hand and checked again, 8 seconds, 2 MB, HTML only, no cookies and no credentials. The secret key is never sent to a page.
-- **Residual risk: DNS rebinding.** As in the URL import, the name is resolved, checked, and then resolved again by `fetch`. Accepted for the same reason: only devices that an admin issued can reach the fetch.
+- **Residual risk: DNS rebinding.** As in the URL import, the name is resolved, checked, and then resolved again by `fetch`. Accepted for the same reason: only devices that a member issued can reach the fetch.
 - **Name lookup.** The function resolves names with `Deno.resolveDns` (A and AAAA). If the lookup fails, the page is refused and the link goes to To fix. That `Deno.resolveDns` works on the hosted Edge Runtime is **Not confirmed**.
 - **Untrusted text.** Page and clipboard text is read as data. Only the recipe fields read from it are saved. To fix keeps the copied text as a JSON string, which the To fix page shows as plain text. A title in a notification is cleaned of control and direction characters and cut to 80 characters.
 - **Least privilege.** The secret key can call only the four capture functions and the grocery-sync functions for this purpose. Each takes the token hash and refuses without a valid device. The save function reads only six recipe keys, always saves as To try and not reviewed, and repeats the editor's limits.

@@ -10,8 +10,9 @@
 //
 // - Database calls go to SUPABASE_URL with the secret key, and only to the
 //   four capture functions through PostgREST. service_role can do nothing
-//   else through them: each function checks the device token hash, the
-//   role of the member who issued the device, and the rate limit.
+//   else through them: each function checks the device token hash, that
+//   the device is a capture device whose issuer is still a member, and the
+//   rate limit.
 // - Recipe pages go through core/fetch-page.ts, the URL import's SSRF
 //   guard: https only, public names only, every resolved address checked,
 //   at most 3 redirects each checked again, 8 seconds, 2 MB, no

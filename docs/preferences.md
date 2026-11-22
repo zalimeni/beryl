@@ -14,12 +14,11 @@ When you add a new setting, add a column or a row for it. Do not add a constant 
 
 ## Who can edit
 
-| Role        | Household  | Preferences             | Notes                   |
-| ----------- | ---------- | ----------------------- | ----------------------- |
-| `admin`     | Read, edit | Read, add, edit, delete | Read, add, edit, delete |
-| `editor`    | Read, edit | Read, add, edit, delete | Read, add, edit, delete |
-| `groceries` | No access  | No access               | No access               |
-| No row      | No access  | No access               | No access               |
+| Role     | Household  | Preferences             | Notes                   |
+| -------- | ---------- | ----------------------- | ----------------------- |
+| `admin`  | Read, edit | Read, add, edit, delete | Read, add, edit, delete |
+| `editor` | Read, edit | Read, add, edit, delete | Read, add, edit, delete |
+| No row   | No access  | No access               | No access               |
 
 Signed-out requests have no access either. The database enforces this with row-level security. The web pages only decide what to show.
 

@@ -11,12 +11,16 @@ export type GroceryListItemRow = Pick<
 
 export type GroceryQueueRow = Pick<Tables<'grocery_queue'>, 'id' | 'title' | 'created_at'>;
 
-/** A device row as admins may read it. The token hash is not readable. */
+/**
+ * A device row as a member may read it: an admin reads every device, an
+ * editor only their own. The token hash is not readable.
+ */
 export type GroceryDeviceRow = Pick<
   Tables<'grocery_devices'>,
   | 'id'
   | 'name'
-  | 'role'
+  | 'purpose'
+  | 'created_by'
   | 'created_at'
   | 'last_used_at'
   | 'last_pull_at'

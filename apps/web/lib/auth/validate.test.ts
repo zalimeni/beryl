@@ -26,10 +26,10 @@ describe('parseForm addMember', () => {
     'treats a missing or blank name as none (%j)',
     (extra) => {
       expect(
-        parseForm('addMember', form({ email: 'a@example.com', role: 'groceries', ...extra })),
+        parseForm('addMember', form({ email: 'a@example.com', role: 'admin', ...extra })),
       ).toEqual({
         ok: true,
-        data: { email: 'a@example.com', displayName: null, role: 'groceries' },
+        data: { email: 'a@example.com', displayName: null, role: 'admin' },
       });
     },
   );
@@ -40,6 +40,7 @@ describe('parseForm addMember', () => {
     [{ email: `${'a'.repeat(250)}@x.io`, role: 'editor' }, ['email']],
     [{ email: 'a@example.com', displayName: 'x'.repeat(81), role: 'editor' }, ['displayName']],
     [{ email: 'a@example.com', role: 'owner' }, ['role']],
+    [{ email: 'a@example.com', role: 'groceries' }, ['role']],
     [{ email: 'a@example.com' }, ['role']],
     [{}, ['email', 'role']],
   ])('rejects %j', (values, fields) => {
@@ -121,9 +122,16 @@ describe('parseForm changePassword', () => {
 
 describe('parseForm changeRole and removeMember', () => {
   it('accepts a uuid and a role', () => {
-    expect(parseForm('changeRole', { userId: uuid, role: 'groceries' })).toEqual({
+    expect(parseForm('changeRole', { userId: uuid, role: 'editor' })).toEqual({
       ok: true,
-      data: { userId: uuid, role: 'groceries' },
+      data: { userId: uuid, role: 'editor' },
+    });
+  });
+
+  it('rejects the old groceries role', () => {
+    expect(parseForm('changeRole', { userId: uuid, role: 'groceries' })).toEqual({
+      ok: false,
+      fields: ['role'],
     });
   });
 

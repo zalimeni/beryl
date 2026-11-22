@@ -158,7 +158,7 @@ Deno.test('an unknown device gets 401 and nothing is fetched', async () => {
   assertEquals(pageCalls(seen).length, 0);
 });
 
-Deno.test('a groceries-role device gets 403 and nothing is fetched', async () => {
+Deno.test('a sync device gets 403 and nothing is fetched', async () => {
   const seen: Seen[] = [];
   const rpc = { ...RPC_OK, capture_begin: { status: 403, body: { code: 'BR403' } } };
   const response = await createApp(newStyle, fakeFetch(seen, rpc), publicResolve)(share());

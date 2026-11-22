@@ -108,12 +108,11 @@ describe('seed.sql', () => {
     expect(members.rows).toEqual([
       { role: 'admin', email: 'e2e-admin@example.test' },
       { role: 'editor', email: 'e2e-editor@example.test' },
-      { role: 'groceries', email: 'e2e-groceries@example.test' },
     ]);
     const identities = await conn.query<{ n: number }>(
       'select count(*)::int as n from auth.identities',
     );
-    expect(identities.rows[0]?.n).toBe(3);
+    expect(identities.rows[0]?.n).toBe(2);
   });
 
   it('adds nothing a second time', async () => {
@@ -123,7 +122,7 @@ describe('seed.sql', () => {
       `select (select count(*)::int from auth.users) as users,
               (select count(*)::int from recipes) as recipes`,
     );
-    expect(counts.rows[0]).toEqual({ users: 3, recipes: 3 });
+    expect(counts.rows[0]).toEqual({ users: 2, recipes: 3 });
   });
 
   it('adds no people to a database that already has one', async () => {

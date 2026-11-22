@@ -53,7 +53,7 @@ migration role cannot change them, so keep extensions out of `public`.
 A table made in the Dashboard Table Editor gets no API-role grants.
 Grant access in a migration.
 
-`supabase/seed.sql` holds synthetic test data: three test people (one
+`supabase/seed.sql` holds synthetic test data: two test people (one
 for each role) and a few made-up recipes. It applies after all
 migrations and must contain nothing specific to any household.
 Local stacks and the Supabase preview branch of each pull request apply

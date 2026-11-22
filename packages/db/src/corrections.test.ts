@@ -13,7 +13,6 @@ const INVALID_PARAMETER = '22023';
 const ids = {
   admin: '00000000-0000-4000-8000-00000000000a',
   editor: '00000000-0000-4000-8000-00000000000e',
-  groceries: '00000000-0000-4000-8000-000000000009',
   outsider: '00000000-0000-4000-8000-000000000000',
   recipe: '10000000-0000-4000-8000-000000000001',
   privateRecipe: '10000000-0000-4000-8000-000000000002',
@@ -28,14 +27,13 @@ const ids = {
 const actors = {
   admin: user(ids.admin),
   editor: user(ids.editor),
-  groceries: user(ids.groceries),
   outsider: user(ids.outsider),
   anon,
 } satisfies Record<string, Actor>;
 type ActorName = keyof typeof actors;
 const entries = Object.keys(actors) as ActorName[];
 const allowed: ActorName[] = ['admin', 'editor'];
-const hidden: ActorName[] = ['groceries', 'outsider'];
+const hidden: ActorName[] = ['outsider'];
 
 type Outcome =
   | { readonly status: 'ok'; readonly rows: number }
@@ -89,7 +87,7 @@ let db: PGlite;
 
 beforeAll(async () => {
   db = await createMigratedDb();
-  for (const id of [ids.admin, ids.editor, ids.groceries, ids.outsider]) {
+  for (const id of [ids.admin, ids.editor, ids.outsider]) {
     await createAuthUser(db, id);
   }
 }, 60_000);
@@ -100,8 +98,8 @@ beforeEach(async () => {
       public.parse_corrections cascade;
   `);
   await db.query(
-    `insert into public.members (user_id, role) values ($1, 'admin'), ($2, 'editor'), ($3, 'groceries')`,
-    [ids.admin, ids.editor, ids.groceries],
+    `insert into public.members (user_id, role) values ($1, 'admin'), ($2, 'editor')`,
+    [ids.admin, ids.editor],
   );
   await db.query(
     `insert into public.recipes (id, title, exclude_from_fixtures)

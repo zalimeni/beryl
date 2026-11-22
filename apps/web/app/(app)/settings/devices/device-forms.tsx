@@ -3,11 +3,12 @@
 import { useActionState, useState } from 'react';
 import { idle, type FormState } from '../../../../lib/forms';
 import {
-  DEFAULT_DEVICE_ROLE,
-  DEVICE_ROLE_HINTS,
-  deviceRoleLabel,
-  type DeviceRole,
-} from '../../../../lib/groceries/device-roles';
+  DEFAULT_DEVICE_PURPOSE,
+  DEVICE_PURPOSE_HINTS,
+  DEVICE_PURPOSE_LABELS,
+  DEVICE_PURPOSES,
+  type DevicePurpose,
+} from '../../../../lib/groceries/device-purposes';
 import { issueDevice, revokeDevice, type IssueState } from './actions';
 
 const issueIdle: IssueState = { status: 'idle' };
@@ -39,37 +40,33 @@ function CopyButton({ text }: { text: string }) {
   );
 }
 
-/** The role picker. Groceries is listed and selected first. */
-function DeviceRoleField({ choices }: { choices: readonly DeviceRole[] }) {
-  const [role, setRole] = useState<DeviceRole>(
-    choices.includes(DEFAULT_DEVICE_ROLE)
-      ? DEFAULT_DEVICE_ROLE
-      : (choices[0] ?? DEFAULT_DEVICE_ROLE),
-  );
+/** The purpose picker. Grocery sync is listed and selected first. */
+export function DevicePurposeField() {
+  const [purpose, setPurpose] = useState<DevicePurpose>(DEFAULT_DEVICE_PURPOSE);
   return (
     <div className="field">
-      <label htmlFor="device-role">Role</label>
+      <label htmlFor="device-purpose">Used for</label>
       <select
-        id="device-role"
-        name="role"
-        value={role}
-        aria-describedby="device-role-hint"
-        onChange={(event) => setRole(event.target.value as DeviceRole)}
+        id="device-purpose"
+        name="purpose"
+        value={purpose}
+        aria-describedby="device-purpose-hint"
+        onChange={(event) => setPurpose(event.target.value as DevicePurpose)}
       >
-        {choices.map((choice) => (
+        {DEVICE_PURPOSES.map((choice) => (
           <option key={choice} value={choice}>
-            {deviceRoleLabel(choice)}
+            {DEVICE_PURPOSE_LABELS[choice]}
           </option>
         ))}
       </select>
-      <p id="device-role-hint" className="hint">
-        {DEVICE_ROLE_HINTS[role]}
+      <p id="device-purpose-hint" className="hint">
+        {DEVICE_PURPOSE_HINTS[purpose]}
       </p>
     </div>
   );
 }
 
-export function IssueDeviceForm({ roles }: { roles: readonly DeviceRole[] }) {
+export function IssueDeviceForm() {
   const [state, action, pending] = useActionState(issueDevice, issueIdle);
   return (
     <>
@@ -86,7 +83,7 @@ export function IssueDeviceForm({ roles }: { roles: readonly DeviceRole[] }) {
             required
           />
         </div>
-        <DeviceRoleField choices={roles} />
+        <DevicePurposeField />
         {state.status === 'error' ? (
           <p className="error" role="alert">
             {state.message}
@@ -99,8 +96,8 @@ export function IssueDeviceForm({ roles }: { roles: readonly DeviceRole[] }) {
       {state.status === 'issued' ? (
         <div className="card device-token" role="status">
           <p>
-            Token for {state.name} ({deviceRoleLabel(state.role)}). Copy it into the Shortcut now.
-            It is shown only once.
+            Token for {state.name} ({DEVICE_PURPOSE_LABELS[state.purpose]}). Copy it into the
+            Shortcut now. It is shown only once.
           </p>
           <code className="device-token-value">{state.token}</code>
           <div className="inline">
@@ -118,7 +115,7 @@ export function RevokeDeviceButton({ id, name }: { id: string; name: string }) {
     <form
       action={action}
       onSubmit={(event) => {
-        if (!window.confirm(`Revoke ${name}? Its Shortcut will stop syncing.`)) {
+        if (!window.confirm(`Revoke ${name}? Its Shortcut will stop working.`)) {
           event.preventDefault();
         }
       }}

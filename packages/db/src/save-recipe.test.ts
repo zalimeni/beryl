@@ -15,7 +15,6 @@ const NO_DATA_FOUND = 'P0002';
 const ids = {
   admin: '00000000-0000-4000-8000-00000000000a',
   editor: '00000000-0000-4000-8000-00000000000e',
-  groceries: '00000000-0000-4000-8000-000000000009',
   outsider: '00000000-0000-4000-8000-000000000000',
   missing: '10000000-0000-4000-8000-0000000000ff',
   canonical: '20000000-0000-4000-8000-000000000001',
@@ -24,7 +23,6 @@ const ids = {
 const actors = {
   admin: user(ids.admin),
   editor: user(ids.editor),
-  groceries: user(ids.groceries),
   outsider: user(ids.outsider),
 } satisfies Record<string, Actor>;
 
@@ -46,7 +44,7 @@ let db: PGlite;
 
 beforeAll(async () => {
   db = await createMigratedDb();
-  for (const id of [ids.admin, ids.editor, ids.groceries, ids.outsider]) {
+  for (const id of [ids.admin, ids.editor, ids.outsider]) {
     await createAuthUser(db, id);
   }
 }, 60_000);
@@ -54,8 +52,8 @@ beforeAll(async () => {
 beforeEach(async () => {
   await db.exec('truncate public.members, public.recipes, public.canonical_ingredients cascade');
   await db.query(
-    `insert into public.members (user_id, role) values ($1, 'admin'), ($2, 'editor'), ($3, 'groceries')`,
-    [ids.admin, ids.editor, ids.groceries],
+    `insert into public.members (user_id, role) values ($1, 'admin'), ($2, 'editor')`,
+    [ids.admin, ids.editor],
   );
   await db.query(`insert into public.canonical_ingredients (id, name) values ($1, 'fixture')`, [
     ids.canonical,
@@ -381,14 +379,14 @@ describe('save_recipe update', () => {
 });
 
 describe('save_recipe access', () => {
-  it.each(['groceries', 'outsider'] as const)('stops %s creating a recipe', async (name) => {
+  it.each(['outsider'] as const)('stops %s creating a recipe', async (name) => {
     const error = await saveError(actors[name], { title: 'Not allowed' });
     expect(error.code).toBe(INSUFFICIENT_PRIVILEGE);
     const { rows } = await db.query('select 1 from public.recipes');
     expect(rows).toHaveLength(0);
   });
 
-  it.each(['groceries', 'outsider'] as const)(
+  it.each(['outsider'] as const)(
     'stops %s updating a recipe, and leaves its lines',
     async (name) => {
       const id = await save(actors.admin, { title: 'Mine' }, [{ original_text: 'keep me' }]);

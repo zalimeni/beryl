@@ -7,7 +7,7 @@ import { anon, createAuthUser, queryAs, service, user, type Actor } from './rls'
 const INSUFFICIENT_PRIVILEGE = '42501';
 const INVALID_AUTHORIZATION = '28000';
 const INVALID_PARAMETER = '22023';
-// Custom code for "the issuing member may not add recipes". Not 42501.
+// Custom code for "this device may not add recipes". Not 42501.
 const ROLE_REFUSED = 'BR403';
 const RATE_LIMITED = '53400';
 
@@ -15,11 +15,9 @@ const RATE_LIMITED = '53400';
 const ids = {
   admin: '00000000-0000-4000-8000-00000000000a',
   editor: '00000000-0000-4000-8000-00000000000e',
-  groceries: '00000000-0000-4000-8000-000000000009',
   former: '00000000-0000-4000-8000-0000000000f0',
   adminDevice: '70000000-0000-4000-8000-000000000001',
   editorDevice: '70000000-0000-4000-8000-000000000002',
-  groceriesDevice: '70000000-0000-4000-8000-000000000003',
   formerDevice: '70000000-0000-4000-8000-000000000004',
   orphanDevice: '70000000-0000-4000-8000-000000000005',
   revokedDevice: '70000000-0000-4000-8000-000000000006',
@@ -31,7 +29,6 @@ const ids = {
 const tokens = {
   admin: `bgs_${'A'.repeat(43)}`,
   editor: `bgs_${'E'.repeat(43)}`,
-  groceries: `bgs_${'G'.repeat(43)}`,
   former: `bgs_${'F'.repeat(43)}`,
   orphan: `bgs_${'O'.repeat(43)}`,
   revoked: `bgs_${'R'.repeat(43)}`,
@@ -47,7 +44,7 @@ let db: PGlite;
 
 beforeAll(async () => {
   db = await createMigratedDb();
-  for (const id of [ids.admin, ids.editor, ids.groceries, ids.former]) {
+  for (const id of [ids.admin, ids.editor, ids.former]) {
     await createAuthUser(db, id);
   }
   for (const name of Object.keys(tokens) as TokenName[]) {
@@ -61,24 +58,21 @@ beforeEach(async () => {
     truncate public.members, public.grocery_devices, public.capture_rate_limits,
       public.recipes, public.attention_items, public.canonical_ingredients cascade;
   `);
-  // Every issuer starts as an editor or admin, so the role cap lets each
-  // device be an editor device. Then the groceries issuer is demoted, the
-  // former issuer leaves, and the orphan device loses its issuer, as they
-  // would in use.
+  // Every issuer starts as a member. Then the former issuer leaves, and
+  // the orphan device loses its issuer, as they would in use.
   await db.query(
     `insert into public.members (user_id, role) values
-       ($1, 'admin'), ($2, 'editor'), ($3, 'editor'), ($4, 'editor')`,
-    [ids.admin, ids.editor, ids.groceries, ids.former],
+       ($1, 'admin'), ($2, 'editor'), ($3, 'editor')`,
+    [ids.admin, ids.editor, ids.former],
   );
   await db.query(
-    `insert into public.grocery_devices (id, name, token_hash, created_by, role, revoked_at) values
-       ($1, 'Admin phone', $2, $3, 'editor', null),
-       ($4, 'Editor phone', $5, $6, 'editor', null),
-       ($7, 'Groceries phone', $8, $9, 'editor', null),
-       ($10, 'Former phone', $11, $12, 'editor', null),
-       ($13, 'Orphan phone', $14, $3, 'editor', null),
-       ($15, 'Old phone', $16, $3, 'editor', now()),
-       ($17, 'Shop phone', $18, $3, 'groceries', null)`,
+    `insert into public.grocery_devices (id, name, token_hash, created_by, purpose, revoked_at) values
+       ($1, 'Admin phone', $2, $3, 'capture', null),
+       ($4, 'Editor phone', $5, $6, 'capture', null),
+       ($7, 'Former phone', $8, $9, 'capture', null),
+       ($10, 'Orphan phone', $11, $3, 'capture', null),
+       ($12, 'Old phone', $13, $3, 'capture', now()),
+       ($14, 'Shop phone', $15, $3, 'sync', null)`,
     [
       ids.adminDevice,
       hashes.admin,
@@ -86,9 +80,6 @@ beforeEach(async () => {
       ids.editorDevice,
       hashes.editor,
       ids.editor,
-      ids.groceriesDevice,
-      hashes.groceries,
-      ids.groceries,
       ids.formerDevice,
       hashes.former,
       ids.former,
@@ -100,9 +91,6 @@ beforeEach(async () => {
       hashes.shop,
     ],
   );
-  await db.query(`update public.members set role = 'groceries' where user_id = $1`, [
-    ids.groceries,
-  ]);
   await db.query(`delete from public.members where user_id = $1`, [ids.former]);
   await db.query(`update public.grocery_devices set created_by = null where id = $1`, [
     ids.orphanDevice,
@@ -269,13 +257,12 @@ describe('which devices may capture', () => {
   it.each([
     ['an admin', 'admin'],
     ['an editor', 'editor'],
-  ] as const)('an editor device issued by %s may', async (_name, token) => {
+  ] as const)('a capture device issued by %s may', async (_name, token) => {
     expect(await begin(token)).toEqual({ status: 'ok', value: { existing: null } });
   });
 
   it.each([
-    ['an admin, with the groceries role', 'shop', ROLE_REFUSED],
-    ['a groceries member', 'groceries', ROLE_REFUSED],
+    ['a sync device, issued by an admin', 'shop', ROLE_REFUSED],
     ['someone who is no longer a member', 'former', ROLE_REFUSED],
     ['nobody (issuer deleted)', 'orphan', ROLE_REFUSED],
     ['a revoked device', 'revoked', INVALID_AUTHORIZATION],
@@ -288,33 +275,34 @@ describe('which devices may capture', () => {
     expect(await scalar<number>('select count(*)::int as v from public.attention_items')).toBe(0);
   });
 
-  it('refuses a device once its issuer is moved to the groceries role', async () => {
+  it('refuses a device once its issuer is removed, and allows it once they are back', async () => {
     expect((await begin('editor')).status).toBe('ok');
-    await db.query(`update public.members set role = 'groceries' where user_id = $1`, [ids.editor]);
+    await db.query(`delete from public.members where user_id = $1`, [ids.editor]);
     expect(await begin('editor')).toEqual(failed(ROLE_REFUSED));
-  });
-
-  it('refuses an editor device once its admin issuer is moved to groceries', async () => {
-    expect((await begin('admin')).status).toBe('ok');
-    // The last admin cannot be demoted, so make another admin first.
-    await db.query(`update public.members set role = 'admin' where user_id = $1`, [ids.editor]);
-    await db.query(`update public.members set role = 'groceries' where user_id = $1`, [ids.admin]);
-    expect(await begin('admin')).toEqual(failed(ROLE_REFUSED));
-  });
-
-  it('lets an editor device capture again once its issuer is an editor again', async () => {
-    await db.query(`update public.members set role = 'groceries' where user_id = $1`, [ids.editor]);
-    expect(await begin('editor')).toEqual(failed(ROLE_REFUSED));
-    await db.query(`update public.members set role = 'editor' where user_id = $1`, [ids.editor]);
+    await db.query(`insert into public.members (user_id, role) values ($1, 'editor')`, [
+      ids.editor,
+    ]);
     expect((await begin('editor')).status).toBe('ok');
   });
 
-  it('keeps a groceries device refused when its issuer is an admin', async () => {
+  it('keeps a sync device refused when its issuer is an admin', async () => {
     expect(await begin('shop')).toEqual(failed(ROLE_REFUSED));
     expect(await run(service, 'select public.capture_catalog($1) as v', [hashes.shop])).toEqual(
       failed(ROLE_REFUSED),
     );
   });
+
+  it.each(['admin', 'editor'] as const)(
+    'refuses a capture device from %s on grocery sync, like an unknown token',
+    async (token) => {
+      expect(
+        await run(service, 'select public.grocery_sync_pull($1) as v', [hashes[token]]),
+      ).toEqual(failed(INVALID_AUTHORIZATION));
+      expect(
+        await run(service, `select public.grocery_sync_push($1, '[]') as v`, [hashes[token]]),
+      ).toEqual(failed(INVALID_AUTHORIZATION));
+    },
+  );
 
   it('records when the device was last used', async () => {
     await begin('admin');

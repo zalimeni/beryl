@@ -135,7 +135,8 @@ describe('migrations', () => {
         'other',
       ],
       grocery_buy_as: ['pantry', 'whole', 'measured'],
-      member_role: ['admin', 'editor', 'groceries'],
+      device_purpose: ['sync', 'capture'],
+      member_role: ['admin', 'editor'],
       plan_slot: ['prep_session', 'weeknight_meal', 'leftovers'],
       preference_rule_type: ['reduce', 'avoid_as_main'],
       recipe_course: [

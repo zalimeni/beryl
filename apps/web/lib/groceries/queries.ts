@@ -58,12 +58,17 @@ export async function loadGroceries(): Promise<GroceriesView> {
   };
 }
 
-/** Every device, newest first. Admins only; RLS returns none to anyone else. */
+/**
+ * Devices, newest first. RLS returns every device to an admin, only their own
+ * to an editor, and none to anyone else.
+ */
 export async function loadDevices(): Promise<GroceryDeviceRow[]> {
   const supabase = await createGroceriesClient();
   const { data, error } = await supabase
     .from('grocery_devices')
-    .select('id, name, role, created_at, last_used_at, last_pull_at, last_push_at, revoked_at')
+    .select(
+      'id, name, purpose, created_by, created_at, last_used_at, last_pull_at, last_push_at, revoked_at',
+    )
     .order('created_at', { ascending: false });
   if (error) throw new Error('load grocery devices', { cause: error });
   return data ?? [];

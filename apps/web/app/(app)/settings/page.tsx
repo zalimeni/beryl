@@ -5,6 +5,7 @@ import { ListRow } from '../../../components/ui/list-row';
 import { Page } from '../../../components/ui/page';
 import { ROLE_LABELS } from '../../../lib/auth/access';
 import { requireRole } from '../../../lib/auth/session';
+import { isDeviceManager } from '../../../lib/groceries/device-purposes';
 import { TAB_ROLES } from '../../../lib/nav/tabs';
 import { canManageRecipes } from '../../../lib/recipes/access';
 
@@ -29,7 +30,7 @@ export default async function SettingsPage() {
               chevron
             />
           ) : null}
-          {member.role === 'admin' ? (
+          {isDeviceManager(member.role) ? (
             <ListRow
               href="/settings/devices"
               title="Devices"

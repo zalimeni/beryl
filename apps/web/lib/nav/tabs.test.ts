@@ -9,7 +9,6 @@ describe('tabsForRole', () => {
   it.each([
     ['admin', ['plan', 'recipes', 'groceries', 'import', 'more']],
     ['editor', ['plan', 'recipes', 'groceries', 'import', 'more']],
-    ['groceries', ['groceries', 'more']],
     [undefined, []],
   ] as const)('%s sees %j', (role, expected) => {
     expect(ids(role)).toEqual(expected);
@@ -49,10 +48,9 @@ describe('tabsForRole', () => {
     expect(TABS.find((tab) => tab.id === 'import')?.href).toBe('/import');
   });
 
-  it('shows Import to admin and editor, and not to the groceries role', () => {
+  it('shows Import to admin and editor', () => {
     expect(ids('admin')).toContain('import');
     expect(ids('editor')).toContain('import');
-    expect(ids('groceries')).not.toContain('import');
   });
 
   it('has five tabs with unique paths', () => {
@@ -109,10 +107,10 @@ describe('activeTab', () => {
   });
 
   it('marks nothing when the role has no tab for the page', () => {
-    expect(activeTab('/recipes', tabsForRole('groceries'))).toBeNull();
+    expect(activeTab('/recipes', tabsForRole(undefined))).toBeNull();
   });
 
   it('marks the More tab for account pages, which every role may open', () => {
-    expect(activeTab('/settings/account', tabsForRole('groceries'))?.id).toBe('more');
+    expect(activeTab('/settings/account', tabsForRole('editor'))?.id).toBe('more');
   });
 });

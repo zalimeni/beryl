@@ -14,14 +14,12 @@ const INVALID_PARAMETER_VALUE = '22023';
 const ids = {
   admin: '00000000-0000-4000-8000-00000000000a',
   editor: '00000000-0000-4000-8000-00000000000e',
-  groceries: '00000000-0000-4000-8000-000000000009',
   outsider: '00000000-0000-4000-8000-000000000000',
 };
 
 const actors = {
   admin: user(ids.admin),
   editor: user(ids.editor),
-  groceries: user(ids.groceries),
   outsider: user(ids.outsider),
   anon,
 } satisfies Record<string, Actor>;
@@ -87,8 +85,8 @@ beforeEach(async () => {
     update public.household_settings set timezone = null;
   `);
   await db.query(
-    `insert into public.members (user_id, role) values ($1, 'admin'), ($2, 'editor'), ($3, 'groceries')`,
-    [ids.admin, ids.editor, ids.groceries],
+    `insert into public.members (user_id, role) values ($1, 'admin'), ($2, 'editor')`,
+    [ids.admin, ids.editor],
   );
 });
 
@@ -273,7 +271,6 @@ describe('timezone access by role', () => {
   it.each([
     ['admin', ok(1)],
     ['editor', ok(1)],
-    ['groceries', ok(0)],
     ['outsider', ok(0)],
     ['anon', denied],
   ] as [ActorName, object][])('%s: update gives %j', async (name, expected) => {
@@ -302,7 +299,7 @@ describe('timezone access by role', () => {
   });
 
   it('leaves the zone untouched after blocked writes', async () => {
-    for (const name of ['groceries', 'outsider', 'anon'] as const) {
+    for (const name of ['outsider', 'anon'] as const) {
       await attempt(actors[name], update);
     }
     expect(await storedZone()).toBeNull();
@@ -324,7 +321,7 @@ describe('timezone access by role', () => {
     );
   });
 
-  it.each(['groceries', 'outsider'] as const)('hides it from %s', async (name) => {
+  it.each(['outsider'] as const)('hides it from %s', async (name) => {
     await setZone('Asia/Kolkata');
     const { rows } = await queryAs(
       db,
@@ -426,7 +423,7 @@ describe('household_today() at the real current time', () => {
     // At least one of the two zones differs from UTC at any instant.
     for (const zone of [FAR_AHEAD, FAR_BEHIND]) {
       await setZone(zone);
-      for (const name of ['groceries', 'outsider'] as const) {
+      for (const name of ['outsider'] as const) {
         const row = await read(actors[name]);
         expect(row.today).toBe(row.utc);
       }
@@ -522,7 +519,7 @@ describe('household_today() at a fixed instant', () => {
     expect(await todayAt('2026-11-16T23:30:00Z', 'Pacific/Auckland', actors.admin)).toBe(
       '2026-11-17',
     );
-    for (const name of ['groceries', 'outsider'] as const) {
+    for (const name of ['outsider'] as const) {
       expect(await todayAt('2026-11-16T23:30:00Z', 'Pacific/Auckland', actors[name])).toBe(
         '2026-11-16',
       );
@@ -605,10 +602,10 @@ describe('active_preference_notes uses the household date', () => {
     expect(ahead.active.length).toBeLessThan(behind.active.length);
   });
 
-  it('keeps hiding notes from groceries and outsiders, with or without a zone', async () => {
+  it('keeps hiding notes from outsiders, with or without a zone', async () => {
     for (const zone of [null, FAR_AHEAD]) {
       await setZone(zone);
-      for (const name of ['groceries', 'outsider'] as const) {
+      for (const name of ['outsider'] as const) {
         expect((await read(actors[name])).active).toEqual([]);
       }
     }

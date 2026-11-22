@@ -15,7 +15,6 @@ const FOREIGN_KEY_VIOLATION = '23503';
 const ids = {
   admin: '00000000-0000-4000-8000-00000000000a',
   editor: '00000000-0000-4000-8000-00000000000e',
-  groceries: '00000000-0000-4000-8000-000000000009',
   outsider: '00000000-0000-4000-8000-000000000000',
 };
 
@@ -28,7 +27,6 @@ const cookedId = '30000000-0000-4000-8000-000000000001';
 const actors = {
   admin: user(ids.admin),
   editor: user(ids.editor),
-  groceries: user(ids.groceries),
   outsider: user(ids.outsider),
   anon,
 } satisfies Record<string, Actor>;
@@ -73,8 +71,8 @@ beforeAll(async () => {
 beforeEach(async () => {
   await db.exec(`truncate public.members, public.recipes cascade;`);
   await db.query(
-    `insert into public.members (user_id, role) values ($1, 'admin'), ($2, 'editor'), ($3, 'groceries')`,
-    [ids.admin, ids.editor, ids.groceries],
+    `insert into public.members (user_id, role) values ($1, 'admin'), ($2, 'editor')`,
+    [ids.admin, ids.editor],
   );
   await db.query(`insert into public.recipes (id, title) values ($1, 'First'), ($2, 'Second')`, [
     recipeA,
@@ -103,7 +101,6 @@ describe('cooked_meals access', () => {
   it.each([
     ['admin', ok(1)],
     ['editor', ok(1)],
-    ['groceries', ok(0)],
     ['outsider', ok(0)],
     ['anon', denied],
   ] as const)('select as %s', async (name, expected) => {
@@ -113,7 +110,6 @@ describe('cooked_meals access', () => {
   it.each([
     ['admin', ok(1)],
     ['editor', ok(1)],
-    ['groceries', denied],
     ['outsider', denied],
     ['anon', denied],
   ] as const)('insert as %s', async (name, expected) => {
@@ -123,7 +119,6 @@ describe('cooked_meals access', () => {
   it.each([
     ['admin', ok(1), 0],
     ['editor', ok(1), 0],
-    ['groceries', ok(0), 1],
     ['outsider', ok(0), 1],
     ['anon', denied, 1],
   ] as const)('delete as %s', async (name, expected, left) => {
@@ -240,7 +235,6 @@ describe('recipe_cook_stats', () => {
   it.each([
     ['admin', ok(1)],
     ['editor', ok(1)],
-    ['groceries', ok(0)],
     ['outsider', ok(0)],
     ['anon', denied],
   ] as const)('select as %s', async (name, expected) => {

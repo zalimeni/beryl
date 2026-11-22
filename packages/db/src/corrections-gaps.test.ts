@@ -20,7 +20,6 @@ const FOREIGN_KEY_VIOLATION = '23503';
 const ids = {
   admin: '00000000-0000-4000-8000-00000000000a',
   editor: '00000000-0000-4000-8000-00000000000e',
-  groceries: '00000000-0000-4000-8000-000000000009',
   outsider: '00000000-0000-4000-8000-000000000000',
   recipe: '10000000-0000-4000-8000-000000000001',
   privateRecipe: '10000000-0000-4000-8000-000000000002',
@@ -35,7 +34,6 @@ const ids = {
 const actors = {
   admin: user(ids.admin),
   editor: user(ids.editor),
-  groceries: user(ids.groceries),
   outsider: user(ids.outsider),
   anon,
   service,
@@ -45,7 +43,7 @@ let db: PGlite;
 
 beforeAll(async () => {
   db = await createMigratedDb();
-  for (const id of [ids.admin, ids.editor, ids.groceries, ids.outsider]) {
+  for (const id of [ids.admin, ids.editor, ids.outsider]) {
     await createAuthUser(db, id);
   }
 }, 60_000);
@@ -56,8 +54,8 @@ beforeEach(async () => {
       public.parse_corrections cascade;
   `);
   await db.query(
-    `insert into public.members (user_id, role) values ($1, 'admin'), ($2, 'editor'), ($3, 'groceries')`,
-    [ids.admin, ids.editor, ids.groceries],
+    `insert into public.members (user_id, role) values ($1, 'admin'), ($2, 'editor')`,
+    [ids.admin, ids.editor],
   );
   await db.query(
     `insert into public.recipes (id, title, exclude_from_fixtures)
@@ -234,16 +232,13 @@ describe('match_ingredient_line', () => {
     });
   });
 
-  it.each(['groceries', 'outsider'] as const)(
-    'as %s is refused like a missing line',
-    async (name) => {
-      await expect(match(actors[name], ids.line, ids.tomato, 'tomatos')).rejects.toMatchObject({
-        code: NO_DATA_FOUND,
-      });
-      expect(await corrections()).toEqual([]);
-      expect(await aliases()).toEqual([]);
-    },
-  );
+  it.each(['outsider'] as const)('as %s is refused like a missing line', async (name) => {
+    await expect(match(actors[name], ids.line, ids.tomato, 'tomatos')).rejects.toMatchObject({
+      code: NO_DATA_FOUND,
+    });
+    expect(await corrections()).toEqual([]);
+    expect(await aliases()).toEqual([]);
+  });
 
   it.each(['anon', 'service'] as const)('as %s is denied', async (name) => {
     await expect(match(actors[name], ids.line, ids.tomato, null)).rejects.toMatchObject({
@@ -341,7 +336,7 @@ describe('create_ingredient_for_line', () => {
     });
   });
 
-  it.each(['groceries', 'outsider'] as const)('as %s creates nothing', async (name) => {
+  it.each(['outsider'] as const)('as %s creates nothing', async (name) => {
     await expect(create(actors[name], ids.line2, { name: 'shallot' }, null)).rejects.toMatchObject({
       code: INSUFFICIENT_PRIVILEGE,
     });
@@ -485,7 +480,7 @@ describe('match_ingredient_line with the same wording elsewhere', () => {
     expect((await state(other))[0]?.canonical_ingredient_id).toBeNull();
   });
 
-  it.each(['groceries', 'outsider'] as const)('as %s changes no line', async (name) => {
+  it.each(['outsider'] as const)('as %s changes no line', async (name) => {
     await addLine(other, otherRecipe, 0);
     await expect(match(actors[name], chosen, salt, 'kosher salt')).rejects.toMatchObject({
       code: NO_DATA_FOUND,
@@ -859,7 +854,7 @@ describe('save_recipe_recording_edits', () => {
     });
   });
 
-  it.each(['groceries', 'outsider'] as const)('as %s records nothing', async (name) => {
+  it.each(['outsider'] as const)('as %s records nothing', async (name) => {
     await expect(
       saveWithEdits(actors[name], recipeJson(ids.recipe), lines('y'), [
         edit(ids.line, '2 tomatos'),
@@ -1001,7 +996,7 @@ describe('reopening a resolved attention item', () => {
     ).toEqual([{ resolved_at: null, resolved_by: null }]);
   });
 
-  it.each(['groceries', 'outsider'] as const)('changes nothing for %s', async (name) => {
+  it.each(['outsider'] as const)('changes nothing for %s', async (name) => {
     expect((await reopen(actors[name])).rows).toHaveLength(0);
     expect(
       await rows('select resolved_at is not null as resolved from public.attention_items'),

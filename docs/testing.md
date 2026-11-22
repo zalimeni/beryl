@@ -21,11 +21,11 @@ The workflow skips, and passes, with a notice while the `VERCEL_AUTOMATION_BYPAS
 
 `supabase/seed.sql` adds synthetic data only:
 
-- Three test people, one for each role: `e2e-admin@example.test`, `e2e-editor@example.test`, and `e2e-groceries@example.test`. Each has a member row.
+- Two test people, one for each role: `e2e-admin@example.test` and `e2e-editor@example.test`. Each has a member row. (A third, `e2e-groceries@example.test`, went with the groceries role in #303. A preview branch seeded before that keeps the account with no member row.)
 - Three made-up recipes with ingredient lines, titled "Test lentil soup", "Test tray bake", and "Test bean salad".
 - The household settings row, if missing.
 
-**The test passwords are public and test-only.** They are in `apps/web/e2e/people.ts` and `supabase/seed.sql`: `beryl-e2e-admin-test`, `beryl-e2e-editor-test`, and `beryl-e2e-groceries-test`. They exist only on preview branches and local stacks. Set `E2E_ADMIN_PASSWORD`, `E2E_EDITOR_PASSWORD`, and `E2E_GROCERIES_PASSWORD` to use others, and change the seed to match.
+**The test passwords are public and test-only.** They are in `apps/web/e2e/people.ts` and `supabase/seed.sql`: `beryl-e2e-admin-test` and `beryl-e2e-editor-test`. They exist only on preview branches and local stacks. Set `E2E_ADMIN_PASSWORD` and `E2E_EDITOR_PASSWORD` to use others, and change the seed to match.
 
 ### Why the seed cannot reach production
 
@@ -37,15 +37,15 @@ The workflow skips, and passes, with a notice while the `VERCEL_AUTOMATION_BYPAS
 
 They are in `apps/web/e2e/`. They run in a phone-sized Chromium.
 
-| Journey                                         | File              |
-| ----------------------------------------------- | ----------------- |
-| The sign-in page renders (read-only smoke)      | `smoke.e2e.ts`    |
-| A signed-out visit goes to sign-in (read-only)  | `smoke.e2e.ts`    |
-| The editor signs in and sees five tabs          | `journeys.e2e.ts` |
-| The editor adds a recipe by hand                | `journeys.e2e.ts` |
-| The editor plans a meal and marks it cooked     | `journeys.e2e.ts` |
-| The groceries role sees only Groceries and More | `journeys.e2e.ts` |
-| A recipe draft stays after signing out          | `journeys.e2e.ts` |
+| Journey                                                 | File              |
+| ------------------------------------------------------- | ----------------- |
+| The sign-in page renders (read-only smoke)              | `smoke.e2e.ts`    |
+| A signed-out visit goes to sign-in (read-only)          | `smoke.e2e.ts`    |
+| The editor signs in and sees five tabs                  | `journeys.e2e.ts` |
+| The editor adds a recipe by hand                        | `journeys.e2e.ts` |
+| The editor plans a meal and marks it cooked             | `journeys.e2e.ts` |
+| An editor may open Devices and pick what a token is for | `journeys.e2e.ts` |
+| A recipe draft stays after signing out                  | `journeys.e2e.ts` |
 
 **URL import is not tested yet.** A preview cannot reach a fixture page without a live third-party site, and the import fetches from the server, so a page on the test machine is out of reach. Add that journey when there is a fixture host the preview can reach.
 

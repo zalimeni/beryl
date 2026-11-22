@@ -12,7 +12,6 @@ const INVALID_TEXT_REPRESENTATION = '22P02';
 const ids = {
   admin: '00000000-0000-4000-8000-00000000000a',
   editor: '00000000-0000-4000-8000-00000000000e',
-  groceries: '00000000-0000-4000-8000-000000000009',
   outsider: '00000000-0000-4000-8000-000000000000',
   flagged: '10000000-0000-4000-8000-000000000001',
   clean: '10000000-0000-4000-8000-000000000002',
@@ -23,7 +22,6 @@ const ids = {
 const actors = {
   admin: user(ids.admin),
   editor: user(ids.editor),
-  groceries: user(ids.groceries),
   outsider: user(ids.outsider),
   anon,
 } satisfies Record<string, Actor>;
@@ -32,7 +30,7 @@ let db: PGlite;
 
 beforeAll(async () => {
   db = await createMigratedDb();
-  for (const id of [ids.admin, ids.editor, ids.groceries, ids.outsider]) {
+  for (const id of [ids.admin, ids.editor, ids.outsider]) {
     await createAuthUser(db, id);
   }
 }, 60_000);
@@ -40,8 +38,8 @@ beforeAll(async () => {
 beforeEach(async () => {
   await db.exec('truncate public.members, public.recipes cascade');
   await db.query(
-    `insert into public.members (user_id, role) values ($1, 'admin'), ($2, 'editor'), ($3, 'groceries')`,
-    [ids.admin, ids.editor, ids.groceries],
+    `insert into public.members (user_id, role) values ($1, 'admin'), ($2, 'editor')`,
+    [ids.admin, ids.editor],
   );
   await db.query(
     `insert into public.recipes (id, title) values ($1, 'Flagged'), ($2, 'Clean'), ($3, 'Empty')`,
@@ -139,7 +137,6 @@ describe('recipe_list view', () => {
   it.each([
     ['admin', 3],
     ['editor', 3],
-    ['groceries', 0],
     ['outsider', 0],
   ] as const)('shows %s %i rows', async (name, expected) => {
     const { rows } = await queryAs(db, actors[name], 'select id from public.recipe_list');
@@ -164,11 +161,10 @@ describe('recipe_list view', () => {
   });
 
   it('hides flagged lines a role cannot read', async () => {
-    // The groceries role reads no ingredient lines, so even a marker built
-    // from a table it can read would show nothing. It reads no recipes either.
+    // A signed-in user who is not a member reads no recipes or lines.
     const { rows } = await queryAs(
       db,
-      actors.groceries,
+      actors.outsider,
       'select id from public.recipe_list where needs_review',
     );
     expect(rows).toEqual([]);
@@ -261,7 +257,7 @@ describe('recipe_list search_text', () => {
     expect(await search(actors.editor, words)).toEqual(expected);
   });
 
-  it.each(['groceries', 'outsider'] as const)('finds nothing for %s', async (name) => {
+  it.each(['outsider'] as const)('finds nothing for %s', async (name) => {
     expect(await search(actors[name], ['chicken'])).toEqual([]);
     const { rows } = await queryAs(db, actors[name], 'select id from public.recipe_list');
     expect(rows).toEqual([]);
@@ -331,7 +327,7 @@ describe('set_recipes_status()', () => {
     ]);
   });
 
-  it.each(['groceries', 'outsider'] as const)('changes nothing for %s', async (name) => {
+  it.each(['outsider'] as const)('changes nothing for %s', async (name) => {
     const changed = await setStatus(actors[name], [ids.flagged, ids.clean], 'keep');
     expect(changed).toBe(0);
     expect((await statuses()).every((row) => row.status === 'to_try' && !row.reviewed)).toBe(true);

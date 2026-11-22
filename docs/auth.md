@@ -56,12 +56,13 @@ We offer a code rather than a magic link because it suits phones better. On a ph
 
 Every person who may use the app has one row in the `members` table. The row holds their role.
 
-| Role        | What they can do                                                           |
-| ----------- | -------------------------------------------------------------------------- |
-| `admin`     | Everything, including managing members.                                    |
-| `editor`    | Recipes, plans, and groceries. Cannot manage members.                      |
-| `groceries` | The grocery list only. No recipes or plans. Signing in lands on Groceries. |
-| No row      | Nothing. They see a "No access" page after signing in.                     |
+| Role     | What they can do                                                                               |
+| -------- | ---------------------------------------------------------------------------------------------- |
+| `admin`  | Everything, including managing members and every device.                                       |
+| `editor` | Recipes, plans, and groceries. Adds devices, and sees and revokes only the devices they added. |
+| No row   | Nothing. They see a "No access" page after signing in.                                         |
+
+There was a third role, `groceries` (the grocery list only). On 16 Nov the owner chose to keep it; on 21 Nov the owner dropped it, because in grocery sync v2 people add items in Reminders, not in Beryl (#303). The migration removed any groceries members; an admin can add them again as editors.
 
 A role change takes effect on the person's next request. They do not need to sign in again.
 
@@ -77,23 +78,25 @@ The web app uses only the publishable key. It never uses the secret key, so ever
 
 "Rows" means the operation works on every row. "None" means reads return no rows and writes change nothing or fail. "Denied" means the role has no privilege at all, so the request fails.
 
-| Table                   | Operation              | admin | editor  | groceries | Signed in, no row | anon   |
-| ----------------------- | ---------------------- | ----- | ------- | --------- | ----------------- | ------ |
-| `recipes`               | all four               | Rows  | Rows    | None      | None              | Denied |
-| `recipe_ingredients`    | all four               | Rows  | Rows    | None      | None              | Denied |
-| `canonical_ingredients` | all four               | Rows  | Rows    | None      | None              | Denied |
-| `ingredient_aliases`    | all four               | Rows  | Rows    | None      | None              | Denied |
-| `attention_items`       | all four               | Rows  | Rows    | None      | None              | Denied |
-| `members`               | select                 | Rows  | Own row | Own row   | None              | Denied |
-| `members`               | insert                 | Yes   | None    | None      | None              | Denied |
-| `members`               | update                 | Rows  | None    | None      | None              | Denied |
-| `members`               | delete                 | Rows  | None    | None      | None              | Denied |
-| `grocery_devices`       | select, insert, update | Rows  | None    | None      | None              | Denied |
-| `grocery_list_items`    | select                 | Rows  | Rows    | Rows      | None              | Denied |
-| `grocery_purchases`     | select                 | Rows  | Rows    | Rows      | None              | Denied |
-| `grocery_queue`         | select, insert, delete | Rows  | Rows    | Rows      | None              | Denied |
+| Table                   | Operation              | admin | editor  | Signed in, no row | anon   |
+| ----------------------- | ---------------------- | ----- | ------- | ----------------- | ------ |
+| `recipes`               | all four               | Rows  | Rows    | None              | Denied |
+| `recipe_ingredients`    | all four               | Rows  | Rows    | None              | Denied |
+| `canonical_ingredients` | all four               | Rows  | Rows    | None              | Denied |
+| `ingredient_aliases`    | all four               | Rows  | Rows    | None              | Denied |
+| `attention_items`       | all four               | Rows  | Rows    | None              | Denied |
+| `members`               | select                 | Rows  | Own row | None              | Denied |
+| `members`               | insert                 | Yes   | None    | None              | Denied |
+| `members`               | update                 | Rows  | None    | None              | Denied |
+| `members`               | delete                 | Rows  | None    | None              | Denied |
+| `grocery_devices`       | select, insert, update | Rows  | Own     | None              | Denied |
+| `grocery_list_items`    | select                 | Rows  | Rows    | None              | Denied |
+| `grocery_purchases`     | select                 | Rows  | Rows    | None              | Denied |
+| `grocery_queue`         | select, insert, delete | Rows  | Rows    | None              | Denied |
 
 "All four" means select, insert, update, and delete.
+
+"Own" on `grocery_devices` means the devices that editor added (`created_by`). An editor may add a device, and see, rename, and revoke their own; an admin sees, renames, and revokes every device. Each device has a purpose, `sync` or `capture`, picked when it is added and never changed. See [Grocery sync](grocery-sync.md#device-tokens).
 
 The grocery tables have more rules, such as a token hash that nobody can read and a queue delete that works only on pending items. See [Grocery sync](grocery-sync.md#what-beryl-stores).
 
@@ -263,9 +266,9 @@ Members:
 14. Add the second account's email as Editor. Confirm it appears in the list. As that person, confirm the home page shows Editor.
 15. Add the same email again, as Admin. Confirm the "already a member" message, and that the role stays Editor.
 16. As the editor, open `/settings/members`. Confirm the app sends you to the home page. In the SQL editor, run as that user (role `authenticated`) `select public.add_member_by_email('<any email>', 'admin');`. Confirm it fails with "only admins can add members" for an email with an account and for one without.
-17. Add a third account as Groceries. In the SQL editor, run as that user `select * from recipes;`. Confirm it returns no rows.
+17. In the SQL editor, run `select public.add_member_by_email('<any email>', 'groceries');` as the admin. Confirm it fails with an invalid input value for `member_role`.
 18. As the only admin, try to change your own role. Confirm the app refuses with "You cannot remove or demote the last admin".
-19. Remove the groceries person. Confirm they now see "No access yet" with no "Claim admin" button.
+19. Remove the editor. Confirm they now see "No access yet" with no "Claim admin" button.
 
 Account:
 

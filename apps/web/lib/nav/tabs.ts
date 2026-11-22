@@ -27,9 +27,8 @@ export const TABS: readonly Tab[] = [
 ];
 
 /**
- * Who may open each tab's page. Plan follows the recipe roles: the members
- * page says the groceries role uses the grocery list only. The pages use
- * these same lists in their own checks.
+ * Who may open each tab's page. Every member role sees every tab today; the
+ * pages use these same lists in their own checks.
  */
 export const TAB_ROLES: Readonly<Record<TabId, readonly MemberRole[]>> = {
   plan: RECIPE_EDITOR_ROLES,

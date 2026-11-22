@@ -190,7 +190,7 @@ There are 16 tables. All are in the `public` schema.
 
 | Domain              | Tables and views                                                                        | Notes                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | ------------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Members and roles   | `members`                                                                               | One row per person. `role` is `admin` or `editor` (#303 removes the old `groceries` value). `user_id` references `auth.users` and cascades on delete.                                                                                                                                                                                                                                                                                |
+| Members and roles   | `members`                                                                               | One row per person. `role` is `admin` or `editor` (#303 removed the old `groceries` value). `user_id` references `auth.users` and cascades on delete.                                                                                                                                                                                                                                                                                |
 | Recipes             | `recipes`, `recipe_ingredients`, view `recipe_list`                                     | A recipe has `status` (`to_try`, `keep`, `retired`), `role` (`prep`, `quick`, `either`), `tags`, and `exclude_from_fixtures`. A line keeps `original_text`, the parsed fields, `item`, `needs_review`, `flag_only_unmatched`, and `fixed_at`. `recipe_list` adds `search_text`.                                                                                                                                                      |
 | Catalog and aliases | `canonical_ingredients`, `ingredient_aliases`                                           | A canonical row has a lowercase singular `name`, `food_group`, `shelf_life_class`, `nutrient_ref`, and `grams_per_unit`. An alias is unique across all ingredients.                                                                                                                                                                                                                                                                  |
 | Attention (To fix)  | `attention_items`, views `lines_to_fix`, `unmatched_wordings`, `attention_summary`      | Items have a `kind`: `import_failed`, `capture_incomplete`, `grocery_unmapped`, or `other`. The two views list flagged lines. The summary view feeds the Import count.                                                                                                                                                                                                                                                               |
@@ -215,9 +215,9 @@ Other facts:
 - The default privileges of `postgres` in `public` grant `anon` and `authenticated` nothing either, so a new table, view, sequence, or function stays closed until its migration grants it (#280, `20261121200000_no_default_api_grants.sql`). New functions still get `execute` for `PUBLIC` from Postgres, so each migration revokes it. The `supabase_admin` defaults still grant to all API roles; the migration role cannot change them, and no object in `public` belongs to that role.
 - Policies call `current_member_role()`. It is a `security definer` function that returns the caller's role or null. Policies wrap it in `(select ...)`, so Postgres evaluates it once for each statement.
 - Admin and editor can read and write recipes, the catalog, attention items, corrections, settings, preferences, the plan, and the cooked log.
-- Every member is an admin or an editor, and both can use the grocery tables (#303 removes the `groceries` role). A person cannot insert queue lines through the API: `grocery_queue_send` does it. A person can delete a pending line.
-- Only admins read or change `grocery_devices` (and never the token hash), and only admins write `members`.
-- Each device has a purpose, `sync` or `capture`, picked by an admin when the device is added (#303). A purpose cannot change. `grocery-sync` accepts only `sync` tokens, and `capture` accepts only `capture` tokens. A device works only while the member who issued it is still a member.
+- Every member is an admin or an editor, and both can use the grocery tables (#303 removed the `groceries` role). A person cannot insert queue lines through the API: `grocery_queue_send` does it. A person can delete a pending line.
+- Admins read and change every `grocery_devices` row; an editor adds devices and reads and changes only their own (#303). Nobody reads the token hash. Only admins write `members`.
+- Each device has a purpose, `sync` or `capture`, picked by the admin or editor who adds the device (#303). A purpose cannot change. `grocery-sync` accepts only `sync` tokens, and `capture` accepts only `capture` tokens. A device works only while the member who issued it is still a member.
 - A trigger blocks deleting or demoting the last admin. It applies to everyone, including the dashboard.
 - No role can truncate a table.
 
@@ -693,7 +693,7 @@ sequenceDiagram
   W->>D: Groceries page reads lines by state (as user, RLS)
 ```
 
-1. An admin issues a device token at Settings, Devices. The web server makes 32 random bytes, formats `bgs_<base64url>`, stores only the SHA-256 hash, and shows the token once.
+1. An admin or an editor issues a device token at Settings, Devices. The web server makes 32 random bytes, formats `bgs_<base64url>`, stores only the SHA-256 hash, and shows the token once.
 2. An admin or editor presses "Add to groceries" on a recipe or on the week plan. The web app reads the recipe lines, the buy-as kind of each catalog ingredient, and the open Beryl lines.
 3. `packages/core` combines the lines: one line per ingredient, amounts added where the unit is safe, recipe names kept. The review checklist shows pantry items unticked and kinds that are not set under "Not sure".
 4. "Send to list" calls `grocery_queue_send`. It writes `pending` lines and their recipe links in one transaction. A kind picked under "Not sure" is saved to the catalog.
@@ -799,24 +799,24 @@ flowchart LR
 
 ### 12.2 Keys and where they live
 
-| Secret or key                      | Where it lives                                                                                    | Who uses it                                                                  |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| Supabase publishable key           | Vercel environment (`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`). Supabase gives it to Edge Functions. | Web app and `mcp`. It is safe in the browser, because RLS protects the data. |
-| Supabase secret (service role) key | Supabase function environment only                                                                | `grocery-sync` (two RPCs) and `capture` (four RPCs). No other code reads it. |
-| Device tokens                      | Shown once to an admin, then held in the Shortcut. The database holds only the SHA-256 hash.      | `grocery-sync` and `capture` check the hash.                                 |
-| User session tokens                | Cookies set by `@supabase/ssr`                                                                    | Web app. `mcp` never sees a web session token as valid (no `client_id`).     |
-| Connector access tokens            | Held by Claude. Issued by Supabase Auth.                                                          | `mcp` verifies them against the JWKS.                                        |
-| Export database login              | GitHub secret `FIXTURE_EXPORT_DATABASE_URL` (and `..._CA`)                                        | The `Export corrections` workflow. The role can only read one view.          |
-| Capture URL list                   | GitHub secret or variable `FIXTURE_CAPTURE_URLS`                                                  | The `Capture fixtures` workflow.                                             |
+| Secret or key                      | Where it lives                                                                                                        | Who uses it                                                                  |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Supabase publishable key           | Vercel environment (`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`). Supabase gives it to Edge Functions.                     | Web app and `mcp`. It is safe in the browser, because RLS protects the data. |
+| Supabase secret (service role) key | Supabase function environment only                                                                                    | `grocery-sync` (two RPCs) and `capture` (four RPCs). No other code reads it. |
+| Device tokens                      | Shown once to the admin or editor who issues it, then held in the Shortcut. The database holds only the SHA-256 hash. | `grocery-sync` and `capture` check the hash.                                 |
+| User session tokens                | Cookies set by `@supabase/ssr`                                                                                        | Web app. `mcp` never sees a web session token as valid (no `client_id`).     |
+| Connector access tokens            | Held by Claude. Issued by Supabase Auth.                                                                              | `mcp` verifies them against the JWKS.                                        |
+| Export database login              | GitHub secret `FIXTURE_EXPORT_DATABASE_URL` (and `..._CA`)                                                            | The `Export corrections` workflow. The role can only read one view.          |
+| Capture URL list                   | GitHub secret or variable `FIXTURE_CAPTURE_URLS`                                                                      | The `Capture fixtures` workflow.                                             |
 
 The repo holds no secrets, project references, or project URLs. gitleaks runs as a pre-commit hook and in CI over the full history.
 
 ### 12.3 What each role can do
 
-| Role     | Can do                                                                                              |
-| -------- | --------------------------------------------------------------------------------------------------- |
-| `admin`  | Everything an editor can do. Also manage members, and issue, rename, and revoke devices.            |
-| `editor` | Recipes, imports, To fix, plan, cooked log, household settings, preferences, and the grocery lines. |
+| Role     | Can do                                                                                                                                              |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `admin`  | Everything an editor can do. Also manage members, and see, rename, and revoke every device.                                                         |
+| `editor` | Recipes, imports, To fix, plan, cooked log, household settings, preferences, and the grocery lines. Issue devices, and rename and revoke their own. |
 
 | No row | Nothing. The person sees `/no-access`. |
 | `anon` | Nothing. No table privilege. |

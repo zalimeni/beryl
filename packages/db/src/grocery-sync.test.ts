@@ -8,15 +8,17 @@ const INSUFFICIENT_PRIVILEGE = '42501';
 const INVALID_AUTHORIZATION = '28000';
 const INVALID_PARAMETER = '22023';
 const CHECK_VIOLATION = '23514';
+const NOT_NULL_VIOLATION = '23502';
 
 // Fixed ids keep the fixtures readable. They are random, not real users.
 const ids = {
   admin: '00000000-0000-4000-8000-00000000000a',
   editor: '00000000-0000-4000-8000-00000000000e',
-  groceries: '00000000-0000-4000-8000-000000000009',
+  editor2: '00000000-0000-4000-8000-000000000009',
   outsider: '00000000-0000-4000-8000-000000000000',
   device: '70000000-0000-4000-8000-000000000001',
   revokedDevice: '70000000-0000-4000-8000-000000000002',
+  editorDevice: '70000000-0000-4000-8000-000000000003',
   queued: '80000000-0000-4000-8000-000000000001',
   delivered: '80000000-0000-4000-8000-000000000002',
 };
@@ -25,16 +27,18 @@ const ids = {
 const TOKEN = `bgs_${'A'.repeat(43)}`;
 const REVOKED_TOKEN = `bgs_${'B'.repeat(43)}`;
 const UNKNOWN_TOKEN = `bgs_${'C'.repeat(43)}`;
+const EDITOR_TOKEN = `bgs_${'D'.repeat(43)}`;
 let hash: string;
 let revokedHash: string;
 let unknownHash: string;
+let editorHash: string;
 
 const NOW = new Date('2026-11-15T12:00:00Z');
 
 const actors = {
   admin: user(ids.admin),
   editor: user(ids.editor),
-  groceries: user(ids.groceries),
+  editor2: user(ids.editor2),
   outsider: user(ids.outsider),
   anon,
   service,
@@ -45,12 +49,13 @@ let db: PGlite;
 
 beforeAll(async () => {
   db = await createMigratedDb();
-  for (const id of [ids.admin, ids.editor, ids.groceries, ids.outsider]) {
+  for (const id of [ids.admin, ids.editor, ids.editor2, ids.outsider]) {
     await createAuthUser(db, id);
   }
   hash = await hashDeviceToken(TOKEN);
   revokedHash = await hashDeviceToken(REVOKED_TOKEN);
   unknownHash = await hashDeviceToken(UNKNOWN_TOKEN);
+  editorHash = await hashDeviceToken(EDITOR_TOKEN);
 }, 60_000);
 
 // Runs as the owner, which bypasses RLS.
@@ -61,13 +66,24 @@ beforeEach(async () => {
   `);
   await db.query(
     `insert into public.members (user_id, role) values
-       ($1, 'admin'), ($2, 'editor'), ($3, 'groceries')`,
-    [ids.admin, ids.editor, ids.groceries],
+       ($1, 'admin'), ($2, 'editor'), ($3, 'editor')`,
+    [ids.admin, ids.editor, ids.editor2],
   );
   await db.query(
-    `insert into public.grocery_devices (id, name, token_hash, revoked_at)
-     values ($1, 'Test phone', $2, null), ($3, 'Old phone', $4, now())`,
-    [ids.device, hash, ids.revokedDevice, revokedHash],
+    `insert into public.grocery_devices (id, name, token_hash, created_by, purpose, revoked_at)
+     values ($1, 'Test phone', $2, $5, 'sync', null),
+            ($3, 'Old phone', $4, $5, 'sync', now()),
+            ($6, 'Editor phone', $7, $8, 'capture', null)`,
+    [
+      ids.device,
+      hash,
+      ids.revokedDevice,
+      revokedHash,
+      ids.admin,
+      ids.editorDevice,
+      editorHash,
+      ids.editor,
+    ],
   );
   await db.query(
     `insert into public.grocery_queue (id, title, created_at, delivered_at, delivered_device_id)
@@ -98,6 +114,7 @@ async function attempt(actor: Actor, sql: string, params: unknown[] = []): Promi
 
 const ok = (rows: number): Outcome => ({ status: 'ok', rows });
 const denied: Outcome = { status: 'error', code: INSUFFICIENT_PRIVILEGE };
+const NO_PURPOSE: Outcome = { status: 'error', code: NOT_NULL_VIOLATION };
 
 async function scalar<T>(sql: string, params: unknown[] = []): Promise<T> {
   const { rows } = await db.query<{ v: T }>(sql, params);
@@ -135,18 +152,21 @@ describe('grocery tables', () => {
   });
 
   it.each([
-    ['blank name', `insert into public.grocery_devices (name, token_hash) values (' ', $1)`],
+    [
+      'blank name',
+      `insert into public.grocery_devices (name, token_hash, purpose) values (' ', $1, 'sync')`,
+    ],
     [
       'long name',
-      `insert into public.grocery_devices (name, token_hash) values (repeat('a', 61), $1)`,
+      `insert into public.grocery_devices (name, token_hash, purpose) values (repeat('a', 61), $1, 'sync')`,
     ],
     [
       'hash not hex',
-      `insert into public.grocery_devices (name, token_hash) values ('x', upper($1))`,
+      `insert into public.grocery_devices (name, token_hash, purpose) values ('x', upper($1), 'sync')`,
     ],
     [
       'short hash',
-      `insert into public.grocery_devices (name, token_hash) values ('x', left($1, 63))`,
+      `insert into public.grocery_devices (name, token_hash, purpose) values ('x', left($1, 63), 'sync')`,
     ],
   ])('grocery_devices rejects a %s', async (_name, sql) => {
     await expect(db.query(sql, [unknownHash])).rejects.toMatchObject({ code: CHECK_VIOLATION });
@@ -171,7 +191,7 @@ type Access = Record<ActorName, Outcome>;
 const readers = (rows: number): Access => ({
   admin: ok(rows),
   editor: ok(rows),
-  groceries: ok(rows),
+  editor2: ok(rows),
   outsider: ok(0),
   anon: denied,
   service: denied,
@@ -179,12 +199,24 @@ const readers = (rows: number): Access => ({
 
 const policyCases: [string, string, Access][] = [
   [
-    'read devices',
+    'read devices (an editor sees only their own)',
     'select id, name, last_used_at, revoked_at from public.grocery_devices',
     {
-      admin: ok(2),
-      editor: ok(0),
-      groceries: ok(0),
+      admin: ok(3),
+      editor: ok(1),
+      editor2: ok(0),
+      outsider: ok(0),
+      anon: denied,
+      service: denied,
+    },
+  ],
+  [
+    'read device purposes',
+    'select id, purpose from public.grocery_devices',
+    {
+      admin: ok(3),
+      editor: ok(1),
+      editor2: ok(0),
       outsider: ok(0),
       anon: denied,
       service: denied,
@@ -196,31 +228,43 @@ const policyCases: [string, string, Access][] = [
     {
       admin: denied,
       editor: denied,
-      groceries: denied,
+      editor2: denied,
       outsider: denied,
       anon: denied,
       service: denied,
     },
   ],
   [
-    'issue a device',
+    'issue a sync device',
+    `insert into public.grocery_devices (name, token_hash, purpose) values ('New phone', '${'d'.repeat(64)}', 'sync')`,
+    {
+      admin: ok(1),
+      editor: ok(1),
+      editor2: ok(1),
+      outsider: denied,
+      anon: denied,
+      service: denied,
+    },
+  ],
+  [
+    'issue a capture device',
+    `insert into public.grocery_devices (name, token_hash, purpose) values ('New phone', '${'d'.repeat(64)}', 'capture')`,
+    {
+      admin: ok(1),
+      editor: ok(1),
+      editor2: ok(1),
+      outsider: denied,
+      anon: denied,
+      service: denied,
+    },
+  ],
+  [
+    'issue a device with no purpose',
     `insert into public.grocery_devices (name, token_hash) values ('New phone', '${'d'.repeat(64)}')`,
     {
-      admin: ok(1),
-      editor: denied,
-      groceries: denied,
-      outsider: denied,
-      anon: denied,
-      service: denied,
-    },
-  ],
-  [
-    'issue an editor device',
-    `insert into public.grocery_devices (name, token_hash, role) values ('New phone', '${'d'.repeat(64)}', 'editor')`,
-    {
-      admin: ok(1),
-      editor: denied,
-      groceries: denied,
+      admin: NO_PURPOSE,
+      editor: NO_PURPOSE,
+      editor2: NO_PURPOSE,
       outsider: denied,
       anon: denied,
       service: denied,
@@ -228,11 +272,11 @@ const policyCases: [string, string, Access][] = [
   ],
   [
     'issue a device as another member (editor)',
-    `insert into public.grocery_devices (name, token_hash, created_by) values ('New phone', '${'d'.repeat(64)}', '${ids.editor}')`,
+    `insert into public.grocery_devices (name, token_hash, purpose, created_by) values ('New phone', '${'d'.repeat(64)}', 'sync', '${ids.editor}')`,
     {
       admin: denied,
       editor: denied,
-      groceries: denied,
+      editor2: denied,
       outsider: denied,
       anon: denied,
       service: denied,
@@ -240,59 +284,59 @@ const policyCases: [string, string, Access][] = [
   ],
   [
     'issue a device as another member (admin)',
-    `insert into public.grocery_devices (name, token_hash, created_by) values ('New phone', '${'d'.repeat(64)}', '${ids.admin}')`,
+    `insert into public.grocery_devices (name, token_hash, purpose, created_by) values ('New phone', '${'d'.repeat(64)}', 'sync', '${ids.admin}')`,
     {
       admin: denied,
       editor: denied,
-      groceries: denied,
+      editor2: denied,
       outsider: denied,
       anon: denied,
       service: denied,
     },
   ],
   [
-    'issue an admin device',
-    `insert into public.grocery_devices (name, token_hash, role) values ('New phone', '${'d'.repeat(64)}', 'admin')`,
+    'change a device purpose',
+    `update public.grocery_devices set purpose = 'capture'`,
     {
-      admin: { status: 'error', code: CHECK_VIOLATION },
+      admin: denied,
       editor: denied,
-      groceries: denied,
+      editor2: denied,
       outsider: denied,
       anon: denied,
       service: denied,
     },
   ],
   [
-    'read device roles',
-    'select id, role from public.grocery_devices',
+    'revoke an admin device',
+    `update public.grocery_devices set revoked_at = now() where id = '${ids.device}'`,
     {
-      admin: ok(2),
+      admin: ok(1),
       editor: ok(0),
-      groceries: ok(0),
+      editor2: ok(0),
       outsider: ok(0),
       anon: denied,
       service: denied,
     },
   ],
   [
-    'change a device role',
-    `update public.grocery_devices set role = 'editor'`,
+    'revoke the editor device',
+    `update public.grocery_devices set revoked_at = now() where id = '${ids.editorDevice}'`,
     {
-      admin: denied,
-      editor: denied,
-      groceries: denied,
-      outsider: denied,
+      admin: ok(1),
+      editor: ok(1),
+      editor2: ok(0),
+      outsider: ok(0),
       anon: denied,
       service: denied,
     },
   ],
   [
-    'revoke a device',
-    `update public.grocery_devices set revoked_at = now() where id = '${ids.device}'`,
+    'rename the editor device',
+    `update public.grocery_devices set name = 'Renamed' where id = '${ids.editorDevice}'`,
     {
       admin: ok(1),
-      editor: ok(0),
-      groceries: ok(0),
+      editor: ok(1),
+      editor2: ok(0),
       outsider: ok(0),
       anon: denied,
       service: denied,
@@ -304,7 +348,7 @@ const policyCases: [string, string, Access][] = [
     {
       admin: denied,
       editor: denied,
-      groceries: denied,
+      editor2: denied,
       outsider: denied,
       anon: denied,
       service: denied,
@@ -316,7 +360,7 @@ const policyCases: [string, string, Access][] = [
     {
       admin: denied,
       editor: denied,
-      groceries: denied,
+      editor2: denied,
       outsider: denied,
       anon: denied,
       service: denied,
@@ -329,7 +373,7 @@ const policyCases: [string, string, Access][] = [
     {
       admin: ok(1),
       editor: ok(1),
-      groceries: ok(1),
+      editor2: ok(1),
       outsider: { status: 'error', code: '42501' },
       anon: denied,
       service: denied,
@@ -341,7 +385,7 @@ const policyCases: [string, string, Access][] = [
     {
       admin: denied,
       editor: denied,
-      groceries: denied,
+      editor2: denied,
       outsider: denied,
       anon: denied,
       service: denied,
@@ -353,7 +397,7 @@ const policyCases: [string, string, Access][] = [
     {
       admin: denied,
       editor: denied,
-      groceries: denied,
+      editor2: denied,
       outsider: denied,
       anon: denied,
       service: denied,
@@ -365,7 +409,7 @@ const policyCases: [string, string, Access][] = [
     {
       admin: ok(1),
       editor: ok(1),
-      groceries: ok(1),
+      editor2: ok(1),
       outsider: ok(0),
       anon: denied,
       service: denied,
@@ -378,7 +422,7 @@ const policyCases: [string, string, Access][] = [
     {
       admin: denied,
       editor: denied,
-      groceries: denied,
+      editor2: denied,
       outsider: denied,
       anon: denied,
       service: denied,
@@ -391,7 +435,7 @@ const policyCases: [string, string, Access][] = [
     {
       admin: denied,
       editor: denied,
-      groceries: denied,
+      editor2: denied,
       outsider: denied,
       anon: denied,
       service: denied,
@@ -426,14 +470,14 @@ describe('grocery policies', () => {
   it('records the caller as the one who queued an item', async () => {
     await queryAs(
       db,
-      actors.groceries,
+      actors.editor2,
       `insert into public.grocery_queue (title) values ('Lentils')`,
     );
     expect(
       await scalar<string>(
         `select created_by::text as v from public.grocery_queue where title = 'Lentils'`,
       ),
-    ).toBe(ids.groceries);
+    ).toBe(ids.editor2);
   });
 
   it('keeps a revoked device revoked', async () => {
@@ -464,8 +508,6 @@ describe('grocery function privileges', () => {
     ['grocery_sync_push(text, jsonb, uuid[])', { service: true }],
     ['grocery_sync_device(text)', {}],
     ['grocery_devices_keep_revoked()', {}],
-    ['grocery_devices_cap_role()', {}],
-    ['grocery_device_effective_role(uuid)', {}],
     ['grocery_last_sync()', { admin: true }],
   ])('%s', async (signature, allowed) => {
     const roles: Record<string, boolean> = {
@@ -932,7 +974,7 @@ describe('grocery_last_sync', () => {
   it.each<[ActorName, boolean]>([
     ['admin', true],
     ['editor', true],
-    ['groceries', true],
+    ['editor2', true],
     ['outsider', false],
   ])('%s sees the times: %s', async (name, sees) => {
     await pull();
@@ -952,135 +994,73 @@ describe('grocery_last_sync', () => {
 });
 
 // ---------------------------------------------------------------------
-// Device roles
+// Device purpose
 // ---------------------------------------------------------------------
 
-describe('device roles', () => {
-  const EDITOR_TOKEN = `bgs_${'D'.repeat(43)}`;
-  const editorDevice = '70000000-0000-4000-8000-000000000003';
+describe('device purpose', () => {
+  it.each([['grocery_devices_cap_role()'], ['grocery_device_effective_role(uuid)']])(
+    'drops %s',
+    async (signature) => {
+      expect(
+        await scalar<string | null>('select to_regprocedure($1)::text as v', [
+          `public.${signature}`,
+        ]),
+      ).toBeNull();
+    },
+  );
 
-  // Runs as the owner, so created_by can be set to any issuer.
-  const addDevice = (issuer: string | null, role: string) =>
-    db.query(
-      `insert into public.grocery_devices (name, token_hash, created_by, role)
-       values ('Role phone', $1, $2, $3)`,
-      [unknownHash, issuer, role],
-    );
-
-  const effectiveRole = (device: string) =>
-    scalar<string | null>(`select public.grocery_device_effective_role($1) as v`, [device]);
-
-  it('gives a device the groceries role when none is picked', async () => {
+  it('drops grocery_devices.role', async () => {
     expect(
-      await scalar<string>(`select role::text as v from public.grocery_devices where id = $1`, [
-        ids.device,
-      ]),
-    ).toBe('groceries');
-  });
-
-  it.each([
-    ['admin', ids.admin, 'groceries', true],
-    ['admin', ids.admin, 'editor', true],
-    ['editor', ids.editor, 'groceries', true],
-    ['editor', ids.editor, 'editor', true],
-    ['groceries', ids.groceries, 'groceries', true],
-    ['groceries', ids.groceries, 'editor', false],
-    ['non-member', ids.outsider, 'groceries', true],
-    ['non-member', ids.outsider, 'editor', false],
-    ['missing', null, 'groceries', true],
-    ['missing', null, 'editor', false],
-  ])('a %s issuer adding a %s device: %s', async (_issuer, issuerId, role, allowed) => {
-    const result = addDevice(issuerId, role);
-    if (allowed) await expect(result).resolves.toBeDefined();
-    else await expect(result).rejects.toMatchObject({ code: INSUFFICIENT_PRIVILEGE });
-  });
-
-  it('never allows an admin device, even from an admin', async () => {
-    await expect(addDevice(ids.admin, 'admin')).rejects.toMatchObject({ code: CHECK_VIOLATION });
-  });
-
-  it('caps a later role change by the issuer role too', async () => {
-    await addDevice(ids.groceries, 'groceries');
-    await expect(
-      db.query(`update public.grocery_devices set role = 'editor' where token_hash = $1`, [
-        unknownHash,
-      ]),
-    ).rejects.toMatchObject({ code: INSUFFICIENT_PRIVILEGE });
-  });
-
-  it('still lets the issuer be deleted', async () => {
-    const issuer = '00000000-0000-4000-8000-0000000000d1';
-    await createAuthUser(db, issuer);
-    await db.query(`insert into public.members (user_id, role) values ($1, 'editor')`, [issuer]);
-    await addDevice(issuer, 'editor');
-    await db.query(`delete from auth.users where id = $1`, [issuer]);
-    expect(
-      await scalar<string | null>(
-        `select created_by::text as v from public.grocery_devices where token_hash = $1`,
-        [unknownHash],
+      await scalar<number>(
+        `select count(*)::int as v from information_schema.columns
+         where table_schema = 'public' and table_name = 'grocery_devices' and column_name = 'role'`,
       ),
-    ).toBeNull();
+    ).toBe(0);
   });
 
-  it('acts with the lower of the device role and the issuer role', async () => {
-    await db.query(
-      `insert into public.grocery_devices (id, name, token_hash, created_by, role)
-       values ($1, 'Editor phone', $2, $3, 'editor')`,
-      [editorDevice, await hashDeviceToken(EDITOR_TOKEN), ids.editor],
-    );
-    expect(await effectiveRole(editorDevice)).toBe('editor');
-    await db.query(`update public.members set role = 'groceries' where user_id = $1`, [ids.editor]);
-    expect(await effectiveRole(editorDevice)).toBe('groceries');
-    await db.query(`delete from public.members where user_id = $1`, [ids.editor]);
-    expect(await effectiveRole(editorDevice)).toBeNull();
-  });
-
-  it('lets an admin issue an editor device through the API', async () => {
+  it('records the editor as the issuer of a device they add', async () => {
     await queryAs(
       db,
-      actors.admin,
-      `insert into public.grocery_devices (name, token_hash, role) values ('New phone', $1, 'editor')`,
+      actors.editor2,
+      `insert into public.grocery_devices (name, token_hash, purpose) values ('New phone', $1, 'sync')`,
       [unknownHash],
     );
     expect(
-      await scalar<string | null>(
-        `select public.grocery_device_effective_role(id)::text as v
-      from public.grocery_devices where token_hash = $1`,
+      await scalar<string>(
+        'select created_by::text as v from public.grocery_devices where token_hash = $1',
         [unknownHash],
       ),
-    ).toBe('editor');
+    ).toBe(ids.editor2);
   });
 
-  it.each(['groceries', 'editor'])('syncs a %s device', async (role) => {
-    const token = `bgs_${'H'.repeat(43)}`;
-    const tokenHash = await hashDeviceToken(token);
-    await db.query(
-      `insert into public.grocery_devices (name, token_hash, created_by, role)
-       values ('Sync phone', $1, $2, $3)`,
-      [tokenHash, ids.admin, role],
-    );
-    expect(await attempt(service, `select public.grocery_sync_pull($1)`, [tokenHash])).toEqual(
-      ok(1),
+  it('refuses a capture device on pull and push, like an unknown token', async () => {
+    const refused = { status: 'error', code: INVALID_AUTHORIZATION };
+    expect(await attempt(service, 'select public.grocery_sync_pull($1)', [editorHash])).toEqual(
+      refused,
     );
     expect(
-      await attempt(service, `select public.grocery_sync_push($1, '[]')`, [tokenHash]),
-    ).toEqual(ok(1));
+      await attempt(service, `select public.grocery_sync_push($1, '[]')`, [editorHash]),
+    ).toEqual(refused);
   });
 
-  it('syncs an editor device whose issuer was demoted or removed', async () => {
-    const tokenHash = await hashDeviceToken(EDITOR_TOKEN);
-    await db.query(
-      `insert into public.grocery_devices (name, token_hash, created_by, role)
-       values ('Editor phone', $1, $2, 'editor')`,
-      [tokenHash, ids.editor],
+  it('refuses a sync device once its issuer is removed, like an unknown token', async () => {
+    expect(await attempt(service, 'select public.grocery_sync_pull($1)', [hash])).toEqual(ok(1));
+    await db.query(`update public.members set role = 'admin' where user_id = $1`, [ids.editor]);
+    await db.query('delete from public.members where user_id = $1', [ids.admin]);
+    const refused = { status: 'error', code: INVALID_AUTHORIZATION };
+    expect(await attempt(service, 'select public.grocery_sync_pull($1)', [hash])).toEqual(refused);
+    expect(await attempt(service, `select public.grocery_sync_push($1, '[]')`, [hash])).toEqual(
+      refused,
     );
-    await db.query(`update public.members set role = 'groceries' where user_id = $1`, [ids.editor]);
-    expect(await attempt(service, `select public.grocery_sync_pull($1)`, [tokenHash])).toEqual(
-      ok(1),
-    );
-    await db.query(`delete from public.members where user_id = $1`, [ids.editor]);
-    expect(await attempt(service, `select public.grocery_sync_pull($1)`, [tokenHash])).toEqual(
-      ok(1),
-    );
+  });
+
+  it('refuses a sync device whose issuer was deleted', async () => {
+    await db.query('update public.grocery_devices set created_by = null where id = $1', [
+      ids.device,
+    ]);
+    expect(await attempt(service, 'select public.grocery_sync_pull($1)', [hash])).toEqual({
+      status: 'error',
+      code: INVALID_AUTHORIZATION,
+    });
   });
 });

@@ -106,7 +106,6 @@ describe('resolveBarTitle', () => {
     ['admin', false, false],
     ['editor', new Error('database down'), true],
     ['admin', new Error('timeout'), true],
-    ['groceries', true, false],
     [undefined, true, false],
   ] as const)(
     'on the edit page, for %s when the lookup gives %s, the heading is %s',

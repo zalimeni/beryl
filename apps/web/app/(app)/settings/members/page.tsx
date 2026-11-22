@@ -23,8 +23,8 @@ export default async function MembersPage() {
   return (
     <Page back={{ href: '/settings', label: 'Settings' }}>
       <p>
-        {ROLE_LABELS.admin}s manage members. {ROLE_LABELS.editor}s manage recipes, plans, and
-        groceries. {ROLE_LABELS.groceries} members use the grocery list only.
+        {ROLE_LABELS.admin}s manage members and every device. {ROLE_LABELS.editor}s manage recipes,
+        plans, groceries, and their own devices.
       </p>
       <ul className="members">
         {members.map((member) => (

@@ -5,7 +5,6 @@ describe('canManageRecipes', () => {
   it.each([
     ['admin', true],
     ['editor', true],
-    ['groceries', false],
   ] as const)('%s: %s', (role, expected) => {
     expect(canManageRecipes(role)).toBe(expected);
   });

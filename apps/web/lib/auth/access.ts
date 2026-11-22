@@ -10,11 +10,7 @@ import type { Database } from '../supabase/database.types';
 export type MemberRole = Database['public']['Enums']['member_role'];
 
 /** Every role, in order of decreasing access. Must match the database enum. */
-export const MEMBER_ROLES = [
-  'admin',
-  'editor',
-  'groceries',
-] as const satisfies readonly MemberRole[];
+export const MEMBER_ROLES = ['admin', 'editor'] as const satisfies readonly MemberRole[];
 
 // Fails to compile if the database enum gains a role this list lacks.
 type UnlistedRole = Exclude<MemberRole, (typeof MEMBER_ROLES)[number]>;
@@ -23,7 +19,6 @@ export const ALL_ROLES_LISTED: [UnlistedRole] extends [never] ? true : false = t
 export const ROLE_LABELS: Readonly<Record<MemberRole, string>> = {
   admin: 'Admin',
   editor: 'Editor',
-  groceries: 'Groceries',
 };
 
 export function isMemberRole(value: unknown): value is MemberRole {
@@ -35,18 +30,14 @@ export const NO_ACCESS_PATH = '/no-access';
 export const HOME_PATH = '/';
 
 /**
- * The page a member lands on from the home address. Admins and editors start
- * on the recipe list. The groceries role has no recipe access, so it starts on
- * the shopping list. Neither page sends a member back to home, so there is no
- * loop.
+ * The page a member lands on from the home address. Every role starts on the
+ * recipe list, which never sends a member back to home, so there is no loop.
  */
-export function landingPath(role: MemberRole): '/recipes' | '/groceries' {
+export function landingPath(role: MemberRole): '/recipes' {
   switch (role) {
     case 'admin':
     case 'editor':
       return '/recipes';
-    case 'groceries':
-      return '/groceries';
   }
 }
 
