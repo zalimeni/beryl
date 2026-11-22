@@ -25,17 +25,17 @@ Use these rules:
 
 ## State of the app
 
-| Tab       | Page         | Works end to end today? | What it waits for                                                                                                |
-| --------- | ------------ | ----------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| Plan      | `/plan`      | Yes, in code and tests  | A check on a phone. Ranked options (#25) and ingredients to the list (#22).                                      |
-| Recipes   | `/recipes`   | Yes, in code and tests  | A check on a phone with real data. Open items: #122 (Load more past 200), #49, #78.                              |
-| Groceries | `/groceries` | No                      | The sync Shortcut (#19), a real-phone check of the Shortcut (#2, #124), and the sync fixes #125, #126, and #127. |
-| Import    | `/import`    | Yes, in code and tests  | A real Paprika export (#131) and twenty real links (#138). Not checked on a phone.                               |
-| More      | `/settings`  | Yes, in code and tests  | A check on a phone. The Devices page makes the token that the sync Shortcut needs.                               |
+| Tab       | Page         | Works end to end today? | What it waits for                                                                                 |
+| --------- | ------------ | ----------------------- | ------------------------------------------------------------------------------------------------- |
+| Plan      | `/plan`      | Yes, in code and tests  | A check on a phone. Ranked options (#25) and the week's ingredients to the list ({N-PLAN}).       |
+| Recipes   | `/recipes`   | Yes, in code and tests  | A check on a phone with real data. Open items: #122 (Load more past 200), #49, #78.               |
+| Groceries | `/groceries` | No                      | The `v2` design (#291) and its build issues, the phone spike (#124), and the `v2` Shortcut (#19). |
+| Import    | `/import`    | Yes, in code and tests  | A real Paprika export (#131) and twenty real links (#138). Not checked on a phone.                |
+| More      | `/settings`  | Yes, in code and tests  | A check on a phone. The Devices page makes the token that the sync Shortcut needs.                |
 
 Notes:
 
-- The Groceries page shows the list from the last sync, a form to queue an item, and recently bought items. Nothing takes the queue to Reminders until the Shortcut exists.
+- The Groceries page shows the list from the last `v1` sync, a form to queue an item, and recently bought items. Nothing takes the queue to Reminders until the Shortcut exists. The owner changed the design on 21 Nov (#291): Beryl sends its own lines to Reminders and knows only those. Journeys 7, 8, and 9 below follow the new design.
 - The agent has no way in yet. The connector (#26, #27) and its sign-in (#46) are not built.
 
 ## Journey 1: First sign-in
@@ -127,30 +127,37 @@ Done when: a person finds a recipe that uses a given ingredient in under ten tap
 
 ## Journey 7: Put its ingredients on the grocery list
 
-Goal: send a recipe's ingredients to the Reminders list.
+Goal: send a recipe's ingredients to the household's Reminders list. Design: [Grocery sync](grocery-sync.md) (`v2`, #291).
 
-| Step | What the person does                                                 | Page            | Taps | State                                                                                                 |
-| ---- | -------------------------------------------------------------------- | --------------- | ---- | ----------------------------------------------------------------------------------------------------- |
-| 1    | On a recipe, press "Add to groceries". Pick the lines to add.        | `/recipes/[id]` | 3    | Planned: #22. No button exists today.                                                                 |
-| 2    | Beryl queues the items. The person can see and remove them.          | `/groceries`    | 1    | Partly exists. The page queues a typed item and shows the queue. It does not take recipe lines.       |
-| 3    | The sync Shortcut adds the queued items to Reminders.                | iOS Shortcut    | 0    | Planned: #19. The `grocery-sync` function exists. The Shortcut and its guide do not. Spike: #2, #124. |
-| 4    | Two phones do not add the same item twice. An empty list is refused. | `grocery-sync`  | 0    | Planned: #126, #127.                                                                                  |
-| 5    | The person sees when the list last synced.                           | `/groceries`    | 0    | Exists as a time. Fuller sync health is planned: #145.                                                |
+| Step | What the person does                                                                               | Page                      | Taps | State                                                                             |
+| ---- | -------------------------------------------------------------------------------------------------- | ------------------------- | ---- | --------------------------------------------------------------------------------- |
+| 0    | Once per phone: install the Shortcut, paste the token, and pick the Reminders list.                | iOS Shortcuts             | n/a  | Planned: #19. Spike: #124.                                                        |
+| 1    | On a recipe, press "Add to groceries".                                                             | `/recipes/[id]`           | 1    | Planned: #22.                                                                     |
+| 2    | Check the list: pantry items are unticked, amounts can be edited, "Not sure" items get a kind.     | Review step               | 1–3  | Planned: #22 (page), {N-COMBINE} (combine), {N-BUYAS} (kinds).                    |
+| 3    | Press "Send to list". Beryl queues one line per ingredient, combined with lines already waiting.   | Review step               | 1    | Planned: {N-SEND}.                                                                |
+| 4    | Run the Shortcut from the link, or wait for its automation. It adds the lines, marked "via Beryl". | iOS Shortcut              | 1    | Planned: #126 (pull), #127 (routes), #19 (Shortcut).                              |
+| 5    | Two phones do not add the same line twice. An empty push is refused.                               | `grocery-sync`            | 0    | Planned: #126, #127.                                                              |
+| 6    | See Beryl's lines: waiting, on the list, bought. See which list each phone sends to.               | `/groceries`              | 1    | Planned: {N-PAGE}, {N-LIST}. Sync health: #145.                                   |
+| 7    | Tap a reminder's link in Reminders to open the recipe.                                             | iOS Reminders, then Beryl | 1    | Planned: #126 (URL on the line). The spike (#124) checks that the URL can be set. |
 
-Done when: a person adds a recipe's ingredients in three taps, and the items appear in Reminders at the next sync.
+Hand-added items in Reminders stay on the phone. Beryl does not see them, and they do not appear in Beryl.
+
+Done when: a person adds a recipe's ingredients in three taps plus the review, the lines appear in Reminders at the next sync with the marker, and no hand-added item reaches Beryl.
 
 ## Journey 8: See what was bought
 
-Goal: see what the household bought, and keep a lasting record.
+Goal: see what the household bought of Beryl's lines, and keep a lasting record.
 
-| Step | What the person does            | Page          | Taps | State                                                                                   |
-| ---- | ------------------------------- | ------------- | ---- | --------------------------------------------------------------------------------------- |
-| 1    | Check items off in Reminders.   | iOS Reminders | n/a  | Depends on the Shortcut (#19).                                                          |
-| 2    | Open "Recently bought".         | `/groceries`  | 1    | Exists. It shows completed items still in the last snapshot.                            |
-| 3    | Each purchase is recorded once. | Database      | n/a  | Exists in the database. Planned fix: #125 (record each purchase once).                  |
-| 4    | See purchase history over time. | Not built     | 1    | Planned: #146. The lasting record is stored and not shown. Mapping to ingredients: #20. |
+| Step | What the person does                              | Page          | Taps | State                                                                              |
+| ---- | ------------------------------------------------- | ------------- | ---- | ---------------------------------------------------------------------------------- |
+| 1    | Check items off in Reminders.                     | iOS Reminders | n/a  | Depends on the Shortcut (#19).                                                     |
+| 2    | Beryl records one purchase per bought Beryl line. | Database      | n/a  | Planned: #125.                                                                     |
+| 3    | See recently bought Beryl lines.                  | `/groceries`  | 1    | Planned: {N-PAGE}. Today the page shows the `v1` mirror.                           |
+| 4    | See purchase history over time.                   | Not built     | 1    | Planned after the MVP: #146. Each purchase already carries its catalog ingredient. |
 
-Done when: a purchase made on a phone shows in the history once, with its ingredient.
+Purchases of hand-added items are not recorded. What the household eats still comes from the cooked log ([Cooked log](cooked-log.md)).
+
+Done when: a Beryl line bought on a phone shows in the history once, with its ingredient and recipes.
 
 ## Journey 9: Plan a week
 
@@ -162,7 +169,7 @@ Goal: choose meals for the week and see what was cooked.
 | 2    | Put a recipe on a day.                          | `/plan` | 3    | Exists. Swap and remove one meal too. |
 | 3    | Pick from three to five options.                | `/plan` | 2    | Planned: #25.                         |
 | 4    | Mark a meal as cooked. Compare plan and actual. | `/plan` | 1    | Exists. Not checked on a phone.       |
-| 5    | Add the week's ingredients to the grocery list. | `/plan` | 2    | Planned: #22 and #21 (c).             |
+| 5    | Add the week's ingredients to the grocery list. | `/plan` | 2    | Planned: {N-PLAN}, after #22.         |
 
 Done when: a person plans seven dinners, sends the ingredients to the list, and later marks meals as cooked.
 

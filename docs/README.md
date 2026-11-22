@@ -12,7 +12,7 @@ Project documentation. Put investigation notes in `docs/spikes/`. The top-level 
 - [Connector](connector.md): the read-only MCP server for Claude (endpoint, tools, limits, how to add it), the OAuth consent page at `/oauth/consent`, who may approve, the safety checks, and the Supabase Auth settings the owner must set.
 - [Connector threat model](connector-threats.md): untrusted stored text, which tools return it, what an injected instruction could do, and the mitigations.
 - [Ingredient parsing](ingredient-parsing.md): what the parser returns, the flag reasons, how to extend it, and the measured accuracy.
-- [Ingredient catalog](ingredient-catalog.md): the starter catalog migration, the naming and alias rules, why it is safe on a database with rows, and its effect on flagged lines.
+- [Ingredient catalog](ingredient-catalog.md): the starter catalog migration, the naming and alias rules, the planned buy-as kinds, why it is safe on a database with rows, and its effect on flagged lines.
 - [Settings, preferences, and notes](preferences.md): the household data the planner reads, who can edit it, and when notes expire.
 - [Recipes](recipes.md): the recipe pages and fields, how ingredient lines are typed and read, flagged lines, and how saving works.
 - [Meal plan](plan.md): the week view, adding, swapping, and removing meals, the plan week, and the `plan_entries` table.
@@ -22,6 +22,6 @@ Project documentation. Put investigation notes in `docs/spikes/`. The top-level 
 - [Fixture capture](fixture-capture.md): the tool that collects anonymized real-world ingredient lines and JSON-LD structures for tests, and how to run it.
 - [Corrections export](corrections-export.md): the weekly workflow that turns corrections into fixtures, the export login, the one-time setup, and the open-source model.
 - [Share to Beryl](share-to-beryl.md): the share-sheet Shortcut that saves a recipe link with a device token, the `capture` function contract, the role and rate-limit checks, and the To fix fallback.
-- [Grocery sync](grocery-sync.md): the Shortcut contract for pull and push, device tokens, what is stored, how purchases are found, and how to deploy the function.
+- [Grocery sync](grocery-sync.md): the `v2` design (Beryl sends its own marked lines to Reminders and knows only those), buy-as kinds, combine rules, the review step, the `v2` Shortcut contract, the data plan, open questions, device tokens, deploy, and the legacy `v1` contract.
 - [Testing](testing.md): browser tests on preview branches with Playwright, the seed data and test people, how to run the tests locally, and the owner setup steps.
 - [Security headers](security.md): the headers every route sends, the Content Security Policy and why it is report-only for now, and how to enforce it.

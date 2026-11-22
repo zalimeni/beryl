@@ -1,6 +1,6 @@
 # Ingredient catalog
 
-The catalog is the list of canonical ingredients (`canonical_ingredients`) and their other names (`ingredient_aliases`). A recipe line whose item matches no name or alias is flagged `unmatched-item` and shows in To fix. See [Ingredient parsing](ingredient-parsing.md#matching-and-rows) for how matching works.
+The catalog is the list of canonical ingredients (`canonical_ingredients`) and their other names (`ingredient_aliases`). Each ingredient will also carry a buy-as kind for groceries (see [Buy-as kinds](#buy-as-kinds)). A recipe line whose item matches no name or alias is flagged `unmatched-item` and shows in To fix. See [Ingredient parsing](ingredient-parsing.md#matching-and-rows) for how matching works.
 
 ## The starter catalog
 
@@ -33,6 +33,48 @@ No row is updated or deleted, and no grant, policy, or function changes. `packag
 ### Changing the catalog
 
 The migration is frozen once it merges, and so is the list it comes from. To add ingredients, add a new list and a new migration with the same insert pattern. Ingredients a person adds in the app are data, not code, and do not belong in any list.
+
+## Buy-as kinds
+
+Status: planned ({N-BUYAS}). No migration is written yet. See [Grocery sync](grocery-sync.md#buy-as-kinds) for how the review step uses the kind.
+
+Each catalog ingredient gets a nullable column `buy_as` of the new enum `grocery_buy_as`:
+
+| Kind       | Meaning                                                 | Examples                         |
+| ---------- | ------------------------------------------------------- | -------------------------------- |
+| `pantry`   | Usually on the shelf. Unticked in the review step.      | Salt, ground cumin, olive oil    |
+| `whole`    | Bought as one item, with no amount.                     | Milk, eggs, bread                |
+| `measured` | Bought by the amount the recipes need.                  | Coriander, chicken thigh, carrot |
+| Null       | Not decided. The review step shows it under "Not sure". | A new ingredient a person adds   |
+
+- The kind is data, not code. Admins and editors change it in the review step ("Not sure" picker). The table grant and the admin and editor policies on `canonical_ingredients` already allow this.
+- A kind for one recipe line, different from the catalog, is open. See [Open questions](grocery-sync.md#open-questions) (Q1).
+
+### Starter values
+
+A new migration sets `buy_as` on catalog rows where it is null. It never changes a value that a person set. It updates only `buy_as`, so the rule "no row is updated" above still holds for every other column, and it holds for the earlier migrations, which stay frozen.
+
+The values come from a reviewed list in `packages/core/src/catalog/buy-as.ts`, written to SQL in the same way as the catalog (`catalog:sql`). The list starts from these rules by `food_group` and `shelf_life_class`. The counts are the rows of the two catalog migrations (675 in all). A person reviews every exception in the pull request.
+
+| `food_group` | `shelf_life_class`    | Rows | Starter kind | Exceptions to check                                          |
+| ------------ | --------------------- | ---: | ------------ | ------------------------------------------------------------ |
+| `herb_spice` | `staple`, `long_life` |   68 | `pantry`     | None expected.                                               |
+| `herb_spice` | `perishable`          |   14 | `measured`   | Fresh herbs. Some may be `whole` (one bunch).                |
+| `condiment`  | any                   |   78 | `pantry`     | Fresh items such as fresh salsa.                             |
+| `fat_oil`    | any                   |   18 | `pantry`     | Butter, if it is in this group, is `whole`.                  |
+| `sweetener`  | any                   |   27 | `pantry`     | None expected.                                               |
+| `nut_seed`   | any                   |   25 | `pantry`     | Nuts bought by weight for one recipe may be `measured`.      |
+| `grain`      | `staple`, `long_life` |   66 | `pantry`     | Flour, rice, pasta, oats. Some households buy pasta `whole`. |
+| `grain`      | `perishable`          |   29 | `whole`      | Bread, tortillas, fresh pasta.                               |
+| `legume`     | any                   |   19 | `pantry`     | Tins counted in a recipe ("2 tins") may be `measured`.       |
+| `vegetable`  | any                   |  108 | `measured`   | None expected.                                               |
+| `fruit`      | any                   |   48 | `measured`   | Lemon juice in a bottle is a recipe-dependent case (Q1).     |
+| `protein`    | any                   |   90 | `measured`   | Eggs are `whole`. Tofu packs may be `whole`.                 |
+| `dairy`      | any                   |   42 | `whole`      | Cheese bought by weight may be `measured`.                   |
+| `beverage`   | any                   |   31 | `whole`      | Stock is a recipe-dependent case (Q1).                       |
+| `other`      | any                   |   12 | Null         | Every row goes to "Not sure" until a person picks.           |
+
+A test checks that every name in the list is a catalog name in the migrations, and that each kind is one of the three values.
 
 ## Effect on flagged lines
 
