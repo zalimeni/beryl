@@ -256,6 +256,7 @@ Each item in `items`:
 
 Rules:
 
+- A claimed line whose device was deleted keeps its state with no device, and any device may claim it.
 - A `removed` line that shows up again goes back to `on_list`. A `bought` line that shows up open goes back to `on_list`. Its purchase row stays.
 - An absent `bought` line stays `bought`. Completed reminders leave the lookback window, and that is normal.
 - A push from list "B" never changes a line last seen on list "A".
@@ -343,7 +344,7 @@ Item text is untrusted. Before Beryl uses any text, it removes control character
 
 Beryl stores its own lines, their states, and one purchase per bought line. It stores nothing about hand-added items: no title, no count per item, no notes, no URL.
 
-This section is the data plan. The #295 changes are built (`supabase/migrations/20261122170000_grocery_sync_v2_tables.sql`): the `grocery_line_status` enum, the new `grocery_queue`, `grocery_devices`, and `grocery_purchases` columns, and the `grocery_queue_recipes` table. The functions are not written yet (#296, #126, #125). Each change below names its build issue. Every migration follows `CLAUDE.md` rules 4 to 6 and [the migration workflow](../supabase/README.md).
+This section is the data plan. The #295 changes are built (`supabase/migrations/20261122170000_grocery_sync_v2_tables.sql`): the `grocery_line_status` enum, the new `grocery_queue`, `grocery_devices`, and `grocery_purchases` columns, and the `grocery_queue_recipes` table. The functions come in #296, #126, and #125. Each change below names its build issue. Every migration follows `CLAUDE.md` rules 4 to 6 and [the migration workflow](../supabase/README.md).
 
 ### New enums
 
@@ -369,8 +370,8 @@ The queue has no insert grant for people: typed items do not exist. Lines enter 
 
 Built in #295, in addition to the columns above:
 
-- A check: a `claimed` line has `claimed_device_id` and `claimed_at` set.
-- Length checks: `amount_text` 200, `url_path` 300, `list_name` 100, `last_seen_title` 200, `reminder_id` 200. `amounts` must be a JSON array. The three device list names are not blank when set, and at most 100.
+- A check: a `claimed` line has `claimed_at` set. The device is not required.
+- Length checks: `amount_text` 200, `url_path` 300, `list_name` 100, `last_seen_title` 200, `reminder_id` 200. `amounts` must be a JSON array. The two device list-name columns are not blank when set, and at most 100.
 - Two indexes on `grocery_queue`: `(status, created_at)` where the status is `pending` or `claimed`, and `(canonical_ingredient_id)` where the status is open (`pending`, `claimed`, or `on_list`). `grocery_queue_recipes` has an index on `recipe_id`. `grocery_purchases` has a unique index on `queue_id` where it is not null.
 
 Also in #317: `set_updated_at()` no longer grants execute to any API role. It is a trigger function, so triggers still run it.
