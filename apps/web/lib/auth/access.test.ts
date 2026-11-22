@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   decideAccess,
+  HOME_PATH,
   isMemberRole,
   isPublicPath,
-  landingPath,
+  LANDING_PATH,
   MEMBER_ROLES,
   proxyRedirect,
   safeNextPath,
@@ -18,19 +19,10 @@ const member = (role: MemberRole): Viewer => ({
   displayName: null,
 });
 
-describe('landingPath', () => {
-  it.each([
-    ['admin', '/recipes'],
-    ['editor', '/recipes'],
-  ] as const)('sends %s to %s', (role, path) => {
-    expect(landingPath(role)).toBe(path);
-  });
-
-  it('gives every role a landing page that the role may open', () => {
-    for (const role of MEMBER_ROLES) {
-      expect(decideAccess(member(role), MEMBER_ROLES)).toEqual({ kind: 'allow' });
-      expect(landingPath(role)).not.toBe('/');
-    }
+describe('LANDING_PATH', () => {
+  it('is the recipe list, never home', () => {
+    expect(LANDING_PATH).toBe('/recipes');
+    expect(LANDING_PATH).not.toBe(HOME_PATH);
   });
 });
 
