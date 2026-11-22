@@ -58,13 +58,13 @@ flowchart LR
 | Actor                                              | How it connects                                                                                   | What it can do                                                            |
 | -------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
 | Household member on a phone or desktop             | A browser, or the web app added to the iPhone Home Screen. Both load the Vercel web app.          | Everything their role allows (see section 12.3).                          |
-| iPhone Shortcut for grocery sync                   | HTTPS calls to the `grocery-sync` Edge Function with a device token.                              | Pull queued items. Push a snapshot of the Reminders list.                 |
+| iPhone Shortcut for grocery sync                   | HTTPS calls to the `grocery-sync` Edge Function with a device token.                              | Pull Beryl's lines. Push back only Beryl's marked reminders (`v2`).       |
 | iPhone Shortcut for sharing a recipe link (manual) | The Share sheet opens Safari at `/import?url=`. A person then presses "Read recipe".              | Prefill the import form. It reads nothing until the person presses.       |
 | iPhone Shortcut "Send to Beryl"                    | HTTPS calls to the `capture` Edge Function with a device token.                                   | Save a recipe from a shared link or copied text, or add a To fix item.    |
 | Claude                                             | The MCP connector: the `mcp` Edge Function, signed in through the Supabase Auth OAuth 2.1 server. | Read recipes and the week plan as the signed-in person. It cannot write.  |
 | GitHub Actions                                     | Four workflows in `.github/workflows/`.                                                           | Check each pull request. Two manual workflows write fixtures to a branch. |
 
-The Reminders "Groceries" list is the source of truth for groceries. Beryl never writes to Reminders. Beryl keeps a mirror of the list for display.
+The household shops from its Reminders list. In the `v2` design (#291), Beryl sends its own lines to that list through the Shortcut, and it knows only its own lines. Items that a person adds by hand stay on the phone. See [Grocery sync](grocery-sync.md).
 
 ### What Beryl talks to
 
@@ -108,7 +108,7 @@ Code: `apps/web`. Framework: Next.js 16 with the App Router, and React 19. It is
 | `/plan`, `/plan/add`                                              | `(app)` | Week plan and recipe picker.                                   |
 | `/recipes`, `/recipes/new`, `/recipes/[id]`, `/recipes/[id]/edit` | `(app)` | Recipe list, editor, and detail.                               |
 | `/import`                                                         | `(app)` | URL, Paprika, and Instagram import, and the "To fix" section.  |
-| `/groceries`                                                      | `(app)` | The mirror of the Reminders list and the queue.                |
+| `/groceries`                                                      | `(app)` | Beryl's own lines, by state.                                   |
 | `/settings/*`                                                     | `(app)` | Household, preferences, members, devices, account, appearance. |
 | `/attention`, `/recipes/import`                                   | `(app)` | Redirects to `/import`. Old links still work.                  |
 | `/sign-in`, `/auth/confirm`, `/auth/callback`                     | none    | Sign-in. These are the only public pages.                      |
@@ -118,7 +118,7 @@ Code: `apps/web`. Framework: Next.js 16 with the App Router, and React 19. It is
 
 The `(app)` group has one layout, `app/(app)/layout.tsx`. It draws the app bar and the tab bar once. Two parallel routes, `@title` and `@action`, fill the app bar with the page title and its main action. The layout also mounts `RefreshOnReturn`. That component refreshes data when a person returns to the app. See [Navigation](navigation.md).
 
-The tabs are Plan, Recipes, Groceries, Import, and More. The `groceries` role sees only Groceries and More. The tab rules are in `lib/nav/tabs.ts`.
+The tabs are Plan, Recipes, Groceries, Import, and More. Every member sees every tab. The tab rules are in `lib/nav/tabs.ts`.
 
 ### 3.2 Server components, client components, and server actions
 
@@ -188,17 +188,17 @@ Code: `supabase/migrations/` (SQL) and `supabase/seed.sql` (generic seed data fo
 
 There are 16 tables. All are in the `public` schema.
 
-| Domain              | Tables and views                                                                        | Notes                                                                                                                                                                                                                                                                           |
-| ------------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Members and roles   | `members`                                                                               | One row per person. `role` is `admin`, `editor`, or `groceries`. `user_id` references `auth.users` and cascades on delete.                                                                                                                                                      |
-| Recipes             | `recipes`, `recipe_ingredients`, view `recipe_list`                                     | A recipe has `status` (`to_try`, `keep`, `retired`), `role` (`prep`, `quick`, `either`), `tags`, and `exclude_from_fixtures`. A line keeps `original_text`, the parsed fields, `item`, `needs_review`, `flag_only_unmatched`, and `fixed_at`. `recipe_list` adds `search_text`. |
-| Catalog and aliases | `canonical_ingredients`, `ingredient_aliases`                                           | A canonical row has a lowercase singular `name`, `food_group`, `shelf_life_class`, `nutrient_ref`, and `grams_per_unit`. An alias is unique across all ingredients.                                                                                                             |
-| Attention (To fix)  | `attention_items`, views `lines_to_fix`, `unmatched_wordings`, `attention_summary`      | Items have a `kind`: `import_failed`, `capture_incomplete`, `grocery_unmapped`, or `other`. The two views list flagged lines. The summary view feeds the Import count.                                                                                                          |
-| Parse corrections   | `parse_corrections`, view `fixture_export_lines`                                        | An append-only log. Each row holds the text, the first reading, the corrected reading, the `kind`, and `parser_version`. `exportable` follows the recipe's privacy switch.                                                                                                      |
-| Household settings  | `household_settings`, `preferences`, `preference_notes`, view `active_preference_notes` | `household_settings` always has one row. It holds the planning day, option count, recency window, and time zone. Notes have an `expires_on` date.                                                                                                                               |
-| Meal plan           | `plan_entries`                                                                          | One row per planned meal. `slot` is `weeknight_meal`, `prep_session`, or `leftovers`.                                                                                                                                                                                           |
-| Cooked log          | `cooked_meals`, view `recipe_cook_stats`                                                | One row per cooked meal. `plan_entry_id` is null for an unplanned meal. The stats view gives the count and last date per recipe.                                                                                                                                                |
-| Groceries           | `grocery_devices`, `grocery_list_items`, `grocery_queue`, `grocery_purchases`           | Devices hold a token hash. The list items are the Reminders mirror. The queue holds items to add. Purchases are recorded from snapshots.                                                                                                                                        |
+| Domain              | Tables and views                                                                        | Notes                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| ------------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Members and roles   | `members`                                                                               | One row per person. `role` is `admin` or `editor` (#303 removes the old `groceries` value). `user_id` references `auth.users` and cascades on delete.                                                                                                                                                                                                                                                                                |
+| Recipes             | `recipes`, `recipe_ingredients`, view `recipe_list`                                     | A recipe has `status` (`to_try`, `keep`, `retired`), `role` (`prep`, `quick`, `either`), `tags`, and `exclude_from_fixtures`. A line keeps `original_text`, the parsed fields, `item`, `needs_review`, `flag_only_unmatched`, and `fixed_at`. `recipe_list` adds `search_text`.                                                                                                                                                      |
+| Catalog and aliases | `canonical_ingredients`, `ingredient_aliases`                                           | A canonical row has a lowercase singular `name`, `food_group`, `shelf_life_class`, `nutrient_ref`, and `grams_per_unit`. An alias is unique across all ingredients.                                                                                                                                                                                                                                                                  |
+| Attention (To fix)  | `attention_items`, views `lines_to_fix`, `unmatched_wordings`, `attention_summary`      | Items have a `kind`: `import_failed`, `capture_incomplete`, `grocery_unmapped`, or `other`. The two views list flagged lines. The summary view feeds the Import count.                                                                                                                                                                                                                                                               |
+| Parse corrections   | `parse_corrections`, view `fixture_export_lines`                                        | An append-only log. Each row holds the text, the first reading, the corrected reading, the `kind`, and `parser_version`. `exportable` follows the recipe's privacy switch.                                                                                                                                                                                                                                                           |
+| Household settings  | `household_settings`, `preferences`, `preference_notes`, view `active_preference_notes` | `household_settings` always has one row. It holds the planning day, option count, recency window, and time zone. Notes have an `expires_on` date.                                                                                                                                                                                                                                                                                    |
+| Meal plan           | `plan_entries`                                                                          | One row per planned meal. `slot` is `weeknight_meal`, `prep_session`, or `leftovers`.                                                                                                                                                                                                                                                                                                                                                |
+| Cooked log          | `cooked_meals`, view `recipe_cook_stats`                                                | One row per cooked meal. `plan_entry_id` is null for an unplanned meal. The stats view gives the count and last date per recipe.                                                                                                                                                                                                                                                                                                     |
+| Groceries           | `grocery_devices`, `grocery_queue`, `grocery_queue_recipes`, `grocery_purchases`        | Devices hold a token hash, a purpose (`sync` or `capture`), and the Reminders list name (#303, #295). The queue holds Beryl's lines and their states, and `grocery_queue_recipes` links each line to its recipes. Purchases are recorded from pushes, one per bought line. `canonical_ingredients.buy_as` and `recipe_ingredients.buy_as` hold the buy-as kinds (#293, #304). See [Grocery sync](grocery-sync.md#what-beryl-stores). |
 
 Other facts:
 
@@ -215,9 +215,9 @@ Other facts:
 - The default privileges of `postgres` in `public` grant `anon` and `authenticated` nothing either, so a new table, view, sequence, or function stays closed until its migration grants it (#280, `20261121200000_no_default_api_grants.sql`). New functions still get `execute` for `PUBLIC` from Postgres, so each migration revokes it. The `supabase_admin` defaults still grant to all API roles; the migration role cannot change them, and no object in `public` belongs to that role.
 - Policies call `current_member_role()`. It is a `security definer` function that returns the caller's role or null. Policies wrap it in `(select ...)`, so Postgres evaluates it once for each statement.
 - Admin and editor can read and write recipes, the catalog, attention items, corrections, settings, preferences, the plan, and the cooked log.
-- The `groceries` role can only use the grocery tables. It can read the mirror, the queue, and purchases. It can add queue items and delete pending ones.
+- Every member is an admin or an editor, and both can use the grocery tables (#303 removes the `groceries` role). A person cannot insert queue lines through the API: `grocery_queue_send` does it. A person can delete a pending line.
 - Only admins read or change `grocery_devices` (and never the token hash), and only admins write `members`.
-- Each device has a role (`groceries` or `editor`, never `admin`), picked when it is added. A trigger (`grocery_devices_cap_role()`) refuses a device role above the role of the member who adds it. On each call a device acts with the lower of its role and its issuer's current role (`grocery_device_effective_role()`). Grocery sync accepts any role. Share to Beryl needs `editor`.
+- Each device has a purpose, `sync` or `capture`, picked by an admin when the device is added (#303). A purpose cannot change. `grocery-sync` accepts only `sync` tokens, and `capture` accepts only `capture` tokens. A device works only while the member who issued it is still a member.
 - A trigger blocks deleting or demoting the last admin. It applies to everyone, including the dashboard.
 - No role can truncate a table.
 
@@ -227,20 +227,20 @@ Other facts:
 
 **Security definer functions** run with their owner's rights. Each has an empty `search_path`. Each revokes `execute` from `public` and `anon`, then grants it to the roles that need it. These are the definer functions:
 
-| Function                                                                                                        | Who may run it                    | Why it is definer                                                                   |
-| --------------------------------------------------------------------------------------------------------------- | --------------------------------- | ----------------------------------------------------------------------------------- |
-| `current_member_role()`                                                                                         | `authenticated`                   | Lets policies read `members` without a loop.                                        |
-| `claim_first_admin()`, `can_claim_first_admin()`                                                                | `authenticated`                   | Bootstrap. See section 5.2.                                                         |
-| `add_member_by_email()`                                                                                         | `authenticated`                   | Reads `auth.users`. It checks first that the caller is an admin.                    |
-| `grocery_last_sync()`                                                                                           | `authenticated`                   | Gives non-admins the last sync times without the device rows.                       |
-| `grocery_sync_pull()`, `grocery_sync_push()`, `grocery_sync_device()`                                           | `service_role` (the first two)    | The Edge Function calls them. Section 6.2.                                          |
-| `capture_begin()`, `capture_catalog()`, `capture_save_recipe()`, `capture_record_failure()`, `capture_device()` | `service_role` (all but the last) | The `capture` function calls them. Section 6.7.                                     |
-| `grocery_device_effective_role()`, `grocery_devices_cap_role()`                                                 | none                              | Internal: a device's effective role, and the trigger that caps a new device's role. |
-| Triggers: `members_keep_last_admin`, `parse_corrections_before_insert`, `recipes_sync_corrections_exportable`   | none (trigger only)               | They need rights the caller lacks.                                                  |
+| Function                                                                                                        | Who may run it                    | Why it is definer                                                                       |
+| --------------------------------------------------------------------------------------------------------------- | --------------------------------- | --------------------------------------------------------------------------------------- |
+| `current_member_role()`                                                                                         | `authenticated`                   | Lets policies read `members` without a loop.                                            |
+| `claim_first_admin()`, `can_claim_first_admin()`                                                                | `authenticated`                   | Bootstrap. See section 5.2.                                                             |
+| `add_member_by_email()`                                                                                         | `authenticated`                   | Reads `auth.users`. It checks first that the caller is an admin.                        |
+| `grocery_last_sync()`                                                                                           | `authenticated`                   | Gives non-admins the last sync times without the device rows.                           |
+| `grocery_sync_pull_v2()`, `grocery_sync_push_v2()`, `grocery_sync_device()`                                     | `service_role` (the first two)    | The Edge Function calls them. Section 6.5.                                              |
+| `capture_begin()`, `capture_catalog()`, `capture_save_recipe()`, `capture_record_failure()`, `capture_device()` | `service_role` (all but the last) | The `capture` function calls them. Section 6.7.                                         |
+| `grocery_queue_send()`                                                                                          | `authenticated`                   | Writes a reviewed send in one transaction, after it checks that the caller is a member. |
+| Triggers: `members_keep_last_admin`, `parse_corrections_before_insert`, `recipes_sync_corrections_exportable`   | none (trigger only)               | They need rights the caller lacks.                                                      |
 
 **Security invoker functions** run as the caller, so RLS applies to every row they touch. They are `save_recipe`, `save_recipe_recording_edits`, `set_recipes_status`, `resolve_ingredient_line`, `record_line_correction`, `fix_ingredient_line`, `match_ingredient_line`, `create_ingredient_for_line`, `correction_context_reasons`, and `household_today`. Each one does several writes in one transaction, so a failure changes nothing.
 
-**Views** use `security_invoker = true`, so a view applies the caller's RLS. These are `recipe_list`, `recipe_cook_stats`, `lines_to_fix`, `unmatched_wordings`, `attention_summary`, `active_preference_notes`, and `fixture_export_lines`. The `groceries` role sees no rows from them.
+**Views** use `security_invoker = true`, so a view applies the caller's RLS. These are `recipe_list`, `recipe_cook_stats`, `lines_to_fix`, `unmatched_wordings`, `attention_summary`, `active_preference_notes`, and `fixture_export_lines`.
 
 ### 4.4 The migration workflow
 
@@ -338,23 +338,23 @@ Supabase deploys only `supabase/functions/`. A function cannot import `@beryl/co
 
 ### 6.5 `grocery-sync`
 
-Contract: [Grocery sync](grocery-sync.md). Two calls: `POST .../v1/pull` and `POST .../v1/push`.
+Contract: [Grocery sync](grocery-sync.md). Planned (#291): `POST .../v2/pull` and `POST .../v2/push`. The function also checks the marker and reads the `BERYL_APP_URL` setting.
 
 Authentication and data access:
 
 1. The handler reads `Authorization: Bearer <token>`. It checks that the token has the shape `bgs_` plus 43 base64url characters.
 2. It hashes the token with SHA-256.
-3. It calls one of two RPCs through PostgREST: `grocery_sync_pull` or `grocery_sync_push`. It passes the hash.
+3. It calls one of two RPCs through PostgREST: `grocery_sync_pull_v2` or `grocery_sync_push_v2`. It passes the hash.
 4. The call uses the project secret key. `app.ts` reads `SUPABASE_SECRET_KEYS` (the `default` key) or the legacy `SUPABASE_SERVICE_ROLE_KEY`. Only this function and `capture` use a secret key.
-5. The RPC functions are `security definer`. They look up an active device by hash. They raise SQLSTATE `28000` for an unknown or revoked device, and the handler returns `401`.
+5. The RPC functions are `security definer`. They look up an active device by hash. They raise SQLSTATE `28000` for an unknown or revoked device, or a device whose purpose is not `sync`, and the handler returns `401`.
 6. `service_role` has no rights on any table in `public`, the grocery tables included (section 4.2). It can run these two functions and the four `capture` functions. A leaked hash alone cannot sync.
 
 What it reads and writes:
 
-| Call | Reads                                                      | Writes                                                                                                                                                                     |
-| ---- | ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Pull | `grocery_queue` (pending items, oldest first, at most 100) | `grocery_devices.last_used_at` and `last_pull_at`. It changes no queue row.                                                                                                |
-| Push | `grocery_list_items` (the mirror), `grocery_purchases`     | The mirror, new purchases, `delivered_at` on acknowledged queue items, and the device timestamps. One transaction under an advisory lock, so two pushes cannot interleave. |
+| Call | Reads                                                                                                              | Writes                                                                                                                                                                 |
+| ---- | ------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Pull | `grocery_queue` (pending lines, expired claims, this device's claims), `grocery_queue_recipes`, `recipes` (titles) | The claim on each returned line, and the device timestamps.                                                                                                            |
+| Push | `grocery_queue` (this device's list), `grocery_purchases`                                                          | Line states, one purchase per bought line, the reported list name, and the device timestamps. One transaction under an advisory lock, so two pushes cannot interleave. |
 
 Before the RPC, the handler cleans every text field with `cleanTextLine`. It removes control, zero-width, and bidirectional characters. It caps the body at 256 KiB and 500 items. It never logs a token, a header, or item text.
 
@@ -385,10 +385,10 @@ Untrusted text: recipe titles, tags, notes, sources, ingredient lines, and steps
 Contract: [Share to Beryl](share-to-beryl.md). One call: `POST .../v1/capture` with `{url, text}`.
 
 1. The handler checks the route, the method, and the token shape, then reads at most 64 KB of body and checks the link with the URL import's rules.
-2. It hashes the token and calls `capture_begin` with the secret key. That checks the device by hash (`28000`, then `401`), checks that the device's effective role is Editor: the lower of the device's own role and the current role of the member who issued it (`BR403`, then `403`), and counts the request against 30 per device per hour (`53400`, then `429`). Nothing is fetched before this passes.
+2. It hashes the token and calls `capture_begin` with the secret key. That checks the device by hash (`28000`, then `401`), checks that the device's purpose is `capture` and that the member who issued it is still a member (`BR403`, then `403`), and counts the request against 30 per device per hour (`53400`, then `429`). Nothing is fetched before this passes.
 3. It fetches the page with the guarded fetch in `packages/core/src/recipe-import/fetch-page.ts`, a port of the web app's. An Instagram link reads the caption. When the page gives no recipe, it reads the copied text.
 4. A recipe goes through `capture_catalog` (to match lines) and `capture_save_recipe`, which calls `save_recipe` as its owner: To try, not reviewed. No recipe goes to `capture_record_failure`: an `import_failed` To fix item with the link and the text.
-5. `service_role` reaches recipe data only through these functions, and each checks the device and role again.
+5. `service_role` reaches recipe data only through these functions, and each checks the device and its purpose again.
 
 The web app and this function each have a copy of the URL guard. The core copy passes the web copy's tests.
 
@@ -658,46 +658,50 @@ sequenceDiagram
 7. Plan versus actual compares the two tables for a week (`planVersusActual`). The connector's `get_week_plan` returns the same view.
 8. Only admins and editors can use any of this. RLS enforces it.
 
-### 11.6 Grocery sync (as designed)
+### 11.6 Grocery sync (designed)
 
-**Status: designed and deployed, but never run on a real phone.** The Shortcut template does not exist yet (#19). The spike that tests Shortcut reliability is open (#2, #124). Treat the contract as unproven.
+**Status: the contract is designed in #291 and not built.** The Shortcut does not exist yet (#19). The phone spike is open (#124). Treat the contract as unproven.
 
 ```mermaid
 sequenceDiagram
   actor Adm as Admin
-  actor M as Member
+  actor M as Editor
   participant W as Web app
   participant SC as Shortcut (iPhone)
   participant R as Reminders list
   participant F as grocery-sync
   participant D as Postgres
   Adm->>W: Settings, Devices: issue token
-  W->>D: insert grocery_devices (name, SHA-256 hash)
+  W->>D: insert grocery_devices (name, purpose, SHA-256 hash)
   W-->>Adm: Token, shown once
-  M->>W: Groceries: add an item
-  W->>D: insert grocery_queue (title)
-  SC->>F: POST /v1/pull (Bearer token)
-  F->>D: rpc grocery_sync_pull(hash) [secret key]
-  D-->>F: Pending queue items
-  F-->>SC: items, ids, titles, summary
-  SC->>R: Add each title
-  SC->>R: Read open + recent completed items
-  SC->>F: POST /v1/push (items, delivered ids)
-  F->>F: Clean text, merge duplicates
-  F->>D: rpc grocery_sync_push(hash, entries, delivered)
-  D->>D: Diff vs mirror, record purchases, mark delivered
+  M->>W: Recipe or plan: Add to groceries
+  W->>D: read recipe lines, catalog kinds, open Beryl lines (as user, RLS)
+  W->>W: combine (packages/core), review checklist
+  M->>W: Send to list
+  W->>D: rpc grocery_queue_send(lines) -> pending lines + recipe links
+  SC->>F: POST /v2/pull (Bearer token)
+  F->>D: rpc grocery_sync_pull_v2(hash) [secret key]
+  D-->>F: Claimed lines (title, notes, url path)
+  F-->>SC: items with full URL, summary
+  SC->>R: Add each line (title, notes "via Beryl ...", URL)
+  SC->>R: Find marked reminders (open + recent completed)
+  SC->>F: POST /v2/push (list, scope, items, delivered)
+  F->>F: Clean text, drop unmarked items (scope all), read line ids
+  F->>D: rpc grocery_sync_push_v2(hash, list, items, delivered)
+  D->>D: Line states, one purchase per bought line, list name
   F-->>SC: Counts + summary
-  W->>D: Groceries page reads mirror (as user, RLS)
+  W->>D: Groceries page reads lines by state (as user, RLS)
 ```
 
 1. An admin issues a device token at Settings, Devices. The web server makes 32 random bytes, formats `bgs_<base64url>`, stores only the SHA-256 hash, and shows the token once.
-2. Any member with a grocery role adds items on the Groceries page. Each insert goes into `grocery_queue` as a title.
-3. The Shortcut pulls. The function returns pending queue items. A pull changes no queue row, so a retry returns the same items.
-4. The Shortcut adds the titles to Reminders. Beryl never writes to Reminders.
-5. The Shortcut pushes a snapshot of the whole list, plus the queue ids it added (`delivered`).
-6. The function cleans the text. `grocery_sync_push` compares the snapshot with the mirror. It records added, reopened, renamed, and removed items. It records a purchase when an item gains a completion date, or goes from open to completed.
-7. The function returns counts and a one-line `summary` that the Shortcut can show.
-8. The Groceries page reads the mirror, the queue, and the last sync times as the signed-in user.
+2. An admin or editor presses "Add to groceries" on a recipe or on the week plan. The web app reads the recipe lines, the buy-as kind of each catalog ingredient, and the open Beryl lines.
+3. `packages/core` combines the lines: one line per ingredient, amounts added where the unit is safe, recipe names kept. The review checklist shows pantry items unticked and kinds that are not set under "Not sure".
+4. "Send to list" calls `grocery_queue_send`. It writes `pending` lines and their recipe links in one transaction. A kind picked under "Not sure" is saved to the catalog.
+5. The Shortcut pulls. The function claims the lines for this device for 10 minutes and returns each with its title, notes (`via Beryl` and the recipe names), and URL (the recipe or plan page, with the line id).
+6. The Shortcut adds the reminders to the list picked at install. Beryl never reads hand-added items.
+7. The Shortcut finds the marked reminders and pushes them with the list name. If the phone cannot filter, it sends all items with `scope: "all"`, and the function drops the unmarked ones before the RPC.
+8. `grocery_sync_push_v2` moves each line to `on_list`, `bought` (one purchase per line), or `removed`. It stores the reported list name on the device.
+9. The Groceries page shows Beryl's lines by state, the device's list name, and a warning when a device reports another list.
 
 Known weak points are listed in section 14.
 
@@ -809,22 +813,22 @@ The repo holds no secrets, project references, or project URLs. gitleaks runs as
 
 ### 12.3 What each role can do
 
-| Role        | Can do                                                                                                                       |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `admin`     | Everything an editor can do. Also manage members, and issue, rename, and revoke grocery devices.                             |
-| `editor`    | Recipes, imports, To fix, plan, cooked log, household settings, preferences, and the grocery list and queue.                 |
-| `groceries` | The Groceries page only: read the mirror and purchases, add items to the queue, remove pending items. Plus Home and account. |
-| No row      | Nothing. The person sees `/no-access`.                                                                                       |
-| `anon`      | Nothing. No table privilege.                                                                                                 |
+| Role     | Can do                                                                                              |
+| -------- | --------------------------------------------------------------------------------------------------- |
+| `admin`  | Everything an editor can do. Also manage members, and issue, rename, and revoke devices.            |
+| `editor` | Recipes, imports, To fix, plan, cooked log, household settings, preferences, and the grocery lines. |
 
-The same limits apply to Claude, because the connector acts as the person who approved it. A groceries-only member sees no recipes and no plan through Claude.
+| No row | Nothing. The person sees `/no-access`. |
+| `anon` | Nothing. No table privilege. |
+
+The same limits apply to Claude, because the connector acts as the person who approved it.
 
 ### 12.4 Boundaries and rules to keep
 
 - Browser to web server: the session cookie. Every server action starts with `requireRole`, and RLS checks again.
 - Web server to Postgres: publishable key plus user session. No secret key.
 - Phone to `grocery-sync`: device token, hashed. The function calls Postgres with the secret key, but only through two functions that check the hash.
-- Phone to `capture`: device token, hashed. The function calls Postgres with the secret key, but only through four functions that check the hash and the issuing member's role. It fetches pages only through the SSRF guard, and never sends the key there.
+- Phone to `capture`: device token, hashed. The function calls Postgres with the secret key, but only through four functions that check the hash, the device purpose, and that the issuing member still exists. It fetches pages only through the SSRF guard, and never sends the key there.
 - Claude to `mcp`: an OAuth JWT checked against the JWKS. The function calls Postgres as the person.
 - Do not add a code path that uses the secret key in the web app.
 - Do not grant `service_role` a table right. Give a server job a `security definer` function that checks its caller, and grant `execute` on that function to `service_role`.
@@ -869,15 +873,15 @@ The roadmap is issue #36. The "MVP cut" section sets the order. This list is sho
 - #2 and #124 Test the Shortcuts spike on a real phone.
 - #3 Live sign-in test of the connector.
 
-**Groceries**
+**Groceries** (order from #291; the roadmap #36 holds it too)
 
-- #125 Record each purchase once, whatever key the device sends.
-- #126 Claim queue items on pull, so two phones do not both add them.
-- #127 Refuse an empty snapshot unless the request says it is meant.
-- #152 and #153 Limit what the sync key can reach, and rate-limit each device token.
-- #19 The Shortcut template and setup guide.
-- #22 Add a recipe's ingredients to groceries. Today the queue holds only typed titles.
-- #145, #146, #20, and #21 Sync health, purchase history, mapping items to the catalog, and stock hints. These come after the MVP.
+- #291 Design `v2`: Beryl sends its own lines, knows only those. The owner decided the open choices on 21 Nov; see [Grocery sync](grocery-sync.md#decisions-21-nov).
+- #293 Buy-as kind on catalog ingredients, with starter values. #294 Combine logic in `packages/core`. #303 Remove the groceries role; give devices a purpose. Then #295 The `v2` tables.
+- #296 The send function. #126 `v2` pull with claims. #125 `v2` push with one purchase per line.
+- #22 Review step from a recipe. #127 `v2` routes in the Edge Function, and refuse an empty push.
+- #297 Groceries page for Beryl lines. #298 List name per device and the warning. #299 Add the week from the plan. #304 Buy-as override in the recipe editor. #300 Remove `v1`.
+- #19 The `v2` Shortcut and its guide. #145 Sync health. #153 Rate limit per device token.
+- After the MVP: #146 purchase history (Beryl lines only), #21 stock hints. #20 is closed: lines carry their catalog ingredient.
 
 **Claude connector**
 
