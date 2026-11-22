@@ -5,8 +5,9 @@
 -- does not add them too. See docs/grocery-sync.md, "Pull response" and
 -- "Line states".
 --
--- - Lines in state pending, lines claimed by this device, and lines whose
---   claim is older than 10 minutes are returned, oldest first, up to the
+-- - Lines in state pending, lines claimed by this device, lines whose
+--   claimed device is gone (null), and lines whose claim is older than
+--   10 minutes are returned, oldest first, up to the
 --   cap. Each one is set to claimed for this device, now. Rows another
 --   pull holds are skipped (for update skip locked).
 -- - Title, notes, and url path match formatLineTitle() and
@@ -104,6 +105,7 @@ begin
     where gq.status = 'pending'
        or (gq.status = 'claimed'
            and (gq.claimed_device_id = device
+                or gq.claimed_device_id is null
                 or gq.claimed_at < now() - claim_ttl))
     order by gq.created_at, gq.id
     limit cap + 1

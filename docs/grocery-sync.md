@@ -192,7 +192,7 @@ Send an empty body or `{}`. The function ignores other fields.
 }
 ```
 
-- `items` holds lines in the state `pending`, oldest first, at most 100. It also holds lines claimed by this device, and lines whose claim is older than 10 minutes.
+- `items` holds lines in the state `pending`, oldest first, at most 100. It also holds lines claimed by this device, lines whose claiming device was deleted, and lines whose claim is older than 10 minutes.
 - The pull **claims** each line it returns, in one statement (`update ... returning`): state `claimed`, this device, now. Another phone that pulls within 10 minutes does not get the line. A pull that finds a line locked by another pull skips it. The pull claims only the lines it returns, never the extra one that shows `more`. This is #126.
 - The database function `grocery_sync_pull_v2` returns `{ items, more }`, and each item is `{ id, title, notes, urlPath }`. The Edge Function adds the app URL to `urlPath`, builds the flat lists, `count`, and `summary` (#127). A line with no stored path has a `null` `urlPath`.
 - `title` is the line title, then `·` and the amount when the line has one. `notes` is `via Beryl`, then `·` and the recipe titles in alphabetical order, cut on a whole title with `…` to fit 500 characters. These are the same texts as `formatLineTitle` and `formatLineNotes` in `packages/core`. `urlPath` is the stored path plus `?line=<id>`.

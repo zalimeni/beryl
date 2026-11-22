@@ -203,6 +203,10 @@ describe('pull', () => {
       expect(await pull(hashes.a)).toEqual({ items: [], more: false });
     });
 
+    // Needs the fix to grocery_queue_claimed_needs_device on #319, which
+    // lets a claimed line have a null device (device deleted).
+    it.todo('gives any device a claimed line whose claiming device was deleted');
+
     it.each(['on_list', 'bought', 'removed'])('never returns a %s line', async (status) => {
       await addLine(1, { status });
       expect(await pull(hashes.a)).toEqual({ items: [], more: false });
