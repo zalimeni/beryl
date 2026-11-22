@@ -1043,9 +1043,24 @@ describe('device purpose', () => {
     ).toEqual(refused);
   });
 
-  it('still syncs a sync device whose issuer is removed', async () => {
+  it('refuses a sync device once its issuer is removed, like an unknown token', async () => {
+    expect(await attempt(service, 'select public.grocery_sync_pull($1)', [hash])).toEqual(ok(1));
     await db.query(`update public.members set role = 'admin' where user_id = $1`, [ids.editor]);
     await db.query('delete from public.members where user_id = $1', [ids.admin]);
-    expect(await attempt(service, 'select public.grocery_sync_pull($1)', [hash])).toEqual(ok(1));
+    const refused = { status: 'error', code: INVALID_AUTHORIZATION };
+    expect(await attempt(service, 'select public.grocery_sync_pull($1)', [hash])).toEqual(refused);
+    expect(await attempt(service, `select public.grocery_sync_push($1, '[]')`, [hash])).toEqual(
+      refused,
+    );
+  });
+
+  it('refuses a sync device whose issuer was deleted', async () => {
+    await db.query('update public.grocery_devices set created_by = null where id = $1', [
+      ids.device,
+    ]);
+    expect(await attempt(service, 'select public.grocery_sync_pull($1)', [hash])).toEqual({
+      status: 'error',
+      code: INVALID_AUTHORIZATION,
+    });
   });
 });

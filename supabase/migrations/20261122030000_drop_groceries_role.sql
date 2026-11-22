@@ -8,8 +8,12 @@
 -- purpose instead, picked when the device is added and never changed:
 --
 -- - sync: grocery sync only. grocery_sync_device() accepts only these.
--- - capture: Send to Beryl only. capture_device() accepts only these,
---   and only while the member who issued the device is a member now.
+-- - capture: Send to Beryl only. capture_device() accepts only these.
+--
+-- Either kind works only while the member who issued it is a member now
+-- (the rule of #268, kept). Until now a grocery sync device kept working
+-- after its issuer was removed; now it gets the same 28000 as an unknown
+-- token.
 --
 -- Owner decision (21 Nov): admins and editors may add devices. An editor
 -- sees, renames, and revokes only the devices that editor added. An admin
@@ -71,7 +75,8 @@ drop function public.grocery_devices_cap_role();
 -- ---------------------------------------------------------------------
 
 -- Same signature, errors, and grants as in 20261115140000_grocery_sync.
--- Only a sync device is found: a capture token gets the same 28000 as an
+-- Only a sync device whose issuer is a member now is found: a capture
+-- token, or a token whose issuer was removed, gets the same 28000 as an
 -- unknown token, so grocery-sync answers 401.
 create or replace function public.grocery_sync_device(device_token_hash text)
 returns uuid
@@ -92,7 +97,8 @@ begin
   where d.token_hash = device_token_hash
     and d.revoked_at is null
     and d.purpose = 'sync'
-  for update;
+    and exists (select 1 from public.members as m where m.user_id = d.created_by)
+  for update of d;
 
   if found_id is null then
     raise exception 'device not recognised' using errcode = '28000';
@@ -101,7 +107,7 @@ begin
 end;
 $$;
 comment on function public.grocery_sync_device(text) is
-  'Internal. Returns the id of the active sync device with this token hash and locks its row. Raises SQLSTATE 28000 when the hash is malformed, unknown, or revoked, or when the device is not a sync device.';
+  'Internal. Returns the id of the active sync device with this token hash and locks its row. Raises SQLSTATE 28000 when the hash is malformed, unknown, or revoked, when the device is not a sync device, or when the member who issued it is not a member now.';
 
 revoke execute on function public.grocery_sync_device(text)
   from public, anon, authenticated, service_role;
