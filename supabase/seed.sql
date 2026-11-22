@@ -10,7 +10,7 @@
 -- branch of each pull request. It is how the Playwright tests get people
 -- to sign in as (docs/testing.md). Everything below is synthetic:
 --
---   * Three test people, one for each role. Their passwords are public
+--   * Two test people, one for each role. Their passwords are public
 --     TEST-ONLY values, written in docs/testing.md. They guard nothing.
 --   * A few made-up recipes with ingredient lines.
 --
@@ -31,7 +31,6 @@ do $seed$
 declare
   admin_id constant uuid := '00000000-0000-4000-8000-0000000e2e01';
   editor_id constant uuid := '00000000-0000-4000-8000-0000000e2e02';
-  groceries_id constant uuid := '00000000-0000-4000-8000-0000000e2e03';
   has_password_column boolean;
   person record;
 begin
@@ -56,8 +55,7 @@ begin
   for person in
     select * from (values
       (admin_id, 'e2e-admin@example.test', 'beryl-e2e-admin-test', 'admin', 'Test Admin'),
-      (editor_id, 'e2e-editor@example.test', 'beryl-e2e-editor-test', 'editor', 'Test Editor'),
-      (groceries_id, 'e2e-groceries@example.test', 'beryl-e2e-groceries-test', 'groceries', 'Test Groceries')
+      (editor_id, 'e2e-editor@example.test', 'beryl-e2e-editor-test', 'editor', 'Test Editor')
     ) as v (id, email, password, role, display_name)
   loop
     -- The columns and the empty-string tokens follow what the Supabase

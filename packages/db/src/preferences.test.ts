@@ -12,7 +12,6 @@ const UNIQUE_VIOLATION = '23505';
 const ids = {
   admin: '00000000-0000-4000-8000-00000000000a',
   editor: '00000000-0000-4000-8000-00000000000e',
-  groceries: '00000000-0000-4000-8000-000000000009',
   outsider: '00000000-0000-4000-8000-000000000000',
   canonical: '20000000-0000-4000-8000-000000000001',
   preference: '30000000-0000-4000-8000-000000000001',
@@ -22,7 +21,6 @@ const ids = {
 const actors = {
   admin: user(ids.admin),
   editor: user(ids.editor),
-  groceries: user(ids.groceries),
   outsider: user(ids.outsider),
   anon,
 } satisfies Record<string, Actor>;
@@ -120,8 +118,8 @@ beforeEach(async () => {
   `);
   await db.query(
     `insert into public.members (user_id, role) values
-       ($1, 'admin'), ($2, 'editor'), ($3, 'groceries')`,
-    [ids.admin, ids.editor, ids.groceries],
+       ($1, 'admin'), ($2, 'editor')`,
+    [ids.admin, ids.editor],
   );
   await db.query(`insert into public.canonical_ingredients (id, name) values ($1, 'fixture')`, [
     ids.canonical,
@@ -196,7 +194,6 @@ describe('household_settings policies', () => {
   const settingsAccess: Record<ActorName, 'rows' | 'none' | 'denied'> = {
     admin: 'rows',
     editor: 'rows',
-    groceries: 'none',
     outsider: 'none',
     anon: 'denied',
   };
@@ -253,7 +250,7 @@ describe('household_settings policies', () => {
   });
 
   it('leaves the row untouched after blocked writes', async () => {
-    for (const name of ['groceries', 'outsider', 'anon'] as const) {
+    for (const name of ['outsider', 'anon'] as const) {
       await attempt(actors[name], 'update public.household_settings set adults = 9');
       await attempt(actors[name], 'delete from public.household_settings');
     }
@@ -424,7 +421,6 @@ type Expectation = 'full' | 'blocked' | 'denied';
 const listAccess: Record<ActorName, Expectation> = {
   admin: 'full',
   editor: 'full',
-  groceries: 'blocked',
   outsider: 'blocked',
   anon: 'denied',
 };
@@ -471,7 +467,7 @@ describe('preferences and notes policies', () => {
   });
 
   it('leaves rows untouched after blocked writes', async () => {
-    for (const name of ['groceries', 'outsider', 'anon'] as const) {
+    for (const name of ['outsider', 'anon'] as const) {
       for (const table of listTableNames) {
         await attempt(actors[name], listTables[table].update);
         await attempt(actors[name], `delete from public.${table}`);
@@ -496,11 +492,14 @@ describe('preferences and notes policies', () => {
     }
   });
 
-  it('takes effect at once when a role changes', async () => {
+  it('takes effect at once when a member is removed', async () => {
     const select = 'select count(*)::int as n from public.preferences';
-    expect(await attempt(actors.groceries, select, [], 'count')).toEqual(ok(0));
-    await db.query(`update public.members set role = 'editor' where user_id = $1`, [ids.groceries]);
-    expect(await attempt(actors.groceries, select, [], 'count')).toEqual(ok(1));
+    expect(await attempt(actors.editor, select, [], 'count')).toEqual(ok(1));
+    await db.query('delete from public.members where user_id = $1', [ids.editor]);
+    expect(await attempt(actors.editor, select, [], 'count')).toEqual(ok(0));
+    await db.query(`insert into public.members (user_id, role) values ($1, 'editor')`, [
+      ids.editor,
+    ]);
   });
 
   it.each(['household_settings', 'preferences', 'preference_notes'])(
@@ -779,7 +778,7 @@ describe('active_preference_notes view', () => {
     expect(rows[0]!.n).toBe(3);
   });
 
-  it.each(['groceries', 'outsider'] as const)('shows %s no rows, as RLS requires', async (name) => {
+  it.each(['outsider'] as const)('shows %s no rows, as RLS requires', async (name) => {
     expect(await notesIn(actors[name])).toEqual([]);
   });
 

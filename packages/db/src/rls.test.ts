@@ -12,7 +12,7 @@ const LAST_ADMIN = 'cannot remove or demote the last admin';
 const ids = {
   admin: '00000000-0000-4000-8000-00000000000a',
   editor: '00000000-0000-4000-8000-00000000000e',
-  groceries: '00000000-0000-4000-8000-000000000009',
+  editor2: '00000000-0000-4000-8000-000000000009',
   outsider: '00000000-0000-4000-8000-000000000000',
   guest: '00000000-0000-4000-8000-0000000000a0',
   spare: '00000000-0000-4000-8000-000000000005',
@@ -23,7 +23,7 @@ const ids = {
 const actors = {
   admin: user(ids.admin),
   editor: user(ids.editor),
-  groceries: user(ids.groceries),
+  editor2: user(ids.editor2),
   outsider: user(ids.outsider),
   // An anonymous sign-in gets the `authenticated` role in Supabase.
   guest: user(ids.guest, { isAnonymous: true }),
@@ -77,8 +77,8 @@ beforeEach(async () => {
   await db.exec('truncate public.members, public.recipes, public.canonical_ingredients cascade');
   await db.query(
     `insert into public.members (user_id, role) values
-       ($1, 'admin'), ($2, 'editor'), ($3, 'groceries')`,
-    [ids.admin, ids.editor, ids.groceries],
+       ($1, 'admin'), ($2, 'editor'), ($3, 'editor')`,
+    [ids.admin, ids.editor, ids.editor2],
   );
   await db.query(`insert into public.recipes (id, title) values ($1, 'Fixture recipe')`, [
     ids.recipe,
@@ -140,7 +140,7 @@ type Expectation = 'full' | 'blocked' | 'denied';
 const contentAccess: Record<ActorName, Expectation> = {
   admin: 'full',
   editor: 'full',
-  groceries: 'blocked',
+  editor2: 'full',
   outsider: 'blocked',
   guest: 'blocked',
   anon: 'denied',
@@ -189,7 +189,7 @@ describe('recipe data policies', () => {
   });
 
   it('leave rows untouched after blocked writes', async () => {
-    for (const name of ['groceries', 'outsider', 'guest', 'anon'] as const) {
+    for (const name of ['outsider', 'guest', 'anon'] as const) {
       for (const table of Object.keys(contentTables)) {
         await attempt(actors[name], `delete from public.${table}`);
       }
@@ -214,11 +214,14 @@ describe('recipe data policies', () => {
     },
   );
 
-  it('take effect at once when a role changes', async () => {
+  it('take effect at once when a member is removed', async () => {
     const select = 'select count(*)::int as n from public.recipes';
-    expect(await attempt(actors.groceries, select, [], 'count')).toEqual(ok(0));
-    await db.query(`update public.members set role = 'editor' where user_id = $1`, [ids.groceries]);
-    expect(await attempt(actors.groceries, select, [], 'count')).toEqual(ok(1));
+    expect(await attempt(actors.editor2, select, [], 'count')).toEqual(ok(1));
+    await db.query('delete from public.members where user_id = $1', [ids.editor2]);
+    expect(await attempt(actors.editor2, select, [], 'count')).toEqual(ok(0));
+    await db.query(`insert into public.members (user_id, role) values ($1, 'editor')`, [
+      ids.editor2,
+    ]);
   });
 });
 
@@ -230,7 +233,7 @@ describe('members policies', () => {
   it.each([
     ['admin', 3],
     ['editor', 1],
-    ['groceries', 1],
+    ['editor2', 1],
     ['outsider', 0],
     ['guest', 0],
   ] as const)('let %s see %i row(s)', async (name, expected) => {
@@ -239,7 +242,7 @@ describe('members policies', () => {
     ).toEqual(ok(expected));
   });
 
-  it.each(['editor', 'groceries'] as const)('show %s only their own row', async (name) => {
+  it.each(['editor', 'editor2'] as const)('show %s only their own row', async (name) => {
     const { rows } = await queryAs<{ user_id: string }>(
       db,
       actors[name],
@@ -248,7 +251,7 @@ describe('members policies', () => {
     expect(rows).toEqual([{ user_id: ids[name] }]);
   });
 
-  it.each(['admin', 'editor', 'groceries', 'outsider', 'guest'] as const)(
+  it.each(['admin', 'editor', 'editor2', 'outsider', 'guest'] as const)(
     'deny truncate on members to %s',
     async (name) => {
       expect(await attempt(actors[name], 'truncate public.members cascade')).toMatchObject(denied);
@@ -271,7 +274,7 @@ describe('members policies', () => {
   it.each([
     ['admin', ok(1)],
     ['editor', denied],
-    ['groceries', denied],
+    ['editor2', denied],
     ['outsider', denied],
     ['guest', denied],
   ] as const)('let only admin add a member (%s)', async (name, expected) => {
@@ -286,14 +289,14 @@ describe('members policies', () => {
   it.each([
     ['admin', ok(1)],
     ['editor', ok(0)],
-    ['groceries', ok(0)],
+    ['editor2', ok(0)],
     ['outsider', ok(0)],
     ['guest', ok(0)],
   ] as const)("let only admin change another member's role (%s)", async (name, expected) => {
     const result = await attempt(
       actors[name],
       `update public.members set role = 'admin' where user_id = $1`,
-      [ids.groceries],
+      [ids.editor2],
     );
     expect(result).toEqual(expected);
   });
@@ -301,17 +304,17 @@ describe('members policies', () => {
   it.each([
     ['admin', ok(1)],
     ['editor', ok(0)],
-    ['groceries', ok(0)],
+    ['editor2', ok(0)],
     ['outsider', ok(0)],
     ['guest', ok(0)],
   ] as const)('let only admin remove a member (%s)', async (name, expected) => {
     const result = await attempt(actors[name], 'delete from public.members where user_id = $1', [
-      ids.groceries,
+      ids.editor2,
     ]);
     expect(result).toEqual(expected);
   });
 
-  it.each(['editor', 'groceries'] as const)('stop %s promoting themselves', async (name) => {
+  it.each(['editor', 'editor2'] as const)('stop %s promoting themselves', async (name) => {
     const result = await attempt(
       actors[name],
       `update public.members set role = 'admin' where user_id = $1`,
@@ -322,10 +325,10 @@ describe('members policies', () => {
       'select role from public.members where user_id = $1',
       [ids[name]],
     );
-    expect(rows[0]!.role).toBe(name);
+    expect(rows[0]!.role).toBe('editor');
   });
 
-  it.each(['editor', 'groceries'] as const)(
+  it.each(['editor', 'editor2'] as const)(
     'stop %s editing their own display name',
     async (name) => {
       const result = await attempt(
@@ -384,12 +387,12 @@ describe('members policies', () => {
   });
 
   it('delete the member row when the auth user is deleted', async () => {
-    await db.query('delete from auth.users where id = $1', [ids.groceries]);
+    await db.query('delete from auth.users where id = $1', [ids.editor2]);
     const { rows } = await db.query('select 1 from public.members where user_id = $1', [
-      ids.groceries,
+      ids.editor2,
     ]);
     expect(rows).toHaveLength(0);
-    await createAuthUser(db, ids.groceries);
+    await createAuthUser(db, ids.editor2);
   });
 });
 
@@ -401,7 +404,7 @@ describe('current_member_role()', () => {
   it.each([
     ['admin', 'admin'],
     ['editor', 'editor'],
-    ['groceries', 'groceries'],
+    ['editor2', 'editor'],
     ['outsider', null],
     ['guest', null],
   ] as const)('return the role for %s', async (name, expected) => {
@@ -471,11 +474,11 @@ describe('last-admin guard', () => {
     expect(result).toEqual(lastAdmin);
   });
 
-  it.each(['editor', 'groceries'])('block demoting the last admin to %s', async (role) => {
+  it('block demoting the last admin to editor', async () => {
     const result = await attempt(
       actors.admin,
       'update public.members set role = $1 where user_id = $2',
-      [role, ids.admin],
+      ['editor', ids.admin],
     );
     expect(result).toEqual(lastAdmin);
   });
@@ -557,8 +560,8 @@ describe('claim_first_admin()', () => {
   });
 
   it('fail when any member exists, even a non-admin', async () => {
-    await db.query(`insert into public.members (user_id, role) values ($1, 'groceries')`, [
-      ids.groceries,
+    await db.query(`insert into public.members (user_id, role) values ($1, 'editor')`, [
+      ids.editor2,
     ]);
     expect(await attempt(actors.outsider, 'select public.claim_first_admin()')).toMatchObject({
       status: 'error',

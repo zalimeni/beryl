@@ -195,8 +195,8 @@ export type Database = {
           last_push_at: string | null;
           last_used_at: string | null;
           name: string;
+          purpose: Database['public']['Enums']['device_purpose'];
           revoked_at: string | null;
-          role: Database['public']['Enums']['member_role'];
           token_hash: string;
           updated_at: string;
         };
@@ -208,8 +208,8 @@ export type Database = {
           last_push_at?: string | null;
           last_used_at?: string | null;
           name: string;
+          purpose: Database['public']['Enums']['device_purpose'];
           revoked_at?: string | null;
-          role?: Database['public']['Enums']['member_role'];
           token_hash: string;
           updated_at?: string;
         };
@@ -221,8 +221,8 @@ export type Database = {
           last_push_at?: string | null;
           last_used_at?: string | null;
           name?: string;
+          purpose?: Database['public']['Enums']['device_purpose'];
           revoked_at?: string | null;
-          role?: Database['public']['Enums']['member_role'];
           token_hash?: string;
           updated_at?: string;
         };
@@ -1100,12 +1100,6 @@ export type Database = {
         };
         Returns: undefined;
       };
-      grocery_device_effective_role: {
-        Args: {
-          device: string;
-        };
-        Returns: Database['public']['Enums']['member_role'];
-      };
       grocery_last_sync: { Args: never; Returns: { last_pull_at: string; last_push_at: string }[] };
       grocery_sync_device: {
         Args: {
@@ -1208,6 +1202,7 @@ export type Database = {
         | 'new_ingredient'
         | 'reported_wrong'
         | 'line_edited';
+      device_purpose: 'sync' | 'capture';
       food_group:
         | 'vegetable'
         | 'fruit'
@@ -1223,7 +1218,7 @@ export type Database = {
         | 'beverage'
         | 'other';
       grocery_buy_as: 'pantry' | 'whole' | 'measured';
-      member_role: 'admin' | 'editor' | 'groceries';
+      member_role: 'admin' | 'editor';
       plan_slot: 'prep_session' | 'weeknight_meal' | 'leftovers';
       preference_rule_type: 'reduce' | 'avoid_as_main';
       recipe_course:
@@ -1268,6 +1263,7 @@ export const Constants = {
         'reported_wrong',
         'line_edited',
       ],
+      device_purpose: ['sync', 'capture'],
       food_group: [
         'vegetable',
         'fruit',
@@ -1284,7 +1280,7 @@ export const Constants = {
         'other',
       ],
       grocery_buy_as: ['pantry', 'whole', 'measured'],
-      member_role: ['admin', 'editor', 'groceries'],
+      member_role: ['admin', 'editor'],
       plan_slot: ['prep_session', 'weeknight_meal', 'leftovers'],
       preference_rule_type: ['reduce', 'avoid_as_main'],
       recipe_course: [

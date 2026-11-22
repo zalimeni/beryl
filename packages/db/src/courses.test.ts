@@ -16,13 +16,13 @@ const MIGRATION = '20261122020000_recipe_courses.sql';
 const ids = {
   admin: '00000000-0000-4000-8000-00000000000a',
   editor: '00000000-0000-4000-8000-00000000000e',
-  groceries: '00000000-0000-4000-8000-000000000009',
+  outsider: '00000000-0000-4000-8000-000000000000',
 };
 
 const actors = {
   admin: user(ids.admin),
   editor: user(ids.editor),
-  groceries: user(ids.groceries),
+  outsider: user(ids.outsider),
 } satisfies Record<string, Actor>;
 
 let db: PGlite;
@@ -37,8 +37,8 @@ beforeAll(async () => {
 beforeEach(async () => {
   await db.exec('truncate public.members, public.recipes cascade');
   await db.query(
-    `insert into public.members (user_id, role) values ($1, 'admin'), ($2, 'editor'), ($3, 'groceries')`,
-    [ids.admin, ids.editor, ids.groceries],
+    `insert into public.members (user_id, role) values ($1, 'admin'), ($2, 'editor')`,
+    [ids.admin, ids.editor],
   );
 });
 
@@ -303,8 +303,8 @@ describe('save_recipe courses', () => {
     ]);
   });
 
-  it('is refused for the groceries role, anon, and service_role', async () => {
-    for (const actor of [actors.groceries, anon, service]) {
+  it('is refused for a non-member, anon, and service_role', async () => {
+    for (const actor of [actors.outsider, anon, service]) {
       const error = await errorOf(() => save(actor, { title: 'No', courses: ['main'] }));
       expect(error.code).toBe(INSUFFICIENT_PRIVILEGE);
     }
@@ -343,8 +343,8 @@ describe('recipe_list courses', () => {
     );
     expect(filtered.rows).toEqual([{ id }]);
 
-    // The groceries role may read the view, and row-level security hides every row.
-    const hidden = await queryAs(db, actors.groceries, 'select courses from public.recipe_list');
+    // A signed-in non-member may read the view, and row-level security hides every row.
+    const hidden = await queryAs(db, actors.outsider, 'select courses from public.recipe_list');
     expect(hidden.rows).toEqual([]);
     for (const actor of [anon, service]) {
       const error = await errorOf(() =>

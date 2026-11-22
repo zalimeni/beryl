@@ -15,7 +15,6 @@ const INVALID_PARAMETER = '22023';
 const ids = {
   admin: '00000000-0000-4000-8000-00000000000a',
   editor: '00000000-0000-4000-8000-00000000000e',
-  groceries: '00000000-0000-4000-8000-000000000009',
   outsider: '00000000-0000-4000-8000-000000000000',
   recipe: '10000000-0000-4000-8000-000000000001',
   canonical: '20000000-0000-4000-8000-000000000001',
@@ -30,7 +29,6 @@ const ids = {
 const actors = {
   admin: user(ids.admin),
   editor: user(ids.editor),
-  groceries: user(ids.groceries),
   outsider: user(ids.outsider),
   anon,
 } satisfies Record<string, Actor>;
@@ -41,7 +39,6 @@ type Access = 'rows' | 'none' | 'denied';
 const access: Record<ActorName, Access> = {
   admin: 'rows',
   editor: 'rows',
-  groceries: 'none',
   outsider: 'none',
   anon: 'denied',
 };
@@ -113,7 +110,7 @@ let db: PGlite;
 // one database per file and reset the rows between tests.
 beforeAll(async () => {
   db = await createMigratedDb();
-  for (const id of [ids.admin, ids.editor, ids.groceries, ids.outsider]) {
+  for (const id of [ids.admin, ids.editor, ids.outsider]) {
     await createAuthUser(db, id);
   }
 }, 60_000);
@@ -126,8 +123,8 @@ beforeEach(async () => {
   `);
   await db.query(
     `insert into public.members (user_id, role) values
-       ($1, 'admin'), ($2, 'editor'), ($3, 'groceries')`,
-    [ids.admin, ids.editor, ids.groceries],
+       ($1, 'admin'), ($2, 'editor')`,
+    [ids.admin, ids.editor],
   );
   await db.query(`insert into public.recipes (id, title) values ($1, 'Fixture recipe')`, [
     ids.recipe,
@@ -375,7 +372,7 @@ describe('attention_items policies', () => {
   });
 
   it('leaves the table untouched after blocked writes', async () => {
-    for (const name of ['groceries', 'outsider', 'anon'] as const) {
+    for (const name of ['outsider', 'anon'] as const) {
       await attempt(actors[name], `update public.attention_items set summary = 'hacked'`);
       await attempt(actors[name], 'delete from public.attention_items');
     }
@@ -471,7 +468,7 @@ describe('attention_summary', () => {
     expect(rows).toEqual([{ recipes_with_flagged_lines: 1, flagged_lines: 2, open_items: 1 }]);
   });
 
-  it.each(['groceries', 'outsider'] as const)(
+  it.each(['outsider'] as const)(
     'shows one row of zeros to %s, because row-level security hides the data',
     async (name) => {
       const { rows } = await queryAs(db, actors[name], sql);
@@ -738,7 +735,7 @@ describe('unmatched_wordings and lines_to_fix', () => {
     expect(await summary()).toMatchObject({ unmatched_wordings: 1, flagged_lines: 2 });
   });
 
-  it.each(['groceries', 'outsider'] as const)('shows %s no rows', async (name) => {
+  it.each(['outsider'] as const)('shows %s no rows', async (name) => {
     await addLines([{ text: 'sumac' }]);
     expect(await wordings(actors[name])).toEqual([]);
     expect(await toFix(actors[name])).toEqual([]);
@@ -929,23 +926,20 @@ describe('resolve_ingredient_line', () => {
     }
   });
 
-  it.each(['groceries', 'outsider'] as const)(
-    'is refused for %s, and changes nothing',
-    async (name) => {
-      expect(await call(actors[name], ids.flaggedLine, ids.canonical, 'nope')).toMatchObject(
-        violates(NO_DATA_FOUND),
-      );
-      expect(await line(ids.flaggedLine)).toEqual({
-        canonical_ingredient_id: null,
-        needs_review: true,
-      });
-      expect(await aliases()).toEqual([]);
-    },
-  );
+  it.each(['outsider'] as const)('is refused for %s, and changes nothing', async (name) => {
+    expect(await call(actors[name], ids.flaggedLine, ids.canonical, 'nope')).toMatchObject(
+      violates(NO_DATA_FOUND),
+    );
+    expect(await line(ids.flaggedLine)).toEqual({
+      canonical_ingredient_id: null,
+      needs_review: true,
+    });
+    expect(await aliases()).toEqual([]);
+  });
 
-  it('gives a role without access the same answer for a real and a missing line', async () => {
-    const real = await call(actors.groceries, ids.flaggedLine, ids.canonical);
-    const missing = await call(actors.groceries, ids.missing, ids.canonical);
+  it('gives a signed-in user who is not a member the same answer for a real and a missing line', async () => {
+    const real = await call(actors.outsider, ids.flaggedLine, ids.canonical);
+    const missing = await call(actors.outsider, ids.missing, ids.canonical);
     expect(real).toEqual(missing);
   });
 

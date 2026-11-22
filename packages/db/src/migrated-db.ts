@@ -12,6 +12,12 @@ export const seedFile = join(supabaseDir, 'seed.sql');
 export interface MigratedDbOptions {
   /** Apply supabase/seed.sql after the migrations. Defaults to false. */
   seed?: boolean;
+  /**
+   * Apply only the migrations whose file names sort before this one, and
+   * skip the seed. For tests of a data move: add old rows, then apply the
+   * migration with `applyMigration`.
+   */
+  before?: string;
 }
 
 /**
@@ -31,18 +37,22 @@ export async function createMigratedDb(options: MigratedDbOptions = {}): Promise
     throw new Error('apply test-only Supabase shim', { cause: error });
   }
 
-  const files = (await readdir(migrationsDir)).filter((name) => name.endsWith('.sql')).sort();
+  const { before } = options;
+  const files = (await readdir(migrationsDir))
+    .filter((name) => name.endsWith('.sql'))
+    .sort()
+    .filter((name) => before === undefined || name < before);
 
   for (const file of files) {
     try {
-      await db.exec(await readFile(join(migrationsDir, file), 'utf8'));
+      await applyMigration(db, file);
     } catch (error) {
       await db.close();
-      throw new Error(`apply migration ${file}`, { cause: error });
+      throw error;
     }
   }
 
-  if (options.seed) {
+  if (options.seed && before === undefined) {
     try {
       await db.exec(await readFile(seedFile, 'utf8'));
     } catch (error) {
@@ -52,4 +62,13 @@ export async function createMigratedDb(options: MigratedDbOptions = {}): Promise
   }
 
   return db;
+}
+
+/** Apply one file from supabase/migrations to the database. */
+export async function applyMigration(db: PGlite, file: string): Promise<void> {
+  try {
+    await db.exec(await readFile(join(migrationsDir, file), 'utf8'));
+  } catch (error) {
+    throw new Error(`apply migration ${file}`, { cause: error });
+  }
 }

@@ -24,7 +24,6 @@ const CALL = 'select public.add_member_by_email($1, $2::public.member_role, $3) 
 const ids = {
   admin: '00000000-0000-4000-8000-00000000000a',
   editor: '00000000-0000-4000-8000-00000000000e',
-  groceries: '00000000-0000-4000-8000-000000000009',
   outsider: '00000000-0000-4000-8000-000000000000',
   guest: '00000000-0000-4000-8000-0000000000a0',
   candidate: '30000000-0000-4000-8000-000000000001',
@@ -38,7 +37,6 @@ const ids = {
 const emails = {
   admin: 'admin@example.com',
   editor: 'editor@example.com',
-  groceries: 'groceries@example.com',
   outsider: 'outsider@example.com',
   candidate: 'candidate@example.com',
   unconfirmed: 'unconfirmed@example.com',
@@ -51,7 +49,6 @@ const emails = {
 const actors = {
   admin: user(ids.admin),
   editor: user(ids.editor),
-  groceries: user(ids.groceries),
   outsider: user(ids.outsider),
   // An anonymous sign-in gets the `authenticated` role in Supabase.
   guest: user(ids.guest, { isAnonymous: true }),
@@ -97,7 +94,7 @@ let db: PGlite;
 
 beforeAll(async () => {
   db = await createMigratedDb();
-  for (const name of ['admin', 'editor', 'groceries', 'outsider', 'candidate'] as const) {
+  for (const name of ['admin', 'editor', 'outsider', 'candidate'] as const) {
     await createAuthUser(db, ids[name], { email: emails[name] });
   }
   await createAuthUser(db, ids.guest, { isAnonymous: true });
@@ -116,8 +113,8 @@ beforeEach(async () => {
   await db.exec('truncate public.members');
   await db.query(
     `insert into public.members (user_id, role) values
-       ($1, 'admin'), ($2, 'editor'), ($3, 'groceries')`,
-    [ids.admin, ids.editor, ids.groceries],
+       ($1, 'admin'), ($2, 'editor')`,
+    [ids.admin, ids.editor],
   );
 });
 
@@ -126,7 +123,7 @@ afterAll(async () => {
 });
 
 describe('add_member_by_email() as admin', () => {
-  it.each(['admin', 'editor', 'groceries'])('add a confirmed account as %s', async (role) => {
+  it.each(['admin', 'editor'])('add a confirmed account as %s', async (role) => {
     const result = await addMember(actors.admin, emails.candidate, role, 'New Person');
     expect(result).toEqual({ status: 'ok', id: ids.candidate });
     const { rows } = await db.query(
@@ -207,9 +204,7 @@ describe('add_member_by_email() as admin', () => {
   // cannot change a role or trip the last-admin guard.
   it.each([
     ['admin', 'admin', 'editor'],
-    ['admin', 'admin', 'groceries'],
     ['editor', 'editor', 'admin'],
-    ['groceries', 'groceries', 'admin'],
   ] as const)("never change an existing member's role (%s to %s)", async (name, _from, to) => {
     const before = await memberRows();
     expect(await addMember(actors.admin, emails[name], to, 'Renamed')).toEqual(
@@ -241,7 +236,7 @@ describe('add_member_by_email() as anyone else', () => {
     null,
   ];
 
-  it.each(['editor', 'groceries', 'outsider', 'guest'] as const)(
+  it.each(['editor', 'outsider', 'guest'] as const)(
     'give %s one permission error whatever the email',
     async (name) => {
       const before = await memberRows();

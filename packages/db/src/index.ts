@@ -1,4 +1,4 @@
-export { createMigratedDb, migrationsDir, seedFile } from './migrated-db';
+export { applyMigration, createMigratedDb, migrationsDir, seedFile } from './migrated-db';
 export {
   anon,
   asActor,
