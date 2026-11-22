@@ -8,7 +8,7 @@ A weekly workflow exports the shareable records as test fixtures and opens a pul
 
 ## Who can use it
 
-Admins and editors only. The groceries role, signed-in people who are not members, and signed-out visitors get nothing. Row-level security enforces this. The pages only decide what to show.
+Admins and editors only. Signed-in people who are not members, and signed-out visitors, get nothing. Row-level security enforces this. The pages only decide what to show.
 
 ## What is recorded, and when
 
@@ -113,15 +113,15 @@ No API role may read the view. Only the export login, `fixture_export`, can. See
 
 ## Access
 
-| Object                        | admin     | editor    | groceries    | Signed in, no row | anon   | secret key | `fixture_export`              |
-| ----------------------------- | --------- | --------- | ------------ | ----------------- | ------ | ---------- | ----------------------------- |
-| `parse_corrections`           | Read, add | Read, add | None         | None              | Denied | Denied     | Some columns, exportable rows |
-| `fix_ingredient_line`         | Yes       | Yes       | Refused      | Refused           | Denied | Denied     | Denied                        |
-| `record_line_correction`      | Yes       | Yes       | Refused      | Refused           | Denied | Denied     | Denied                        |
-| `match_ingredient_line`       | Yes       | Yes       | Refused      | Refused           | Denied | Denied     | Denied                        |
-| `create_ingredient_for_line`  | Yes       | Yes       | Denied (RLS) | Denied (RLS)      | Denied | Denied     | Denied                        |
-| `save_recipe_recording_edits` | Yes       | Yes       | Refused      | Refused           | Denied | Denied     | Denied                        |
-| `fixture_export_lines`        | Denied    | Denied    | Denied       | Denied            | Denied | Denied     | Read                          |
+| Object                        | admin     | editor    | Signed in, no row | anon   | secret key | `fixture_export`              |
+| ----------------------------- | --------- | --------- | ----------------- | ------ | ---------- | ----------------------------- |
+| `parse_corrections`           | Read, add | Read, add | None              | Denied | Denied     | Some columns, exportable rows |
+| `fix_ingredient_line`         | Yes       | Yes       | Refused           | Denied | Denied     | Denied                        |
+| `record_line_correction`      | Yes       | Yes       | Refused           | Denied | Denied     | Denied                        |
+| `match_ingredient_line`       | Yes       | Yes       | Refused           | Denied | Denied     | Denied                        |
+| `create_ingredient_for_line`  | Yes       | Yes       | Denied (RLS)      | Denied | Denied     | Denied                        |
+| `save_recipe_recording_edits` | Yes       | Yes       | Refused           | Denied | Denied     | Denied                        |
+| `fixture_export_lines`        | Denied    | Denied    | Denied            | Denied | Denied     | Read                          |
 
 "None" means row-level security hides the rows. "Refused" means the function raises `ingredient line not found` (for `save_recipe_recording_edits`, `recipe not found`). "Denied (RLS)" means row-level security refuses the new ingredient. "Denied" means the role has no privilege.
 

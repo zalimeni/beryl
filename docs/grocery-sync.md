@@ -371,14 +371,14 @@ The queue has no insert grant for people: typed items do not exist. Lines enter 
 
 Production has no grocery data, so no data migration is needed. Each new column gets its grants in the same migration.
 
-| Object                          | `authenticated`                                                                                                                                                                                               | `service_role` | `anon` |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- | ------ |
-| `canonical_ingredients.buy_as`  | Covered by the table grant (select, update). Policies: admin and editor.                                                                                                                                      | None           | None   |
-| `grocery_queue` new columns     | Select only. No insert or update grant on them: only `grocery_queue_send` and the sync functions write them.                                                                                                  | None           | None   |
-| `grocery_queue` delete policy   | Replace `delivered_at is null` with `status = 'pending'`. Members only.                                                                                                                                       | None           | None   |
-| `grocery_queue_recipes`         | Select. Policy: members (admin and editor).                                                                                                                                                                   | None           | None   |
-| `grocery_devices` columns       | Add the three list-name columns and `purpose` to the column-level select grant (the grant lists columns). Insert on `purpose` (admin, when the device is added). Update on `list_name` only. Policies: admin. | None           | None   |
-| `grocery_purchases` new columns | Covered by the table select grant.                                                                                                                                                                            | None           | None   |
+| Object                          | `authenticated`                                                                                                                                                                                                                                                     | `service_role` | `anon` |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- | ------ |
+| `canonical_ingredients.buy_as`  | Covered by the table grant (select, update). Policies: admin and editor.                                                                                                                                                                                            | None           | None   |
+| `grocery_queue` new columns     | Select only. No insert or update grant on them: only `grocery_queue_send` and the sync functions write them.                                                                                                                                                        | None           | None   |
+| `grocery_queue` delete policy   | Replace `delivered_at is null` with `status = 'pending'`. Members only.                                                                                                                                                                                             | None           | None   |
+| `grocery_queue_recipes`         | Select. Policy: members (admin and editor).                                                                                                                                                                                                                         | None           | None   |
+| `grocery_devices` columns       | Add the three list-name columns and `purpose` to the column-level select grant (the grant lists columns). Insert on `purpose` (admin or editor, when the device is added; #303 grants it). Update on `list_name` only. Policies: admin, or the editor who added it. | None           | None   |
+| `grocery_purchases` new columns | Covered by the table select grant.                                                                                                                                                                                                                                  | None           | None   |
 
 ### New functions
 
@@ -396,12 +396,12 @@ The Edge Function does the `allowEmpty`, `scope`, and marker checks before it ca
 
 ### Who can read and write (v2)
 
-| Table                   | Read                  | Write through the API                                            |
-| ----------------------- | --------------------- | ---------------------------------------------------------------- |
-| `grocery_devices`       | Admins (not the hash) | Admins: issue (with a purpose), rename, revoke, set `list_name`. |
-| `grocery_queue`         | Admins, editors       | Through `grocery_queue_send` only. Delete a `pending` line.      |
-| `grocery_queue_recipes` | Admins, editors       | None. `grocery_queue_send` writes it.                            |
-| `grocery_purchases`     | Admins, editors       | None. The push function writes it.                               |
+| Table                   | Read                                             | Write through the API                                                                                              |
+| ----------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| `grocery_devices`       | Admins: all. Editors: their own. Never the hash. | Admins and editors: issue (with a purpose). Admins any device, editors their own: rename, revoke, set `list_name`. |
+| `grocery_queue`         | Admins, editors                                  | Through `grocery_queue_send` only. Delete a `pending` line.                                                        |
+| `grocery_queue_recipes` | Admins, editors                                  | None. `grocery_queue_send` writes it.                                                                              |
+| `grocery_purchases`     | Admins, editors                                  | None. The push function writes it.                                                                                 |
 
 A member is an admin or an editor. There is no other role (#303).
 
@@ -419,7 +419,7 @@ The owner decided these on 21 Nov. The full question list, with the options, is 
 - **Line identity.** The line id is in the reminder URL (`?line=`).
 - **Filter.** The phone filters on notes that start with `via Beryl`. The spike (#124) also tries a `#Beryl` tag. Beryl switches only if the tag is clearly more reliable.
 - **No old contract.** The v2 build removes `v1` (#300). Production has no devices, so there is no fallback.
-- **No groceries role.** Members are admin or editor. A device token has a purpose, `sync` or `capture`, picked when an admin adds the device (#303). This is a coordinator choice; the owner may change it.
+- **No groceries role.** Members are admin or editor. A device token has a purpose, `sync` or `capture`, picked when the device is added, never both (#303). The owner confirmed this, and that editors may add devices too: an editor sees and revokes the devices they added, and an admin sees and revokes every device.
 
 ## Build order
 
@@ -449,9 +449,9 @@ Beryl stores only the SHA-256 hash of the token. A slow password hash is not nec
 
 ### Life cycle
 
-1. **Issue.** An admin opens More, then Devices, enters a name, picks a purpose, and presses "Issue token". The purpose is `sync` (grocery sync only; selected first) or `capture` (Send to Beryl only; see [Share to Beryl](share-to-beryl.md)). A token works only for its purpose, so a token in a grocery Shortcut on a shared phone cannot add recipes. The purpose cannot change later: revoke the device and add a new one. A device also stops working when the member who issued it is no longer a member. The web server makes the token with `crypto.randomBytes`, stores the hash, and shows the token once, with a copy button. Beryl does not store or log the token. If the admin loses it, they issue a new device. (The purpose replaces the device role of #268. See #303; this is a coordinator choice and the owner may change it.)
+1. **Issue.** An admin or an editor opens More, then Devices, enters a name, picks a purpose, and presses "Issue token". The purpose is `sync` (grocery sync only; selected first) or `capture` (Send to Beryl only; see [Share to Beryl](share-to-beryl.md)). A token works only for its purpose, so a token in a grocery Shortcut on a shared phone cannot add recipes. The purpose cannot change later: revoke the device and add a new one. A device also stops working when the member who issued it is no longer a member: a sync token then gets 401, the same as an unknown token, and a capture token gets 403. The web server makes the token with `crypto.randomBytes`, stores the hash, and shows the token once, with a copy button. Beryl does not store or log the token. If they lose it, they issue a new device. (The purpose replaces the device role of #268; see #303. A `capture` token gets 401 from `grocery-sync`, the same as an unknown token. A `sync` token gets 403 from `capture`.)
 2. **Use.** The Shortcut sends the token in the `Authorization` header. The Edge Function checks its shape, hashes it, and passes the hash to the database. The database finds the active device with that hash, or refuses the call. Each accepted call records `last_used_at`, and `last_pull_at` or `last_push_at`.
-3. **Revoke.** An admin presses Revoke. The token stops working at once. A revoked device stays in the list for reference. It cannot be restored. Issue a new device instead.
+3. **Revoke.** An admin, or the editor who added the device, presses Revoke. The token stops working at once. A revoked device stays in the list for reference. It cannot be restored. Issue a new device instead.
 
 Never put a real token in the repo, an issue, a chat, or a log. The Edge Function never logs headers, tokens, hashes, or item text.
 

@@ -16,7 +16,7 @@ A problem must never be hidden. A problem must also never shout. So:
 
 ## Who can use it
 
-Admins and editors can see and change the list. The groceries role cannot. The database enforces this with row-level security. See [auth.md](auth.md). The pages only decide what to show.
+Admins and editors can see and change the list. Nobody else can. The database enforces this with row-level security. See [auth.md](auth.md). The pages only decide what to show.
 
 ## What appears in the list
 
@@ -236,13 +236,13 @@ The migration is `20261115070000_needs_attention.sql`. `20261116220000_new_ingre
 
 Access:
 
-| Object                    | admin  | editor | groceries | Signed in, no row | anon   |
-| ------------------------- | ------ | ------ | --------- | ----------------- | ------ |
-| `attention_items`         | All    | All    | None      | None              | Denied |
-| `attention_summary`       | Counts | Counts | Zeros     | Zeros             | Denied |
-| `lines_to_fix`            | All    | All    | None      | None              | Denied |
-| `unmatched_wordings`      | All    | All    | None      | None              | Denied |
-| `resolve_ingredient_line` | Yes    | Yes    | Refused   | Refused           | Denied |
+| Object                    | admin  | editor | Signed in, no row | anon   |
+| ------------------------- | ------ | ------ | ----------------- | ------ |
+| `attention_items`         | All    | All    | None              | Denied |
+| `attention_summary`       | Counts | Counts | Zeros             | Denied |
+| `lines_to_fix`            | All    | All    | None              | Denied |
+| `unmatched_wordings`      | All    | All    | None              | Denied |
+| `resolve_ingredient_line` | Yes    | Yes    | Refused           | Denied |
 
 "None" and "Zeros" mean row-level security hides the data. "Refused" means the function raises `ingredient line not found`, the same as for a line that does not exist. "Denied" means the role has no privilege at all.
 

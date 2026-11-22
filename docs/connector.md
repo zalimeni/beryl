@@ -42,7 +42,7 @@ Known gap: Supabase tokens carry `aud: "authenticated"` for every client, so the
 
 ### Reads run as the person
 
-Every query goes to PostgREST with the project's publishable key as `apikey` and the person's own token as `Authorization`. Row-level security decides what each tool sees. An admin or editor sees recipes and the plan. Someone with the groceries role, or no member row, sees nothing. The function never reads a secret or service-role key, and refuses a key that starts with `sb_secret_` as the publishable key.
+Every query goes to PostgREST with the project's publishable key as `apikey` and the person's own token as `Authorization`. Row-level security decides what each tool sees. An admin or editor sees recipes and the plan. Someone with no member row sees nothing. The function never reads a secret or service-role key, and refuses a key that starts with `sb_secret_` as the publishable key.
 
 ### Environment
 
@@ -95,7 +95,7 @@ Do the Supabase Auth settings and owner steps below first.
 3. In Claude, open Settings, then Connectors, and add a custom connector. Name it Beryl and enter the endpoint URL. Keep the detected options.
 4. Press Connect. Sign in on the consent page and approve.
 5. In a chat, ask Claude to search your recipes, open one, and show this week's plan.
-6. Sign in as a groceries-only member and connect again. The tools should return no recipes and an empty plan.
+6. Sign in as a person with no member row and try to connect again. The consent page should refuse.
 
 ## The flow
 
@@ -111,7 +111,7 @@ If the person approved the same app before, Supabase answers step 5 with a redir
 
 ## Who may approve
 
-Any household member: admin, editor, or groceries. The connector acts as that person, and row-level security limits it to what their role may do. A signed-in person with no member row sees "No access" and can approve nothing. The rule is `CONSENT_ROLES` in `apps/web/lib/auth/consent.ts`.
+Any household member: admin or editor. The connector acts as that person, and row-level security limits it to what their role may do. A signed-in person with no member row sees "No access" and can approve nothing. The rule is `CONSENT_ROLES` in `apps/web/lib/auth/consent.ts`.
 
 ## Safety checks
 

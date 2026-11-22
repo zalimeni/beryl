@@ -6,7 +6,7 @@ Issue: #24. The code is in `apps/web/lib/cooked/`, `apps/web/app/(app)/plan/`, t
 
 ## Who can use it
 
-Admins and editors can see and change the log. The groceries role and non-members cannot. Row-level security enforces this, as for `plan_entries`. Every server action also calls `requireRole`.
+Admins and editors can see and change the log. Non-members cannot. Row-level security enforces this, as for `plan_entries`. Every server action also calls `requireRole`.
 
 ## Rules
 

@@ -6,7 +6,7 @@ Issues: #23, #25. The code is in `apps/web/app/(app)/plan/`, `apps/web/lib/plan/
 
 ## Who can use it
 
-Admins and editors can see and change the plan. The groceries role and non-members cannot. The database enforces this with row-level security, the same as the recipe tables. See [auth.md](auth.md). The pages only decide what to show.
+Admins and editors can see and change the plan. Non-members cannot. The database enforces this with row-level security, the same as the recipe tables. See [auth.md](auth.md). The pages only decide what to show.
 
 ## Pages
 

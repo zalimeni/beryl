@@ -6,7 +6,7 @@ Issues: #11, #15, #91, #136, #141, #306. The code is in `apps/web/app/(app)/reci
 
 ## Who can use it
 
-Admins and editors can see and change recipes. The groceries role cannot. The database enforces this with row-level security. See [auth.md](auth.md). The pages only decide what to show.
+Admins and editors can see and change recipes. Nobody else can. The database enforces this with row-level security. See [auth.md](auth.md). The pages only decide what to show.
 
 ## Pages
 
@@ -18,7 +18,7 @@ Admins and editors can see and change recipes. The groceries role cannot. The da
 | `/recipes/[id]`      | Read a recipe. Change its status and rating with one tap. Each course and each tag links to the list filtered by it.                                                   |
 | `/recipes/[id]/edit` | Change any field. Delete the recipe here, after a second confirmation.                                                                                                 |
 
-The home page `/` sends admins and editors to `/recipes`. The groceries role stays on the home page, because it has no recipe access.
+The home page `/` sends every member (admin or editor) to `/recipes`.
 
 ## Fields
 
