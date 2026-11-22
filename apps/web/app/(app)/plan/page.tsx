@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { addDays, canLogCookedOn, planVersusActual } from '@beryl/core';
+import { PageIntro } from '../../../components/page-intro';
 import { Card } from '../../../components/ui/card';
 import { CookPicture } from '../../../components/ui/logo';
 import { Page } from '../../../components/ui/page';
@@ -39,6 +40,9 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
 
   return (
     <Page>
+      <PageIntro pose="notepad" picture={entries.length > 0}>
+        What is for tea this week.
+      </PageIntro>
       <nav className="plan-week-nav" aria-label="Weeks">
         <Link className="btn btn-secondary" href={weekHref(week.previous)}>
           Previous week

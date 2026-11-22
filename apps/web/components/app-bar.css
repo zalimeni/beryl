@@ -353,12 +353,16 @@
   margin: 0;
 }
 
-/* One cook picture to a page view. On the Import page three places can show
-   one: a failed import, a finished import, and the empty "To fix" list. The
-   first in that order wins and the rest are hidden. The two classes mark the
-   import messages (`cook-alert`, `cook-result`). */
+/* One cook picture to a page view. A panel picture beats the intro picture
+   (`page-intro-cook`). On Import the panels are client state: a failed import
+   or a finished import. A failed import then beats a finished one for the
+   `thumbs-up`. On Recipes the empty panel streams in behind `Suspense`; its
+   bust has no pose, so the rule looks for the bust class. The Plan page knows
+   its state on the server and does not use CSS. Only the picture hides. */
 .page:has([data-pose='worried']) [data-pose='thumbs-up'],
 .page:has(.cook-alert [data-pose='worried']) .cook-result [data-pose='worried'],
-.page:has(.cook-result [data-pose]) .empty [data-pose='thumbs-up'] {
+.page:has(.cook-alert [data-pose]) .page-intro-cook,
+.page:has(.cook-result [data-pose]) .page-intro-cook,
+.page:has(.empty .logo-bust) .page-intro-cook {
   display: none;
 }

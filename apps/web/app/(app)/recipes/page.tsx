@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { Suspense } from 'react';
+import { PageIntro } from '../../../components/page-intro';
 import { RecipeSearchForm } from '../../../components/recipe-search-form';
 import { Card } from '../../../components/ui/card';
 import { Page } from '../../../components/ui/page';
@@ -36,6 +37,7 @@ export default async function RecipesPage({
   return (
     <Page>
       <ClearDeletedDraft flag={params[DELETED_PARAM]} />
+      <PageIntro pose="book">Everything you cook, in one place.</PageIntro>
       <Card className="filters">
         <RecipeSearchForm
           q={filters.q}
