@@ -48,7 +48,7 @@ Each catalog ingredient gets a nullable column `buy_as` of the new enum `grocery
 | Null       | Not decided. The review step shows it under "Not sure". | A new ingredient a person adds   |
 
 - The kind is data, not code. Admins and editors change it in the review step ("Not sure" picker). The table grant and the admin and editor policies on `canonical_ingredients` already allow this.
-- A kind for one recipe line, different from the catalog, is open. See [Open questions](grocery-sync.md#open-questions) (Q1).
+- A kind for one recipe line, different from the catalog, is an optional override on `recipe_ingredients.buy_as`, set in the recipe editor and never prompted (#304). The catalog stays the default. See [Grocery sync](grocery-sync.md#buy-as-kinds).
 
 ### Starter values
 
@@ -56,23 +56,23 @@ A new migration sets `buy_as` on catalog rows where it is null. It never changes
 
 The values come from a reviewed list in `packages/core/src/catalog/buy-as.ts`, written to SQL in the same way as the catalog (`catalog:sql`). The list starts from these rules by `food_group` and `shelf_life_class`. The counts are the rows of the two catalog migrations (675 in all). A person reviews every exception in the pull request.
 
-| `food_group` | `shelf_life_class`    | Rows | Starter kind | Exceptions to check                                          |
-| ------------ | --------------------- | ---: | ------------ | ------------------------------------------------------------ |
-| `herb_spice` | `staple`, `long_life` |   68 | `pantry`     | None expected.                                               |
-| `herb_spice` | `perishable`          |   14 | `measured`   | Fresh herbs. Some may be `whole` (one bunch).                |
-| `condiment`  | any                   |   78 | `pantry`     | Fresh items such as fresh salsa.                             |
-| `fat_oil`    | any                   |   18 | `pantry`     | Butter, if it is in this group, is `whole`.                  |
-| `sweetener`  | any                   |   27 | `pantry`     | None expected.                                               |
-| `nut_seed`   | any                   |   25 | `pantry`     | Nuts bought by weight for one recipe may be `measured`.      |
-| `grain`      | `staple`, `long_life` |   66 | `pantry`     | Flour, rice, pasta, oats. Some households buy pasta `whole`. |
-| `grain`      | `perishable`          |   29 | `whole`      | Bread, tortillas, fresh pasta.                               |
-| `legume`     | any                   |   19 | `pantry`     | Tins counted in a recipe ("2 tins") may be `measured`.       |
-| `vegetable`  | any                   |  108 | `measured`   | None expected.                                               |
-| `fruit`      | any                   |   48 | `measured`   | Lemon juice in a bottle is a recipe-dependent case (Q1).     |
-| `protein`    | any                   |   90 | `measured`   | Eggs are `whole`. Tofu packs may be `whole`.                 |
-| `dairy`      | any                   |   42 | `whole`      | Cheese bought by weight may be `measured`.                   |
-| `beverage`   | any                   |   31 | `whole`      | Stock is a recipe-dependent case (Q1).                       |
-| `other`      | any                   |   12 | Null         | Every row goes to "Not sure" until a person picks.           |
+| `food_group` | `shelf_life_class`    | Rows | Starter kind | Exceptions to check                                            |
+| ------------ | --------------------- | ---: | ------------ | -------------------------------------------------------------- |
+| `herb_spice` | `staple`, `long_life` |   68 | `pantry`     | None expected.                                                 |
+| `herb_spice` | `perishable`          |   14 | `measured`   | Fresh herbs. Some may be `whole` (one bunch).                  |
+| `condiment`  | any                   |   78 | `pantry`     | Fresh items such as fresh salsa.                               |
+| `fat_oil`    | any                   |   18 | `pantry`     | Butter, if it is in this group, is `whole`.                    |
+| `sweetener`  | any                   |   27 | `pantry`     | None expected.                                                 |
+| `nut_seed`   | any                   |   25 | `pantry`     | Nuts bought by weight for one recipe may be `measured`.        |
+| `grain`      | `staple`, `long_life` |   66 | `pantry`     | Flour, rice, pasta, oats. Some households buy pasta `whole`.   |
+| `grain`      | `perishable`          |   29 | `whole`      | Bread, tortillas, fresh pasta.                                 |
+| `legume`     | any                   |   19 | `pantry`     | Tins counted in a recipe ("2 tins") may be `measured`.         |
+| `vegetable`  | any                   |  108 | `measured`   | None expected.                                                 |
+| `fruit`      | any                   |   48 | `measured`   | Lemon juice in a bottle is a recipe-dependent case (override). |
+| `protein`    | any                   |   90 | `measured`   | Eggs are `whole`. Tofu packs may be `whole`.                   |
+| `dairy`      | any                   |   42 | `whole`      | Cheese bought by weight may be `measured`.                     |
+| `beverage`   | any                   |   31 | `whole`      | Stock is a recipe-dependent case (override).                   |
+| `other`      | any                   |   12 | Null         | Every row goes to "Not sure" until a person picks.             |
 
 A test checks that every name in the list is a catalog name in the migrations, and that each kind is one of the three values.
 
