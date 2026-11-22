@@ -80,6 +80,7 @@ export type Database = {
       };
       canonical_ingredients: {
         Row: {
+          buy_as: Database['public']['Enums']['grocery_buy_as'] | null;
           created_at: string;
           food_group: Database['public']['Enums']['food_group'];
           grams_per_unit: Json;
@@ -90,6 +91,7 @@ export type Database = {
           updated_at: string;
         };
         Insert: {
+          buy_as?: Database['public']['Enums']['grocery_buy_as'] | null;
           created_at?: string;
           food_group?: Database['public']['Enums']['food_group'];
           grams_per_unit?: Json;
@@ -100,6 +102,7 @@ export type Database = {
           updated_at?: string;
         };
         Update: {
+          buy_as?: Database['public']['Enums']['grocery_buy_as'] | null;
           created_at?: string;
           food_group?: Database['public']['Enums']['food_group'];
           grams_per_unit?: Json;
@@ -1207,6 +1210,7 @@ export type Database = {
         | 'condiment'
         | 'beverage'
         | 'other';
+      grocery_buy_as: 'pantry' | 'whole' | 'measured';
       member_role: 'admin' | 'editor' | 'groceries';
       plan_slot: 'prep_session' | 'weeknight_meal' | 'leftovers';
       preference_rule_type: 'reduce' | 'avoid_as_main';
@@ -1265,6 +1269,7 @@ export const Constants = {
         'beverage',
         'other',
       ],
+      grocery_buy_as: ['pantry', 'whole', 'measured'],
       member_role: ['admin', 'editor', 'groceries'],
       plan_slot: ['prep_session', 'weeknight_meal', 'leftovers'],
       preference_rule_type: ['reduce', 'avoid_as_main'],
