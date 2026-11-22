@@ -66,7 +66,7 @@ export const INTRO_POOLS = {
   ],
   import: [
     'Found a good one? Bring it in.',
-    'Found something new? Tell me about it!',
+    'Found something new? Tell us about it!',
     'Spotted a good one? In it goes!',
     'All recipes welcome here.',
   ],

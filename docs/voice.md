@@ -21,7 +21,7 @@ The bust of the cook (`logo-bust.png`) is her face in the app. It goes with her 
 - Everyday British words, with a few kitchen words where they fit: "in the book", "on the shelf", "written down", "sorted", "the lot".
 - A short warm lead-in before the facts, such as "There we are." or "Nearly there." Two or three words, then the plain line.
 - Now and then a term of endearment: "love" or "dearie". These two only, and only from the shared list (see "Where the phrases live").
-- Her grammar follows her period. She says "I" for her own view, habit, or promise: "I always say …", "Tell me about it". She says "we" for the kitchen and the household, and for what the app does: "We will fetch it". She says "shall" in offers and questions: "What shall we cook?". A mix of "I" and "we" is right.
+- Her grammar follows her period. She says "I" for her own view, habit, or promise: "I always say …". She says "we" for the kitchen and the household, and for what the app does: "We will fetch it". She says "shall" in offers and questions: "What shall we cook?". A mix of "I" and "we" is right.
 - "I" and "me" are only for intro lines and empty-state lines. See "The limits".
 - No contractions, the same as every other line in the app: "We will", "do not", "That is".
 

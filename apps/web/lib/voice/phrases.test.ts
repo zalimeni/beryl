@@ -173,12 +173,6 @@ const FIRST_PERSON_OK = new Set<string>([
   ...EMPTY_STATE_KEYS.map((key) => VOICE[key]),
 ]);
 
-/**
- * Sign-in button labels that already say "me", as the person's own request. They
- * are older than the intro lines. Do not add to this list.
- */
-const ME_LABELS = new Set(['Email me a code', 'Email me a code instead']);
-
 const strings = ['app', 'components', 'lib']
   .flatMap((dir) => sourceFiles(join(WEB, dir)).flatMap(stringsIn))
   .filter((entry) => entry.file !== RULES_FILE);
@@ -256,7 +250,6 @@ describe('strings in the web app', () => {
       // A literal line from the lists counts only in phrases.ts. A `VOICE.x` use
       // is a name, and the phrase tests above check its text.
       if (entry.file === PHRASES_FILE && FIRST_PERSON_OK.has(entry.text)) return false;
-      if (entry.plain === 'label' && ME_LABELS.has(entry.text)) return false;
       return thirdPersonProblems(entry.text).length > 0;
     });
     expect(show(bad)).toEqual([]);

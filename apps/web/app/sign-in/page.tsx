@@ -42,7 +42,7 @@ export default async function SignInPage({
         <h2>{layout.passwordHeading}</h2>
         <PasswordForm next={next} />
         <details className="disclosure">
-          <summary>Email me a code instead</summary>
+          <summary>Use a code instead</summary>
           <div className="disclosure-body">
             <p>We will email you a one-time code. You do not need a password.</p>
             <SignInForm next={next} />

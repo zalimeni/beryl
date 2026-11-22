@@ -103,7 +103,7 @@ describe('firstPersonIn', () => {
 });
 
 describe('introProblems', () => {
-  it.each(['Tell me about it!', 'The best book I ever read.', 'What shall we cook this week?'])(
+  it.each(['Tell us about it!', 'The best book I ever read.', 'What shall we cook this week?'])(
     'accepts %j',
     (text) => {
       expect(introProblems(text)).toEqual([]);
