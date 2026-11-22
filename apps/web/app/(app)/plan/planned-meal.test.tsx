@@ -63,6 +63,10 @@ describe('PlannedMeal', () => {
     expect(markup).toContain('href="/recipes/recipe-side"');
   });
 
+  it('lets a meal not yet cooked be removed', async () => {
+    expect(await render(entry({}))).toContain('Remove');
+  });
+
   it('gives an extra a remove button and no cooked button of its own', async () => {
     const markup = await render(entry({}), [side]);
     expect(markup).toContain('name="entry_id" value="side-1"');
@@ -82,6 +86,8 @@ describe('PlannedMeal', () => {
     const markup = await render(entry({ cookedId: 'c-1' }), [{ ...side, cookedId: 'c-2' }]);
     expect(markup).not.toContain('Add a side');
     expect(markup).not.toContain('Add dessert');
+    // Undo cooked first: a cooked main cannot be removed.
+    expect(markup).not.toContain('Remove');
     expect(markup.match(/>Cooked<\/span>/g)).toHaveLength(2);
     expect(markup).not.toContain('value="side-1"');
   });

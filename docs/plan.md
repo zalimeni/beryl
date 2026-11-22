@@ -2,7 +2,7 @@
 
 This page explains the meal plan: the week view, how meals are added, swapped, and removed, and how the data is stored.
 
-Issues: #23, #25, #307. The code is in `apps/web/app/(app)/plan/`, `apps/web/lib/plan/`, and `packages/core/src/plan/`. The table is in `supabase/migrations/20261118120000_meal_plan.sql`.
+Issues: #23, #25, #307. The code is in `apps/web/app/(app)/plan/`, `apps/web/lib/plan/`, and `packages/core/src/plan/`. The table is in `supabase/migrations/20261118120000_meal_plan.sql`. Sides and desserts (#307) are in `supabase/migrations/20261122190000_plan_meals.sql`.
 
 ## Who can use it
 
@@ -19,9 +19,9 @@ Each meal links to its recipe. "Cooked" marks it cooked; see [cooked-log.md](coo
 
 ## Meals, sides, and dessert
 
-A planned meal is one main, with any number of sides and desserts under it (#307). The week shows the main, then its extras indented below with a Side or Dessert label. Each meal not yet cooked has "Add a side" and "Add dessert". An extra has its own "Remove". "Remove" on a main removes the extras with it. Swap is for the main only.
+A planned meal is one main, with any number of sides and desserts under it (#307). The week shows the main, then its extras indented below with a Side or Dessert label. Each meal not yet cooked has "Add a side" and "Add dessert". An extra has its own "Remove". "Remove" on a main removes the extras with it. A cooked meal has no Remove: undo cooked first. Extras are listed sides first, then desserts, then others, each by title. Swap is for the main only.
 
-- **Picker order.** "Add a meal" lists recipes with the course `main` first, then recipes with no course, then the rest. "Add a side" and "Add dessert" do the same with `side` and `dessert`. Nothing is hidden: a search finds every recipe that is not retired. Recipes already in the meal are not offered again. A recipe of another course is never suggested.
+- **Picker order.** "Add a meal" lists recipes with the course `main` first, then recipes with no course, then the rest. "Add a side" and "Add dessert" do the same with `side` and `dessert`. Nothing is hidden, on purpose: recipes with another course, and recipes with no course, still show, last, because imported recipes often have no course or a wrong one. A search finds every recipe that is not retired. Recipes already in the meal are not offered again. A recipe of another course is never suggested.
 - **Cooked.** "Cooked" on a main marks its extras cooked too, in one write, so all of them are cooked or none are. "Undo cooked" on the main undoes them together. A cooked meal takes no more extras. The extras do not have their own Cooked button. Each extra is a cooked row of its own, so its recipe counts in cook stats. See [cooked-log.md](cooked-log.md).
 - **Plan versus actual.** A meal counts once, by its main.
 

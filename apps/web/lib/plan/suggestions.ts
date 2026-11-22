@@ -16,14 +16,14 @@ type Candidate = OptionCandidate & { title: string };
  * The ranked options for the picker: recipes that are not retired, those not
  * cooked within the household's recency window first. The option count and
  * window come from `household_settings`; the cook dates from
- * `recipe_cook_stats`. Both read as the signed-in user. `excludeId` is left
- * out, such as the recipe a swap replaces. Recipes with `course` are ranked
+ * `recipe_cook_stats`. Both read as the signed-in user. Recipes in `exclude` are left
+ * out, such as the recipe a swap replaces or the recipes already in a meal. Recipes with `course` are ranked
  * first. Recipes with no course fill any places left. Recipes of other
  * courses are not suggested.
  */
 export async function loadSuggestions(
   today: string,
-  excludeId: string | null,
+  exclude: readonly string[],
   course: RecipeCourse,
 ): Promise<Suggestion[]> {
   const supabase = await createClient();
@@ -39,7 +39,7 @@ export async function loadSuggestions(
 
   const cooked = new Map(stats.data.map((row) => [row.recipe_id, row]));
   const candidates: Candidate[] = recipes.items
-    .filter((recipe) => recipe.id !== excludeId)
+    .filter((recipe) => !exclude.includes(recipe.id))
     .map((recipe) => ({
       id: recipe.id,
       title: recipe.title,
@@ -50,7 +50,7 @@ export async function loadSuggestions(
   const own = candidates.filter((c) => courses.get(c.id)?.includes(course));
   const uncoursed = candidates.filter((c) => (courses.get(c.id) ?? []).length === 0);
   const first = rankOptions(own, today, window, count);
-  // rankOptions never returns fewer than 3 places, so cut to what is left.
+  // rankOptions cuts its count to 3 to 5, so cut again to the places left.
   const rest = rankOptions(uncoursed, today, window, count).slice(
     0,
     Math.max(0, count - first.length),

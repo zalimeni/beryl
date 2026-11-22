@@ -1,6 +1,7 @@
 import 'server-only';
 import { createClient } from '../supabase/server';
 import type { AddExtraInput, AddInput, SwapInput } from './input';
+import { addExtraRefusal, removeRefusal } from './meals';
 import { getPlanEntry } from './queries';
 
 export type MutationResult =
@@ -45,7 +46,10 @@ export async function addPlanEntry(input: AddInput): Promise<MutationResult> {
  */
 export async function addExtraEntry(input: AddExtraInput): Promise<MutationResult> {
   const main = await getPlanEntry(input.mealId);
-  if (!main || main.mealId !== null) return { ok: false, message: GONE };
+  const refusal = addExtraRefusal(main);
+  if (refusal !== null || main === null) {
+    return { ok: false, message: refusal ?? GONE };
+  }
   const supabase = await createClient();
   const { error } = await supabase.from('plan_entries').insert({
     planned_on: main.plannedOn,
@@ -73,6 +77,10 @@ export async function swapPlanEntry(input: SwapInput): Promise<MutationResult> {
 
 /** Take one meal off the plan. */
 export async function removePlanEntry(entryId: string): Promise<MutationResult> {
+  // A cooked meal keeps its place until the cooking is undone.
+  const entry = await getPlanEntry(entryId);
+  const refusal = entry ? removeRefusal(entry) : null;
+  if (refusal !== null) return { ok: false, message: refusal };
   const supabase = await createClient();
   const { data, error } = await supabase
     .from('plan_entries')

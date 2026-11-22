@@ -27,6 +27,7 @@ const [recipeMain, recipeSide, recipeDessert, recipeOther] = [
 const main = '20000000-0000-4000-8000-000000000001';
 const side = '20000000-0000-4000-8000-000000000002';
 const otherMain = '20000000-0000-4000-8000-000000000003';
+const sameDayMain = '20000000-0000-4000-8000-000000000004';
 
 const actors = {
   admin: user(ids.admin),
@@ -156,8 +157,18 @@ describe('the shape rules', () => {
       FOREIGN_KEY_VIOLATION,
     ],
     [
-      'a main with extras cannot become an extra',
-      `update public.plan_entries set meal_id = '${otherMain}' where id = '${main}'`,
+      'a main with extras cannot change only its slot',
+      `update public.plan_entries set slot = 'leftovers' where id = '${main}'`,
+      FOREIGN_KEY_VIOLATION,
+    ],
+    [
+      'an extra cannot move to another day alone',
+      `update public.plan_entries set planned_on = '2026-11-20' where id = '${side}'`,
+      FOREIGN_KEY_VIOLATION,
+    ],
+    [
+      'an extra cannot change only its slot',
+      `update public.plan_entries set slot = 'leftovers' where id = '${side}'`,
       FOREIGN_KEY_VIOLATION,
     ],
     [
@@ -196,6 +207,22 @@ describe('the shape rules', () => {
       (e: unknown) => e,
     );
     expect(isDbError(error) && error.code).toBe(code);
+  });
+
+  it('does not let a main with extras become an extra of a main on the same day and slot', async () => {
+    // Only the extra rule can refuse this: the target is on the same day and slot.
+    await db.query(
+      `insert into public.plan_entries (id, planned_on, slot, recipe_id)
+       values ($1, '2026-11-17', 'weeknight_meal', $2)`,
+      [sameDayMain, recipeOther],
+    );
+    const error = await db
+      .query(`update public.plan_entries set meal_id = $1 where id = $2`, [sameDayMain, main])
+      .then(
+        () => null,
+        (e: unknown) => e,
+      );
+    expect(isDbError(error) && error.code).toBe(FOREIGN_KEY_VIOLATION);
   });
 
   it.each([
@@ -256,5 +283,41 @@ describe('plan_entries access with extras', () => {
 
   it('denies the server key', async () => {
     expect(await attempt(service, insertExtra(main, recipeDessert))).toEqual(denied);
+  });
+});
+
+describe('column grants on plan_entries', () => {
+  const privilege = async (column: string, kind: 'insert' | 'update') =>
+    (
+      await db.query<{ ok: boolean }>(
+        `select has_column_privilege('authenticated', 'public.plan_entries', $1, $2) as ok`,
+        [column, kind.toUpperCase()],
+      )
+    ).rows[0]!.ok;
+
+  it.each([
+    ['meal_id', 'insert', true],
+    ['meal_id', 'update', false],
+    ['recipe_id', 'update', true],
+    ['planned_on', 'update', true],
+    ['is_extra', 'insert', false],
+    ['is_extra', 'update', false],
+    ['main_is_extra', 'insert', false],
+    ['main_is_extra', 'update', false],
+  ] as const)('%s %s is %s for authenticated', async (column, kind, expected) => {
+    expect(await privilege(column, kind)).toBe(expected);
+  });
+
+  it.each([
+    [
+      'is_extra',
+      `insert into public.plan_entries (planned_on, recipe_id, is_extra) values ('2026-11-21', '${recipeOther}', true)`,
+    ],
+    [
+      'main_is_extra',
+      `insert into public.plan_entries (planned_on, recipe_id, main_is_extra) values ('2026-11-21', '${recipeOther}', false)`,
+    ],
+  ])('refuses a write to %s even as editor', async (_name, sql) => {
+    expect(await attempt(actors.editor, sql)).toEqual(failed(GENERATED_COLUMN));
   });
 });

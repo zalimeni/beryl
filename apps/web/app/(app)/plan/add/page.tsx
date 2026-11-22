@@ -68,7 +68,7 @@ export default async function AddMealPage({
     searched
       ? Promise.resolve([])
       : loadHouseholdToday().then((today) =>
-          loadSuggestions(today, entry?.recipeId ?? meal?.recipeId ?? null, course),
+          loadSuggestions(today, [...taken, ...(entry ? [entry.recipeId] : [])], course),
         ),
   ]);
   const ordered = orderByCourse(

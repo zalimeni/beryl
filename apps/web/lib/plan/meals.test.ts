@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { courseForKind, extraLabel, groupMeals, isExtraKind, orderByCourse } from './meals';
+import {
+  addExtraRefusal,
+  courseForKind,
+  extraLabel,
+  extraRank,
+  groupMeals,
+  isExtraKind,
+  orderByCourse,
+  removeRefusal,
+} from './meals';
 
 const row = (id: string, mealId: string | null = null) => ({ id, mealId });
 
@@ -78,5 +87,35 @@ describe('extras', () => {
 
   it('courseForKind names the course', () => {
     expect(courseForKind('side')).toBe('side');
+  });
+});
+
+describe('extraRank', () => {
+  it.each([
+    [['side'], 0],
+    [['dessert'], 1],
+    [['side', 'dessert'], 0],
+    [['snack'], 2],
+    [[], 2],
+  ] as const)('%j ranks %s', (courses, expected) => {
+    expect(extraRank(courses)).toBe(expected);
+  });
+});
+
+describe('refusals', () => {
+  it.each([
+    ['not cooked', { cookedId: null }, null],
+    ['cooked', { cookedId: 'c1' }, 'Undo cooked first.'],
+  ])('removing a recipe that is %s', (_name, entry, expected) => {
+    expect(removeRefusal(entry)).toBe(expected);
+  });
+
+  it.each([
+    ['a main not cooked', { mealId: null, cookedId: null }, null],
+    ['a cooked main', { mealId: null, cookedId: 'c1' }, 'Undo cooked first.'],
+    ['an extra', { mealId: 'm', cookedId: null }, expect.stringContaining('no longer')],
+    ['a missing meal', null, expect.stringContaining('no longer')],
+  ])('adding an extra to %s', (_name, main, expected) => {
+    expect(addExtraRefusal(main)).toEqual(expected);
   });
 });

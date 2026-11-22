@@ -1,6 +1,7 @@
 import 'server-only';
 import { planWeek, weekStartsOnFor, type PlanWeek, type RecipeCourse } from '@beryl/core';
 import { createClient } from '../supabase/server';
+import { extraRank } from './meals';
 import { slotOrder, type PlanSlot } from './options';
 
 /** One planned meal, with its recipe's title. */
@@ -104,6 +105,8 @@ function byDaySlotTitle(a: PlanEntry, b: PlanEntry): number {
   return (
     a.plannedOn.localeCompare(b.plannedOn) ||
     slotOrder(a.slot) - slotOrder(b.slot) ||
+    extraRank(a.courses) * Number(a.mealId !== null) -
+      extraRank(b.courses) * Number(b.mealId !== null) ||
     a.recipeTitle.localeCompare(b.recipeTitle)
   );
 }

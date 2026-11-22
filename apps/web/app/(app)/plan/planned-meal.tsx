@@ -49,7 +49,7 @@ export function PlannedMeal({ meal, isPast }: { meal: Meal<PlanEntry>; isPast: b
               </Link>
             </>
           )}
-          <RemoveMealButton entryId={main.id} title={main.recipeTitle} />
+          {main.cookedId ? null : <RemoveMealButton entryId={main.id} title={main.recipeTitle} />}
         </div>
       </div>
 

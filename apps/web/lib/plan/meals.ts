@@ -67,3 +67,26 @@ export function extraLabel(courses: readonly RecipeCourse[]): string | null {
   if (courses.includes('side')) return 'Side';
   return null;
 }
+
+const EXTRA_ORDER: readonly RecipeCourse[] = ['side', 'dessert'];
+
+/** Sort key for an extra: sides, then desserts, then the rest. */
+export function extraRank(courses: readonly RecipeCourse[]): number {
+  const found = EXTRA_ORDER.findIndex((course) => courses.includes(course));
+  return found === -1 ? EXTRA_ORDER.length : found;
+}
+
+/** The message when a planned recipe cannot be removed, or null when it can. */
+export function removeRefusal(entry: { readonly cookedId: string | null }): string | null {
+  return entry.cookedId === null ? null : 'Undo cooked first.';
+}
+
+/** The message when an extra cannot be added to this row, or null when it can. */
+export function addExtraRefusal(
+  main: { readonly mealId: string | null; readonly cookedId: string | null } | null,
+): string | null {
+  if (main === null || main.mealId !== null) {
+    return 'That meal is no longer on the plan. Reload the page to see the latest.';
+  }
+  return main.cookedId === null ? null : 'Undo cooked first.';
+}
