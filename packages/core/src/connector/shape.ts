@@ -5,6 +5,7 @@
 // capped (see untrusted.ts). Rows arrive as `unknown`, so each field is
 // read with a type check, and a missing or odd field becomes null.
 
+import { isRecipeCourse } from '../recipes/courses';
 import { capList, cleanUntrusted } from './untrusted';
 
 /** Size limits on tool input and output. docs/connector.md lists them. */
@@ -85,7 +86,7 @@ function cleanTags(tags: readonly string[], max: number): string[] {
 function cleanCourses(value: readonly string[]): string[] {
   const courses: string[] = [];
   for (const course of value) {
-    if (/^[a-z]{1,20}$/.test(course) && !courses.includes(course) && courses.length < 8) {
+    if (isRecipeCourse(course) && !courses.includes(course) && courses.length < 8) {
       courses.push(course);
     }
   }

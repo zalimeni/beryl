@@ -6,7 +6,7 @@ import { requireRole } from '../../../lib/auth/session';
 import { formatSince } from '../../../lib/groceries/format';
 import { loadGroceries } from '../../../lib/groceries/queries';
 import { TAB_ROLES } from '../../../lib/nav/tabs';
-import { QueueItemForm, RemoveQueuedButton } from './grocery-forms';
+import { RemoveQueuedButton } from './grocery-forms';
 import './groceries.css';
 import { VOICE } from '../../../lib/voice/phrases';
 
@@ -48,11 +48,10 @@ export default async function GroceriesPage() {
         )}
       </section>
 
-      <section aria-labelledby="queue-heading">
-        <h2 id="queue-heading">Add to the list</h2>
-        <p className="hint">Items go to Reminders at the next sync.</p>
-        <QueueItemForm />
-        {view.queued.length > 0 ? (
+      {view.queued.length > 0 ? (
+        <section aria-labelledby="queue-heading">
+          <h2 id="queue-heading">Waiting for the next sync</h2>
+          <p className="hint">These go to Reminders at the next sync.</p>
           <ul className="grocery-list grocery-queue">
             {view.queued.map((item) => (
               <li key={item.id}>
@@ -61,8 +60,8 @@ export default async function GroceriesPage() {
               </li>
             ))}
           </ul>
-        ) : null}
-      </section>
+        </section>
+      ) : null}
 
       <section aria-labelledby="bought-heading">
         <h2 id="bought-heading">Recently bought</h2>

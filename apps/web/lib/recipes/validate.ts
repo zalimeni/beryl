@@ -26,6 +26,7 @@ export const LIMITS = {
   servings: 1000,
   minutes: 10_080,
   tagsText: 1000,
+  coursesText: 200,
 } as const;
 
 /** Names of the form fields, as used in `name` attributes and error maps. */
@@ -198,10 +199,7 @@ const tags = z
       }
       if (!cleaned.includes(tag)) cleaned.push(tag);
     }
-    if (cleaned.length > TAG_LIMITS.tags) {
-      ctx.addIssue({ code: 'custom', message: `Use at most ${TAG_LIMITS.tags} tags.` });
-      return z.NEVER;
-    }
+    // The limit is checked in `parseRecipeForm`, after course tags move out.
     return cleaned;
   });
 
@@ -209,19 +207,22 @@ const tags = z
  * The courses field: course names separated by commas, as the chips post
  * them. A name that is not a course is an error. Repeats are merged.
  */
-const courses = z.string().transform((text, ctx) => {
-  const chosen: RecipeCourse[] = [];
-  for (const part of text.split(',')) {
-    const name = part.trim().toLowerCase();
-    if (name === '') continue;
-    if (!isRecipeCourse(name)) {
-      ctx.addIssue({ code: 'custom', message: 'Choose from the courses listed.' });
-      return z.NEVER;
+const courses = z
+  .string()
+  .max(LIMITS.coursesText, 'Choose from the courses listed.')
+  .transform((text, ctx) => {
+    const chosen: RecipeCourse[] = [];
+    for (const part of text.split(',')) {
+      const name = part.trim().toLowerCase();
+      if (name === '') continue;
+      if (!isRecipeCourse(name)) {
+        ctx.addIssue({ code: 'custom', message: 'Choose from the courses listed.' });
+        return z.NEVER;
+      }
+      if (!chosen.includes(name)) chosen.push(name);
     }
-    if (!chosen.includes(name)) chosen.push(name);
-  }
-  return chosen;
-});
+    return chosen;
+  });
 
 const schema = z.object({
   title: z
@@ -282,6 +283,11 @@ export function parseRecipeForm(values: RecipeFormValues): ParsedRecipeForm {
       result.data.tags,
       result.data.courses,
     );
+    // The limit counts the tags that stay, so a course tag past the 20th
+    // is not a reason to refuse the recipe.
+    if (keptTags.length > TAG_LIMITS.tags) {
+      return { ok: false, errors: { tags: `Use at most ${TAG_LIMITS.tags} tags.` } };
+    }
     return { ok: true, data: { ...result.data, tags: keptTags, courses: allCourses } };
   }
   const errors: FieldErrors = {};

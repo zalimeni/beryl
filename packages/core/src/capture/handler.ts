@@ -103,7 +103,8 @@ const ERROR_STATUS: Readonly<Record<ErrorCode, number>> = {
 
 const ERROR_SUMMARY: Readonly<Record<ErrorCode, string>> = {
   unauthorized: 'Beryl: this device is not allowed to share. Check its token.',
-  forbidden: 'Beryl: this device cannot add recipes. Ask an admin to issue a new one.',
+  forbidden:
+    'Beryl: this device cannot add recipes. Ask an admin or editor for a new device token.',
   bad_request: 'Beryl: share a link to a recipe page.',
   not_found: 'Beryl: unknown address. Check the URL ends in /v1/capture.',
   method_not_allowed: 'Beryl: use POST to share.',

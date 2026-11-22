@@ -50,7 +50,7 @@ A tag is a short label that groups recipes, such as `soup` or `weeknight`. The e
 
 - Tags are stored in lowercase, with runs of spaces made one space and none at either end. `Main  Dish` becomes `main dish`.
 - A repeated tag is kept once. Empty parts, such as a trailing comma, are ignored.
-- A tag has at most 40 characters. A recipe has at most 20 tags. Over either limit, the form shows a message and saves nothing.
+- A tag has at most 40 characters. A recipe has at most 20 tags, counted after any course tags move out (see Courses). Over either limit, the form shows a message and saves nothing.
 - A tag cannot hold a comma, because the comma separates tags.
 
 The recipe page shows the tags as pills. Each pill links to the list filtered by that tag (`/recipes?tag=soup`). There is no screen to rename or delete a tag. Edit the recipes instead.
@@ -89,7 +89,7 @@ A tag that matches a course name or a known synonym, ignoring case, becomes that
 - in the Paprika mapper, for each category (see [Categories](#categories)),
 - once, in the migration `20261122020000_recipe_courses.sql`, on the tags of every recipe that already existed.
 
-A tag that matches and a chip that is ticked for the same course give that course once. A tag such as `dinner party` is not a match: the whole tag must be a course name or synonym, after spaces are tidied.
+A tag that matches and a chip that is ticked for the same course give that course once. A tag such as `dinner party` is not a match: the whole tag must be a course name or synonym, after spaces are tidied. The rule runs before the 20-tag limit in both places, so a course tag after the 20th still becomes a course: 21 tags with `dinner` among them save 20 tags and the course `main`. The courses field in the editor is at most 200 characters.
 
 The synonym map is in one place, `packages/core/src/recipes/courses.ts` (`COURSE_SYNONYMS`). The migration holds the same list as SQL for the one-off step, and a test in `packages/db/src/courses.test.ts` fails if the two differ.
 
@@ -517,7 +517,7 @@ If no time can be read, the mapper adds a warning. Warnings are not stored, and 
 
 #### Categories
 
-Paprika's `categories` is a list of names. Each one becomes a tag with the [tag rules](#tags): markup is removed, then it is made lowercase with single spaces, and repeats are merged. Then the [tag rule for courses](#the-tag-rule) runs: a category that is a course name or synonym becomes a course and is not a tag, so `Dinner, Italian` gives the course `main` and the tag `italian`. The file is untrusted, so the browser keeps at most 50 categories, each cut to 200 characters, and the server checks those limits again. A category that cannot be a tag (over 40 characters, or with a comma) is left out, and so are those past 20. The import does not fail. The mapper adds a warning such as "2 categories were left out.", so the recipe counts in the summary's "had warnings" line.
+Paprika's `categories` is a list of names. The [tag rule for courses](#the-tag-rule) runs first, on every category: a category that is a course name or synonym becomes a course and is not a tag, so `Dinner, Italian` gives the course `main` and the tag `italian`. Each other category becomes a tag with the [tag rules](#tags): markup is removed, then it is made lowercase with single spaces, and repeats are merged. The file is untrusted, so the browser keeps at most 50 categories, each cut to 200 characters, and the server checks those limits again. A category that cannot be a tag (over 40 characters, or with a comma) is left out, and so are those past 20. The import does not fail. The mapper adds a warning such as "2 categories were left out.", so the recipe counts in the summary's "had warnings" line.
 
 #### What is not read
 

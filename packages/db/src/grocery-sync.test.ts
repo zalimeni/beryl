@@ -85,6 +85,9 @@ beforeEach(async () => {
       ids.editor,
     ],
   );
+  // The v1 functions know nothing of `status`, so a line they deliver keeps
+  // status 'pending'. The seed sets the delivered row to 'on_list' by hand,
+  // as the v2 functions will. See 'keeps status pending on a v1 delivery'.
   await db.query(
     `insert into public.grocery_queue (id, title, created_at, delivered_at, delivered_device_id, status)
      values ($1, 'Rice', now() - interval '1 hour', null, null, 'pending'),
@@ -910,6 +913,25 @@ describe('grocery_sync_push', () => {
     expect(row.rows[0]).toEqual({ done: true, device: ids.device });
     expect((await push([{ title: 'Rice' }], [ids.queued])).delivered).toBe(0);
     expect((await pull()).items).toEqual([]);
+  });
+
+  // Accepted until #300 removes v1: the v1 push sets delivered_at but not
+  // status, so the line stays 'pending' and the delete policy (which checks
+  // status, not delivered_at) lets an editor delete it.
+  it('keeps status pending on a v1 delivery, so an editor can delete the line', async () => {
+    await push([{ title: 'Rice' }], [ids.queued]);
+    expect(
+      await scalar<string>(`select status::text as v from public.grocery_queue where id = $1`, [
+        ids.queued,
+      ]),
+    ).toBe('pending');
+    const result = await queryAs(
+      db,
+      actors.editor,
+      `delete from public.grocery_queue where id = $1`,
+      [ids.queued],
+    );
+    expect(result.affectedRows).toBe(1);
   });
 
   it.each<[string, unknown]>([

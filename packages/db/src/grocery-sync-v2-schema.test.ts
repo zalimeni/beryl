@@ -137,7 +137,7 @@ describe('grocery_queue defaults', () => {
 describe('grocery_queue checks', () => {
   it.each([
     ['no device and no time', `'claimed', null, null`, CHECK_VIOLATION],
-    ['a time but no device', `'claimed', null, now()`, CHECK_VIOLATION],
+    ['a time but no device', `'claimed', null, now()`, 'none'],
     ['a device but no time', `'claimed', '${ids.device}', null`, CHECK_VIOLATION],
     ['a device and a time', `'claimed', '${ids.device}', now()`, 'none'],
     ['pending with no device', `'pending', null, null`, 'none'],
@@ -215,15 +215,15 @@ describe('grocery_queue foreign keys', () => {
     ).toEqual([{ canonical_ingredient_id: null }]);
   });
 
-  it('clears the claiming device when the device goes, then the line is no longer claimed-valid', async () => {
-    // The claimed check would fail, so move the line on first.
-    await db.query(`update public.grocery_queue set status = 'on_list' where id = $1`, [
-      ids.claimed,
-    ]);
+  it('keeps a claimed line, with no device, when its device is deleted', async () => {
     await db.query(`delete from public.grocery_devices where id = $1`, [ids.device]);
     expect(
-      await rows(`select claimed_device_id from public.grocery_queue where id = $1`, [ids.claimed]),
-    ).toEqual([{ claimed_device_id: null }]);
+      await rows(
+        `select status::text as status, claimed_device_id, claimed_at is not null as has_time
+         from public.grocery_queue where id = $1`,
+        [ids.claimed],
+      ),
+    ).toEqual([{ status: 'claimed', claimed_device_id: null, has_time: true }]);
   });
 });
 
@@ -310,6 +310,21 @@ describe('grocery_queue access', () => {
       ).toBe(INSUFFICIENT_PRIVILEGE);
     },
   );
+
+  it('gives authenticated no insert privilege on the table or any column', async () => {
+    expect(
+      await rows(
+        `select has_table_privilege('authenticated', 'public.grocery_queue', 'INSERT')
+                 or has_any_column_privilege('authenticated', 'public.grocery_queue', 'INSERT')
+                 as v`,
+      ),
+    ).toEqual([{ v: false }]);
+    expect(
+      await rows(
+        `select has_any_column_privilege('authenticated', 'public.grocery_queue', 'INSERT') as v`,
+      ),
+    ).toEqual([{ v: false }]);
+  });
 
   it('has no insert policy left', async () => {
     expect(
@@ -445,6 +460,29 @@ describe('grocery_devices list names', () => {
     expect(result.rows).toHaveLength(1);
   });
 
+  it('lets an editor update list_name on a device the editor added', async () => {
+    await db.query(`update public.grocery_devices set created_by = $1 where id = $2`, [
+      ids.editor,
+      ids.device,
+    ]);
+    const result = await queryAs(
+      db,
+      actors.editor,
+      `update public.grocery_devices set list_name = 'Groceries' where id = $1`,
+      [ids.device],
+    );
+    expect(result.affectedRows).toBe(1);
+  });
+
+  it('does not let a person with no members row update list_name', async () => {
+    const result = await queryAs(
+      db,
+      actors.outsider,
+      `update public.grocery_devices set list_name = 'Groceries'`,
+    );
+    expect(result.affectedRows).toBe(0);
+  });
+
   it('does not let an editor update a device another member added', async () => {
     const result = await queryAs(
       db,
@@ -511,19 +549,28 @@ describe('grocery_purchases', () => {
 
 describe('indexes', () => {
   it.each([
-    ['grocery_queue_waiting_idx', ['status', 'created_at'], `status`],
-    ['grocery_queue_open_ingredient_idx', ['canonical_ingredient_id'], `on_list`],
-    ['grocery_queue_recipes_recipe_id_idx', ['recipe_id'], null],
-    ['grocery_purchases_queue_id_key', ['queue_id'], 'queue_id IS NOT NULL'],
-  ])('%s exists on %j', async (name, columns, predicate) => {
-    const found = await rows<{ def: string }>(
-      `select pg_get_indexdef(indexrelid) as def from pg_index
-       where indexrelid = ('public.' || $1)::regclass`,
-      [name],
-    );
-    expect(found).toHaveLength(1);
-    for (const column of columns) expect(found[0]!.def).toContain(column);
-    if (predicate !== null) expect(found[0]!.def).toContain(predicate);
+    [
+      'grocery_queue_waiting_idx',
+      `CREATE INDEX grocery_queue_waiting_idx ON public.grocery_queue USING btree (status, created_at) WHERE (status = ANY (ARRAY['pending'::grocery_line_status, 'claimed'::grocery_line_status]))`,
+    ],
+    [
+      'grocery_queue_open_ingredient_idx',
+      `CREATE INDEX grocery_queue_open_ingredient_idx ON public.grocery_queue USING btree (canonical_ingredient_id) WHERE (status = ANY (ARRAY['pending'::grocery_line_status, 'claimed'::grocery_line_status, 'on_list'::grocery_line_status]))`,
+    ],
+    [
+      'grocery_queue_recipes_recipe_id_idx',
+      `CREATE INDEX grocery_queue_recipes_recipe_id_idx ON public.grocery_queue_recipes USING btree (recipe_id)`,
+    ],
+    [
+      'grocery_purchases_queue_id_key',
+      `CREATE UNIQUE INDEX grocery_purchases_queue_id_key ON public.grocery_purchases USING btree (queue_id) WHERE (queue_id IS NOT NULL)`,
+    ],
+  ])('%s is defined exactly as intended', async (name, definition) => {
+    expect(
+      await rows(`select indexdef from pg_indexes where schemaname = 'public' and indexname = $1`, [
+        name,
+      ]),
+    ).toEqual([{ indexdef: definition }]);
   });
 });
 

@@ -5,14 +5,12 @@
 // to a rule that has a primary action.
 //
 // Like every role check in the app, this only chooses what to show. The page
-// checks its own roles, and row-level security enforces access. An action a
-// role cannot use is not shown, so each rule carries the same roles as the
-// page it leads to.
+// checks its own roles, and row-level security enforces access. Every member
+// role may use every action, so a viewer with no role sees none and every
+// member sees them all.
 
 import type { MemberRole } from '../auth/access';
-import { RECIPE_EDITOR_ROLES } from '../recipes/access';
 import { matchRoute, RECIPE_PARAM, type RecipeExists } from './route-match';
-import { TAB_ROLES } from './tabs';
 
 /** The pictures a secondary action can show. */
 export type BarActionIcon = 'import';
@@ -44,27 +42,20 @@ export interface BarAction {
 interface BarActionRule {
   /** The page's path. `:recipe` stands for one recipe id. */
   route: string;
-  /** Who sees the action. */
-  roles: readonly MemberRole[];
   label: string;
   /** Where the action goes. `:recipe` is filled in from the path. */
   href: string;
-  /**
-   * At most one secondary action. It has its own roles, the same as the page
-   * it leads to, and it shows only to a role that also sees the primary one.
-   */
-  secondary?: BarSecondaryAction & { roles: readonly MemberRole[] };
+  /** At most one secondary action, shown with the primary one. */
+  secondary?: BarSecondaryAction;
 }
 
 export const BAR_ACTIONS: readonly BarActionRule[] = [
   {
     route: '/recipes',
-    roles: RECIPE_EDITOR_ROLES,
     label: 'Add recipe',
     href: '/recipes/new',
     // A shortcut to the Import tab, beside the other way to add a recipe.
     secondary: {
-      roles: TAB_ROLES.import,
       label: 'Import from web',
       href: '/import',
       icon: 'import',
@@ -72,7 +63,6 @@ export const BAR_ACTIONS: readonly BarActionRule[] = [
   },
   {
     route: '/recipes/:recipe',
-    roles: RECIPE_EDITOR_ROLES,
     label: 'Edit',
     href: '/recipes/:recipe/edit',
   },
@@ -90,19 +80,18 @@ export function barActionFor(
   if (role === undefined) return null;
   for (const rule of BAR_ACTIONS) {
     const recipe = matchRoute(rule.route, segments);
-    if (recipe === null || !rule.roles.includes(role)) continue;
+    if (recipe === null) continue;
     const second = rule.secondary;
     return {
       label: rule.label,
       href: rule.href.replace(RECIPE_PARAM, recipe),
-      secondary:
-        second && second.roles.includes(role)
-          ? {
-              label: second.label,
-              href: second.href.replace(RECIPE_PARAM, recipe),
-              icon: second.icon,
-            }
-          : null,
+      secondary: second
+        ? {
+            label: second.label,
+            href: second.href.replace(RECIPE_PARAM, recipe),
+            icon: second.icon,
+          }
+        : null,
       recipeId: recipe === '' ? null : recipe,
     };
   }
