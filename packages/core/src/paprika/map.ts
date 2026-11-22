@@ -143,7 +143,10 @@ function readTags(
   warnings: string[],
 ): { tags: string[]; courses: RecipeCourse[] } {
   if (categories === null) return { tags: [], courses: [] };
-  const { tags, dropped } = cleanTags(categories.map((category) => htmlToText(category)));
+  // Courses come off the raw categories first, so a course-like category
+  // past the tag limit still becomes a course instead of being cut.
+  const split = applyCourseRule(categories.map((category) => htmlToText(category)));
+  const { tags, dropped } = cleanTags(split.tags);
   if (dropped === 1) {
     warnings.push(
       `1 category was left out. A tag has at most ${TAG_LIMITS.length} characters and no comma, and a recipe has at most ${TAG_LIMITS.tags} tags.`,
@@ -153,7 +156,7 @@ function readTags(
       `${dropped} categories were left out. A tag has at most ${TAG_LIMITS.length} characters and no comma, and a recipe has at most ${TAG_LIMITS.tags} tags.`,
     );
   }
-  return applyCourseRule(tags);
+  return { tags, courses: split.courses };
 }
 
 /**
