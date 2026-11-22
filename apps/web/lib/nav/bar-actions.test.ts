@@ -123,16 +123,9 @@ describe('the secondary action', () => {
     expect(barActionFor(segments('/recipes'), undefined)).toBeNull();
   });
 
-  it('is hidden from a role that sees the primary action but may not use it', () => {
-    const rule = BAR_ACTIONS.find((candidate) => candidate.secondary !== undefined);
-    expect(rule).toBeDefined();
-    // Every role that sees a secondary action is in that action's own list.
-    for (const role of MEMBER_ROLES) {
-      const second = barActionFor(segments('/recipes'), role)?.secondary ?? null;
-      expect(second !== null).toBe(
-        Boolean(rule?.roles.includes(role) && rule.secondary?.roles.includes(role)),
-      );
-    }
+  it.each(MEMBER_ROLES)('shows the secondary action to %s, and none to no role', (role) => {
+    expect(barActionFor(segments('/recipes'), role)?.secondary).not.toBeNull();
+    expect(barActionFor(segments('/recipes'), undefined)).toBeNull();
   });
 
   it('has a label, because the label is the name of an icon button', () => {

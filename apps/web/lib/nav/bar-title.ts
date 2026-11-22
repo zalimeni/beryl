@@ -11,7 +11,6 @@
 // its own role, and a role that cannot open it is sent away.
 
 import type { MemberRole } from '../auth/access';
-import { canManageRecipes } from '../recipes/access';
 import { matchRoute, type RecipeExists } from './route-match';
 
 /** What the bar draws: the words, and whether they are the page's `h1`. */
@@ -82,7 +81,7 @@ export function barTitleFor(segments: readonly string[]): BarTitle | null {
 
 /**
  * What to draw for `title`. A heading for a recipe page stays a heading only
- * when the viewer's role may open recipes and the recipe exists. Otherwise the
+ * when the viewer is a member and the recipe exists. Otherwise the
  * page is the not-found page, or a redirect, and it brings its own `h1`, so
  * the bar shows the words as plain text and the page still has one `h1`. A
  * failed lookup keeps the heading, because the bar must not throw and the
@@ -96,7 +95,7 @@ export async function resolveBarTitle(
 ): Promise<BarTitleText> {
   const { text, heading, recipeId } = title;
   if (!heading || recipeId === null) return { text, heading };
-  if (role === undefined || !canManageRecipes(role)) return { text, heading: false };
+  if (role === undefined) return { text, heading: false };
   try {
     return { text, heading: await recipeExists(recipeId) };
   } catch {
