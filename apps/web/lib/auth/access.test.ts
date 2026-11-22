@@ -22,7 +22,6 @@ describe('landingPath', () => {
   it.each([
     ['admin', '/recipes'],
     ['editor', '/recipes'],
-    ['groceries', '/groceries'],
   ] as const)('sends %s to %s', (role, path) => {
     expect(landingPath(role)).toBe(path);
   });
@@ -59,10 +58,8 @@ describe('decideAccess', () => {
     ],
     ['admin on admin page', member('admin'), adminOnly, { kind: 'allow' }],
     ['editor on admin page', member('editor'), adminOnly, { kind: 'redirect', to: '/' }],
-    ['groceries on admin page', member('groceries'), adminOnly, { kind: 'redirect', to: '/' }],
     ['editor on editor page', member('editor'), editors, { kind: 'allow' }],
-    ['groceries on editor page', member('groceries'), editors, { kind: 'redirect', to: '/' }],
-    ['groceries on any-member page', member('groceries'), MEMBER_ROLES, { kind: 'allow' }],
+    ['editor on any-member page', member('editor'), MEMBER_ROLES, { kind: 'allow' }],
   ] as const)('%s', (_name, viewer, allowed, expected) => {
     expect(decideAccess(viewer, allowed)).toEqual(expected);
   });

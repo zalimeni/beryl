@@ -46,7 +46,7 @@ describe('consentSignInPath', () => {
 });
 
 describe('decideConsentAccess', () => {
-  const member = (role: 'admin' | 'editor' | 'groceries'): Viewer => ({
+  const member = (role: 'admin' | 'editor'): Viewer => ({
     kind: 'member',
     userId: 'u1',
     role,
@@ -57,7 +57,6 @@ describe('decideConsentAccess', () => {
     ['not a member', { kind: 'non-member', userId: 'u1' }, 'refuse'],
     ['admin', member('admin'), 'allow'],
     ['editor', member('editor'), 'allow'],
-    ['groceries', member('groceries'), 'allow'],
   ])('%s', (_name, viewer, kind) => {
     expect(decideConsentAccess(viewer).kind).toBe(kind);
   });

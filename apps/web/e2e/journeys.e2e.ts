@@ -54,9 +54,14 @@ test.describe('journeys', () => {
     await expect(meal).toHaveCount(0);
   });
 
-  test('the groceries role sees only Groceries and More', async ({ page }) => {
-    await signIn(page, 'groceries');
-    await expect(mainNav(page)).toHaveText(['Groceries', 'More']);
+  test('an editor may open Devices and pick what a token is for', async ({ page }) => {
+    await signIn(page, 'editor');
+    await page.goto('/settings');
+    await page.getByRole('link', { name: /Devices/ }).click();
+    await expect(page).toHaveURL(/\/settings\/devices/);
+    const purpose = page.getByLabel('Used for');
+    await expect(purpose.locator('option')).toHaveText(['Grocery sync', 'Send to Beryl']);
+    await expect(purpose).toHaveValue('sync');
   });
 
   test('a recipe draft stays on the device after signing out', async ({ page }) => {

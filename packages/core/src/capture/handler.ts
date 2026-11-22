@@ -14,8 +14,8 @@
 // the notification.
 //
 // Order of checks: route, method, token shape, body size, then one database
-// call that checks the token hash, the role of the member who issued the
-// device, and the per-device rate limit. Only then is any page fetched.
+// call that checks the token hash, that the device is a capture device
+// whose issuer is still a member, and the per-device rate limit. Only then is any page fetched.
 //
 // The text is read only for an Instagram post, and only when it belongs to
 // that post (it has the post's link, or the Shortcut says it was the shared

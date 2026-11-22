@@ -4,7 +4,11 @@ import { revalidatePath } from 'next/cache';
 import { requireRole } from '../../../../lib/auth/session';
 import { failure, success, type FormState } from '../../../../lib/forms';
 import { createGroceriesClient, describeDbError } from '../../../../lib/groceries/db';
-import { parseDeviceRole, type DeviceRole } from '../../../../lib/groceries/device-roles';
+import {
+  DEVICE_MANAGER_ROLES,
+  parseDevicePurpose,
+  type DevicePurpose,
+} from '../../../../lib/groceries/device-purposes';
 import { newDeviceToken } from '../../../../lib/groceries/tokens';
 import { parseDeviceName, parseId } from '../../../../lib/groceries/validate';
 
@@ -17,36 +21,40 @@ export type IssueState =
   | {
       readonly status: 'issued';
       readonly name: string;
-      readonly role: DeviceRole;
+      readonly purpose: DevicePurpose;
       readonly token: string;
     };
 
 /**
- * Issue a sync device. The token is made here, its hash is stored, and the
- * token goes back to the admin's browser once. It is never logged or stored.
- * RLS lets only admins insert devices; requireRole only redirects others.
- * The database also refuses a device role above the adding member's role.
+ * Issue a device. The token is made here, its hash is stored, and the token
+ * goes back to the member's browser once. It is never logged or stored. RLS
+ * lets admins and editors insert devices, as themselves; requireRole only
+ * redirects others.
  */
 export async function issueDevice(_prev: IssueState, formData: FormData): Promise<IssueState> {
-  const member = await requireRole(['admin']);
+  await requireRole(DEVICE_MANAGER_ROLES);
   const parsed = parseDeviceName(formData.get('name'));
   if (!parsed.ok) return { status: 'error', message: parsed.message };
-  const role = parseDeviceRole(formData.get('role'), member.role);
-  if (!role.ok) return { status: 'error', message: role.message };
+  const purpose = parseDevicePurpose(formData.get('purpose'));
+  if (!purpose.ok) return { status: 'error', message: purpose.message };
 
   const { token, hash } = await newDeviceToken();
   const supabase = await createGroceriesClient();
   const { error } = await supabase
     .from('grocery_devices')
-    .insert({ name: parsed.value, token_hash: hash, role: role.value });
+    .insert({ name: parsed.value, token_hash: hash, purpose: purpose.value });
   if (error) return { status: 'error', message: describeDbError(error, 'issue device') };
   revalidatePath(PATH);
-  return { status: 'issued', name: parsed.value, role: role.value, token };
+  return { status: 'issued', name: parsed.value, purpose: purpose.value, token };
 }
 
-/** Revoke a device. Its token stops working at once, and cannot be restored. */
+/**
+ * Revoke a device. Its token stops working at once, and cannot be restored.
+ * RLS lets an admin revoke any device and an editor only their own, so an
+ * editor who sends another id finds no device.
+ */
 export async function revokeDevice(_prev: FormState, formData: FormData): Promise<FormState> {
-  await requireRole(['admin']);
+  await requireRole(DEVICE_MANAGER_ROLES);
   const id = parseId(formData.get('id'));
   if (id === null) return failure('That device was not found.');
 

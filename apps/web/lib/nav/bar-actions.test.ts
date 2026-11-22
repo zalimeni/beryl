@@ -120,7 +120,7 @@ describe('the secondary action', () => {
         }
       }
     }
-    expect(barActionFor(segments('/recipes'), 'groceries')).toBeNull();
+    expect(barActionFor(segments('/recipes'), undefined)).toBeNull();
   });
 
   it('is hidden from a role that sees the primary action but may not use it', () => {
