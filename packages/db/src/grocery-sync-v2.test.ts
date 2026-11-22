@@ -552,7 +552,14 @@ function pushRaw(
   ]);
 }
 
-const counts = ({ list: _list, listChanged: _changed, ...rest }: PushResult): PushCounts => rest;
+const counts = (r: PushResult): PushCounts => ({
+  seen: r.seen,
+  delivered: r.delivered,
+  bought: r.bought,
+  removed: r.removed,
+  unknown: r.unknown,
+  open: r.open,
+});
 
 const openItem = (n: number, title = `Line ${n}`): PushItem => ({ line: lineId(n), title });
 const doneItem = (n: number, completedAt?: string, title = `Line ${n}`): PushItem =>
@@ -865,6 +872,19 @@ describe('push', () => {
       });
       expect(await pushState()).toEqual(first);
     });
+  });
+
+  it('returns exactly the fields of the push response that the database owns', async () => {
+    expect(Object.keys(await push(byA([]))).sort()).toEqual([
+      'bought',
+      'delivered',
+      'list',
+      'listChanged',
+      'open',
+      'removed',
+      'seen',
+      'unknown',
+    ]);
   });
 
   describe('purchases', () => {
