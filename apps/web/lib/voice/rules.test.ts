@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { endearmentsIn, plainProblems, voiceProblems } from './rules';
+import {
+  endearmentsIn,
+  firstPersonIn,
+  introProblems,
+  plainProblems,
+  thirdPersonProblems,
+  voiceProblems,
+} from './rules';
 
 describe('voiceProblems', () => {
   it.each([
@@ -65,5 +72,50 @@ describe('endearmentsIn', () => {
     ['No endearment here.', []],
   ])('finds the endearments in %j', (text, expected) => {
     expect(endearmentsIn(text)).toEqual(expected);
+  });
+});
+
+describe('thirdPersonProblems', () => {
+  it.each(['Nothing here, love.', 'The recipe is saved.', 'A mile or a minute.', 'Meet them.'])(
+    'accepts %j',
+    (text) => {
+      expect(thirdPersonProblems(text)).toEqual([]);
+    },
+  );
+
+  it.each([
+    ['I always say so.', 'first person "I"'],
+    ['Tell me about it.', 'first person "me"'],
+    ['Saved!', 'exclamation mark'],
+  ])('flags %j', (text, problem) => {
+    expect(thirdPersonProblems(text)).toContain(problem);
+  });
+});
+
+describe('firstPersonIn', () => {
+  it.each([
+    ['I will fetch it, and tell me.', ['I', 'me']],
+    ['Item list, in a minute.', []],
+    ['Come with me', ['me']],
+  ])('finds the words in %j', (text, words) => {
+    expect(firstPersonIn(text)).toEqual(words);
+  });
+});
+
+describe('introProblems', () => {
+  it.each(['Tell us about it!', 'The best book I ever read.', 'What shall we cook this week?'])(
+    'accepts %j',
+    (text) => {
+      expect(introProblems(text)).toEqual([]);
+    },
+  );
+
+  it.each([
+    ['In it goes! Come on! Now!', 'more than one exclamation mark'],
+    ["I'll tell you.", 'contraction or apostrophe'],
+    ['Nowt to do.', 'banned word "nowt"'],
+    ['Tell me, pet.', 'banned word "pet"'],
+  ])('flags %j', (text, problem) => {
+    expect(introProblems(text)).toContain(problem);
   });
 });

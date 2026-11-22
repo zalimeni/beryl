@@ -6,8 +6,15 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
-import { ENDEARMENTS, VOICE } from './phrases';
-import { endearmentsIn, plainProblems, voiceProblems, type PlainKind } from './rules';
+import { EMPTY_STATE_KEYS, ENDEARMENTS, INTRO_POOLS, SHARE_LINES, VOICE } from './phrases';
+import {
+  endearmentsIn,
+  introProblems,
+  plainProblems,
+  thirdPersonProblems,
+  voiceProblems,
+  type PlainKind,
+} from './rules';
 
 const WEB = join(__dirname, '../..');
 const REPO = join(WEB, '../..');
@@ -159,6 +166,13 @@ function stringsIn(path: string): Found[] {
   return found;
 }
 
+/** The only lines that may say "I" or "me", or use "!": intro lines, the share line, and the empty-state phrases. */
+const FIRST_PERSON_OK = new Set<string>([
+  ...Object.values(INTRO_POOLS).flat(),
+  ...SHARE_LINES,
+  ...EMPTY_STATE_KEYS.map((key) => VOICE[key]),
+]);
+
 const strings = ['app', 'components', 'lib']
   .flatMap((dir) => sourceFiles(join(WEB, dir)).flatMap(stringsIn))
   .filter((entry) => entry.file !== RULES_FILE);
@@ -176,13 +190,33 @@ describe('the shared phrases', () => {
   it.each(phrases)('%s is short and keeps to the limits', (_key, text) => {
     expect(text.length).toBeLessThanOrEqual(120);
     expect(voiceProblems(text)).toEqual([]);
-    expect(text).not.toContain('!');
+  });
+
+  // Only empty-state lines may use "I", "me", or "!". The rest of VOICE may not.
+  it.each(phrases.filter(([key]) => !(EMPTY_STATE_KEYS as readonly string[]).includes(key)))(
+    '%s says no "I", no "me", and no exclamation mark',
+    (_key, text) => {
+      expect(thirdPersonProblems(text)).toEqual([]);
+    },
+  );
+
+  it.each(EMPTY_STATE_KEYS)('empty-state phrase %s has at most one exclamation mark', (key) => {
+    expect(introProblems(VOICE[key])).toEqual([]);
   });
 
   it('uses an endearment in fewer than half of the phrases', () => {
     const withOne = phrases.filter(([, text]) => endearmentsIn(text).length > 0);
     expect(withOne.length * 2).toBeLessThan(phrases.length);
   });
+});
+
+describe('the lines that may say "I", "me", or "!"', () => {
+  it.each([...FIRST_PERSON_OK])(
+    '%j has at most one exclamation mark and no contraction',
+    (text) => {
+      expect(introProblems(text)).toEqual([]);
+    },
+  );
 });
 
 describe('strings in the web app', () => {
@@ -208,6 +242,22 @@ describe('strings in the web app', () => {
     const bad = strings.filter(
       (entry) => entry.plain && !entry.voiced && plainProblems(entry.text, entry.plain).length,
     );
+    expect(show(bad)).toEqual([]);
+  });
+
+  it('say "I", "me", or "!" only in the intro and empty-state phrase lists', () => {
+    const bad = strings.filter((entry) => {
+      // A literal line from the lists counts only in phrases.ts. A `VOICE.x` use
+      // is a name, and the phrase tests above check its text.
+      if (entry.file === PHRASES_FILE && FIRST_PERSON_OK.has(entry.text)) return false;
+      return thirdPersonProblems(entry.text).length > 0;
+    });
+    expect(show(bad)).toEqual([]);
+  });
+
+  it('keep intro lines out of labels and errors', () => {
+    const lines = new Set<string>([...Object.values(INTRO_POOLS).flat(), ...SHARE_LINES]);
+    const bad = strings.filter((entry) => entry.plain && lines.has(entry.text));
     expect(show(bad)).toEqual([]);
   });
 

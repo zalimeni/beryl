@@ -17,11 +17,15 @@ import {
   type SearchParamsInput,
   withoutEmptyParams,
 } from '../../../lib/recipes/filters';
+import { pickIntro } from '../../../lib/voice/intros';
 import { DELETED_PARAM } from '../../../lib/recipes/draft';
 import { ClearDeletedDraft } from './clear-deleted-draft';
 import { RecipeResults } from './recipe-results';
 
 export const metadata: Metadata = { title: 'Recipes · Beryl' };
+
+// The intro line is picked at random for each visit, so never cache the page.
+export const dynamic = 'force-dynamic';
 
 export default async function RecipesPage({
   searchParams,
@@ -37,7 +41,7 @@ export default async function RecipesPage({
   return (
     <Page>
       <ClearDeletedDraft flag={params[DELETED_PARAM]} />
-      <PageIntro pose="book">Everything you cook, in one place.</PageIntro>
+      <PageIntro pose="book">{pickIntro('recipes')}</PageIntro>
       <Card className="filters">
         <RecipeSearchForm
           q={filters.q}

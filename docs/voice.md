@@ -1,6 +1,6 @@
 # Voice
 
-Beryl has a voice. It belongs to the woman in the logo: the head cook of a country house in the north of England. She is warm, a little motherly, and firmly in charge of her kitchen. She is used lightly. Most of the app is plain words, and she speaks only where a person has a moment to listen.
+Beryl has a voice. It belongs to the woman in the logo: the head cook of a great country house in the north of England, around the 1910s and 1920s. She is warm, a little motherly, and firmly in charge of her kitchen. She is used lightly. Most of the app is plain words, and she speaks only where a person has a moment to listen.
 
 Clarity always wins. If a line in her voice is less clear than the plain line, use the plain line.
 
@@ -21,7 +21,8 @@ The bust of the cook (`logo-bust.png`) is her face in the app. It goes with her 
 - Everyday British words, with a few kitchen words where they fit: "in the book", "on the shelf", "written down", "sorted", "the lot".
 - A short warm lead-in before the facts, such as "There we are." or "Nearly there." Two or three words, then the plain line.
 - Now and then a term of endearment: "love" or "dearie". These two only, and only from the shared list (see "Where the phrases live").
-- She says "we" for the app, as the rest of the app does. She never says "I".
+- Her grammar follows her period. She says "I" for her own view, habit, or promise: "I always say …". She says "we" for the kitchen and the household, and for what the app does: "We will fetch it". She says "shall" in offers and questions: "What shall we cook?". A mix of "I" and "we" is right.
+- "I" and "me" are only for intro lines and empty-state lines. See "The limits".
 - No contractions, the same as every other line in the app: "We will", "do not", "That is".
 
 ## The limits
@@ -32,7 +33,8 @@ The bust of the cook (`logo-bust.png`) is her face in the app. It goes with her 
 - **No phonetic spelling and no dropped letters.** Not "'appen", "nothin'", "o' the", or "t' kitchen". Spell every word properly.
 - **No jokes at the reader's expense.** Not "Butterfingers", not "Did we forget something?"
 - **No stereotype comedy.** Nothing that plays a region, a class, or women for laughs. No "Ee by gum", no flat caps, no "her indoors".
-- **No exclamation marks**, no "Oops", no emoji, and no food puns.
+- **"I", "me", and "!" only in intro lines and empty-state lines.** In these lines "I" and "me" are allowed. An exclamation mark is allowed, with at most one in a line and at most one on a screen. Everywhere else, use no "I", no "me", and no "!". This covers labels, errors, security text, confirmations, and notifications.
+- **No "Oops", no emoji, and no food puns.**
 - **Do not lengthen a line by more than a few words**, and never change what it means.
 
 ## Where she speaks
@@ -90,6 +92,7 @@ Use these, or lines like them. Keep to one lead-in per message.
 - Empty states: "Nothing here yet.", "None written down yet.", "No recipes in the book yet.", "All in order."
 - Kitchen words, sparingly: "in the book", "on the shelf", "written down", "sorted", "the lot".
 - Endearments: "love", "dearie". From the shared list only.
+- Intro lines: see the pools in `INTRO_POOLS`.
 
 ## Where the phrases live
 
@@ -97,10 +100,16 @@ Shared phrases are in `apps/web/lib/voice/phrases.ts`:
 
 - `ENDEARMENTS` is the only list of terms of endearment.
 - `VOICE` holds every line that carries an endearment, and lines that more than one screen shares. A line with "love" or "dearie" must live here, not in a page.
+- `EMPTY_STATE_KEYS` names the `VOICE` lines that are empty-state lines.
+- `INTRO_POOLS` holds the intro lines for Plan, Recipes, Import, and Add recipe. Each pool has four lines or more. The owner approved every line. Do not change a line without the owner.
+- `SHARE_LINES` holds "A good recipe is a secret worth sharing." It is for the shared recipe page (#282), a single line, not built yet.
 
-`apps/web/lib/voice/rules.ts` describes what plain text must not contain. Two tests guard the limits:
+`apps/web/lib/voice/intros.ts` has `pickIntro(page, random)`. The page calls it on the server for each visit, so the line changes on every visit. The page passes the line to `<PageIntro>`. Do not pick again on the client. A page that shows an intro line sets `dynamic = 'force-dynamic'`, so no cache keeps one line.
+
+`apps/web/lib/voice/rules.ts` describes what plain text must not contain. Three tests guard the limits:
 
 - `rules.test.ts` checks the rules on examples.
-- `phrases.test.ts` reads every string in the web app's source. It fails if an endearment appears outside `phrases.ts`, if any string has dialect or a dropped letter, if a label or an error message is not plain, or if a label or an error uses a `VOICE` phrase. Plain means no endearment, no exclamation mark, and no lead-in; only an error may open with "Not to worry.". Labels and errors include buttons, links, legends, field attributes, `role="alert"` and `error` text, live (`aria-live`) and visually hidden text, and hints whose `id` ends in `-hint`, `-help`, or `-error`. It also checks that each shared phrase has at most one endearment and that few of them have one, and that text in `packages/core` and `supabase/functions` is plain.
+- `intros.test.ts` checks that each pool has four lines or more, that no line repeats, and that `pickIntro` can return every line.
+- `phrases.test.ts` reads every string in the web app's source. It fails if an endearment appears outside `phrases.ts`, if any string has dialect or a dropped letter, if a label or an error message is not plain, or if a label or an error uses a `VOICE` phrase. Plain means no endearment, no exclamation mark, and no lead-in; only an error may open with "Not to worry.". Labels and errors include buttons, links, legends, field attributes, `role="alert"` and `error` text, live (`aria-live`) and visually hidden text, and hints whose `id` ends in `-hint`, `-help`, or `-error`. It also fails if "I", "me", or "!" appears in any string outside the intro lines, the share line, and the empty-state phrases. In those lines it allows at most one "!" and no contraction. It also checks that each shared phrase has at most one endearment and that few of them have one, and that text in `packages/core` and `supabase/functions` is plain.
 
 When you write a new screen, read this page first. Write the labels and errors plain, then decide whether the screen has one line that her voice would improve. Often it does not.

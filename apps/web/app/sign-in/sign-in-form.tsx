@@ -35,7 +35,7 @@ export function SignInForm({ next }: { next: string }) {
           className="btn btn-primary"
           disabled={pending}
         >
-          {pending ? 'Sending…' : 'Email me a code'}
+          {pending ? 'Sending…' : 'Send a sign-in code'}
         </button>
       </form>
     );
