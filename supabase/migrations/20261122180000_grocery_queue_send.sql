@@ -62,7 +62,9 @@ begin
   -- One send at a time. Two sends of the same lines cannot both find "no
   -- open line" and insert twice, which a row lock alone cannot stop because
   -- there is no row yet to lock. The household is small, so one lock is
-  -- enough, and it cannot deadlock.
+  -- enough, and it cannot deadlock. The key differs from the one that the
+  -- v1 push takes ('public.grocery_sync_push'), so the two never wait on
+  -- each other.
   perform pg_catalog.pg_advisory_xact_lock(
     pg_catalog.hashtextextended('public.grocery_queue_send', 0));
 
@@ -242,13 +244,15 @@ begin
 
     if v_line is null then
       insert into public.grocery_queue
-        (title, canonical_ingredient_id, item_norm, buy_as, amount_text, amounts, url_path)
+        (title, canonical_ingredient_id, item_norm, buy_as, amount_text, amounts, url_path,
+         created_by)
       values (
         v_title, v_canon, v_norm, v_kind, v_amount_text, v_amounts,
         case
           when pg_catalog.cardinality(v_recipes) = 1 then '/recipes/' || v_recipes[1]::text
           else '/plan'
-        end
+        end,
+        (select auth.uid())
       )
       returning id into v_line;
       v_queued := v_queued + 1;

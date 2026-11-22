@@ -251,6 +251,7 @@ describe('new lines', () => {
 
   it('accepts an admin as well as an editor, and an empty list', async () => {
     expect(await send([entry()], user(ids.admin))).toEqual({ queued: 1, merged: 0, skipped: 0 });
+    expect((await lines())[0]!.created_by).toBe(ids.admin);
     expect(await send([])).toEqual({ queued: 0, merged: 0, skipped: 0 });
   });
 
