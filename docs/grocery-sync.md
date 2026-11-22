@@ -100,7 +100,15 @@ Labels in the review step stay plain. Any intro line follows [Voice](voice.md).
 
 ### 5. Send
 
-"Send to list" calls `grocery_queue_send` (#296). The function writes all lines in one transaction: new lines, merges into pending lines, and the recipe links. It returns how many lines it queued, merged, and skipped.
+"Send to list" calls `grocery_queue_send` (#296, built) through `sendGroceryLines` in `apps/web/lib/groceries/send.ts`. The function writes all lines in one transaction: new lines, merges into pending lines, and the recipe links. It returns how many lines it queued, merged, and skipped.
+
+Each entry matches a group from `buildGroceryDraft`: `title` is the group name, `itemNorm` is the group key without its `c:` or `t:` prefix, and `mergeInto` is `existing.lineId` when `existing.action` is `merge`. The function decides each entry again when it runs, because a phone may have taken a line since the review:
+
+- `whole` or `pantry`, with an open line of the same kind and the same ingredient: skipped, and the recipes are linked to that line.
+- `measured`, with `mergeInto` naming a line that is still `pending` with the same ingredient: the amounts and the amount text are replaced, and the recipes are linked.
+- Anything else: a new `pending` line. Its `url_path` is `/recipes/<id>` for one recipe and `/plan` for several.
+
+A member can send (admin or editor). Anyone else gets `42501`. Bad input gets `22023`, and a recipe or catalog ingredient that does not exist gets `23503`. Either way nothing is written.
 
 ## The marker
 
@@ -392,11 +400,11 @@ Production has no grocery data, so no data migration is needed. Each new column 
 
 Each function revokes execute from `public` and `anon`, and grants execute only to the roles below, in the same migration (`CLAUDE.md` rule 5). Each is `security definer` with `set search_path = ''`.
 
-| Function                                                                                               | Execute         | What it does                                                                                                                                                                                               | Issue |
-| ------------------------------------------------------------------------------------------------------ | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
-| `grocery_queue_send(p_lines jsonb) returns jsonb`                                                      | `authenticated` | Checks that the caller is a member (`current_member_role()` is not null). Writes new lines, merges into pending lines, skips `whole` and `pantry` lines with an open line, links recipes. One transaction. | #296  |
-| `grocery_sync_pull_v2(p_token_hash text, p_max_items integer) returns jsonb`                           | `service_role`  | Claims and returns lines, with title, notes, and URL path composed from the line and its recipes.                                                                                                          | #126  |
-| `grocery_sync_push_v2(p_token_hash text, p_list text, p_items jsonb, p_delivered jsonb) returns jsonb` | `service_role`  | Applies the line state rules, records purchases, stores the reported list name. Runs under an advisory lock, so two phones cannot interleave.                                                              | #125  |
+| Function                                                                                               | Execute         | What it does                                                                                                                                                                                                                                                                   | Issue |
+| ------------------------------------------------------------------------------------------------------ | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----- |
+| `grocery_queue_send(p_lines jsonb) returns jsonb`                                                      | `authenticated` | Built (#296). Checks that the caller is a member (`current_member_role()` is not null). Writes new lines, merges into pending lines, skips `whole` and `pantry` lines with an open line, links recipes. One transaction, under a lock, so a repeated send adds no second line. | #296  |
+| `grocery_sync_pull_v2(p_token_hash text, p_max_items integer) returns jsonb`                           | `service_role`  | Claims and returns lines, with title, notes, and URL path composed from the line and its recipes.                                                                                                                                                                              | #126  |
+| `grocery_sync_push_v2(p_token_hash text, p_list text, p_items jsonb, p_delivered jsonb) returns jsonb` | `service_role`  | Applies the line state rules, records purchases, stores the reported list name. Runs under an advisory lock, so two phones cannot interleave.                                                                                                                                  | #125  |
 
 The Edge Function does the `allowEmpty`, `scope`, and marker checks before it calls the push function. The push function never receives an unmarked item.
 
