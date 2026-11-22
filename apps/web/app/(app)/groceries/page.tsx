@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { Card } from '../../../components/ui/card';
+import { CookPicture } from '../../../components/ui/logo';
 import { Page } from '../../../components/ui/page';
 import { requireRole } from '../../../lib/auth/session';
 import { formatSince } from '../../../lib/groceries/format';
@@ -29,7 +30,10 @@ export default async function GroceriesPage() {
       <section aria-labelledby="open-heading">
         <h2 id="open-heading">On the list</h2>
         {view.open.length === 0 ? (
-          <p>Nothing on the list just now.</p>
+          <div className="empty">
+            <CookPicture pose="thumbs-up" size={120} />
+            <p>Nothing on the list just now.</p>
+          </div>
         ) : (
           <Card>
             <ul className="grocery-list">

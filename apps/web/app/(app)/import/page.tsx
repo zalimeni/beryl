@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
+import { PageIntro } from '../../../components/page-intro';
 import { Page } from '../../../components/ui/page';
 import { SkeletonCards } from '../../../components/ui/skeleton';
 import { requireRole } from '../../../lib/auth/session';
@@ -35,7 +36,9 @@ export default async function ImportPage({
 
   return (
     <Page>
-      <p>Bring your recipes in from a web page, a Paprika file, or Instagram.</p>
+      <PageIntro pose="sheet">
+        Bring your recipes in from a web page, a Paprika file, or Instagram.
+      </PageIntro>
 
       <section aria-labelledby="link-heading">
         <h2 id="link-heading">Add from a link</h2>

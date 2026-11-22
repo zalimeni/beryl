@@ -775,3 +775,22 @@ fieldset > legend {
     opacity: 0.55;
   }
 }
+
+/* The intro of Import, Recipes, and Plan: a 72px cook picture left of one
+   muted line, centred on it, 12px apart, 16px above the first section. */
+.page-intro {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.page-intro p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.page-intro .logo-bust {
+  flex: none;
+  margin: 0;
+}

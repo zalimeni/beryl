@@ -176,21 +176,21 @@ All buttons are at least 44px tall, weight 800. Use a real `button` for an actio
 
 The owner's art is only cropped, scaled, and recoloured. It is never redrawn. The sources and spares are in `docs/design-assets/`.
 
-| Picture                           | File served          | Where it goes                                                     |
-| --------------------------------- | -------------------- | ----------------------------------------------------------------- |
-| Badge (cook with the rolling pin) | `logo.png`           | Sign-in and confirm pages, and the About page (small)             |
-| Badge on cream                    | `logo-icon.png`      | The Home Screen and install icons, the maskable one too           |
-| Circle mark (cook, wide, no pin)  | `logo-mark.png`      | The app bar, the browser tab icons, and anything under about 48px |
-| "Empty counter" bust              | `logo-bust.png`      | An empty panel with no pose of its own (see below)                |
-| Cook pose: `notepad`              | `cook-notepad.png`   | The empty week on Plan                                            |
-| Cook pose: `worried`              | `cook-worried.png`   | Error pages, import failures, not found, and no access            |
-| Cook pose: `thumbs-up`            | `cook-thumbs-up.png` | The empty "To fix" list, and a clean import summary               |
-| Cook pose: `book`                 | `cook-book.png`      | The empty recipe list, and the empty list on the add-a-meal page  |
-| Cook pose: `sheet`                | `cook-sheet.png`     | Nowhere yet. Kept for the shared recipe page                      |
-| Cook pose: `welcome`              | `cook-welcome.png`   | The first-admin claim on the no-access page                       |
+| Picture                           | File served          | Where it goes                                                           |
+| --------------------------------- | -------------------- | ----------------------------------------------------------------------- |
+| Badge (cook with the rolling pin) | `logo.png`           | Sign-in and confirm pages, and the About page (small)                   |
+| Badge on cream                    | `logo-icon.png`      | The Home Screen and install icons, the maskable one too                 |
+| Circle mark (cook, wide, no pin)  | `logo-mark.png`      | The app bar, the browser tab icons, and anything under about 48px       |
+| "Empty counter" bust              | `logo-bust.png`      | An empty panel with no pose of its own (see below)                      |
+| Cook pose: `notepad`              | `cook-notepad.png`   | The empty week on Plan, and the Plan and Add recipe intros              |
+| Cook pose: `worried`              | `cook-worried.png`   | Error pages, import failures, not found, and no access                  |
+| Cook pose: `thumbs-up`            | `cook-thumbs-up.png` | A clean import summary, and the empty grocery list                      |
+| Cook pose: `book`                 | `cook-book.png`      | The empty recipe list, the empty add-a-meal list, and the Recipes intro |
+| Cook pose: `sheet`                | `cook-sheet.png`     | The Import intro                                                        |
+| Cook pose: `welcome`              | `cook-welcome.png`   | The first-admin claim on the no-access page                             |
 
-- **The cook goes in a panel, never in a header.** Pose pictures go only in empty, error, and success panels. Never put one in the top app bar, which holds only the circle mark. Never put one in a page intro or a page header. Never put one in the grocery list. The pose says how she feels. Use the bust in an empty panel that has no pose of its own.
-- **One picture a view.** A page view shows at most one cook picture. On the Import page several panels can show one, so CSS (`.cook-alert`, `.cook-result`, and `:has()` in `components/app-bar.css`) shows only the first of: a failed import, a finished import, the empty "To fix" list. The two import summaries and the URL error are in a `cook-row`: the picture (72px) beside the text.
+- **Where the cook goes.** The top app bar holds only the circle mark. A cook picture may sit in the intro of Import, Recipes, Plan, and Add recipe, at 72px (`<PageIntro>` in `components/page-intro.tsx`: the picture left of one muted line, centred, 12px gap, 16px above the first section). Poses otherwise go only in empty, error, and success panels. The empty grocery list shows the `thumbs-up` pose in an empty panel (120px). A list with items has no picture, and Groceries has no intro picture. Never put one in a page header or the app bar. The pose says how she feels. Use the bust in an empty panel that has no pose of its own.
+- **One picture a view.** A page view shows at most one cook picture, and a panel picture wins over the intro picture. Only the picture hides. The intro text stays. Where the page knows the state on the server, it does not draw the picture: Plan hides it when the week is empty (the `notepad` panel shows). Where the state shows later, CSS (`:has()` in `components/app-bar.css`, with `.cook-alert`, `.cook-result`, and the intro picture's class `page-intro-cook`) hides it: on Recipes, when the list is empty (`book` panel) or a search finds nothing (bust); on Import, while a failed import or a finished import shows a picture. On Import the intro `sheet` shows otherwise. A failed import also beats a finished one for the `thumbs-up`. The empty "To fix" list has no picture. The two import summaries and the URL error are in a `cook-row`: the picture (72px) beside the text. A loading skeleton has no cook.
 - **Where the bust goes.** In an empty panel (`.empty`) with a line of text: a recipe search or filter that finds no match (on Recipes and on the add-a-meal page; a truly empty recipe list keeps the `book` pose), and the empty Devices list. The Members list is never empty, because it always holds the signed-in admin. The preferences and notes lists are lines under a heading, not panels, so they have no picture. The text beside the bust stays in the voice, except where `voice.md` says it stays plain (the Devices line is plain).
 - **Pose rules.** `worried` replaces the bust on error, not-found, and no-access pages and beside a failed import. It is beside plain error text: the text stays plain. A cancelled import has no picture. A toast has no cook. The global error page shows the same worried picture as the app error page, through `ErrorContent`. It is a plain `img` from `public/`, so it needs no layout.
 - **Sizes.** The badge is 160px on the sign-in pages and 96px on About, alone. The bust and the poses are 120 to 160px: 120px in an empty panel, so the action stays above the fold at 390 by 844, and 128px on a page. In a result panel or beside a URL error they are 72px. The mark is 32px tall in the bar.
