@@ -91,7 +91,8 @@ describe('parseStoredDraft', () => {
   });
 
   it('reads a draft kept before courses existed as having none', () => {
-    const { courses: _courses, ...before } = typed;
+    const before: Partial<RecipeFormValues> = { ...typed };
+    delete before.courses;
     expect(parseDraft(v2(before))).toEqual({ ...typed, courses: '' });
   });
 
