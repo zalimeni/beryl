@@ -894,6 +894,7 @@ export type Database = {
           created_at: string;
           exclude_from_fixtures: boolean;
           id: string;
+          image_path: string | null;
           notes: string | null;
           rating: number | null;
           reviewed_at: string | null;
@@ -914,6 +915,7 @@ export type Database = {
           created_at?: string;
           exclude_from_fixtures?: boolean;
           id?: string;
+          image_path?: string | null;
           notes?: string | null;
           rating?: number | null;
           reviewed_at?: string | null;
@@ -934,6 +936,7 @@ export type Database = {
           created_at?: string;
           exclude_from_fixtures?: boolean;
           id?: string;
+          image_path?: string | null;
           notes?: string | null;
           rating?: number | null;
           reviewed_at?: string | null;
@@ -1112,6 +1115,7 @@ export type Database = {
           active_minutes: number | null;
           courses: Database['public']['Enums']['recipe_course'][] | null;
           id: string | null;
+          image_path: string | null;
           needs_review: boolean | null;
           rating: number | null;
           reviewed_at: string | null;
@@ -1127,6 +1131,7 @@ export type Database = {
           active_minutes?: number | null;
           courses?: Database['public']['Enums']['recipe_course'][] | null;
           id?: string | null;
+          image_path?: string | null;
           needs_review?: never;
           rating?: number | null;
           reviewed_at?: string | null;
@@ -1142,6 +1147,7 @@ export type Database = {
           active_minutes?: number | null;
           courses?: Database['public']['Enums']['recipe_course'][] | null;
           id?: string | null;
+          image_path?: string | null;
           needs_review?: never;
           rating?: number | null;
           reviewed_at?: string | null;
