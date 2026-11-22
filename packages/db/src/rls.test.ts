@@ -753,6 +753,38 @@ describe('privileges', () => {
     expect(rows[0]!.allowed).toBe(false);
   });
 
+  // Issue #317: CLAUDE.md rule 5. A function in public that anon or PUBLIC
+  // can run is a hole, even a trigger function.
+  it('let anon execute no function in public', async () => {
+    const { rows } = await db.query<{ fn: string }>(
+      `select p.oid::regprocedure::text as fn
+       from pg_proc p
+       where p.pronamespace = 'public'::regnamespace
+         and has_function_privilege('anon', p.oid, 'execute')
+       order by 1`,
+    );
+    expect(rows.map((row) => row.fn)).toEqual([]);
+  });
+
+  it('give PUBLIC execute on no function in public', async () => {
+    const { rows } = await db.query<{ fn: string }>(
+      `select p.oid::regprocedure::text as fn
+       from pg_proc p, aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
+       where p.pronamespace = 'public'::regnamespace
+         and a.grantee = 0 and a.privilege_type = 'EXECUTE'
+       order by 1`,
+    );
+    expect(rows.map((row) => row.fn)).toEqual([]);
+  });
+
+  it('grant no API role execute on set_updated_at(), which triggers still run', async () => {
+    const { rows } = await db.query<{ allowed: boolean }>(
+      `select bool_or(has_function_privilege(r, 'public.set_updated_at()', 'execute')) as allowed
+       from unnest(array['anon', 'authenticated', 'service_role']) as r`,
+    );
+    expect(rows[0]!.allowed).toBe(false);
+  });
+
   it('grant anon no privilege on any public table', async () => {
     const { rows } = await db.query<{ table_name: string }>(
       `select c.relname as table_name
