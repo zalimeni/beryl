@@ -48,5 +48,5 @@ def icon(src,name,fit_circle):
     im=im.resize((round(w*s),round(h*s)),Image.LANCZOS)
     c=Image.new('RGBA',(1024,1024),CREAM+(255,)); c.alpha_composite(im,((1024-im.width)//2,(1024-im.height)//2))
     c.convert('RGB').save(O+name); print(name,'badge',im.size,'scale',round(s,2))
-icon(P+'logo.png','icon-pin-1024.png',1)
+# icon-pin-1024.png and logo-icon.png now come from icon.py (zoomed in), not from here
 icon(O+'mark-wide-a.png','icon-mark-1024.png',1)

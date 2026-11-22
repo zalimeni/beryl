@@ -170,7 +170,7 @@ All buttons are at least 44px tall, weight 800. Use a real `button` for an actio
 
 **Cook poses.** `<CookPicture pose="worried" />` is the cook in one of six poses. It has the same sizes, the same empty alt, and the same classes as `<LogoBust />`, so the dark-theme disc applies. Each pose is `public/cook-<pose>.svg` or `.png`. With no file for a pose, it shows the bust. `next.config.ts` finds the files at build time (`cookSources` in `lib/brand/logo-file.ts`) and passes them in `NEXT_PUBLIC_COOK_SRCS`.
 
-**About page.** `/settings/about` is a row on the More page. It shows the badge at 96px, the name "Beryl", the version, and a credit line: "The picture of the cook was made for Beryl." The version is the first 7 characters of `VERCEL_GIT_COMMIT_SHA`, read by `apps/web/lib/brand/version.ts`.
+**About page.** `/settings/about` is a row on the More page. It shows the badge at 96px, the name "Beryl", and the version. It has no prose and no credit line. The version is the first 7 characters of `VERCEL_GIT_COMMIT_SHA`, read by `apps/web/lib/brand/version.ts`.
 
 ### Logo and the cook
 
@@ -197,7 +197,7 @@ The owner's art is only cropped, scaled, and recoloured. It is never redrawn. Th
 - **Dark theme.** The bust's and the poses' navy outline fades into the dark ground, so in the dark theme only a soft cream disc (`#fbf6ec`, the light ground) sits behind it. It is CSS on `.logo-bust` in `components/app-bar.css`, not a second image. Both dark forms (device setting and hand-picked) carry the rule.
 - **Palette mapping.** The bust is recoloured to the app's palette: the outline to the badge's navy (the badge's `#1f3443` ring family; `#223545` is the ring colour of the marks), the hair and dress to a fixed hue in the greens, and the cap and apron left white. A last step matches the skin to the badge: mean face skin `#f1b79b`. `docs/design-assets/bust.py` and `marks.py` show how; the skin match was a final step from a script that is not kept here.
 - **Recolour of the poses.** `docs/design-assets/poses.py` crops the six drawings of `cook-poses-source.jpg`, all at one scale, keeping her counter line. It makes the background transparent by flood fill from the sheet edge (and one named gap, the white between the raised arm and the head in `worried`). Then it recolours each region to the bust's measured mean colour: outline, hair, dress, skin, pencil, white, and the blue-grey shade of the cap and apron. A region is found by hue, saturation, and value (the hair and the dress by the piece they belong to). The change is a shift in CIE Lab, weighted by a soft mask, so the shading stays. It is not a flat fill. The pencil matches the bust's pencil. The script prints the before and after mean of each region and the distance (delta E, CIE76) from the bust. After the shift every region is within 1.5 of the bust, from 6 before. The art is not redrawn.
-- **Install icons.** The icon is the badge on the cream ground, kept inside the maskable safe zone (a circle of 40 percent radius), so one picture serves the plain and the maskable icons. The tab icons keep the circle mark, because the badge does not read at 16px.
+- **Install icons.** The icon is the badge on the cream ground, zoomed in so the cook and pin span about 84 percent of the width (`docs/design-assets/icon.py`). The maskable icon shows the same file shrunk by `ICON_ZOOM` in `lib/brand/icons.ts`, so its picture stays inside the safe zone (a circle of 40 percent radius). The tab icons keep the circle mark, because the badge does not read at 16px.
 
 ### Logo files
 
@@ -209,7 +209,7 @@ To change the logo, add files to `apps/web/public/`. No code change is needed.
 | `logo.svg` or `.png`        | Square. A PNG is at least 512px. Transparent background                                                                                        | The sign-in, confirm, consent, and About pages. The mark when there is no mark |
 | `logo-bust.svg` or `.png`   | Square. A PNG is at least 512px. Transparent background                                                                                        | The not-found and no-access pages, empty states, and invitations               |
 | `cook-<pose>.svg` or `.png` | Square. A PNG is at least 512px. Transparent background. One file for each pose: `notepad`, `worried`, `thumbs-up`, `book`, `sheet`, `welcome` | `<CookPicture>`. A pose with no file shows the bust                            |
-| `logo-icon.svg` or `.png`   | Square. 512px or more. On the cream ground, no transparency, inside the safe zone                                                              | The Home Screen and install icons. Without it the mark is used                 |
+| `logo-icon.svg` or `.png`   | Square. 512px or more. On the cream ground, no transparency, art about 84 percent of the width                                                 | The Home Screen and install icons. Without it the mark is used                 |
 
 - If both an SVG and a PNG exist for a name, the SVG is used.
 - The mark should be simple and fill its square, such as a head in a circle, so it reads at 24px. A picture with parts that stick out past the edge (such as a rolling pin) belongs in the full badge, not the mark.
@@ -224,10 +224,10 @@ The install and tab icons are built at build time, in `app/pwa-icons/[file]/rout
 | -------------------------------------- | ------------------------------------------------------------------------------- |
 | `favicon-16.png`, `-32.png`, `-48.png` | The circle mark alone, transparent                                              |
 | `icon-192.png`, `icon-512.png` (any)   | `logo-icon.png` filling the icon (the mark on cream when there is no icon file) |
-| `icon-maskable-512.png` (maskable)     | `logo-icon.png` filling the icon, which keeps its picture inside the safe zone  |
+| `icon-maskable-512.png` (maskable)     | `logo-icon.png` shrunk by `ICON_ZOOM`, to keep its picture inside the safe zone |
 | `apple-touch-icon.png` (180px)         | `logo-icon.png` filling the icon, with no transparent pixel                     |
 
-The maskable icon keeps the picture inside the safe zone (`logo-icon.png` already does; the mark fallback is scaled to 80 percent), a circle with a radius of 40 percent of the width, because a phone may crop it to a circle or a rounded square. The Apple icon has no transparency, because iOS fills transparent pixels with black. A phone keeps the icon it was given when the app was added, so after the logo changes, remove the Home Screen app and add it again (see [Install](install.md)).
+The maskable icon keeps the picture inside the safe zone (`logo-icon.png` is shrunk by `ICON_ZOOM`; the mark fallback is scaled to 80 percent), a circle with a radius of 40 percent of the width, because a phone may crop it to a circle or a rounded square. The Apple icon has no transparency, because iOS fills transparent pixels with black. A phone keeps the icon it was given when the app was added, so after the logo changes, remove the Home Screen app and add it again (see [Install](install.md)).
 
 ## Navigation
 
