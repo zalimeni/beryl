@@ -27,7 +27,7 @@ Use these rules:
 
 | Tab       | Page         | Works end to end today? | What it waits for                                                                                 |
 | --------- | ------------ | ----------------------- | ------------------------------------------------------------------------------------------------- |
-| Plan      | `/plan`      | Yes, in code and tests  | A check on a phone. Ranked options (#25) and the week's ingredients to the list ({N-PLAN}).       |
+| Plan      | `/plan`      | Yes, in code and tests  | A check on a phone. Ranked options (#25) and the week's ingredients to the list (#299).           |
 | Recipes   | `/recipes`   | Yes, in code and tests  | A check on a phone with real data. Open items: #122 (Load more past 200), #49, #78.               |
 | Groceries | `/groceries` | No                      | The `v2` design (#291) and its build issues, the phone spike (#124), and the `v2` Shortcut (#19). |
 | Import    | `/import`    | Yes, in code and tests  | A real Paprika export (#131) and twenty real links (#138). Not checked on a phone.                |
@@ -133,11 +133,11 @@ Goal: send a recipe's ingredients to the household's Reminders list. Design: [Gr
 | ---- | -------------------------------------------------------------------------------------------------- | ------------------------- | ---- | --------------------------------------------------------------------------------- |
 | 0    | Once per phone: install the Shortcut, paste the token, and pick the Reminders list.                | iOS Shortcuts             | n/a  | Planned: #19. Spike: #124.                                                        |
 | 1    | On a recipe, press "Add to groceries".                                                             | `/recipes/[id]`           | 1    | Planned: #22.                                                                     |
-| 2    | Check the list: pantry items are unticked, amounts can be edited, "Not sure" items get a kind.     | Review step               | 1–3  | Planned: #22 (page), {N-COMBINE} (combine), {N-BUYAS} (kinds).                    |
-| 3    | Press "Send to list". Beryl queues one line per ingredient, combined with lines already waiting.   | Review step               | 1    | Planned: {N-SEND}.                                                                |
+| 2    | Check the list: pantry items are unticked, amounts can be edited, "Not sure" items get a kind.     | Review step               | 1–3  | Planned: #22 (page), #294 (combine), #293 (kinds).                                |
+| 3    | Press "Send to list". Beryl queues one line per ingredient, combined with lines already waiting.   | Review step               | 1    | Planned: #296.                                                                    |
 | 4    | Run the Shortcut from the link, or wait for its automation. It adds the lines, marked "via Beryl". | iOS Shortcut              | 1    | Planned: #126 (pull), #127 (routes), #19 (Shortcut).                              |
 | 5    | Two phones do not add the same line twice. An empty push is refused.                               | `grocery-sync`            | 0    | Planned: #126, #127.                                                              |
-| 6    | See Beryl's lines: waiting, on the list, bought. See which list each phone sends to.               | `/groceries`              | 1    | Planned: {N-PAGE}, {N-LIST}. Sync health: #145.                                   |
+| 6    | See Beryl's lines: waiting, on the list, bought. See which list each phone sends to.               | `/groceries`              | 1    | Planned: #297, #298. Sync health: #145.                                           |
 | 7    | Tap a reminder's link in Reminders to open the recipe.                                             | iOS Reminders, then Beryl | 1    | Planned: #126 (URL on the line). The spike (#124) checks that the URL can be set. |
 
 Hand-added items in Reminders stay on the phone. Beryl does not see them, and they do not appear in Beryl.
@@ -152,7 +152,7 @@ Goal: see what the household bought of Beryl's lines, and keep a lasting record.
 | ---- | ------------------------------------------------- | ------------- | ---- | ---------------------------------------------------------------------------------- |
 | 1    | Check items off in Reminders.                     | iOS Reminders | n/a  | Depends on the Shortcut (#19).                                                     |
 | 2    | Beryl records one purchase per bought Beryl line. | Database      | n/a  | Planned: #125.                                                                     |
-| 3    | See recently bought Beryl lines.                  | `/groceries`  | 1    | Planned: {N-PAGE}. Today the page shows the `v1` mirror.                           |
+| 3    | See recently bought Beryl lines.                  | `/groceries`  | 1    | Planned: #297. Today the page shows the `v1` mirror.                               |
 | 4    | See purchase history over time.                   | Not built     | 1    | Planned after the MVP: #146. Each purchase already carries its catalog ingredient. |
 
 Purchases of hand-added items are not recorded. What the household eats still comes from the cooked log ([Cooked log](cooked-log.md)).
@@ -169,7 +169,7 @@ Goal: choose meals for the week and see what was cooked.
 | 2    | Put a recipe on a day.                          | `/plan` | 3    | Exists. Swap and remove one meal too. |
 | 3    | Pick from three to five options.                | `/plan` | 2    | Planned: #25.                         |
 | 4    | Mark a meal as cooked. Compare plan and actual. | `/plan` | 1    | Exists. Not checked on a phone.       |
-| 5    | Add the week's ingredients to the grocery list. | `/plan` | 2    | Planned: {N-PLAN}, after #22.         |
+| 5    | Add the week's ingredients to the grocery list. | `/plan` | 2    | Planned: #299, after #22.             |
 
 Done when: a person plans seven dinners, sends the ingredients to the list, and later marks meals as cooked.
 

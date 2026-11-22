@@ -878,11 +878,11 @@ The roadmap is issue #36. The "MVP cut" section sets the order. This list is sho
 **Groceries** (order from #291; the roadmap #36 holds it too)
 
 - #291 Design `v2`: Beryl sends its own lines, knows only those. Open choices for the owner are in [Grocery sync](grocery-sync.md#open-questions).
-- {N-BUYAS} Buy-as kind on catalog ingredients, with starter values. {N-SCHEMA} The `v2` tables. {N-COMBINE} Combine logic in `packages/core`.
-- {N-SEND} The send function. #126 `v2` pull with claims. #125 `v2` push with one purchase per line. #217 Groceries role polish.
+- #293 Buy-as kind on catalog ingredients, with starter values. #294 Combine logic in `packages/core`. Then #295 The `v2` tables.
+- #296 The send function. #126 `v2` pull with claims. #125 `v2` push with one purchase per line.
 - #22 Review step from a recipe. #127 `v2` routes in the Edge Function, and refuse an empty push.
-- {N-PAGE} Groceries page for Beryl lines. {N-LIST} List name per device and the warning. {N-PLAN} Add the week from the plan.
-- #19 The `v2` Shortcut and its guide. #145 Sync health. #153 Rate limit per device token. {N-V1} Remove `v1`.
+- #297 Groceries page for Beryl lines. #298 List name per device and the warning. #299 Add the week from the plan. #217 Groceries role polish.
+- #19 The `v2` Shortcut and its guide. #145 Sync health. #153 Rate limit per device token. #300 Remove `v1`.
 - After the MVP: #146 purchase history (Beryl lines only), #21 stock hints. #20 is closed: lines carry their catalog ingredient.
 
 **Claude connector**

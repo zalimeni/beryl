@@ -36,7 +36,7 @@ The migration is frozen once it merges, and so is the list it comes from. To add
 
 ## Buy-as kinds
 
-Status: planned ({N-BUYAS}). No migration is written yet. See [Grocery sync](grocery-sync.md#buy-as-kinds) for how the review step uses the kind.
+Status: planned (#293). No migration is written yet. See [Grocery sync](grocery-sync.md#buy-as-kinds) for how the review step uses the kind.
 
 Each catalog ingredient gets a nullable column `buy_as` of the new enum `grocery_buy_as`:
 

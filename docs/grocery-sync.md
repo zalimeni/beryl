@@ -7,7 +7,7 @@ Issues: #18 (contract `v1`), #291 (design `v2`, owner decisions of 21 Nov). The 
 ## Status
 
 - **Contract `v2` is designed, not built.** This page is its specification. The sections up to [Device tokens](#device-tokens) describe `v2`.
-- **Contract `v1` is deployed and legacy.** No phone uses it. It stays until {N-V1} removes it. See [Legacy: contract v1](#legacy-contract-v1).
+- **Contract `v1` is deployed and legacy.** No phone uses it. It stays until #300 removes it. See [Legacy: contract v1](#legacy-contract-v1).
 - No part of either contract has run on a real phone. The phone spike (#124) confirms the Shortcuts details before the Shortcut is built (#19).
 - Some choices are still open. Each one says "Open: see question list" and points to [Open questions](#open-questions).
 
@@ -47,7 +47,7 @@ Each catalog ingredient (`canonical_ingredients`) has a buy-as kind. The kind is
 - When the person picks a kind under "Not sure", Beryl saves it to the catalog ingredient for next time. Admins and editors can already update `canonical_ingredients` under RLS, so no new grant is needed.
 - A line that matches no catalog ingredient has no row to save the kind to. Open: see question list (Q6).
 - **Kind per recipe.** A few ingredients differ by recipe (garlic: a head or a jar; lemon juice: lemons or a bottle; stock: cubes or a carton). In the review step the person can change the kind or the amount for this send. Whether a per-recipe-line override is stored, and where a person sets it, is open: see question list (Q1).
-- **Starter values.** A migration ({N-BUYAS}) sets a kind on the starter catalog rows from rules by catalog category, then a reviewed list of exceptions. See [Ingredient catalog](ingredient-catalog.md#buy-as-kinds).
+- **Starter values.** A migration (#293) sets a kind on the starter catalog rows from rules by catalog category, then a reviewed list of exceptions. See [Ingredient catalog](ingredient-catalog.md#buy-as-kinds).
 
 ## From a recipe to the list
 
@@ -62,7 +62,7 @@ Beryl reads the recipe lines (`recipe_ingredients`) of each chosen recipe. It sk
 
 ### 2. Combine
 
-`packages/core/src/groceries/combine.ts` ({N-COMBINE}) builds the draft. It is pure and table-tested.
+`packages/core/src/groceries/combine.ts` (#294) builds the draft. It is pure and table-tested.
 
 1. **Group key.** Lines with the same catalog ingredient are one group. A line with no catalog ingredient is grouped by its normalised item text.
 2. **Kind.** The group takes the kind of its catalog ingredient. With no kind, the group goes under "Not sure".
@@ -99,7 +99,7 @@ Labels in the review step stay plain. Any intro line follows [Voice](voice.md).
 
 ### 5. Send
 
-"Send to list" calls `grocery_queue_send` ({N-SEND}). The function writes all lines in one transaction: new lines, merges into pending lines, and the recipe links. It returns how many lines it queued, merged, and skipped.
+"Send to list" calls `grocery_queue_send` (#296). The function writes all lines in one transaction: new lines, merges into pending lines, and the recipe links. It returns how many lines it queued, merged, and skipped.
 
 ### Typed items
 
@@ -313,22 +313,22 @@ This section is the data plan. No migration is written yet. Each change below na
 
 ### New enums
 
-| Enum                  | Values                                               | Issue      |
-| --------------------- | ---------------------------------------------------- | ---------- |
-| `grocery_buy_as`      | `pantry`, `whole`, `measured`                        | {N-BUYAS}  |
-| `grocery_line_status` | `pending`, `claimed`, `on_list`, `bought`, `removed` | {N-SCHEMA} |
+| Enum                  | Values                                               | Issue |
+| --------------------- | ---------------------------------------------------- | ----- |
+| `grocery_buy_as`      | `pantry`, `whole`, `measured`                        | #293  |
+| `grocery_line_status` | `pending`, `claimed`, `on_list`, `bought`, `removed` | #295  |
 
 ### Changed and new tables
 
-| Table                   | Change                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Issue      |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------- |
-| `canonical_ingredients` | Add `buy_as grocery_buy_as` (nullable). Null means "not sure". A second migration sets starter values on catalog rows where it is null.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | {N-BUYAS}  |
-| `grocery_queue`         | Add `status grocery_line_status not null default 'pending'`, `status_at timestamptz not null default now()`, `canonical_ingredient_id uuid` (references `canonical_ingredients`, `on delete set null`), `item_norm text`, `buy_as grocery_buy_as`, `amount_text text` (up to 200), `amounts jsonb not null default '[]'` (a list of `{quantity, unit}`), `url_path text`, `claimed_device_id uuid` (references `grocery_devices`, `on delete set null`), `claimed_at timestamptz`, `list_name text`, `last_seen_at timestamptz`, `last_seen_title text`, `reminder_id text`. `title` stays: it is the ingredient name, without the amount. | {N-SCHEMA} |
-| `grocery_queue_recipes` | New. `queue_id uuid` (references `grocery_queue`, `on delete cascade`), `recipe_id uuid` (references `recipes`, `on delete cascade`), primary key on both. It links a line to the recipes it serves. No serial key.                                                                                                                                                                                                                                                                                                                                                                                                                        | {N-SCHEMA} |
-| `grocery_devices`       | Add `list_name text` (the expected name; up to 100), `reported_list_name text`, `reported_list_name_at timestamptz`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | {N-SCHEMA} |
-| `grocery_purchases`     | Add `queue_id uuid` (references `grocery_queue`, `on delete set null`) with a unique index where it is not null, and `canonical_ingredient_id uuid` (`on delete set null`). A `v2` purchase has `item_key = 'q:' \|\| queue_id`.                                                                                                                                                                                                                                                                                                                                                                                                           | {N-SCHEMA} |
-| `grocery_list_items`    | No change. Only `v1` writes it. It is dropped with `v1` ({N-V1}).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | {N-V1}     |
-| `recipe_ingredients`    | No change now. A per-recipe-line kind override is open: see question list (Q1).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | none       |
+| Table                   | Change                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Issue |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----- |
+| `canonical_ingredients` | Add `buy_as grocery_buy_as` (nullable). Null means "not sure". A second migration sets starter values on catalog rows where it is null.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | #293  |
+| `grocery_queue`         | Add `status grocery_line_status not null default 'pending'`, `status_at timestamptz not null default now()`, `canonical_ingredient_id uuid` (references `canonical_ingredients`, `on delete set null`), `item_norm text`, `buy_as grocery_buy_as`, `amount_text text` (up to 200), `amounts jsonb not null default '[]'` (a list of `{quantity, unit}`), `url_path text`, `claimed_device_id uuid` (references `grocery_devices`, `on delete set null`), `claimed_at timestamptz`, `list_name text`, `last_seen_at timestamptz`, `last_seen_title text`, `reminder_id text`. `title` stays: it is the ingredient name, without the amount. | #295  |
+| `grocery_queue_recipes` | New. `queue_id uuid` (references `grocery_queue`, `on delete cascade`), `recipe_id uuid` (references `recipes`, `on delete cascade`), primary key on both. It links a line to the recipes it serves. No serial key.                                                                                                                                                                                                                                                                                                                                                                                                                        | #295  |
+| `grocery_devices`       | Add `list_name text` (the expected name; up to 100), `reported_list_name text`, `reported_list_name_at timestamptz`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | #295  |
+| `grocery_purchases`     | Add `queue_id uuid` (references `grocery_queue`, `on delete set null`) with a unique index where it is not null, and `canonical_ingredient_id uuid` (`on delete set null`). A `v2` purchase has `item_key = 'q:' \|\| queue_id`.                                                                                                                                                                                                                                                                                                                                                                                                           | #295  |
+| `grocery_list_items`    | No change. Only `v1` writes it. It is dropped with `v1` (#300).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | #300  |
+| `recipe_ingredients`    | No change now. A per-recipe-line kind override is open: see question list (Q1).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | none  |
 
 `v1` keeps working on `grocery_queue` while both contracts exist. A `v2` line also sets `delivered_at` and `delivered_device_id` when it reaches `on_list`, so the `v1` constraint and the `v1` pull stay true.
 
@@ -351,11 +351,11 @@ Production has no grocery data, so no data migration is needed. Each new column 
 
 Each function revokes execute from `public` and `anon`, and grants execute only to the roles below, in the same migration (`CLAUDE.md` rule 5). Each is `security definer` with `set search_path = ''`.
 
-| Function                                                                                               | Execute         | What it does                                                                                                                                                                                                                                                 | Issue    |
-| ------------------------------------------------------------------------------------------------------ | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------- |
-| `grocery_queue_send(p_lines jsonb) returns jsonb`                                                      | `authenticated` | Checks `current_member_role()`: admin or editor for lines with recipes; also groceries for a typed line (if Q7 keeps them). Writes new lines, merges into pending lines, skips `whole` and `pantry` lines with an open line, links recipes. One transaction. | {N-SEND} |
-| `grocery_sync_pull_v2(p_token_hash text, p_max_items integer) returns jsonb`                           | `service_role`  | Claims and returns lines, with title, notes, and URL path composed from the line and its recipes.                                                                                                                                                            | #126     |
-| `grocery_sync_push_v2(p_token_hash text, p_list text, p_items jsonb, p_delivered jsonb) returns jsonb` | `service_role`  | Applies the line state rules, records purchases, stores the reported list name. Runs under the same advisory lock as `v1`.                                                                                                                                   | #125     |
+| Function                                                                                               | Execute         | What it does                                                                                                                                                                                                                                                 | Issue |
+| ------------------------------------------------------------------------------------------------------ | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----- |
+| `grocery_queue_send(p_lines jsonb) returns jsonb`                                                      | `authenticated` | Checks `current_member_role()`: admin or editor for lines with recipes; also groceries for a typed line (if Q7 keeps them). Writes new lines, merges into pending lines, skips `whole` and `pantry` lines with an open line, links recipes. One transaction. | #296  |
+| `grocery_sync_pull_v2(p_token_hash text, p_max_items integer) returns jsonb`                           | `service_role`  | Claims and returns lines, with title, notes, and URL path composed from the line and its recipes.                                                                                                                                                            | #126  |
+| `grocery_sync_push_v2(p_token_hash text, p_list text, p_items jsonb, p_delivered jsonb) returns jsonb` | `service_role`  | Applies the line state rules, records purchases, stores the reported list name. Runs under the same advisory lock as `v1`.                                                                                                                                   | #125  |
 
 The Edge Function does the `allowEmpty`, `scope`, and marker checks before it calls the push function. The push function never receives an unmarked item.
 
@@ -391,14 +391,15 @@ These choices wait for the owner. The docs and the build issues follow the "prop
 
 Work top to bottom. Items on one line can run in parallel. The roadmap (#36) holds the same order.
 
-1. #124 (owner phone spike, with the `v2` checks). The agent steps below that do not need the phone go first.
-2. {N-BUYAS} (buy-as kind and starter values); {N-SCHEMA} (`v2` tables); {N-COMBINE} (combine logic in `packages/core`).
-3. {N-SEND} (send function); #126 (`v2` pull with claims); #125 (`v2` push, one purchase per line); #217 (groceries role polish).
-4. #22 (review step and send from a recipe); #127 (`v2` routes in the Edge Function, refuse an empty push).
-5. {N-PAGE} (Groceries page shows Beryl lines); {N-LIST} (list name per device and the warning); {N-PLAN} (add the week from the plan).
-6. #19 (the `v2` Shortcut and its guide; the owner builds it).
-7. #145 (sync health); #153 (rate limit per device token).
-8. {N-V1} (remove `v1`).
+1. #124 (owner phone spike, with the `v2` checks). The agent steps 2 to 6 do not need the phone, so they go first.
+2. #293 (buy-as kind and starter values); #294 (combine logic in `packages/core`).
+3. #295 (`v2` tables; needs the enum from #293).
+4. #296 (send function); #126 (`v2` pull with claims); #125 (`v2` push, one purchase per line).
+5. #22 (review step and send from a recipe); #127 (`v2` routes in the Edge Function, refuse an empty push).
+6. #297 (Groceries page shows Beryl lines); #298 (list name per device and the warning); #299 (add the week from the plan); then #217 (groceries role polish, after #297).
+7. #19 (the `v2` Shortcut and its guide; needs #124 and #127; the owner builds it).
+8. #145 (sync health); #153 (rate limit per device token).
+9. #300 (remove `v1`).
 
 After the MVP: #146 (purchase history, Beryl lines only); #21 (stock hints from Beryl purchases). #20 is closed: a Beryl line already carries its catalog ingredient.
 
@@ -437,7 +438,7 @@ Web app (publishable key, RLS) ──▶ grocery_queue, grocery_purchases, groce
 
 ### Shared code
 
-The request handling, the text cleaning, the snapshot preparation, the summary, and the token hash are in `packages/core/src/groceries/`. The combine logic ({N-COMBINE}) goes there too, but the Edge Function does not need it. They have Vitest tests there. The Edge Function cannot import `@beryl/core` as a package, because the deploy bundles only `supabase/functions/`. So `supabase/functions/grocery-sync/core/` holds generated copies of the files it needs. Each copy has a header that names its source.
+The request handling, the text cleaning, the snapshot preparation, the summary, and the token hash are in `packages/core/src/groceries/`. The combine logic (#294) goes there too, but the Edge Function does not need it. They have Vitest tests there. The Edge Function cannot import `@beryl/core` as a package, because the deploy bundles only `supabase/functions/`. So `supabase/functions/grocery-sync/core/` holds generated copies of the files it needs. Each copy has a header that names its source.
 
 After you change a source file, run:
 
@@ -505,7 +506,7 @@ Use a test device, and delete its token from your shell history after. These ste
 
 ## Legacy: contract v1
 
-This is the deployed contract of #18. No phone uses it. It sends Beryl the **whole** Reminders list, hand-added items included, which the owner no longer wants (#291). Do not build on it. {N-V1} removes it after the `v2` Shortcut has run on a phone (Q10).
+This is the deployed contract of #18. No phone uses it. It sends Beryl the **whole** Reminders list, hand-added items included, which the owner no longer wants (#291). Do not build on it. #300 removes it after the `v2` Shortcut has run on a phone (Q10).
 
 ### v1 design
 
