@@ -46,7 +46,7 @@ export const COURSE_LABELS: Readonly<Record<RecipeCourse, string>> = {
   baking: 'Baking',
   snack: 'Snack',
   drink: 'Drink',
-  basic: 'Basic',
+  component: 'Component',
 };
 
 export const RATINGS = [1, 2, 3, 4, 5] as const;

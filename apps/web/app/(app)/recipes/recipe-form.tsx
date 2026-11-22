@@ -289,8 +289,8 @@ export function RecipeForm({
           ))}
         </ul>
         <p id="courses-hint" className="hint">
-          Choose all that fit. A soup can be a main and a side. Basic is for sauces, stocks, and
-          dressings.
+          Choose all that fit. A soup can be a main and a side. Component is for sauces, stocks,
+          dressings, and the like.
         </p>
         {fieldError('courses')}
       </fieldset>

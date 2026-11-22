@@ -18,7 +18,7 @@ export const RECIPE_COURSES = [
   'baking',
   'snack',
   'drink',
-  'basic',
+  'component',
 ] as const;
 
 export type RecipeCourse = (typeof RECIPE_COURSES)[number];
@@ -57,7 +57,9 @@ export const COURSE_SYNONYMS: Readonly<Record<RecipeCourse, readonly string[]>> 
   ],
   snack: ['snack', 'snacks'],
   drink: ['drink', 'drinks', 'beverage', 'beverages', 'cocktail', 'cocktails'],
-  basic: [
+  component: [
+    'component',
+    'components',
     'basic',
     'basics',
     'sauce',
@@ -68,6 +70,10 @@ export const COURSE_SYNONYMS: Readonly<Record<RecipeCourse, readonly string[]>> 
     'dressings',
     'condiment',
     'condiments',
+    'spice mix',
+    'spice mixes',
+    'marinade',
+    'marinades',
   ],
 };
 

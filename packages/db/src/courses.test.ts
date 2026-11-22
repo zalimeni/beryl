@@ -121,7 +121,7 @@ describe('recipe_course and recipes.courses', () => {
   it.each<[string, string]>([
     ['a repeat', `'{main,main}'`],
     ['a null element', `'{main,NULL}'::public.recipe_course[]`],
-    ['a two-dimensional array', `'{{main,side},{drink,basic}}'`],
+    ['a two-dimensional array', `'{{main,side},{drink,component}}'`],
   ])('refuses %s', async (_name, value) => {
     const error = await errorOf(() =>
       db.query(`insert into public.recipes (title, courses) values ('Bad', ${value})`),

@@ -84,7 +84,7 @@ describe('RecipeSearchForm course filter', () => {
       'baking',
       'snack',
       'drink',
-      'basic',
+      'component',
     ]);
     expect(markup).toContain('<label for="course">Course</label>');
   });

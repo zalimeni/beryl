@@ -2,7 +2,7 @@
 --
 -- Not every recipe is a meal. This migration adds a fixed course to each
 -- recipe, next to the free tags: main, side, dessert, breakfast, baking,
--- snack, drink, or basic. A recipe can have several, or none.
+-- snack, drink, or component. A recipe can have several, or none.
 --
 -- 1. Adds the enum public.recipe_course.
 -- 2. Adds public.is_course_set(recipe_course[]), a pure check for a valid
@@ -25,10 +25,10 @@
 -- ---------------------------------------------------------------------
 
 create type public.recipe_course as enum (
-  'main', 'side', 'dessert', 'breakfast', 'baking', 'snack', 'drink', 'basic'
+  'main', 'side', 'dessert', 'breakfast', 'baking', 'snack', 'drink', 'component'
 );
 comment on type public.recipe_course is
-  'What a recipe is for. A main can be a meal on its own. The others go with a meal or stand apart. basic covers sauces, stocks, and dressings.';
+  'What a recipe is for. A main can be a meal on its own. The others go with a meal or stand apart. component covers sauces, stocks, dressings, and the like.';
 
 -- ---------------------------------------------------------------------
 -- Helper: a valid set of courses
@@ -72,7 +72,7 @@ alter table public.recipes
   add constraint recipes_courses_valid check (public.is_course_set(courses));
 
 comment on column public.recipes.courses is
-  'What the recipe is for: any of main, side, dessert, breakfast, baking, snack, drink, basic. No repeats. Empty when not yet chosen.';
+  'What the recipe is for: any of main, side, dessert, breakfast, baking, snack, drink, component. No repeats. Empty when not yet chosen.';
 
 -- ---------------------------------------------------------------------
 -- One-off: apply the tag rule to existing rows
@@ -99,10 +99,13 @@ with synonym (word, course) as (
     ('snack', 'snack'), ('snacks', 'snack'),
     ('drink', 'drink'), ('drinks', 'drink'), ('beverage', 'drink'),
     ('beverages', 'drink'), ('cocktail', 'drink'), ('cocktails', 'drink'),
-    ('basic', 'basic'), ('basics', 'basic'), ('sauce', 'basic'),
-    ('sauces', 'basic'), ('stock', 'basic'), ('stocks', 'basic'),
-    ('dressing', 'basic'), ('dressings', 'basic'), ('condiment', 'basic'),
-    ('condiments', 'basic')
+    ('component', 'component'), ('components', 'component'),
+    ('basic', 'component'), ('basics', 'component'), ('sauce', 'component'),
+    ('sauces', 'component'), ('stock', 'component'), ('stocks', 'component'),
+    ('dressing', 'component'), ('dressings', 'component'),
+    ('condiment', 'component'), ('condiments', 'component'),
+    ('spice mix', 'component'), ('spice mixes', 'component'),
+    ('marinade', 'component'), ('marinades', 'component')
 ),
 found as (
   select

@@ -139,7 +139,7 @@ export interface SearchRow {
   id: string;
   status: string | null;
   role: string | null;
-  /** What the recipe is for: main, side, dessert, breakfast, baking, snack, drink, basic. May be empty. */
+  /** What the recipe is for: main, side, dessert, breakfast, baking, snack, drink, component. May be empty. */
   courses: string[];
   active_minutes: number | null;
   total_minutes: number | null;
@@ -185,7 +185,7 @@ export interface RecipeDetail {
   id: string;
   status: string | null;
   role: string | null;
-  /** What the recipe is for: main, side, dessert, breakfast, baking, snack, drink, basic. May be empty. */
+  /** What the recipe is for: main, side, dessert, breakfast, baking, snack, drink, component. May be empty. */
   courses: string[];
   servings: number | null;
   rating: number | null;

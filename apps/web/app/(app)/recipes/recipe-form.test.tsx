@@ -36,7 +36,7 @@ describe('the course picker', () => {
       ['baking', false],
       ['snack', false],
       ['drink', false],
-      ['basic', false],
+      ['component', false],
     ]);
     for (const label of [
       'Main',
@@ -46,7 +46,7 @@ describe('the course picker', () => {
       'Baking',
       'Snack',
       'Drink',
-      'Basic',
+      'Component',
     ]) {
       expect(markup).toContain(`<span class="pill pill-plain">${label}</span>`);
     }

@@ -1227,7 +1227,7 @@ export type Database = {
       plan_slot: 'prep_session' | 'weeknight_meal' | 'leftovers';
       preference_rule_type: 'reduce' | 'avoid_as_main';
       recipe_course:
-        'main' | 'side' | 'dessert' | 'breakfast' | 'baking' | 'snack' | 'drink' | 'basic';
+        'main' | 'side' | 'dessert' | 'breakfast' | 'baking' | 'snack' | 'drink' | 'component';
       recipe_role: 'prep' | 'quick' | 'either';
       recipe_status: 'to_try' | 'keep' | 'retired';
       shelf_life_class: 'staple' | 'long_life' | 'perishable';
@@ -1287,7 +1287,16 @@ export const Constants = {
       member_role: ['admin', 'editor', 'groceries'],
       plan_slot: ['prep_session', 'weeknight_meal', 'leftovers'],
       preference_rule_type: ['reduce', 'avoid_as_main'],
-      recipe_course: ['main', 'side', 'dessert', 'breakfast', 'baking', 'snack', 'drink', 'basic'],
+      recipe_course: [
+        'main',
+        'side',
+        'dessert',
+        'breakfast',
+        'baking',
+        'snack',
+        'drink',
+        'component',
+      ],
       recipe_role: ['prep', 'quick', 'either'],
       recipe_status: ['to_try', 'keep', 'retired'],
       shelf_life_class: ['staple', 'long_life', 'perishable'],

@@ -34,7 +34,16 @@ describe('COURSE_SYNONYMS', () => {
       baking: ['baking', 'bread', 'breads', 'cake', 'cakes', 'biscuits', 'cookies'],
       snack: ['snack', 'snacks'],
       drink: ['drink', 'drinks', 'beverage', 'cocktail'],
-      basic: ['basic', 'basics', 'sauce', 'sauces', 'stock', 'dressing', 'condiment'],
+      component: [
+        'component',
+        'basic',
+        'basics',
+        'sauce',
+        'sauces',
+        'stock',
+        'dressing',
+        'condiment',
+      ],
     };
     for (const course of RECIPE_COURSES) {
       for (const word of named[course]) expect(COURSE_SYNONYMS[course]).toContain(word);
@@ -56,8 +65,8 @@ describe('courseForTag', () => {
     ['bread', 'baking'],
     ['snacks', 'snack'],
     ['cocktail', 'drink'],
-    ['Sauce', 'basic'],
-    ['stock', 'basic'],
+    ['Sauce', 'component'],
+    ['stock', 'component'],
     ['italian', null],
     ['weeknight', null],
     ['soup', null],
@@ -97,7 +106,7 @@ describe('sortCourses and isRecipeCourse', () => {
 
   it.each([
     ['main', true],
-    ['basic', true],
+    ['component', true],
     ['starter', false],
     ['Main', false],
     [null, false],

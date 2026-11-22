@@ -61,16 +61,16 @@ The rules are in `packages/core/src/paprika/tags.ts` (`normalizeTag`, `cleanTags
 
 A course says what a recipe is for. The plan and the suggestions need to know which recipes can be a meal on their own and which only go with one. The fixed courses are:
 
-| Course      | Meaning                                                  |
-| ----------- | -------------------------------------------------------- |
-| `main`      | Can be a meal on its own.                                |
-| `side`      | Goes with a main.                                        |
-| `dessert`   | Pudding or something sweet.                              |
-| `breakfast` | Breakfast or brunch.                                     |
-| `baking`    | Bread, cakes, biscuits, and cookies.                     |
-| `snack`     | A bite between meals.                                    |
-| `drink`     | Drinks and cocktails.                                    |
-| `basic`     | Sauces, stocks, dressings, and condiments to keep ready. |
+| Course      | Meaning                                                                          |
+| ----------- | -------------------------------------------------------------------------------- |
+| `main`      | Can be a meal on its own.                                                        |
+| `side`      | Goes with a main.                                                                |
+| `dessert`   | Pudding or something sweet.                                                      |
+| `breakfast` | Breakfast or brunch.                                                             |
+| `baking`    | Bread, cakes, biscuits, and cookies.                                             |
+| `snack`     | A bite between meals.                                                            |
+| `drink`     | Drinks and cocktails.                                                            |
+| `component` | Sauces, stocks, dressings, condiments, spice mixes, and marinades to keep ready. |
 
 There is no "starter". A soup or a salad is `main`, `side`, or both.
 
@@ -93,16 +93,16 @@ A tag that matches and a chip that is ticked for the same course give that cours
 
 The synonym map is in one place, `packages/core/src/recipes/courses.ts` (`COURSE_SYNONYMS`). The migration holds the same list as SQL for the one-off step, and a test in `packages/db/src/courses.test.ts` fails if the two differ.
 
-| Course      | Names and synonyms                                                                                       |
-| ----------- | -------------------------------------------------------------------------------------------------------- |
-| `main`      | main, mains, main course, main courses, main dish, main dishes, dinner, dinners, supper, entree, entrees |
-| `side`      | side, sides, side dish, side dishes                                                                      |
-| `dessert`   | dessert, desserts, pudding, puddings, sweet, sweets                                                      |
-| `breakfast` | breakfast, breakfasts, brunch                                                                            |
-| `baking`    | baking, bread, breads, cake, cakes, biscuit, biscuits, cookie, cookies                                   |
-| `snack`     | snack, snacks                                                                                            |
-| `drink`     | drink, drinks, beverage, beverages, cocktail, cocktails                                                  |
-| `basic`     | basic, basics, sauce, sauces, stock, stocks, dressing, dressings, condiment, condiments                  |
+| Course      | Names and synonyms                                                                                                                                          |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `main`      | main, mains, main course, main courses, main dish, main dishes, dinner, dinners, supper, entree, entrees                                                    |
+| `side`      | side, sides, side dish, side dishes                                                                                                                         |
+| `dessert`   | dessert, desserts, pudding, puddings, sweet, sweets                                                                                                         |
+| `breakfast` | breakfast, breakfasts, brunch                                                                                                                               |
+| `baking`    | baking, bread, breads, cake, cakes, biscuit, biscuits, cookie, cookies                                                                                      |
+| `snack`     | snack, snacks                                                                                                                                               |
+| `drink`     | drink, drinks, beverage, beverages, cocktail, cocktails                                                                                                     |
+| `component` | component, components, basic, basics, sauce, sauces, stock, stocks, dressing, dressings, condiment, condiments, spice mix, spice mixes, marinade, marinades |
 
 ### Storage
 
