@@ -125,6 +125,25 @@ describe('seed.sql', () => {
     expect(counts.rows[0]).toEqual({ users: 2, recipes: 3 });
   });
 
+  it.each([
+    ['with no member row', false, 0],
+    ['with a member row', true, 1],
+  ])('handles the old e2e-groceries account %s', async (_name, hasMember, expected) => {
+    const conn = await freshDb();
+    await conn.exec(PLATFORM_SHAPE);
+    await conn.exec(`insert into auth.users (id, email)
+      values ('00000000-0000-4000-8000-0000000e2e03', 'e2e-groceries@example.test')`);
+    if (hasMember) {
+      await conn.exec(`insert into members (user_id, role, display_name)
+        values ('00000000-0000-4000-8000-0000000e2e03', 'editor', 'Kept')`);
+    }
+    await conn.exec(await readFile(seedFile, 'utf8'));
+    const old = await conn.query<{ n: number }>(
+      `select count(*)::int as n from auth.users where email = 'e2e-groceries@example.test'`,
+    );
+    expect(old.rows[0]?.n).toBe(expected);
+  });
+
   it('adds no people to a database that already has one', async () => {
     const conn = await freshDb();
     await conn.exec(PLATFORM_SHAPE);

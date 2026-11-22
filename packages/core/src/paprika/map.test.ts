@@ -443,6 +443,23 @@ describe('categories as tags', () => {
   });
 });
 
+describe('courses past the tag limit', () => {
+  const plain = Array.from({ length: 21 }, (_, n) => `Group ${n}`);
+
+  it.each<[string, string[], string[], number, RegExp | null]>([
+    ['a course after the 20th tag', [...plain, 'Dinner'], ['main'], 20, /^1 category/],
+    ['a course first', ['Dinner', ...plain], ['main'], 20, /^1 category/],
+    ['21 plain tags', plain, [], 20, /^1 category/],
+    ['20 plain tags and a course', [...plain.slice(0, 20), 'Dessert'], ['dessert'], 20, null],
+  ])('keeps the course for %s', (_name, categories, courses, tagCount, warning) => {
+    const { draft, warnings } = mapped({ ...fixtures.full, categories });
+    expect(draft.courses).toEqual(courses);
+    expect(draft.tags).toHaveLength(tagCount);
+    if (warning === null) expect(warnings).toEqual([]);
+    else expect(warnings).toEqual([expect.stringMatching(warning)]);
+  });
+});
+
 describe('categories as courses', () => {
   it.each<[string, unknown, string[], string[]]>([
     ['Dinner and a cuisine', ['Dinner', 'Italian'], ['main'], ['italian']],

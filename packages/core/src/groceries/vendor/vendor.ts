@@ -38,6 +38,7 @@ const MCP: VendorTarget = {
     { source: 'paprika/tags.ts', copy: 'tags.ts' },
     { source: 'preferences/note-expiry.ts', copy: 'note-expiry.ts' },
     { source: 'plan/week.ts', copy: 'week.ts' },
+    { source: 'recipes/courses.ts', copy: 'courses.ts' },
     { source: 'recipes/search.ts', copy: 'search.ts' },
     { source: 'connector/untrusted.ts', copy: 'untrusted.ts' },
     { source: 'connector/jwt.ts', copy: 'jwt.ts' },
