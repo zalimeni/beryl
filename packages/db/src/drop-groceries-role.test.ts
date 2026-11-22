@@ -156,7 +156,7 @@ describe('after the migration', () => {
     ).toEqual([{ definer: true, config: ['search_path=""'] }]);
   });
 
-  it('gives service_role execute on the six Edge Function RPCs and nothing else in public', async () => {
+  it('gives service_role execute on the Edge Function RPCs and nothing else in public', async () => {
     expect(
       await rows(
         db,
@@ -172,6 +172,7 @@ describe('after the migration', () => {
         'capture_record_failure(text,text,text,text,text)',
         'capture_save_recipe(text,jsonb,jsonb,boolean)',
         'grocery_sync_pull(text,integer)',
+        'grocery_sync_pull_v2(text,integer)',
         'grocery_sync_push(text,jsonb,uuid[])',
       ].map((fn) => ({ fn })),
     );
