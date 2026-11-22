@@ -1,5 +1,5 @@
 import 'server-only';
-import { planWeek, weekStartsOnFor, type PlanWeek } from '@beryl/core';
+import { planWeek, weekStartsOnFor, type PlanWeek, type RecipeCourse } from '@beryl/core';
 import { createClient } from '../supabase/server';
 import { slotOrder, type PlanSlot } from './options';
 
@@ -10,6 +10,10 @@ export interface PlanEntry {
   readonly slot: PlanSlot;
   readonly recipeId: string;
   readonly recipeTitle: string;
+  /** What the recipe is for, such as main or side. */
+  readonly courses: readonly RecipeCourse[];
+  /** Null for a main. For a side or dessert, the plan entry of its main. */
+  readonly mealId: string | null;
   /** The cooked-log row for this meal, or null when it is not cooked. */
   readonly cookedId: string | null;
 }
@@ -48,7 +52,8 @@ type EntryRow = {
   planned_on: string;
   slot: PlanSlot;
   recipe_id: string;
-  recipes: { title: string } | null;
+  meal_id: string | null;
+  recipes: { title: string; courses: RecipeCourse[] } | null;
   // One-to-one: a plan entry is cooked at most once.
   cooked_meals: { id: string } | null;
 };
@@ -60,13 +65,28 @@ function toEntry(row: EntryRow): PlanEntry {
     slot: row.slot,
     recipeId: row.recipe_id,
     recipeTitle: row.recipes?.title ?? '',
+    courses: row.recipes?.courses ?? [],
+    mealId: row.meal_id,
     cookedId: row.cooked_meals?.id ?? null,
   };
 }
 
-const ENTRY_COLUMNS = 'id, planned_on, slot, recipe_id, recipes(title), cooked_meals(id)';
+const ENTRY_COLUMNS =
+  'id, planned_on, slot, recipe_id, meal_id, recipes(title, courses), cooked_meals(id)';
 
-/** The meals planned from `first` to `last`, inclusive, by day, kind, and title. */
+/** The extras of one meal, by title. */
+export async function listExtras(mealId: string): Promise<PlanEntry[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('plan_entries')
+    .select(ENTRY_COLUMNS)
+    .eq('meal_id', mealId)
+    .overrideTypes<EntryRow[], { merge: false }>();
+  if (error) throw new Error('list extras', { cause: error });
+  return data.map(toEntry).sort(byDaySlotTitle);
+}
+
+/** The plan rows (mains and extras) from `first` to `last`, inclusive, by day, kind, and title. */
 export async function listPlanEntries(first: string, last: string): Promise<PlanEntry[]> {
   const supabase = await createClient();
   const { data, error } = await supabase

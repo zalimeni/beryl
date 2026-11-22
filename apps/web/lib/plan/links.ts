@@ -18,6 +18,11 @@ export function pickHref(date: string, swapEntryId?: string): string {
   return `/plan/add?${params.toString()}`;
 }
 
+/** The picker to add a side or a dessert to the meal whose main is `mealId`. */
+export function pickExtraHref(date: string, mealId: string, kind: 'side' | 'dessert'): string {
+  return `/plan/add?${new URLSearchParams({ on: date, meal: mealId, kind }).toString()}`;
+}
+
 /** The recipe picker, to log a meal cooked on `date` that was not planned. */
 export function logHref(date: string): string {
   return `/plan/add?${new URLSearchParams({ on: date, log: '1' }).toString()}`;

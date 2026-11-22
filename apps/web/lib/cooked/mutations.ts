@@ -1,6 +1,6 @@
 import 'server-only';
 import { canLogCookedOn, cookedOnFor } from '@beryl/core';
-import { getPlanEntry, loadHouseholdToday } from '../plan/queries';
+import { getPlanEntry, listExtras, loadHouseholdToday } from '../plan/queries';
 import { createClient } from '../supabase/server';
 
 export type CookedResult =
@@ -28,16 +28,19 @@ export function describeCookedError(error: { code?: string }, action: string): s
 
 type Row = { cooked_on: string; recipe_id: string; plan_entry_id?: string };
 
-async function insertCooked(row: Row, action: string): Promise<CookedResult> {
+async function insertCooked(rows: readonly Row[], action: string): Promise<CookedResult> {
   const supabase = await createClient();
-  const { error } = await supabase.from('cooked_meals').insert(row);
+  // One statement, so a meal and its extras are all cooked or none are.
+  const { error } = await supabase.from('cooked_meals').insert([...rows]);
   if (error) return { ok: false, message: describeCookedError(error, action) };
-  return { ok: true, cookedOn: row.cooked_on };
+  return { ok: true, cookedOn: rows[0]!.cooked_on };
 }
 
 /**
- * Mark one planned meal cooked. The recipe comes from the plan entry, so
- * the log matches the plan. A meal planned for a later day is recorded today.
+ * Mark one planned meal cooked, and its sides and dessert with it, in one
+ * write. The recipes come from the plan, so the log matches the plan. A meal
+ * planned for a later day is recorded today. An extra that is already marked
+ * cooked is left as it is.
  */
 export async function markPlannedCooked(entryId: string): Promise<CookedResult> {
   const [entry, today] = await Promise.all([getPlanEntry(entryId), loadHouseholdToday()]);
@@ -47,12 +50,14 @@ export async function markPlannedCooked(entryId: string): Promise<CookedResult> 
       message: 'That meal is no longer on the plan. Reload the page to see the latest.',
     };
   }
+  const extras = entry.mealId === null ? await listExtras(entry.id) : [];
+  const cookedOn = cookedOnFor(entry.plannedOn, today);
   return insertCooked(
-    {
-      cooked_on: cookedOnFor(entry.plannedOn, today),
-      recipe_id: entry.recipeId,
-      plan_entry_id: entry.id,
-    },
+    [entry, ...extras.filter((extra) => extra.cookedId === null)].map((planned) => ({
+      cooked_on: cookedOn,
+      recipe_id: planned.recipeId,
+      plan_entry_id: planned.id,
+    })),
     'mark planned meal cooked',
   );
 }
@@ -66,7 +71,7 @@ export async function logUnplannedCooked(
   if (!canLogCookedOn(cookedOn, today)) {
     return { ok: false, message: 'A meal can only be logged for today or an earlier day.' };
   }
-  return insertCooked({ cooked_on: cookedOn, recipe_id: recipeId }, 'log unplanned meal');
+  return insertCooked([{ cooked_on: cookedOn, recipe_id: recipeId }], 'log unplanned meal');
 }
 
 /**
@@ -86,21 +91,36 @@ export async function logCookedToday(recipeId: string): Promise<CookedResult> {
   if (error) return { ok: false, message: describeCookedError(error, 'find planned meal') };
   const planned = data.find((row) => row.cooked_meals === null);
   return insertCooked(
-    { cooked_on: today, recipe_id: recipeId, ...(planned ? { plan_entry_id: planned.id } : {}) },
+    [{ cooked_on: today, recipe_id: recipeId, ...(planned ? { plan_entry_id: planned.id } : {}) }],
     'log cooked today',
   );
 }
 
-/** Undo one cooked meal. A planned meal goes back to not cooked. */
+/**
+ * Undo one cooked meal. A planned meal goes back to not cooked, and so do
+ * its sides and dessert, which were marked cooked with it.
+ */
 export async function undoCooked(cookedId: string): Promise<CookedResult> {
   const supabase = await createClient();
+  const found = await supabase
+    .from('cooked_meals')
+    .select('plan_entry_id')
+    .eq('id', cookedId)
+    .maybeSingle();
+  if (found.error)
+    return { ok: false, message: describeCookedError(found.error, 'find cooked meal') };
+  const planEntryId = found.data?.plan_entry_id ?? null;
+  const extras = planEntryId === null ? [] : await listExtras(planEntryId);
+  // A uuid from the database, so it is safe in the filter text.
+  const alsoExtras =
+    extras.length > 0 ? `,plan_entry_id.in.(${extras.map((e) => e.id).join(',')})` : '';
   const { data, error } = await supabase
     .from('cooked_meals')
     .delete()
-    .eq('id', cookedId)
-    .select('cooked_on');
+    .or(`id.eq.${cookedId}${alsoExtras}`)
+    .select('cooked_on, id');
   if (error) return { ok: false, message: describeCookedError(error, 'undo cooked meal') };
-  const row = data[0];
+  const row = data.find((r) => r.id === cookedId) ?? data[0];
   if (!row) return { ok: false, message: 'That meal is no longer in the log. Reload the page.' };
   return { ok: true, cookedOn: row.cooked_on };
 }

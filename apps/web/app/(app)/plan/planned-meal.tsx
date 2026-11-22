@@ -1,0 +1,87 @@
+import Link from 'next/link';
+import { Pill } from '../../../components/ui/pill';
+import { extraLabel, type Meal } from '../../../lib/plan/meals';
+import { pickExtraHref, pickHref } from '../../../lib/plan/links';
+import { SLOT_LABELS } from '../../../lib/plan/options';
+import type { PlanEntry } from '../../../lib/plan/queries';
+import { markCookedAction, undoCookedAction } from './actions';
+import { MealActionButton } from './meal-action-button';
+import { RemoveMealButton } from './remove-meal-button';
+
+/**
+ * One planned meal: the main, then its sides and dessert under it. Cooked
+ * meals show a Cooked label and an undo. A past meal that was not cooked
+ * stays visible with a Not cooked label. A meal is cooked in one tap, with
+ * its extras, so sides and dessert are added only before that.
+ */
+export function PlannedMeal({ meal, isPast }: { meal: Meal<PlanEntry>; isPast: boolean }) {
+  const { main, extras } = meal;
+  return (
+    <li className="plan-meal">
+      <div className="plan-meal-main">
+        <div className="plan-meal-text">
+          <Link href={`/recipes/${main.recipeId}`}>{main.recipeTitle}</Link>
+          <Pill>{SLOT_LABELS[main.slot]}</Pill>
+          {main.cookedId ? <Pill tone="keep">Cooked</Pill> : null}
+          {!main.cookedId && isPast ? <Pill tone="retired">Not cooked</Pill> : null}
+        </div>
+        <div className="plan-meal-actions">
+          {main.cookedId ? (
+            <MealActionButton
+              action={undoCookedAction}
+              name="cooked_id"
+              value={main.cookedId}
+              label="Undo cooked"
+              title={main.recipeTitle}
+            />
+          ) : (
+            <>
+              <MealActionButton
+                action={markCookedAction}
+                name="entry_id"
+                value={main.id}
+                label="Cooked"
+                title={main.recipeTitle}
+                primary
+              />
+              <Link className="btn btn-secondary" href={pickHref(main.plannedOn, main.id)}>
+                Swap<span className="visually-hidden"> {main.recipeTitle}</span>
+              </Link>
+            </>
+          )}
+          <RemoveMealButton entryId={main.id} title={main.recipeTitle} />
+        </div>
+      </div>
+
+      {extras.length > 0 ? (
+        <ul className="plan-extras" aria-label={`With ${main.recipeTitle}`}>
+          {extras.map((extra) => (
+            <li key={extra.id} className="plan-extra">
+              <div className="plan-meal-text">
+                <Link href={`/recipes/${extra.recipeId}`}>{extra.recipeTitle}</Link>
+                {extraLabel(extra.courses) ? <Pill>{extraLabel(extra.courses)}</Pill> : null}
+                {extra.cookedId ? <Pill tone="keep">Cooked</Pill> : null}
+              </div>
+              {extra.cookedId ? null : (
+                <div className="plan-meal-actions">
+                  <RemoveMealButton entryId={extra.id} title={extra.recipeTitle} />
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+
+      {main.cookedId ? null : (
+        <div className="plan-meal-add">
+          <Link className="btn btn-dashed" href={pickExtraHref(main.plannedOn, main.id, 'side')}>
+            Add a side<span className="visually-hidden"> to {main.recipeTitle}</span>
+          </Link>
+          <Link className="btn btn-dashed" href={pickExtraHref(main.plannedOn, main.id, 'dessert')}>
+            Add dessert<span className="visually-hidden"> to {main.recipeTitle}</span>
+          </Link>
+        </div>
+      )}
+    </li>
+  );
+}

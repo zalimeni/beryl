@@ -1,6 +1,7 @@
 import 'server-only';
 import { createClient } from '../supabase/server';
-import type { AddInput, SwapInput } from './input';
+import type { AddExtraInput, AddInput, SwapInput } from './input';
+import { getPlanEntry } from './queries';
 
 export type MutationResult =
   | { readonly ok: true; readonly plannedOn: string }
@@ -17,7 +18,7 @@ export function describePlanError(error: { code?: string }, action: string): str
     case PG_UNIQUE_VIOLATION:
       return 'That recipe is already planned for that meal on that day.';
     case PG_FOREIGN_KEY_VIOLATION:
-      return 'That recipe was not found. It may have been deleted.';
+      return 'That recipe or meal was not found. It may have been deleted.';
     case PG_INSUFFICIENT_PRIVILEGE:
       return 'You do not have permission to do that.';
     default:
@@ -36,6 +37,24 @@ export async function addPlanEntry(input: AddInput): Promise<MutationResult> {
     .insert({ planned_on: input.plannedOn, slot: input.slot, recipe_id: input.recipeId });
   if (error) return { ok: false, message: describePlanError(error, 'add plan entry') };
   return { ok: true, plannedOn: input.plannedOn };
+}
+
+/**
+ * Add a side or dessert to a meal. The extra takes its day and slot from the
+ * main. The database refuses an extra on an extra, or on another day.
+ */
+export async function addExtraEntry(input: AddExtraInput): Promise<MutationResult> {
+  const main = await getPlanEntry(input.mealId);
+  if (!main || main.mealId !== null) return { ok: false, message: GONE };
+  const supabase = await createClient();
+  const { error } = await supabase.from('plan_entries').insert({
+    planned_on: main.plannedOn,
+    slot: main.slot,
+    recipe_id: input.recipeId,
+    meal_id: main.id,
+  });
+  if (error) return { ok: false, message: describePlanError(error, 'add extra') };
+  return { ok: true, plannedOn: main.plannedOn };
 }
 
 /** Swap the recipe of one planned meal. The day and kind stay the same. */
