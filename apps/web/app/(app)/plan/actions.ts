@@ -5,8 +5,19 @@ import { redirect } from 'next/navigation';
 import { requireRole } from '../../../lib/auth/session';
 import { failure, type FormState } from '../../../lib/forms';
 import { TAB_ROLES } from '../../../lib/nav/tabs';
-import { parseAddInput, parseRemoveInput, parseSwapInput } from '../../../lib/plan/input';
-import { addPlanEntry, removePlanEntry, swapPlanEntry } from '../../../lib/plan/mutations';
+import {
+  parseAddExtraInput,
+  parseAddInput,
+  parseRemoveInput,
+  parseSwapInput,
+} from '../../../lib/plan/input';
+import {
+  addExtraEntry,
+  addPlanEntry,
+  removePlanEntry,
+  swapPlanEntry,
+  type MutationResult,
+} from '../../../lib/plan/mutations';
 import { weekHref } from '../../../lib/plan/links';
 import { parseLogInput, parseMarkPlannedInput, parseUndoInput } from '../../../lib/cooked/input';
 import { logUnplannedCooked, markPlannedCooked, undoCooked } from '../../../lib/cooked/mutations';
@@ -16,7 +27,8 @@ import { logUnplannedCooked, markPlannedCooked, undoCooked } from '../../../lib/
 
 /**
  * Put the chosen recipe on the plan. With a `swap` field it replaces the
- * recipe of that planned meal; otherwise it adds a meal to the day. On
+ * recipe of that planned meal. With a `meal` field it adds the recipe as a
+ * side or dessert to that meal. Otherwise it adds a meal to the day. On
  * success it goes back to the week, at the day.
  */
 export async function pickRecipeAction(
@@ -24,14 +36,7 @@ export async function pickRecipeAction(
   formData: FormData,
 ): Promise<FormState> {
   await requireRole(TAB_ROLES.plan);
-  const isSwap = formData.has('swap');
-  const parsed = isSwap ? parseSwapInput(formData) : parseAddInput(formData);
-  if (!parsed.ok) return failure(parsed.message);
-
-  const result =
-    'entryId' in parsed.value
-      ? await swapPlanEntry(parsed.value)
-      : await addPlanEntry(parsed.value);
+  const result = await pickResult(formData);
   if (!result.ok) return failure(result.message);
 
   revalidatePath('/plan');
@@ -39,7 +44,20 @@ export async function pickRecipeAction(
   redirect(weekHref(result.plannedOn, result.plannedOn));
 }
 
-/** Take one meal off the plan. The page shows the week again without it. */
+async function pickResult(formData: FormData): Promise<MutationResult> {
+  if (formData.has('swap')) {
+    const parsed = parseSwapInput(formData);
+    return parsed.ok ? swapPlanEntry(parsed.value) : parsed;
+  }
+  if (formData.has('meal')) {
+    const parsed = parseAddExtraInput(formData);
+    return parsed.ok ? addExtraEntry(parsed.value) : parsed;
+  }
+  const parsed = parseAddInput(formData);
+  return parsed.ok ? addPlanEntry(parsed.value) : parsed;
+}
+
+/** Take one meal, or one side or dessert, off the plan. Removing a meal removes its extras. */
 export async function removeMealAction(
   _previous: FormState,
   formData: FormData,

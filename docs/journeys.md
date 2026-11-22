@@ -163,13 +163,14 @@ Done when: a Beryl line bought on a phone shows in the history once, with its in
 
 Goal: choose meals for the week and see what was cooked.
 
-| Step | What the person does                            | Page    | Taps | State                                 |
-| ---- | ----------------------------------------------- | ------- | ---- | ------------------------------------- |
-| 1    | Open the week view.                             | `/plan` | 1    | Exists. Not checked on a phone.       |
-| 2    | Put a recipe on a day.                          | `/plan` | 3    | Exists. Swap and remove one meal too. |
-| 3    | Pick from three to five options.                | `/plan` | 2    | Planned: #25.                         |
-| 4    | Mark a meal as cooked. Compare plan and actual. | `/plan` | 1    | Exists. Not checked on a phone.       |
-| 5    | Add the week's ingredients to the grocery list. | `/plan` | 2    | Planned: #299, after #22.             |
+| Step | What the person does                            | Page    | Taps | State                                  |
+| ---- | ----------------------------------------------- | ------- | ---- | -------------------------------------- |
+| 1    | Open the week view.                             | `/plan` | 1    | Exists. Not checked on a phone.        |
+| 2    | Put a recipe on a day.                          | `/plan` | 3    | Exists. Swap and remove one meal too.  |
+| 3    | Pick from three to five options.                | `/plan` | 2    | Planned: #25.                          |
+| 4    | Mark a meal as cooked. Compare plan and actual. | `/plan` | 1    | Exists. Not checked on a phone.        |
+| 5    | Add a side or a dessert to a meal.              | `/plan` | 3    | Exists (#307). Not checked on a phone. |
+| 6    | Add the week's ingredients to the grocery list. | `/plan` | 2    | Planned: #299, after #22.              |
 
 Done when: a person plans seven dinners, sends the ingredients to the list, and later marks meals as cooked.
 

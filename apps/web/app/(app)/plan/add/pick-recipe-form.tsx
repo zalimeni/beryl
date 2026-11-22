@@ -10,6 +10,8 @@ interface PickRecipeFormProps {
   day: string;
   /** The planned meal being swapped, or null to add a new one. */
   swapId: string | null;
+  /** The meal that gets the chosen recipe as a side or dessert, or null. */
+  mealId?: string | null;
   /** True to log the chosen recipe as cooked on the day, not plan it. */
   logging: boolean;
   /** The recipe the swapped meal has now. It is not offered again. */
@@ -29,6 +31,7 @@ interface PickRecipeFormProps {
 export function PickRecipeForm({
   day,
   swapId,
+  mealId = null,
   logging,
   currentRecipeId,
   recipes,
@@ -53,8 +56,9 @@ export function PickRecipeForm({
     <form action={action} className="form">
       <input type="hidden" name="on" value={day} />
       {swapId ? <input type="hidden" name="swap" value={swapId} /> : null}
+      {mealId ? <input type="hidden" name="meal" value={mealId} /> : null}
       <fieldset disabled={pending}>
-        {swapId || logging ? null : (
+        {swapId || mealId || logging ? null : (
           <fieldset>
             <legend>Kind of meal</legend>
             <div className="choice-row">

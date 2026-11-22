@@ -11,12 +11,12 @@ import { requireRole } from '../../../lib/auth/session';
 import { TAB_ROLES } from '../../../lib/nav/tabs';
 import { dayLabel, planVersusActualLabel, weekRangeLabel } from '../../../lib/plan/format';
 import { dayAnchor, logHref, pickHref, weekHref } from '../../../lib/plan/links';
-import { SLOT_LABELS } from '../../../lib/plan/options';
+import { groupMeals } from '../../../lib/plan/meals';
 import { listPlanEntries, loadPlanWeek, type PlanEntry } from '../../../lib/plan/queries';
 import { listUnplannedMeals, type UnplannedMeal } from '../../../lib/cooked/queries';
-import { markCookedAction, undoCookedAction } from './actions';
+import { undoCookedAction } from './actions';
 import { MealActionButton } from './meal-action-button';
-import { RemoveMealButton } from './remove-meal-button';
+import { PlannedMeal } from './planned-meal';
 
 export const metadata: Metadata = { title: 'Plan · Beryl' };
 
@@ -37,7 +37,10 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
   ]);
   const summary = planVersusActualLabel(
     planVersusActual(
-      entries.map((entry) => ({ plannedOn: entry.plannedOn, cooked: entry.cookedId !== null })),
+      // A meal counts once. Its sides and dessert are cooked with it.
+      entries
+        .filter((entry) => entry.mealId === null)
+        .map((entry) => ({ plannedOn: entry.plannedOn, cooked: entry.cookedId !== null })),
       unplanned.length,
       week.today,
     ),
@@ -108,24 +111,26 @@ function Day({
       </h2>
       {hasMeals ? (
         <ul className="plan-meals">
-          {entries.map((entry) => (
-            <PlannedMeal key={entry.id} entry={entry} isPast={date < today} />
+          {groupMeals(entries).map((meal) => (
+            <PlannedMeal key={meal.main.id} meal={meal} isPast={date < today} />
           ))}
           {unplanned.map((meal) => (
             <li key={meal.id} className="plan-meal">
-              <div className="plan-meal-text">
-                <Link href={`/recipes/${meal.recipeId}`}>{meal.recipeTitle}</Link>
-                <Pill tone="keep">Cooked</Pill>
-                <Pill>Not planned</Pill>
-              </div>
-              <div className="plan-meal-actions">
-                <MealActionButton
-                  action={undoCookedAction}
-                  name="cooked_id"
-                  value={meal.id}
-                  label="Undo cooked"
-                  title={meal.recipeTitle}
-                />
+              <div className="plan-meal-main">
+                <div className="plan-meal-text">
+                  <Link href={`/recipes/${meal.recipeId}`}>{meal.recipeTitle}</Link>
+                  <Pill tone="keep">Cooked</Pill>
+                  <Pill>Not planned</Pill>
+                </div>
+                <div className="plan-meal-actions">
+                  <MealActionButton
+                    action={undoCookedAction}
+                    name="cooked_id"
+                    value={meal.id}
+                    label="Undo cooked"
+                    title={meal.recipeTitle}
+                  />
+                </div>
               </div>
             </li>
           ))}
@@ -142,48 +147,5 @@ function Day({
         ) : null}
       </div>
     </Card>
-  );
-}
-
-/**
- * One planned meal. Cooked meals show a Cooked label and an undo. A past
- * meal that was not cooked stays visible with a Not cooked label.
- */
-function PlannedMeal({ entry, isPast }: { entry: PlanEntry; isPast: boolean }) {
-  return (
-    <li className="plan-meal">
-      <div className="plan-meal-text">
-        <Link href={`/recipes/${entry.recipeId}`}>{entry.recipeTitle}</Link>
-        <Pill>{SLOT_LABELS[entry.slot]}</Pill>
-        {entry.cookedId ? <Pill tone="keep">Cooked</Pill> : null}
-        {!entry.cookedId && isPast ? <Pill tone="retired">Not cooked</Pill> : null}
-      </div>
-      <div className="plan-meal-actions">
-        {entry.cookedId ? (
-          <MealActionButton
-            action={undoCookedAction}
-            name="cooked_id"
-            value={entry.cookedId}
-            label="Undo cooked"
-            title={entry.recipeTitle}
-          />
-        ) : (
-          <>
-            <MealActionButton
-              action={markCookedAction}
-              name="entry_id"
-              value={entry.id}
-              label="Cooked"
-              title={entry.recipeTitle}
-              primary
-            />
-            <Link className="btn btn-secondary" href={pickHref(entry.plannedOn, entry.id)}>
-              Swap<span className="visually-hidden"> {entry.recipeTitle}</span>
-            </Link>
-          </>
-        )}
-        <RemoveMealButton entryId={entry.id} title={entry.recipeTitle} />
-      </div>
-    </li>
   );
 }

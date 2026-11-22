@@ -671,6 +671,9 @@ export type Database = {
         Row: {
           created_at: string;
           id: string;
+          is_extra: boolean | null;
+          main_is_extra: boolean | null;
+          meal_id: string | null;
           planned_on: string;
           recipe_id: string;
           slot: Database['public']['Enums']['plan_slot'];
@@ -679,6 +682,9 @@ export type Database = {
         Insert: {
           created_at?: string;
           id?: string;
+          is_extra?: never;
+          main_is_extra?: never;
+          meal_id?: string | null;
           planned_on: string;
           recipe_id: string;
           slot?: Database['public']['Enums']['plan_slot'];
@@ -687,12 +693,22 @@ export type Database = {
         Update: {
           created_at?: string;
           id?: string;
+          is_extra?: never;
+          main_is_extra?: never;
+          meal_id?: string | null;
           planned_on?: string;
           recipe_id?: string;
           slot?: Database['public']['Enums']['plan_slot'];
           updated_at?: string;
         };
         Relationships: [
+          {
+            foreignKeyName: 'plan_entries_meal_id_fkey';
+            columns: ['meal_id', 'main_is_extra', 'planned_on', 'slot'];
+            isOneToOne: false;
+            referencedRelation: 'plan_entries';
+            referencedColumns: ['id', 'is_extra', 'planned_on', 'slot'];
+          },
           {
             foreignKeyName: 'plan_entries_recipe_id_fkey';
             columns: ['recipe_id'];

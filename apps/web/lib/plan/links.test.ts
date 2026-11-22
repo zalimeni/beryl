@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { logHref, pickHref, weekHref } from './links';
+import { logHref, pickExtraHref, pickHref, weekHref } from './links';
 
 const ENTRY = '3f2b8c1e-5d4a-4e7b-9a60-1c2d3e4f5a6b';
 
@@ -9,6 +9,11 @@ describe('plan links', () => {
     [weekHref('2026-11-16', '2026-11-18'), '/plan?week=2026-11-16#day-2026-11-18'],
     [pickHref('2026-11-18'), '/plan/add?on=2026-11-18'],
     [pickHref('2026-11-18', ENTRY), `/plan/add?on=2026-11-18&swap=${ENTRY}`],
+    [pickExtraHref('2026-11-18', ENTRY, 'side'), `/plan/add?on=2026-11-18&meal=${ENTRY}&kind=side`],
+    [
+      pickExtraHref('2026-11-18', ENTRY, 'dessert'),
+      `/plan/add?on=2026-11-18&meal=${ENTRY}&kind=dessert`,
+    ],
     [logHref('2026-11-17'), '/plan/add?on=2026-11-17&log=1'],
   ])('%s', (actual, expected) => {
     expect(actual).toBe(expected);

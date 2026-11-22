@@ -33,12 +33,34 @@
 
 .plan-meal {
   display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.plan-meal-main,
+.plan-extra {
+  display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-  padding: var(--space-2) 0;
-  border-bottom: 1px solid var(--hairline);
+}
+
+.plan-extras {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 var(--space-3);
+  border-left: 2px solid var(--hairline);
+  display: grid;
+  gap: var(--space-2);
+}
+
+.plan-meal-add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }
 
 .plan-meal-text {
