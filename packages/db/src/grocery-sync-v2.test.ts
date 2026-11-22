@@ -47,7 +47,7 @@ interface PullItem {
   id: string;
   title: string;
   notes: string;
-  urlPath: string | null;
+  urlPath: string;
 }
 interface PullResult {
   items: PullItem[];
@@ -58,7 +58,7 @@ async function rows<T>(sql: string, params: unknown[] = []): Promise<T[]> {
   return (await db.query<T>(sql, params)).rows;
 }
 
-async function pull(hash: string, max?: number): Promise<PullResult> {
+async function pull(hash: string, max?: number | null): Promise<PullResult> {
   const result =
     max === undefined
       ? await db.query<{ r: PullResult }>(`select public.grocery_sync_pull_v2($1) as r`, [hash])
@@ -153,6 +153,11 @@ describe('pull', () => {
 
     it('records the claim: status, device, time', async () => {
       const id = await addLine(1);
+      // Backdate status_at so the test proves that the pull wrote it.
+      await db.query(
+        `update public.grocery_queue set status_at = now() - interval '1 day' where id = $1`,
+        [id],
+      );
       await pull(hashes.a);
       expect(
         await rows(
@@ -203,9 +208,65 @@ describe('pull', () => {
       expect(await pull(hashes.a)).toEqual({ items: [], more: false });
     });
 
-    // Needs the fix to grocery_queue_claimed_needs_device on #319, which
-    // lets a claimed line have a null device (device deleted).
-    it.todo('gives any device a claimed line whose claiming device was deleted');
+    it('gives any device a claimed line whose claiming device was deleted', async () => {
+      // claimed_device_id is on delete set null; grocery_queue_claimed_needs_time
+      // asks only for claimed_at.
+      const id = await addLine(1, { status: 'claimed', device: ids.deviceA });
+      await db.query(`delete from public.grocery_devices where id = $1`, [ids.deviceA]);
+      expect(
+        await rows(`select claimed_device_id from public.grocery_queue where id = $1`, [id]),
+      ).toEqual([{ claimed_device_id: null }]);
+      expect((await pull(hashes.b)).items.map((i) => i.id)).toEqual([id]);
+    });
+
+    it('keeps status_at on a re-pull, and still refreshes the claim', async () => {
+      const id = await addLine(1);
+      await pull(hashes.a);
+      await db.query(
+        `update public.grocery_queue
+         set claimed_at = now() - interval '9 minutes',
+             status_at = now() - interval '9 minutes'
+         where id = $1`,
+        [id],
+      );
+      const [{ status_at: first }] = await rows<{ status_at: Date }>(
+        `select status_at from public.grocery_queue where id = $1`,
+        [id],
+      );
+      expect((await pull(hashes.a)).items.map((i) => i.id)).toEqual([id]);
+      // The re-pull refreshed claimed_at: 2 more minutes back is 2 minutes old, not 11.
+      await db.query(
+        `update public.grocery_queue set claimed_at = claimed_at - interval '2 minutes' where id = $1`,
+        [id],
+      );
+      expect(await pull(hashes.b)).toEqual({ items: [], more: false });
+      expect(
+        await rows<{ status_at: Date }>(
+          `select status_at from public.grocery_queue where id = $1`,
+          [id],
+        ),
+      ).toEqual([{ status_at: first }]);
+    });
+
+    it('moves status_at when another device takes an expired claim', async () => {
+      const id = await addLine(1, {
+        status: 'claimed',
+        device: ids.deviceA,
+        claimedMinutesAgo: 11,
+      });
+      await db.query(
+        `update public.grocery_queue set status_at = now() - interval '1 day' where id = $1`,
+        [id],
+      );
+      await pull(hashes.b);
+      expect(
+        await rows(
+          `select now() - status_at < interval '1 minute' as fresh
+           from public.grocery_queue where id = $1`,
+          [id],
+        ),
+      ).toEqual([{ fresh: true }]);
+    });
 
     it.each(['on_list', 'bought', 'removed'])('never returns a %s line', async (status) => {
       await addLine(1, { status });
@@ -220,11 +281,12 @@ describe('pull', () => {
     it.each([
       // lines waiting, cap passed, lines returned, more
       [2, 3, 2, false],
+      [101, null, 100, true],
       [3, 3, 3, false],
       [5, 3, 3, true],
       [3, 0, 1, true],
       [101, 1000, 100, true],
-    ])('%i lines waiting, cap %i: returns %i, more %s', async (waiting, cap, got, more) => {
+    ])('%i lines waiting, cap %s: returns %i, more %s', async (waiting, cap, got, more) => {
       for (let i = 1; i <= waiting; i++) await addLine(i);
       const result = await pull(hashes.a, cap);
       expect(result.items).toHaveLength(got);
@@ -270,9 +332,9 @@ describe('pull', () => {
       expect(item.urlPath).toBe(`${urlPath}?line=${id}`);
     });
 
-    it('returns a null urlPath when the line has no path', async () => {
-      await addLine(1, { urlPath: null });
-      expect((await pull(hashes.a)).items[0]!.urlPath).toBeNull();
+    it('falls back to /plan when the line has no path', async () => {
+      const id = await addLine(1, { urlPath: null });
+      expect((await pull(hashes.a)).items[0]!.urlPath).toBe(`/plan?line=${id}`);
     });
 
     it('returns exactly id, title, notes, and urlPath', async () => {
@@ -326,6 +388,34 @@ describe('pull', () => {
       expect(notes.length).toBeLessThanOrEqual(500);
       expect(notes.endsWith('…')).toBe(true);
     });
+
+    it('sorts on the cleaned title, by code point, like formatLineNotes', async () => {
+      await addLine(1);
+      // Mixed case, a leading space, tabs, and double spaces. recipes.title cannot be
+      // blank, so a blank title is checked on the helper below. The "C" collation puts "Zebra" before "apple".
+      const titles = ['apple pie', 'Zebra stew', '  Bean  stew', 'Dal\t\tmakhani', 'Chilli'];
+      for (let i = 0; i < titles.length; i++) {
+        const rid = `92000000-0000-4000-8000-${String(i).padStart(12, '0')}`;
+        await db.query(`insert into public.recipes (id, title) values ($1, $2)`, [rid, titles[i]]);
+        await db.query(
+          `insert into public.grocery_queue_recipes (queue_id, recipe_id) values ($1, $2)`,
+          [lineId(1), rid],
+        );
+      }
+      const cleaned = titles.map((t) => t.replace(/\s+/g, ' ').trim());
+      const notes = (await pull(hashes.a)).items[0]!.notes;
+      expect(notes).toBe(formatLineNotes([...cleaned].sort()));
+      expect(notes).toBe('via Beryl · Bean stew, Chilli, Dal makhani, Zebra stew, apple pie');
+    });
+
+    it.each([[['  ', 'Dal']], [['', ' \t ']], [['Dal', '', 'Chilli']]])(
+      'helper drops blank titles like formatLineNotes: %j',
+      async (titles) => {
+        expect(await rows(`select public.grocery_format_notes($1::text[]) as n`, [titles])).toEqual(
+          [{ n: formatLineNotes(titles) }],
+        );
+      },
+    );
   });
 
   describe('device', () => {
@@ -359,7 +449,7 @@ describe('pull', () => {
       ['anon', anon, INSUFFICIENT_PRIVILEGE],
       ['authenticated', user(ids.admin), INSUFFICIENT_PRIVILEGE],
       ['service_role', service, 'none'],
-    ])('%s may call it: %s', async (_name, actor, code) => {
+    ])('%s: error code %s', async (_name, actor, code) => {
       expect(
         await errorCode(queryAs(db, actor, `select public.grocery_sync_pull_v2($1)`, [hashes.a])),
       ).toBe(code);

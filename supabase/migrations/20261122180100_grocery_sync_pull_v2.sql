@@ -25,7 +25,7 @@
 create function public.grocery_format_notes(p_titles text[])
 returns text
 language plpgsql
-immutable
+stable
 set search_path = ''
 as $$
 declare
@@ -92,6 +92,10 @@ declare
   lines jsonb;
   has_more boolean;
 begin
+  if device is null then
+    raise exception 'device not recognised' using errcode = '28000';
+  end if;
+
   update public.grocery_devices
   set last_used_at = now(), last_pull_at = now()
   where id = device;
@@ -121,7 +125,10 @@ begin
     set status = 'claimed',
         claimed_device_id = device,
         claimed_at = now(),
-        status_at = now()
+        -- status_at moves only when the status changes: a re-pull by the
+        -- device that already holds the line leaves it alone.
+        status_at = case when gq.status = 'claimed' and gq.claimed_device_id = device
+                         then gq.status_at else now() end
     from ranked as r
     where gq.id = r.id and r.rn <= cap
     returning gq.id, gq.title, gq.amount_text, gq.url_path, gq.created_at
@@ -139,10 +146,14 @@ begin
              from public.grocery_queue_recipes as qr
              join public.recipes as r on r.id = qr.recipe_id
              where qr.queue_id = c.id
-             order by r.title, r.id)),
-           'urlPath', case when c.url_path is not null
-                           then c.url_path || '?line=' || c.id
-                           else null end)
+             -- "C" collation sorts by code point, like JS sort() and the
+             -- tests. The database default (en_US.UTF-8 in production)
+             -- would order by locale and break the parity with
+             -- formatLineNotes. Sort on the cleaned title, as the notes
+             -- show it.
+             order by pg_catalog.btrim(pg_catalog.regexp_replace(r.title, '\s+', ' ', 'g')) collate "C",
+                      r.id)),
+           'urlPath', coalesce(c.url_path, '/plan') || '?line=' || c.id)
          order by c.created_at, c.id)
        from claimed as c),
       '[]'::jsonb),
@@ -153,7 +164,7 @@ begin
 end;
 $$;
 comment on function public.grocery_sync_pull_v2(text, integer) is
-  'For the grocery-sync Edge Function. Checks the device token hash (sync devices only), records the pull time, claims up to p_max_items (1 to 100) lines for the device, and returns {items: [{id, title, notes, urlPath}], more}. Lines: pending, claimed by this device, or claimed more than 10 minutes ago, oldest first. Raises SQLSTATE 28000 for an unknown, revoked, or non-sync device.';
+  'For the grocery-sync Edge Function. Checks the device token hash (sync devices only), records the pull time, claims up to p_max_items (1 to 100) lines for the device, and returns {items: [{id, title, notes, urlPath}], more}. Lines: pending, claimed by this device, claimed by a deleted device, or claimed more than 10 minutes ago, oldest first. Raises SQLSTATE 28000 for an unknown, revoked, or non-sync device.';
 
 revoke execute on function public.grocery_sync_pull_v2(text, integer)
   from public, anon, authenticated;
