@@ -5,6 +5,7 @@
 import { isEquipmentItem } from '../ingredients/equipment';
 import { singularizePhrase } from '../ingredients/singular';
 import { normalizeUnit } from '../ingredients/units';
+import { displayUnit } from '../ingredients/units-display';
 
 /** How a line is bought. `null` is "Not sure". */
 export type GroceryBuyAs = 'pantry' | 'whole' | 'measured';
@@ -107,7 +108,7 @@ export function friendlyNumber(n: number): string {
 
 export function formatAmount(a: Amount): string {
   const n = friendlyNumber(a.quantity);
-  return a.unit ? `${n} ${a.unit}` : n;
+  return a.unit ? `${n} ${displayUnit(a.unit, a.quantity)}` : n;
 }
 
 /** Add amounts with the same unit; convert only inside SAFE_CONVERSIONS. */

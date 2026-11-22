@@ -89,12 +89,12 @@ describe('amounts', () => {
     [
       'cloves + head never convert',
       [line({ quantity: 2, unit: 'clove' }), line({ quantity: 1, unit: 'head' })],
-      '2 clove + 1 head',
+      '2 cloves + 1 head',
     ],
     [
       'tins + g stay apart',
       [line({ quantity: 2, unit: 'tin' }), line({ quantity: 400, unit: 'g' })],
-      '2 can + 400 g',
+      '2 tins + 400 g',
     ],
     ['no quantity gives no amount', [line({ quantity: null })], undefined],
     [
