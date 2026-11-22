@@ -229,7 +229,7 @@ describe('pull', () => {
          where id = $1`,
         [id],
       );
-      const [{ status_at: first }] = await rows<{ status_at: Date }>(
+      const [firstRow] = await rows<{ status_at: Date }>(
         `select status_at from public.grocery_queue where id = $1`,
         [id],
       );
@@ -245,7 +245,7 @@ describe('pull', () => {
           `select status_at from public.grocery_queue where id = $1`,
           [id],
         ),
-      ).toEqual([{ status_at: first }]);
+      ).toEqual([{ status_at: firstRow!.status_at }]);
     });
 
     it('moves status_at when another device takes an expired claim', async () => {
