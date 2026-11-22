@@ -77,6 +77,22 @@ function cleanTags(tags: readonly string[], max: number): string[] {
 }
 
 /**
+ * A recipe's courses. They come from a database enum, so they are not
+ * untrusted free text and sit outside `untrusted`. Still, only short
+ * lowercase words are kept, so a value outside the enum cannot pass, and
+ * repeats are merged. At most 8, the number of courses.
+ */
+function cleanCourses(value: readonly string[]): string[] {
+  const courses: string[] = [];
+  for (const course of value) {
+    if (/^[a-z]{1,20}$/.test(course) && !courses.includes(course) && courses.length < 8) {
+      courses.push(course);
+    }
+  }
+  return courses;
+}
+
+/**
  * A short ingredient summary per recipe: the catalog name, or else the
  * parsed item, of its lines in order, without repeats, at most
  * `summaryNames`, joined with commas.
@@ -120,6 +136,8 @@ export interface SearchRow {
   id: string;
   status: string | null;
   role: string | null;
+  /** What the recipe is for: main, side, dessert, breakfast, baking, snack, drink, basic. May be empty. */
+  courses: string[];
   active_minutes: number | null;
   total_minutes: number | null;
   last_cooked_on: string | null;
@@ -145,6 +163,7 @@ export function shapeSearchRows(
       id,
       status: text(recipe, 'status'),
       role: text(recipe, 'role'),
+      courses: cleanCourses(texts(recipe, 'courses')),
       active_minutes: active,
       total_minutes: totalMinutes(active, int(recipe, 'unattended_minutes')),
       last_cooked_on: cooked.get(id)?.last ?? null,
@@ -163,6 +182,8 @@ export interface RecipeDetail {
   id: string;
   status: string | null;
   role: string | null;
+  /** What the recipe is for: main, side, dessert, breakfast, baking, snack, drink, basic. May be empty. */
+  courses: string[];
   servings: number | null;
   rating: number | null;
   active_minutes: number | null;
@@ -219,6 +240,7 @@ export function shapeRecipe(
     id,
     status: text(recipe, 'status'),
     role: text(recipe, 'role'),
+    courses: cleanCourses(texts(recipe, 'courses')),
     servings: int(recipe, 'servings'),
     rating: int(recipe, 'rating'),
     active_minutes: active,
