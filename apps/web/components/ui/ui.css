@@ -161,6 +161,14 @@
   background: var(--swatch-4);
 }
 
+/* A recipe picture in the tile's place. The same size and corners as the
+   letter tile, so a list that mixes both stays even. */
+.swatch-image {
+  display: block;
+  object-fit: cover;
+  background: var(--swatch-1);
+}
+
 .list-card-text {
   min-width: 0;
 }

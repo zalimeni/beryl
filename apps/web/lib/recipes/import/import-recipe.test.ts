@@ -112,6 +112,7 @@ describe('importRecipe', () => {
     const outcome = await importRecipe('https://recipes.example/p', network);
     expect(Object.keys(outcome).sort()).toEqual([
       'host',
+      'imageUrl',
       'lookupUrls',
       'ok',
       'partial',
@@ -197,5 +198,42 @@ describe('importRecipe', () => {
       const outcome = await importRecipe('https://recipes.example/tomato-soup/', network);
       expect(outcome.ok && outcome.partial).toBe(false);
     });
+  });
+});
+
+describe('importRecipe: the picture', () => {
+  const page = (head: string, image?: string) =>
+    `<html><head>${head}<script type="application/ld+json">${JSON.stringify({
+      '@type': 'Recipe',
+      name: 'Pie',
+      recipeIngredient: ['4 apples'],
+      recipeInstructions: 'Bake it.',
+      ...(image === undefined ? {} : { image }),
+    })}</script></head></html>`;
+  const URL1 = 'https://recipes.example/pie';
+
+  it.each([
+    ['the recipe image', page('', 'https://cdn.example/pie.jpg'), 'https://cdn.example/pie.jpg'],
+    [
+      'og:image when the recipe has none',
+      page('<meta property="og:image" content="/img/og.jpg">'),
+      'https://recipes.example/img/og.jpg',
+    ],
+    ['nothing when the page has no picture', page(''), null],
+    ['nothing for an address that is not http', page('', 'javascript:alert(1)'), null],
+  ])('finds %s', async (_name, html, expected) => {
+    const { deps: network } = deps({ [URL1]: html });
+    const outcome = await importRecipe(URL1, network);
+    expect(outcome.ok && outcome.imageUrl).toBe(expected);
+  });
+
+  it('finds the address but never fetches it: only the page is requested', async () => {
+    const { deps: network, fetchMock } = deps({
+      [URL1]: page('', 'https://169.254.169.254/latest/meta-data'),
+    });
+    const outcome = await importRecipe(URL1, network);
+    expect(outcome.ok && outcome.imageUrl).toBe('https://169.254.169.254/latest/meta-data');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledWith(URL1, expect.anything());
   });
 });

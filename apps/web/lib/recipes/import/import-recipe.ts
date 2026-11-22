@@ -7,6 +7,7 @@ import {
   detectPartialRecipe,
   extractRecipeFromHtml,
   fetchRecipePage,
+  findRecipeImageUrl,
   type FetchDeps,
 } from '@beryl/core';
 import { defaultDeps } from './node-deps';
@@ -30,6 +31,11 @@ export type ImportOutcome =
       readonly host: string;
       /** Addresses to look up in saved recipes, to warn about a repeat. */
       readonly lookupUrls: string[];
+      /**
+       * The address of the page's picture, as text. It is for the server to
+       * fetch when the recipe is saved. Nothing opens it in the browser.
+       */
+      readonly imageUrl: string | null;
     }
   | {
       readonly ok: false;
@@ -77,5 +83,6 @@ export async function importRecipe(
     partial: reading.partial,
     host: new URL(fetched.finalUrl).hostname.replace(/^www\./, ''),
     lookupUrls: sourceUrlVariants([typedUrl, fetched.finalUrl, recipe.sourceUrl]),
+    imageUrl: findRecipeImageUrl(fetched.html, fetched.finalUrl),
   };
 }

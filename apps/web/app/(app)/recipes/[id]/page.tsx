@@ -19,6 +19,8 @@ import {
 } from '../../../../lib/recipes/format';
 import { groupBySection } from '../../../../lib/recipes/ingredients-text';
 import { tagHref } from '../../../../lib/recipes/filters';
+import { createRecipesClient } from '../../../../lib/recipes/db';
+import { signRecipeImages } from '../../../../lib/recipes/images/storage';
 import { getRecipe } from '../../../../lib/recipes/queries';
 import { hasOpenPartialFlag, listLinesToFixIds } from '../../../../lib/attention/queries';
 import { describeFlag, fixLinkFor } from '../../../../lib/recipes/review';
@@ -27,6 +29,7 @@ import { SAVED_PARAM } from '../../../../lib/recipes/draft';
 import { CoursePills } from '../course-pills';
 import { QuickActions } from '../quick-actions';
 import { ClearRecipeDraft } from './clear-draft';
+import { RecipePicture } from './recipe-picture';
 import { CookedToday } from './cooked-today';
 import { getCookStats } from '../../../../lib/cooked/queries';
 import { dateLabel } from '../../../../lib/plan/format';
@@ -59,10 +62,12 @@ export default async function RecipePage({
   // The role check and the recipe load run together. A redirect drops the load.
   const [, found] = await Promise.all([requireRole(RECIPE_EDITOR_ROLES), getRecipe(id)]);
   if (!found) notFound();
-  const [stats, linesToFix, incomplete] = await Promise.all([
+  const [stats, linesToFix, incomplete, pictures] = await Promise.all([
     getCookStats(found.recipe.id),
     listLinesToFixIds(found.recipe.id),
     hasOpenPartialFlag(found.recipe.id),
+    // A short-lived signed address, made for this view. Empty when the recipe has no picture.
+    createRecipesClient().then((client) => signRecipeImages(client, [found.recipe], 'main')),
   ]);
   const { recipe, ingredients } = found;
 
@@ -72,6 +77,7 @@ export default async function RecipePage({
   return (
     <Page title={recipe.title} back={{ href: '/recipes', label: 'All recipes' }}>
       <ClearRecipeDraft recipeId={recipe.id} flag={query[SAVED_PARAM]} />
+      <RecipePicture src={pictures.get(recipe.id)} />
       {incomplete ? (
         <Notice role="status">
           <p>{PARTIAL_FLAG}</p>
