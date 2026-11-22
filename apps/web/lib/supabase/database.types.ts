@@ -1263,6 +1263,15 @@ export type Database = {
         };
         Returns: Json;
       };
+      grocery_sync_push_v2: {
+        Args: {
+          p_delivered: Json;
+          p_items: Json;
+          p_list: string;
+          p_token_hash: string;
+        };
+        Returns: Json;
+      };
       household_today: { Args: never; Returns: string };
       is_course_set: {
         Args: {
