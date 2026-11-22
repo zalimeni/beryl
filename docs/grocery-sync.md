@@ -372,7 +372,7 @@ The Edge Function does the `allowEmpty`, `scope`, and marker checks before it ca
 
 ## Open questions
 
-These choices wait for the owner. The docs and the build issues follow the "proposed" option until the owner decides. The full question list, with trade-offs, is in the pull request for #291.
+These choices wait for the owner. The docs and the build issues follow the "proposed" option until the owner decides. The full question list, with trade-offs, is in pull request #301 (part of #291).
 
 | Id  | Question                                                                                  | Proposed                                                                              |
 | --- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
