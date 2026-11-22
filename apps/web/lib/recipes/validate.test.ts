@@ -20,6 +20,9 @@ function form(values: Record<string, string>): FormData {
   return data;
 }
 
+const tagNames = (count: number): string[] => Array.from({ length: count }, (_, n) => `t${n}`);
+const tagList = (count: number): string => tagNames(count).join(',');
+
 describe('readFormValues', () => {
   it('reads text fields and leaves the rest empty', () => {
     expect(readFormValues(form({ title: 'Soup', status: 'keep' }))).toEqual({
@@ -217,6 +220,32 @@ describe('parseRecipeForm', () => {
     expect(result.ok && result.data.tags).toEqual(expected);
   });
 
+  it.each<[string, string, string[], string[]]>([
+    ['21 tags with dinner last', `${tagList(20)},dinner`, tagNames(20), ['main']],
+    ['21 tags with dinner first', `dinner,${tagList(20)}`, tagNames(20), ['main']],
+    [
+      '22 tags with two course words',
+      `${tagList(20)},supper,pudding`,
+      tagNames(20),
+      ['main', 'dessert'],
+    ],
+  ])('saves 20 tags and the courses for %s', (_name, text, expectedTags, expectedCourses) => {
+    const result = parseRecipeForm({ ...valid, tags: text });
+    expect(result.ok && result.data.tags).toEqual(expectedTags);
+    expect(result.ok && result.data.courses).toEqual(expectedCourses);
+  });
+
+  it.each<[string, string, boolean]>([
+    ['a courses field of 200 characters', 'main,'.repeat(39) + 'main', true],
+    ['a courses field of 201 characters', 'x'.repeat(201), false],
+  ])('checks the courses length with %s', (_name, courses, ok) => {
+    const result = parseRecipeForm({ ...valid, courses });
+    expect(result.ok).toBe(ok);
+    if (!result.ok) {
+      expect(result.errors).toEqual({ courses: 'Choose from the courses listed.' });
+    }
+  });
+
   it.each<[string, string, string]>([
     [
       'a tag over 40 characters',
@@ -225,6 +254,11 @@ describe('parseRecipeForm', () => {
     ],
     ['a control character', 'soup\u0007', 'Keep each tag to 40 characters or fewer.'],
     ['21 tags', Array.from({ length: 21 }, (_, n) => `t${n}`).join(','), 'Use at most 20 tags.'],
+    [
+      '21 tags with no course among them',
+      `${Array.from({ length: 20 }, (_, n) => `t${n}`).join(',')},t20,t21`,
+      'Use at most 20 tags.',
+    ],
     [
       'a field over 1000 characters',
       'a,'.repeat(501),

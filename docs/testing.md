@@ -21,7 +21,7 @@ The workflow skips, and passes, with a notice while the `VERCEL_AUTOMATION_BYPAS
 
 `supabase/seed.sql` adds synthetic data only:
 
-- Two test people, one for each role: `e2e-admin@example.test` and `e2e-editor@example.test`. Each has a member row. (A third, `e2e-groceries@example.test`, went with the groceries role in #303. A preview branch seeded before that keeps the account with no member row.)
+- Two test people, one for each role: `e2e-admin@example.test` and `e2e-editor@example.test`. Each has a member row. (A third, `e2e-groceries@example.test`, went with the groceries role in #303. The seed removes that account if it is there and has no member row.)
 - Three made-up recipes with ingredient lines, titled "Test lentil soup", "Test tray bake", and "Test bean salad".
 - The household settings row, if missing.
 

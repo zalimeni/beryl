@@ -115,6 +115,7 @@ describe('shapeRecipe', () => {
       ['side'],
     ],
     ['values that are not text', ['main', 4, null, { a: 1 }], ['main']],
+    ['short lowercase words that are not courses', ['lunch', 'brunch', 'main'], ['main']],
   ])('puts %s outside untrusted', (_name, courses, expected) => {
     const detail = shapeRecipe({ ...recipe, courses }, [], []);
     expect(detail?.courses).toEqual(expected);

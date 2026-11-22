@@ -14,6 +14,9 @@
 --     TEST-ONLY values, written in docs/testing.md. They guard nothing.
 --   * A few made-up recipes with ingredient lines.
 --
+-- It also removes the old e2e-groceries account, if a preview branch
+-- seeded before #303 still has one.
+--
 -- It must never put test accounts into a real database. Two guards:
 --
 --   1. The Supabase GitHub integration seeds a preview branch once, when
@@ -46,6 +49,13 @@ begin
     raise notice 'seed: no auth.users password column, skipping test people';
     return;
   end if;
+
+  -- The groceries role was dropped in #303. A preview branch seeded before
+  -- that has a test account for it with no member row. Remove that one
+  -- account, and only while it has no member row.
+  delete from auth.users u
+  where u.email = 'e2e-groceries@example.test'
+    and not exists (select 1 from public.members m where m.user_id = u.id);
 
   if exists (select 1 from auth.users) then
     raise notice 'seed: auth.users is not empty, skipping test people';

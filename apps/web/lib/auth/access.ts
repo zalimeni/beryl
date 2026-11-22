@@ -30,16 +30,10 @@ export const NO_ACCESS_PATH = '/no-access';
 export const HOME_PATH = '/';
 
 /**
- * The page a member lands on from the home address. Every role starts on the
- * recipe list, which never sends a member back to home, so there is no loop.
+ * The page a member lands on from the home address. It is the recipe list,
+ * which never sends a member back to home, so there is no loop.
  */
-export function landingPath(role: MemberRole): '/recipes' {
-  switch (role) {
-    case 'admin':
-    case 'editor':
-      return '/recipes';
-  }
-}
+export const LANDING_PATH = '/recipes';
 
 /** Who is asking, as far as the server knows. */
 export type Viewer =

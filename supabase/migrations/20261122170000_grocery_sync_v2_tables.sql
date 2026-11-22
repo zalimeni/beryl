@@ -72,8 +72,8 @@ alter table public.grocery_queue
     check (char_length(last_seen_title) <= 200),
   add constraint grocery_queue_reminder_id_length
     check (char_length(reminder_id) <= 200),
-  add constraint grocery_queue_claimed_needs_device
-    check (status <> 'claimed' or (claimed_device_id is not null and claimed_at is not null));
+  add constraint grocery_queue_claimed_needs_time
+    check (status <> 'claimed' or claimed_at is not null);
 
 comment on column public.grocery_queue.status is
   'Where the line is: pending, claimed, on_list, bought, or removed. Changed only by the sync functions.';
@@ -94,7 +94,7 @@ comment on column public.grocery_queue.url_path is
 comment on column public.grocery_queue.claimed_device_id is
   'Device that claimed the line. Null while pending, or when the device is deleted.';
 comment on column public.grocery_queue.claimed_at is
-  'When the device claimed the line. Required while status is claimed.';
+  'When the line was claimed. Required while status is claimed.';
 comment on column public.grocery_queue.list_name is
   'Name of the Reminders list the line was last seen on. At most 100 characters.';
 comment on column public.grocery_queue.last_seen_at is
@@ -104,8 +104,8 @@ comment on column public.grocery_queue.last_seen_title is
 comment on column public.grocery_queue.reminder_id is
   'Reminders identifier of the line, as the phone last sent it. At most 200 characters.';
 
-comment on constraint grocery_queue_claimed_needs_device on public.grocery_queue is
-  'A claimed line names the device and the time of the claim.';
+comment on constraint grocery_queue_claimed_needs_time on public.grocery_queue is
+  'A claimed line has the time of the claim. The device is not required: claimed_device_id is cleared when the device is deleted, and a claimed line with no device is free for any device to claim.';
 
 -- Lines a phone has yet to take, oldest first.
 create index grocery_queue_waiting_idx
