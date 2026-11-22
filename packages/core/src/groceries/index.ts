@@ -26,3 +26,21 @@ export {
   type SyncDeps,
   type SyncFunction,
 } from './handler';
+export {
+  BERYL_MARKER,
+  buildGroceryDraft,
+  formatAmount,
+  formatLineNotes,
+  formatLineTitle,
+  friendlyNumber,
+  groupTitle,
+  NOTES_LIMIT,
+  SAFE_CONVERSIONS,
+  sumAmounts,
+  type Amount,
+  type DraftGroup,
+  type ExistingLine,
+  type GroceryBuyAs,
+  type OpenLineInput,
+  type RecipeLineInput,
+} from './combine';
