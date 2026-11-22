@@ -1229,6 +1229,12 @@ export type Database = {
         Returns: string;
       };
       grocery_last_sync: { Args: never; Returns: { last_pull_at: string; last_push_at: string }[] };
+      grocery_queue_send: {
+        Args: {
+          p_lines: Json;
+        };
+        Returns: Json;
+      };
       grocery_sync_device: {
         Args: {
           device_token_hash: string;
