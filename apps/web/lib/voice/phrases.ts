@@ -38,3 +38,47 @@ export const VOICE = {
 } as const;
 
 export type VoiceKey = keyof typeof VOICE;
+
+/**
+ * Keys of `VOICE` that are empty-state lines. Only these, the intro lines, and
+ * the share line may say "I" or "me", or use an exclamation mark.
+ */
+export const EMPTY_STATE_KEYS = ['noneWrittenDown', 'nothingHereYet', 'allInOrder'] as const;
+
+/**
+ * The intro line under the cook picture on each page. The page picks one at
+ * random on the server for every visit. Each pool has four lines or more.
+ */
+export const INTRO_POOLS = {
+  plan: [
+    'What shall we cook this week?',
+    'A good week starts at the stove.',
+    'What do you fancy this week?',
+    'Something old, something new this week?',
+    'A good week starts with a good plan.',
+  ],
+  recipes: [
+    'Everything you cook, in one place.',
+    'Old favourites and new ones to try.',
+    'The best book I ever read.',
+    'Every good dinner, written down.',
+    'Tried and true, and a few to try.',
+  ],
+  import: [
+    'Found a good one? Bring it in.',
+    'Found something new? Tell me about it!',
+    'Spotted a good one? In it goes!',
+    'All recipes welcome here.',
+  ],
+  addRecipe: [
+    'A family favourite? Into the book it goes.',
+    'Every good recipe deserves a page.',
+    'Write it in the book before you cook!',
+    'One more for the book.',
+  ],
+} as const;
+
+export type IntroPage = keyof typeof INTRO_POOLS;
+
+/** For the shared recipe page (#282), single line, not built yet. */
+export const SHARE_LINES = ['A good recipe is a secret worth sharing.'] as const;
