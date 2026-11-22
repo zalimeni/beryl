@@ -1,7 +1,7 @@
 import type { PGlite } from '@electric-sql/pglite';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createMigratedDb } from './migrated-db';
-import { anon, createAuthUser, queryAs, service, user, type Actor } from './rls';
+import { anon, asActor, createAuthUser, queryAs, service, user, type Actor } from './rls';
 
 // Tests for 20261122180000_grocery_queue_send.sql (issue #296).
 
@@ -415,6 +415,14 @@ describe('measured lines', () => {
       // The line a phone has is untouched.
       expect(all.find((l) => l.id === id)).toMatchObject({ amount_text: '2', status });
       expect(all.find((l) => l.id !== id)).toMatchObject({ amount_text: '3', status: 'pending' });
+      const fresh = all.find((l) => l.id !== id)!;
+      // The new line links to this send's recipe only; the old line keeps its own.
+      expect((await links()).map((l) => [l.queue_id, l.recipe_id]).sort()).toEqual(
+        [
+          [id, ids.recipeB],
+          [fresh.id, ids.recipeA],
+        ].sort(),
+      );
     },
   );
 
@@ -673,3 +681,107 @@ describe('one transaction', () => {
     expect(await links()).toEqual(before.links);
   });
 });
+
+describe('stored amounts', () => {
+  const unit = (q: number) => ({ quantity: q, unit: 'g' });
+  it.each([
+    [
+      'a whole line stores none',
+      entry({ buyAs: 'whole', amountText: null, amounts: [unit(1)] }),
+      [],
+    ],
+    [
+      'a pantry line without an amount text stores none',
+      entry({ buyAs: 'pantry', amountText: null, amounts: [unit(1)] }),
+      [],
+    ],
+    [
+      'a pantry line with an amount text keeps them',
+      entry({ buyAs: 'pantry', amountText: '1 g', amounts: [unit(1)] }),
+      [unit(1)],
+    ],
+    [
+      'extra keys are dropped',
+      entry({ amountText: '1 g', amounts: [{ quantity: 1, unit: 'g', note: 'x', id: 7 }] }),
+      [unit(1)],
+    ],
+    [
+      'a missing unit becomes null',
+      entry({ amountText: '2', amounts: [{ quantity: 2 }] }),
+      [{ quantity: 2, unit: null }],
+    ],
+    [
+      'order is kept',
+      entry({ amountText: '1 g + 2 tbsp', amounts: [unit(1), { quantity: 2, unit: 'tbsp' }] }),
+      [unit(1), { quantity: 2, unit: 'tbsp' }],
+    ],
+  ])('%s', async (_name, input, expected) => {
+    await send([input]);
+    expect((await lines())[0]!.amounts).toEqual(expected);
+  });
+
+  it('rebuilds the amounts of a merge', async () => {
+    const id = await seedLine('pending');
+    await send([
+      entry({
+        amountText: '5 g',
+        amounts: [{ quantity: 5, unit: 'g', extra: true }],
+        mergeInto: id,
+      }),
+    ]);
+    expect((await lines())[0]).toMatchObject({ amount_text: '5 g', amounts: [unit(5)] });
+  });
+});
+
+describe('keys and locks', () => {
+  it('holds a transaction advisory lock during the call, not the push key', async () => {
+    const held = await queryHeldLocks();
+    expect(held.send).toBe(1);
+    expect(held.push).toBe(0);
+  });
+
+  it('a measured entry naming a pending whole line becomes a new line', async () => {
+    const id = await seedLine('pending', { buy_as: 'whole', amount_text: null, amounts: [] });
+    expect(await send([entry({ mergeInto: id })])).toEqual({ queued: 1, merged: 0, skipped: 0 });
+    const all = await lines();
+    expect(all).toHaveLength(2);
+    expect(all.find((l) => l.id === id)).toMatchObject({ buy_as: 'whole', amount_text: null });
+  });
+
+  it.each([
+    ['whole', { buyAs: 'whole', amountText: null, amounts: [] }],
+    ['pantry', { buyAs: 'pantry', amountText: null }],
+  ])(
+    'a %s entry with no catalog id does not match an open catalog line with the same item_norm',
+    async (kind, extra) => {
+      await seedLine('on_list', { buy_as: kind, amount_text: null, amounts: [] });
+      const input = entry({ canonicalIngredientId: null, itemNorm: 'onion', ...extra });
+      expect(await send([input])).toEqual({ queued: 1, merged: 0, skipped: 0 });
+    },
+  );
+
+  it('a measured entry with no catalog id does not merge into a catalog line', async () => {
+    const id = await seedLine('pending');
+    const input = entry({ canonicalIngredientId: null, itemNorm: 'onion', mergeInto: id });
+    expect(await send([input])).toEqual({ queued: 1, merged: 0, skipped: 0 });
+    expect((await lines()).find((l) => l.id === id)!.amount_text).toBe('2');
+  });
+});
+
+/** Count the advisory locks that the call still holds, inside its transaction. */
+async function queryHeldLocks(): Promise<{ send: number; push: number }> {
+  return asActor(db, user(ids.editor), async (tx) => {
+    await tx.query(`select public.grocery_queue_send($1::jsonb)`, [JSON.stringify([entry()])]);
+    const count = (name: string) =>
+      tx.query<{ n: number }>(
+        `select count(*)::int as n from pg_locks
+         where locktype = 'advisory' and granted and pid = pg_backend_pid()
+           and ((classid::bigint << 32) | objid::bigint) = hashtextextended($1, 0)`,
+        [name],
+      );
+    return {
+      send: (await count('public.grocery_queue_send')).rows[0]!.n,
+      push: (await count('public.grocery_sync_push')).rows[0]!.n,
+    };
+  });
+}

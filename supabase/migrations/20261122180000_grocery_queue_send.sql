@@ -13,9 +13,23 @@
 --     "buyAs": "pantry" | "whole" | "measured", "amountText"?: text,
 --     "amounts": [{ "quantity": number, "unit": text | null }],
 --     "recipeIds": [uuid, ...1 to 50], "mergeInto"?: uuid }
--- which is what buildGroceryDraft (#294) produces: title is the group name,
--- itemNorm is the group key without its "c:" or "t:" prefix, and mergeInto
--- is existing.lineId when existing.action is 'merge'.
+-- Fields come from a buildGroceryDraft (#294) group: title is the group
+-- name, and itemNorm is the normalised item text (the name in lower case,
+-- singular), for a catalog group too, never the catalog uuid. This is the
+-- meaning of grocery_queue.item_norm; the column comment in the #295
+-- migration says the same in fewer words and is not edited, because that
+-- migration has merged.
+--
+-- Merging replaces. A draft group holds only this send's amounts. For a
+-- merge ("mergeInto" names a pending measured line) the caller sends the
+-- combined amounts (the open line's amounts plus the group's, summed with
+-- sumAmounts) and the combined amountText. The function stores what it is
+-- given, so sending the same merge twice gives the same line. It cannot add
+-- the amounts itself, because amountText is free text.
+--
+-- Stored amounts: amounts is '[]' when amountText is null (a whole line, or
+-- a pantry line without "include amount"). Each stored amount is rebuilt
+-- from its quantity and unit only, so any other key is dropped.
 --
 -- Output: { "queued": n, "merged": n, "skipped": n }.
 --
@@ -62,7 +76,10 @@ begin
   -- One send at a time. Two sends of the same lines cannot both find "no
   -- open line" and insert twice, which a row lock alone cannot stop because
   -- there is no row yet to lock. The household is small, so one lock is
-  -- enough, and it cannot deadlock. The key differs from the one that the
+  -- enough. Only this lock is deadlock-safe. The row locks below are taken
+  -- in entry order, so another writer that locks the same lines in another
+  -- order could deadlock with a send, and Postgres would cancel one of the
+  -- two with 40P01. The key differs from the one that the
   -- v1 push takes ('public.grocery_sync_push'), so the two never wait on
   -- each other.
   perform pg_catalog.pg_advisory_xact_lock(
@@ -196,6 +213,21 @@ begin
         raise exception 'Line %: mergeInto is not a valid id.', v_n using errcode = '22023';
       end if;
       v_merge := (v_entry ->> 'mergeInto')::uuid;
+    end if;
+
+    -- Store what the line can show: no amounts without an amount text, and
+    -- only the quantity and unit of each amount.
+    if v_amount_text is null then
+      v_amounts := '[]'::jsonb;
+    else
+      v_amounts := coalesce(
+        (select pg_catalog.jsonb_agg(
+                  pg_catalog.jsonb_build_object(
+                    'quantity', a.value -> 'quantity',
+                    'unit', a.value -> 'unit')
+                  order by a.ordinality)
+         from pg_catalog.jsonb_array_elements(v_amounts) with ordinality as a(value, ordinality)),
+        '[]'::jsonb);
     end if;
 
     v_line := null;

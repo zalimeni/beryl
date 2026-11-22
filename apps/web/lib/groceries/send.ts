@@ -6,10 +6,16 @@ import { createGroceriesClient } from './db';
 export type SendBuyAs = 'pantry' | 'whole' | 'measured';
 
 /**
- * One reviewed line for `grocery_queue_send`. It matches a group from
+ * One reviewed line for `grocery_queue_send`. It comes from a group of
  * `buildGroceryDraft` (`@beryl/core`): `title` is the group name,
- * `itemNorm` is the group key without its `c:` or `t:` prefix, and
- * `mergeInto` is `existing.lineId` when `existing.action` is `merge`.
+ * `itemNorm` is the normalised item text (lower case, singular), for a
+ * catalog group too, never the catalog id, and `mergeInto` is
+ * `existing.lineId` when `existing.action` is `merge`.
+ *
+ * Merging replaces. A draft group holds only this send's amounts. For a
+ * merge, send the combined amounts (the open line's `amounts` plus the
+ * group's, through `sumAmounts`) and the combined `amountText`. The
+ * function stores what it is given.
  */
 export interface SendGroceryLine {
   canonicalIngredientId?: string | null;
