@@ -36,6 +36,7 @@ describe('a full recipe', () => {
       sourceUrl: 'https://recipes.example/lemon-barley-soup',
       rating: 4,
       tags: ['soup', 'weeknight'],
+      courses: [],
     });
   });
 
@@ -48,6 +49,7 @@ describe('a full recipe', () => {
     expect(Object.keys(draft).sort()).toEqual(
       [
         'activeMinutes',
+        'courses',
         'ingredients',
         'notes',
         'rating',
@@ -76,6 +78,7 @@ describe('missing fields', () => {
       sourceUrl: null,
       rating: null,
       tags: [],
+      courses: [],
     });
     expect(warnings).toEqual(['No steps found.', 'No servings found.', 'No time was found.']);
   });
@@ -424,7 +427,7 @@ describe('categories as tags', () => {
     ['no categories', undefined, [], null],
     ['an empty list', [], [], null],
     ['not a list', 'Soup', [], null],
-    ['capitals and spaces', ['  Main   Dish ', 'SOUP'], ['main dish', 'soup'], null],
+    ['capitals and spaces', ['  Slow   Cooker ', 'SOUP'], ['slow cooker', 'soup'], null],
     ['repeats after cleaning', ['Soup', 'soup', ' SOUP '], ['soup'], null],
     ['markup and a character reference', ['<b>Soups &amp; Stews</b>'], ['soups & stews'], null],
     ['entries that are not text', ['Soup', 4, null, { a: 1 }], ['soup'], null],
@@ -437,5 +440,26 @@ describe('categories as tags', () => {
     expect(draft.tags).toEqual(tags);
     if (warning === null) expect(warnings).toEqual([]);
     else expect(warnings).toEqual([expect.stringMatching(warning)]);
+  });
+});
+
+describe('categories as courses', () => {
+  it.each<[string, unknown, string[], string[]]>([
+    ['Dinner and a cuisine', ['Dinner', 'Italian'], ['main'], ['italian']],
+    ['a course only', ['Dessert'], ['dessert'], []],
+    ['a synonym, in capitals', ['  MAIN   DISH '], ['main'], []],
+    ['two courses, in standard order', ['Pudding', 'Dinner'], ['main', 'dessert'], []],
+    ['two words for one course', ['Dinner', 'Supper'], ['main'], []],
+    ['a course with a plain tag', ['Soup', 'Side dish'], ['side'], ['soup']],
+    ['no course', ['Soup', 'Weeknight'], [], ['soup', 'weeknight']],
+  ])('with %s', (_name, categories, courses, tags) => {
+    const { draft, warnings } = mapped({ ...fixtures.full, categories });
+    expect(draft.courses).toEqual(courses);
+    expect(draft.tags).toEqual(tags);
+    expect(warnings).toEqual([]);
+  });
+
+  it('gives no courses without categories', () => {
+    expect(mapped(fixtures.minimal).draft.courses).toEqual([]);
   });
 });
