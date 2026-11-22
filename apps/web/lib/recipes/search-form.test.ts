@@ -9,6 +9,7 @@ const defaults: RecipeFilters = {
   maxActive: null,
   reviewed: null,
   tag: null,
+  course: null,
   select: false,
   limit: PAGE_SIZE,
 };
@@ -27,7 +28,11 @@ describe('submitsOnChange', () => {
 
 describe('searchFormValues', () => {
   it.each([
-    ['the defaults', defaults, { q: '', status: 'active', role: '', maxActive: '', reviewed: '' }],
+    [
+      'the defaults',
+      defaults,
+      { q: '', status: 'active', role: '', maxActive: '', reviewed: '', course: '' },
+    ],
     [
       'every filter',
       {
@@ -37,13 +42,21 @@ describe('searchFormValues', () => {
         role: 'quick',
         maxActive: 30,
         reviewed: 'no',
+        course: 'side',
       } as const,
-      { q: 'soup', status: 'keep', role: 'quick', maxActive: '30', reviewed: 'no' },
+      {
+        q: 'soup',
+        status: 'keep',
+        role: 'quick',
+        maxActive: '30',
+        reviewed: 'no',
+        course: 'side',
+      },
     ],
     [
       'a zero maximum',
       { ...defaults, maxActive: 0 },
-      { q: '', status: 'active', role: '', maxActive: '0', reviewed: '' },
+      { q: '', status: 'active', role: '', maxActive: '0', reviewed: '', course: '' },
     ],
   ])('for %s gives %j', (_label, filters, expected) => {
     expect(searchFormValues(filters)).toEqual(expected);
@@ -57,6 +70,7 @@ describe('syncFields', () => {
     role: { value: '' },
     maxActive: { value: '15' },
     reviewed: { value: 'no' },
+    course: { value: 'main' },
   });
 
   it('sets only the fields that differ', () => {
@@ -69,11 +83,13 @@ describe('syncFields', () => {
       role: '',
       maxActive: '',
       reviewed: '',
+      course: '',
     });
     expect(form.q.value).toBe('');
     expect(form.reviewed.value).toBe('');
     expect(form.status.value).toBe('active');
     expect(form.maxActive.value).toBe('');
+    expect(form.course.value).toBe('');
     expect(same).not.toHaveBeenCalled();
   });
 
@@ -86,6 +102,7 @@ describe('syncFields', () => {
         role: '',
         maxActive: '15',
         reviewed: 'no',
+        course: 'main',
       }),
     ).not.toThrow();
     expect(form.q.value).toBe('old');

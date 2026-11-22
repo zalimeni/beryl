@@ -12,14 +12,14 @@ import {
   type ReviewFilter,
   type StatusFilter,
 } from '../lib/recipes/filters';
-import { RECIPE_ROLES } from '../lib/recipes/options';
+import { COURSE_LABELS, RECIPE_COURSES, RECIPE_ROLES } from '../lib/recipes/options';
 import {
   searchFormValues,
   submitsOnChange,
   syncFields,
   type SearchFormValues,
 } from '../lib/recipes/search-form';
-import type { RecipeRole } from '../lib/recipes/types';
+import type { RecipeCourse, RecipeRole } from '../lib/recipes/types';
 
 interface RecipeSearchFormProps {
   /** What the address holds now, from the server. The fields show it. */
@@ -28,6 +28,7 @@ interface RecipeSearchFormProps {
   role: RecipeRole | null;
   maxActive: number | null;
   reviewed: ReviewFilter | null;
+  course: RecipeCourse | null;
   /** The tag the list is filtered by, or null. A new search keeps it. */
   tag: string | null;
   /** The list with the same filters but no tag. */
@@ -55,13 +56,21 @@ export function RecipeSearchForm({
   role,
   maxActive,
   reviewed,
+  course,
   tag,
   clearTagHref,
   select,
   filtered,
 }: RecipeSearchFormProps) {
   const formRef = useRef<HTMLFormElement>(null);
-  const values: SearchFormValues = searchFormValues({ q, status, role, maxActive, reviewed });
+  const values: SearchFormValues = searchFormValues({
+    q,
+    status,
+    role,
+    maxActive,
+    reviewed,
+    course,
+  });
 
   // The fields are not controlled, so a client navigation that changes the
   // address (the "Clear filters" link, or the back button) must be copied into
@@ -75,9 +84,9 @@ export function RecipeSearchForm({
         ? control
         : null;
     }, values);
-    // `values` is built from the five props below.
+    // `values` is built from the six props below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q, status, role, maxActive, reviewed]);
+  }, [q, status, role, maxActive, reviewed, course]);
 
   return (
     <Form
@@ -122,6 +131,17 @@ export function RecipeSearchForm({
             {RECIPE_ROLES.map((choice) => (
               <option key={choice} value={choice}>
                 {ROLE_FILTER_LABELS[choice]}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="field">
+          <label htmlFor="course">Course</label>
+          <select id="course" name="course" defaultValue={values.course}>
+            <option value="">Any</option>
+            {RECIPE_COURSES.map((choice) => (
+              <option key={choice} value={choice}>
+                {COURSE_LABELS[choice]}
               </option>
             ))}
           </select>

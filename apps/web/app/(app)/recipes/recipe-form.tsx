@@ -15,7 +15,9 @@ import {
   type DraftStorage,
 } from '../../../lib/recipes/draft';
 import {
+  COURSE_LABELS,
   RATINGS,
+  RECIPE_COURSES,
   RECIPE_ROLES,
   RECIPE_STATUSES,
   ROLE_LABELS,
@@ -264,6 +266,35 @@ export function RecipeForm({
         {fieldError('notes')}
       </div>
 
+      <fieldset
+        className="field course-picker"
+        aria-describedby={['courses-hint', errors.courses ? 'courses-error' : null]
+          .filter(Boolean)
+          .join(' ')}
+      >
+        <legend>Course</legend>
+        <ul className="pill-row course-chips" role="list">
+          {RECIPE_COURSES.map((course) => (
+            <li key={course}>
+              <label className="course-chip">
+                <input
+                  type="checkbox"
+                  name="courses"
+                  value={course}
+                  defaultChecked={values.courses.split(',').includes(course)}
+                />
+                <span className="pill pill-plain">{COURSE_LABELS[course]}</span>
+              </label>
+            </li>
+          ))}
+        </ul>
+        <p id="courses-hint" className="hint">
+          Choose all that fit. A soup can be a main and a side. Basic is for sauces, stocks, and
+          dressings.
+        </p>
+        {fieldError('courses')}
+      </fieldset>
+
       <div className="field">
         <label htmlFor="tags">Tags</label>
         <input
@@ -274,7 +305,8 @@ export function RecipeForm({
           autoCapitalize="none"
         />
         <p id="tags-hint" className="hint">
-          Separate tags with commas, for example &ldquo;soup, weeknight&rdquo;. Up to 20 tags.
+          Separate tags with commas, for example &ldquo;soup, weeknight&rdquo;. Up to 20 tags. A tag
+          such as &ldquo;dinner&rdquo; or &ldquo;dessert&rdquo; is saved as a course instead.
         </p>
         {fieldError('tags')}
       </div>

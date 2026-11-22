@@ -24,6 +24,7 @@ import { hasOpenPartialFlag, listLinesToFixIds } from '../../../../lib/attention
 import { describeFlag, fixLinkFor } from '../../../../lib/recipes/review';
 import { newIngredientsHref, recipeFixHref, TO_FIX_ID } from '../../../../lib/nav/redirects';
 import { SAVED_PARAM } from '../../../../lib/recipes/draft';
+import { CoursePills } from '../course-pills';
 import { QuickActions } from '../quick-actions';
 import { ClearRecipeDraft } from './clear-draft';
 import { CookedToday } from './cooked-today';
@@ -126,6 +127,8 @@ export default async function RecipePage({
           </div>
         ) : null}
       </dl>
+
+      <CoursePills courses={recipe.courses} />
 
       {recipe.tags.length > 0 ? (
         <nav aria-label="Tags">

@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
+import type { RecipeCourse } from '../lib/recipes/types';
 import { RecipeSearchForm } from './recipe-search-form';
 
 vi.mock('next/form', () => ({
@@ -16,6 +17,7 @@ function render(tag: string | null, clearTagHref = '/recipes') {
       role={null}
       maxActive={null}
       reviewed={null}
+      course={null}
       tag={tag}
       clearTagHref={clearTagHref}
       select={false}
@@ -48,6 +50,48 @@ describe('RecipeSearchForm max active minutes', () => {
     expect(markup).toContain('aria-describedby="maxActive-hint"');
     expect(markup).toContain(
       '<p id="maxActive-hint" class="hint">Recipes with no active time are left out.</p>',
+    );
+  });
+});
+
+describe('RecipeSearchForm course filter', () => {
+  function renderCourse(course: RecipeCourse | null) {
+    return renderToStaticMarkup(
+      <RecipeSearchForm
+        q=""
+        status="active"
+        role={null}
+        maxActive={null}
+        reviewed={null}
+        course={course}
+        tag={null}
+        clearTagHref="/recipes"
+        select={false}
+        filtered={course !== null}
+      />,
+    );
+  }
+
+  it('has a Course menu with Any and the eight courses', () => {
+    const markup = renderCourse(null);
+    const menu = /<select id="course" name="course"[^>]*>(.*?)<\/select>/s.exec(markup)![1]!;
+    expect([...menu.matchAll(/<option value="([^"]*)"/g)].map((match) => match[1])).toEqual([
+      '',
+      'main',
+      'side',
+      'dessert',
+      'breakfast',
+      'baking',
+      'snack',
+      'drink',
+      'basic',
+    ]);
+    expect(markup).toContain('<label for="course">Course</label>');
+  });
+
+  it('shows the chosen course as selected', () => {
+    expect(renderCourse('dessert')).toMatch(
+      /<option value="dessert" selected="">Dessert<\/option>/,
     );
   });
 });

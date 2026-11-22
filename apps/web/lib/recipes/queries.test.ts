@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { RecipeRole, RecipeStatus } from './types';
+import type { RecipeCourse, RecipeRole, RecipeStatus } from './types';
 import {
   filtersToQuery,
   listPaging,
@@ -24,6 +24,7 @@ interface FakeRow {
   updated_at: string;
   search_text: string;
   tags: string[];
+  courses: RecipeCourse[];
 }
 
 // The server's row cap per request, as on PostgREST by default.
@@ -35,6 +36,8 @@ let requests: { from: number; to: number }[] = [];
 let searches: string[][] = [];
 /** The `contains` values on `tags` of each request, as sent. */
 let tagFilters: string[][][] = [];
+/** The `contains` values on `courses` of each request, as sent. */
+let courseFilters: string[][][] = [];
 
 /**
  * Read one array literal element as Postgres does: a quoted element with
@@ -67,6 +70,7 @@ class FakeQuery {
   private readonly orders: Order[] = [];
   private readonly searchPatterns: string[] = [];
   private readonly tagValues: string[][] = [];
+  private readonly courseValues: string[][] = [];
   private window: { from: number; to: number } | null = null;
 
   select() {
@@ -96,6 +100,7 @@ class FakeQuery {
   }
   contains(column: keyof FakeRow, values: string[]) {
     if (column === 'tags') this.tagValues.push(values);
+    if (column === 'courses') this.courseValues.push(values);
     // The builder joins the values with commas inside braces.
     const wanted = values.join(',').split(',').map(readElement);
     this.tests.push((row) =>
@@ -119,6 +124,7 @@ class FakeQuery {
     requests.push({ from, to });
     searches.push(this.searchPatterns);
     tagFilters.push(this.tagValues);
+    courseFilters.push(this.courseValues);
     const rows = table
       .filter((row) => this.tests.every((test) => test(row)))
       .sort((a, b) => compareBy(this.orders, a, b))
@@ -172,6 +178,11 @@ function makeRecipes(count: number): FakeRow[] {
       ...(n % 4 === 0 ? ['null'] : []),
       ...(n % 6 === 0 ? ['say "when"'] : []),
     ],
+    courses: [
+      ...(n % 2 === 0 ? (['main'] as const) : []),
+      ...(n % 5 === 0 ? (['side'] as const) : []),
+      ...(n % 11 === 0 ? (['dessert'] as const) : []),
+    ],
   }));
 }
 
@@ -193,6 +204,7 @@ beforeEach(() => {
   requests = [];
   searches = [];
   tagFilters = [];
+  courseFilters = [];
 });
 
 describe('listRecipes paging', () => {
@@ -384,5 +396,44 @@ describe('listRecipes tag filter', () => {
     for (const item of list.items) {
       expect(table.find((row) => row.id === item.id)!.tags).toContain('soup');
     }
+  });
+});
+
+describe('listRecipes course filter', () => {
+  beforeEach(() => {
+    table = makeRecipes(120);
+  });
+
+  it.each<RecipeCourse>(['main', 'side', 'dessert'])(
+    'finds recipes with the %s course',
+    async (course) => {
+      const { items } = await listRecipes(parseFilters({ course, status: 'all', limit: '200' }));
+      const expected = table.filter((row) => row.courses.includes(course)).map((row) => row.id);
+      expect(expected.length).toBeGreaterThan(0);
+      expect(new Set(items.map((item) => item.id))).toEqual(new Set(expected));
+      expect(courseFilters).toEqual([[[course]]]);
+    },
+  );
+
+  it.each<[string, Record<string, string>]>([
+    ['no course', {}],
+    ['a name that is not a course', { course: 'starter' }],
+    ['a course in capitals', { course: 'Main' }],
+  ])('sends no course filter for %s', async (_name, params) => {
+    await listRecipes(parseFilters(params));
+    expect(courseFilters).toEqual([[]]);
+  });
+
+  it('combines with the tag and the search', async () => {
+    const { items } = await listRecipes(
+      parseFilters({ course: 'main', tag: 'soup', q: 'rice', status: 'all', limit: '200' }),
+    );
+    for (const item of items) {
+      const row = table.find((candidate) => candidate.id === item.id)!;
+      expect(row.courses).toContain('main');
+      expect(row.tags).toContain('soup');
+    }
+    expect(courseFilters).toEqual([[['main']]]);
+    expect(tagFilters).toEqual([[['"soup"']]]);
   });
 });

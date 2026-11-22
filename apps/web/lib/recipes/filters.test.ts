@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { RecipeCourse } from './types';
 import {
   escapeLikePattern,
   filtersToQuery,
@@ -15,6 +16,7 @@ import {
   statusesFor,
   tagArrayElement,
   tagHref,
+  courseHref,
   type RecipeFilters,
   type SearchParamsInput,
   withoutEmptyParams,
@@ -27,6 +29,7 @@ const defaults: RecipeFilters = {
   maxActive: null,
   reviewed: null,
   tag: null,
+  course: null,
   select: false,
   limit: PAGE_SIZE,
 };
@@ -45,6 +48,7 @@ describe('parseFilters', () => {
         maxActive: '30',
         reviewed: 'no',
         tag: ' Main  Dish ',
+        course: 'side',
         select: '1',
         limit: '60',
       }),
@@ -55,6 +59,7 @@ describe('parseFilters', () => {
       maxActive: 30,
       reviewed: 'no',
       tag: 'main dish',
+      course: 'side',
       select: true,
       limit: 60,
     });
@@ -91,6 +96,11 @@ describe('parseFilters', () => {
     [{ tag: 'a'.repeat(41) }, { tag: null }],
     [{ tag: 'soup,stew' }, { tag: null }],
     [{ tag: ['stew', 'soup'] }, { tag: 'stew' }],
+    [{ course: 'dessert' }, { course: 'dessert' }],
+    [{ course: ['main', 'side'] }, { course: 'main' }],
+    [{ course: 'Main' }, { course: null }],
+    [{ course: 'starter' }, { course: null }],
+    [{ course: '' }, { course: null }],
     [{ reviewed: '' }, { reviewed: null }],
     [{ select: 'true' }, { select: false }],
     [{ select: '' }, { select: false }],
@@ -145,11 +155,12 @@ describe('filtersToQuery', () => {
         maxActive: 20,
         reviewed: 'no',
         tag: 'main & side',
+        course: 'baking',
         select: true,
         limit: 40,
       }),
     ).toBe(
-      '?q=soup+%26+stew&status=all&role=prep&maxActive=20&reviewed=no&tag=main+%26+side&select=1&limit=40',
+      '?q=soup+%26+stew&status=all&role=prep&maxActive=20&reviewed=no&tag=main+%26+side&course=baking&select=1&limit=40',
     );
   });
 
@@ -165,6 +176,7 @@ describe('filtersToQuery', () => {
       maxActive: 15,
       reviewed: 'yes',
       tag: 'say "when" & more',
+      course: 'drink',
       select: true,
       limit: 80,
     };
@@ -187,6 +199,7 @@ describe('hasActiveFilters', () => {
     { maxActive: 0 },
     { reviewed: 'no' as const },
     { tag: 'soup' },
+    { course: 'main' as const },
   ])('is true for %j', (change) => {
     expect(hasActiveFilters({ ...defaults, ...change })).toBe(true);
   });
@@ -331,5 +344,14 @@ describe('withoutEmptyParams', () => {
     ['a value needing escape', { q: 'a&b', role: '' }, '?q=a%26b'],
   ])('with %s gives %j', (_name, params, expected) => {
     expect(withoutEmptyParams(params)).toBe(expected);
+  });
+});
+
+describe('courseHref', () => {
+  it.each<[RecipeCourse, string]>([
+    ['main', '/recipes?course=main'],
+    ['dessert', '/recipes?course=dessert'],
+  ])('for %s is %s', (course, href) => {
+    expect(courseHref(course)).toBe(href);
   });
 });

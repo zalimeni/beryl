@@ -74,6 +74,8 @@ export async function saveRecipe(
     rating: input.rating,
     // Always sent, so clearing the field removes the tags.
     tags: input.tags,
+    // Always sent, so clearing every chip removes the courses.
+    courses: input.courses,
     reviewed: options.reviewed ?? true,
     // Always sent, so an unticked box turns the switch off.
     exclude_from_fixtures: input.excludeFromFixtures,

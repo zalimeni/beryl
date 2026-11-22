@@ -210,6 +210,7 @@ export function captionFormValues(
     ingredients: recipe.ingredients.join('\n'),
     steps: recipe.steps.join('\n'),
     tags: '',
+    courses: '',
     excludeFromFixtures: '',
   };
 }
