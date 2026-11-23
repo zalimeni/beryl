@@ -552,6 +552,19 @@ function pushRaw(
   ]);
 }
 
+/** Acknowledge only: p_items is null. `delivered` null is sent as SQL null. */
+async function ack(
+  hash: string,
+  delivered: string[] | null,
+  list: string = GROCERIES,
+): Promise<PushResult> {
+  const result = await db.query<{ r: PushResult }>(
+    `select public.grocery_sync_push_v2($1, $2, null, $3::jsonb) as r`,
+    [hash, list, delivered === null ? null : JSON.stringify(delivered)],
+  );
+  return result.rows[0]!.r;
+}
+
 const counts = (r: PushResult): PushCounts => ({
   seen: r.seen,
   delivered: r.delivered,
@@ -874,6 +887,161 @@ describe('push', () => {
     });
   });
 
+  describe('acknowledge only (p_items null)', () => {
+    interface AckCase {
+      name: string;
+      lines: Array<{ n: number } & Parameters<typeof addLine>[1]>;
+      hash: string;
+      delivered: number[];
+      result: PushCounts;
+      after: Record<number, LineAfter>;
+    }
+    const unchanged = (status: string, list: string | null = null): LineAfter =>
+      after(status, { list });
+
+    it.each<AckCase>([
+      {
+        name: 'a claimed line, on this device, goes on the list',
+        lines: [{ n: 1, status: 'claimed', device: A }],
+        hash: hashes.a,
+        delivered: [1],
+        result: { ...none, delivered: 1, open: 1 },
+        after: { 1: after('on_list', { list: GROCERIES, device: A, claimed: true, moved: true }) },
+      },
+      {
+        name: 'a line claimed by another device goes on the list',
+        lines: [{ n: 1, status: 'claimed', device: B }],
+        hash: hashes.a,
+        delivered: [1],
+        result: { ...none, delivered: 1, open: 1 },
+        after: { 1: after('on_list', { list: GROCERIES, device: B, claimed: true, moved: true }) },
+      },
+      {
+        name: 'a pending line goes on the list',
+        lines: [{ n: 1 }],
+        hash: hashes.a,
+        delivered: [1],
+        result: { ...none, delivered: 1, open: 1 },
+        after: { 1: after('on_list', { list: GROCERIES, moved: true }) },
+      },
+      {
+        name: 'an on_list line on the same list is neither removed nor touched',
+        lines: [{ n: 1, status: 'on_list', listName: GROCERIES }, { n: 2 }],
+        hash: hashes.a,
+        delivered: [2],
+        result: { ...none, delivered: 1, open: 2 },
+        after: {
+          1: unchanged('on_list', GROCERIES),
+          2: after('on_list', { list: GROCERIES, moved: true }),
+        },
+      },
+      {
+        name: 'an on_list line delivered again stays as it was, on its own list',
+        lines: [{ n: 1, status: 'on_list', listName: OTHER_LIST }],
+        hash: hashes.a,
+        delivered: [1],
+        result: none,
+        after: { 1: unchanged('on_list', OTHER_LIST) },
+      },
+      {
+        name: 'bought and removed lines do not change',
+        lines: [
+          { n: 1, status: 'bought', listName: GROCERIES },
+          { n: 2, status: 'removed', listName: GROCERIES },
+        ],
+        hash: hashes.a,
+        delivered: [1, 2],
+        result: none,
+        after: { 1: unchanged('bought', GROCERIES), 2: unchanged('removed', GROCERIES) },
+      },
+      {
+        name: 'a claimed line that is not delivered stays claimed',
+        lines: [{ n: 1, status: 'claimed', device: A }],
+        hash: hashes.a,
+        delivered: [],
+        result: none,
+        after: { 1: after('claimed', { device: A, claimed: true }) },
+      },
+    ])('$name', async (c) => {
+      for (const { n, ...fields } of c.lines) await addLine(n, fields);
+      await db.exec(`update public.grocery_queue set status_at = now() - interval '1 day'`);
+
+      const result = await ack(
+        c.hash,
+        c.delivered.map((n) => lineId(n)),
+      );
+      expect(counts(result)).toEqual(c.result);
+      expect(await linesAfter()).toEqual(c.after);
+      expect(await purchasesAfter()).toEqual([]);
+    });
+
+    it.each<[string, string[] | null]>([
+      ['null', null],
+      ['empty', []],
+      ['ids that are not uuids or not found', ['x', lineId(99)]],
+    ])('changes no line when p_delivered is %s', async (_name, delivered) => {
+      await addLine(1, { status: 'claimed', device: A });
+      await addLine(2);
+      await addLine(3, { status: 'on_list', listName: GROCERIES });
+      const state = {
+        lines: ((await pushState()) as { lines: unknown }).lines,
+        purchases: await purchasesAfter(),
+      };
+
+      const result = await ack(hashes.a, delivered);
+      expect(counts(result)).toEqual({ ...none, open: 1 });
+      expect(result).toMatchObject({ list: GROCERIES, listChanged: false });
+      expect({
+        lines: ((await pushState()) as { lines: unknown }).lines,
+        purchases: await purchasesAfter(),
+      }).toEqual(state);
+    });
+
+    it('sets no last_seen_at or last_seen_title and writes no purchase or bought', async () => {
+      await addLine(1, { status: 'claimed', device: A });
+      await addLine(2, { status: 'on_list', listName: GROCERIES });
+      await ack(hashes.a, [lineId(1)]);
+      expect(
+        await rows(`select last_seen_at, last_seen_title from public.grocery_queue order by id`),
+      ).toEqual([
+        { last_seen_at: null, last_seen_title: null },
+        { last_seen_at: null, last_seen_title: null },
+      ]);
+      expect(await rows(`select 1 from public.grocery_purchases`)).toEqual([]);
+      expect(await rows(`select 1 from public.grocery_queue where status = 'bought'`)).toEqual([]);
+    });
+
+    it('still moves the device times and reports the list', async () => {
+      await ack(hashes.a, null, OTHER_LIST);
+      expect(
+        await rows(
+          `select reported_list_name, last_used_at is not null as used,
+                  last_push_at is not null as pushed
+           from public.grocery_devices where id = $1`,
+          [A],
+        ),
+      ).toEqual([{ reported_list_name: OTHER_LIST, used: true, pushed: true }]);
+    });
+
+    it('still needs a list name, and a null is not the same as a JSON null', async () => {
+      await addLine(1);
+      await db.exec(`update public.grocery_queue set status_at = now() - interval '1 day'`);
+      expect(await errorCode(pushRaw(hashes.a, null, null, '[]'))).toBe(INVALID_PARAMETER);
+      expect(await errorCode(pushRaw(hashes.a, '  ', null, '[]'))).toBe(INVALID_PARAMETER);
+      expect(await errorCode(pushRaw(hashes.a, GROCERIES, 'null', '[]'))).toBe(INVALID_PARAMETER);
+      expect(await errorCode(pushRaw(hashes.a, GROCERIES, null, '{}'))).toBe(INVALID_PARAMETER);
+      expect(await errorCode(pushRaw(hashes.unknown, GROCERIES, null, '[]'))).toBe(
+        INVALID_AUTHORIZATION,
+      );
+      expect((await linesAfter())[1]).toEqual(after('pending'));
+    });
+
+    it('is not used for an empty list: [] is a snapshot and removes', async () => {
+      await addLine(1, { status: 'on_list', listName: GROCERIES });
+      expect(counts(await push(byA([])))).toEqual({ ...none, removed: 1 });
+    });
+  });
+
   it('returns exactly the fields of the push response that the database owns', async () => {
     expect(Object.keys(await push(byA([]))).sort()).toEqual([
       'bought',
@@ -988,7 +1156,7 @@ describe('push', () => {
       ['no list name', null, '[]', '[]'],
       ['a blank list name', '  ', '[]', '[]'],
       ['a list name over 100 characters', 'x'.repeat(101), '[]', '[]'],
-      ['no items', GROCERIES, null, '[]'],
+      ['items that are a JSON null', GROCERIES, 'null', '[]'],
       ['items that are not a list', GROCERIES, '{}', '[]'],
       ['more than 500 items', GROCERIES, many(501, { line: lineId(1), title: 'x' }), '[]'],
       ['an item that is not an object', GROCERIES, '[1]', '[]'],

@@ -9,7 +9,7 @@
 -- unmarked items:
 --
 -- - p_list: the name of the device's Reminders list, 1 to 100 characters.
--- - p_items: a JSON array of at most 500 objects
+-- - p_items: null, or a JSON array of at most 500 objects
 --     { "line": text, "title": text, "completed"?: boolean | null,
 --       "completedAt"?: ISO 8601 text with a zone | null }
 --   "line" is the line id from the reminder URL. A line that is not a
@@ -18,9 +18,24 @@
 --   by line id. A missing "completed" counts as completed only when
 --   "completedAt" is set. Two items for one line merge: open when any copy
 --   is open, with the latest completion date.
+--   Null means acknowledge only (see below).
 -- - p_delivered: null or a JSON array of at most 100 line ids (text): the
 --   lines from the pull that the Shortcut added. An id that is not a uuid,
 --   or that does not exist, is ignored.
+--
+-- Acknowledge only: p_items null. The phone sends no snapshot of its list,
+-- only the lines it added. The function then processes p_delivered alone,
+-- by the rule below (pending or claimed, on any device, becomes on_list
+-- with list_name = p_list; other states do not change). It records no
+-- sighting, moves no last_seen_at or last_seen_title, marks nothing
+-- bought, writes no purchase, and removes nothing: the removal rule, the
+-- release of lines claimed by this device, and the unknown count are all
+-- off. p_list is still required. A null or empty p_delivered changes no
+-- line. The output has the same keys, with seen, bought, removed, and
+-- unknown at 0; delivered counts the lines that moved, and open counts
+-- the on_list lines last seen on p_list. The device times move as usual.
+-- An empty p_items list is not acknowledge only: it is a snapshot of an
+-- empty list.
 --
 -- State rules, for each line, from the state before this push:
 --
@@ -77,6 +92,7 @@ declare
   c_max_items constant integer := 500;
   c_max_delivered constant integer := 100;
   c_title_limit constant integer := 200;
+  v_ack constant boolean := p_items is null;
   v_item jsonb;
   v_n integer;
   v_line text;
@@ -109,10 +125,10 @@ begin
       using errcode = '22023';
   end if;
 
-  if p_items is null or pg_catalog.jsonb_typeof(p_items) <> 'array' then
+  if not v_ack and pg_catalog.jsonb_typeof(p_items) <> 'array' then
     raise exception 'Send the items as a list.' using errcode = '22023';
   end if;
-  if pg_catalog.jsonb_array_length(p_items) > c_max_items then
+  if not v_ack and pg_catalog.jsonb_array_length(p_items) > c_max_items then
     raise exception 'Send at most % items at a time.', c_max_items using errcode = '22023';
   end if;
 
@@ -139,7 +155,7 @@ begin
 
   for v_item, v_n in
     select e.value, e.ordinality::integer
-    from pg_catalog.jsonb_array_elements(p_items) with ordinality as e(value, ordinality)
+    from pg_catalog.jsonb_array_elements(coalesce(p_items, '[]'::jsonb)) with ordinality as e(value, ordinality)
     order by e.ordinality
   loop
     if pg_catalog.jsonb_typeof(v_item) <> 'object' then
@@ -239,8 +255,8 @@ begin
     from public.grocery_queue as q
     where q.id = any (v_ids)
        or q.id = any (v_delivered)
-       or (q.status = 'on_list' and q.list_name = p_list)
-       or (q.status = 'claimed' and q.claimed_device_id = device)
+       or (not v_ack and q.status = 'on_list' and q.list_name = p_list)
+       or (not v_ack and q.status = 'claimed' and q.claimed_device_id = device)
     order by q.id
     for update
   ) as l;
@@ -282,6 +298,7 @@ begin
               when m.id is not null then 'on_list'
               when q.id = any (v_delivered) and q.status in ('pending', 'claimed') then 'on_list'
               when q.id = any (v_delivered) then q.status::text
+              when v_ack then q.status::text
               when q.status = 'on_list' and q.list_name = p_list then 'removed'
               when q.status = 'claimed' and q.claimed_device_id = device then 'pending'
               else q.status::text
@@ -365,7 +382,7 @@ end;
 $$;
 
 comment on function public.grocery_sync_push_v2(text, text, jsonb, jsonb) is
-  'For the grocery-sync Edge Function. Checks the device token hash (sync devices only), applies the v2 line state rules to the pushed items and delivered ids, records at most one purchase per line, stores the reported list name on the device, and returns {list, listChanged, seen, delivered, bought, removed, unknown, open}. Raises SQLSTATE 28000 for an unknown, revoked, or non-sync device and 22023 for bad input.';
+  'For the grocery-sync Edge Function. Checks the device token hash (sync devices only), applies the v2 line state rules to the pushed items and delivered ids (a null items list means acknowledge only: delivered ids alone, no sightings, purchases, or removals), records at most one purchase per line, stores the reported list name on the device, and returns {list, listChanged, seen, delivered, bought, removed, unknown, open}. Raises SQLSTATE 28000 for an unknown, revoked, or non-sync device and 22023 for bad input.';
 
 revoke execute on function public.grocery_sync_push_v2(text, text, jsonb, jsonb)
   from public, anon, authenticated;
