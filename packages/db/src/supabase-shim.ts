@@ -10,6 +10,9 @@
  * - an `auth` schema with a minimal `auth.users` table;
  * - `auth.uid()` and `auth.jwt()`, which read the `request.jwt.claims`
  *   setting the same way Supabase's versions do;
+ * - a `storage` schema with minimal `storage.buckets` and
+ *   `storage.objects` tables, row-level security on objects as on the
+ *   platform, the platform's table grants, and `storage.foldername()`;
  * - the default privileges of `postgres` in `public` as a new project
  *   has them (see `platformDefaultPrivilegesSql`).
  *
@@ -86,6 +89,36 @@ as $$
     nullif(current_setting('request.jwt.claims', true), '')
   )::jsonb
 $$;
+
+create schema storage;
+grant usage on schema storage to anon, authenticated, service_role;
+
+create table storage.buckets (
+  id text primary key,
+  name text not null unique,
+  public boolean not null default false,
+  file_size_limit bigint,
+  allowed_mime_types text[]
+);
+
+create table storage.objects (
+  id uuid primary key default gen_random_uuid(),
+  bucket_id text references storage.buckets (id),
+  name text,
+  owner uuid,
+  metadata jsonb,
+  created_at timestamptz not null default now(),
+  unique (bucket_id, name)
+);
+alter table storage.objects enable row level security;
+
+-- As on the platform: the API roles hold the table grants, and the
+-- policies decide.
+grant all on storage.buckets, storage.objects to anon, authenticated, service_role;
+
+create function storage.foldername(name text) returns text[]
+language sql immutable
+as $$ select (string_to_array(name, '/'))[1:cardinality(string_to_array(name, '/')) - 1] $$;
 
 grant usage on schema public to anon, authenticated, service_role;
 ${platformDefaultPrivilegesSql}`;

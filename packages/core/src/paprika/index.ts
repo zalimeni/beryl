@@ -18,3 +18,4 @@ export {
   TAG_LIMITS,
   type CleanedTags,
 } from './tags';
+export { readPaprikaPhoto, type PaprikaPhoto } from './photo';

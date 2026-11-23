@@ -126,6 +126,11 @@ export interface RunDeps {
     input: RecipeInput,
     rows: readonly RecipeIngredientRow[],
   ): Promise<{ ok: true; value: string } | { ok: false; message: string }>;
+  /**
+   * Keep the picture a linked page showed, after the recipe is saved. Best
+   * effort: a failure means no picture. Never throws.
+   */
+  attachImage?(recipeId: string, imageUrl: string): Promise<unknown>;
   /** True when an open To fix item already names this link. */
   hasOpenFailure(url: string): Promise<boolean>;
   recordFailure(item: AttentionInput): Promise<void>;
@@ -281,6 +286,7 @@ export async function runInstagramImport(request: RunRequest, deps: RunDeps): Pr
     }
     let from: ImportedPost['from'] = 'caption';
     let values: RecipeFormValues;
+    let imageUrl: string | null = null;
     if (outcome.kind === 'linked') {
       from = 'linked-page';
       // The page may be saved already, from URL import or an earlier run.
@@ -296,6 +302,7 @@ export async function runInstagramImport(request: RunRequest, deps: RunDeps): Pr
         continue;
       }
       values = linkedFormValues(outcome.outcome.values, link.url);
+      imageUrl = outcome.outcome.imageUrl;
     } else {
       values = captionFormValues(outcome.recipe, link.url, outcome.author);
     }
@@ -315,6 +322,13 @@ export async function runInstagramImport(request: RunRequest, deps: RunDeps): Pr
     if (!result.ok) {
       await fail(link.url, 'save-failed');
       continue;
+    }
+    if (imageUrl !== null && deps.attachImage) {
+      try {
+        await deps.attachImage(result.value, imageUrl);
+      } catch {
+        console.error('instagram recipe image failed');
+      }
     }
     saved.add(link.url);
     report.imported.push({ url: link.url, id: result.value, title: parsed.data.title, from });

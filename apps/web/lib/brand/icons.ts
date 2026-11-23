@@ -104,15 +104,22 @@ export function markPlacement(size: number, scale: number): MarkPlacement {
 }
 
 /**
+ * How far the Home Screen icon source (`logo-icon.*`) is zoomed in: the art
+ * spans about 84% of the square, up from 63%. `docs/design-assets/icon.py`
+ * makes the file and keeps the same number.
+ */
+export const ICON_ZOOM = 4 / 3;
+
+/**
  * The icon as drawn from the Home Screen icon source (`logo-icon.*`). That
- * picture is already on the cream ground with its own margin, inside the
- * maskable safe zone, so every full-size icon, the maskable one too, shows it
- * edge to edge. The tab icons (no ground) keep the small mark, because the
- * badge does not read at 16px.
+ * picture is on the cream ground and zoomed in (see `ICON_ZOOM`), so the plain
+ * and Apple icons show it edge to edge. The maskable icon shows it smaller, by
+ * the same zoom, so the art stays inside the safe zone. The tab icons (no
+ * ground) keep the small mark, because the badge does not read at 16px.
  */
 export function fromIconSource(icon: PwaIcon): PwaIcon | null {
   if (icon.ground === 'none') return null;
-  return { ...icon, ground: 'ground', markScale: 1 };
+  return { ...icon, ground: 'ground', markScale: icon.maskable ? 1 / ICON_ZOOM : 1 };
 }
 
 /** A `<link>` for the page head: where the icon is, and its size. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseAddInput, parseRemoveInput, parseSwapInput } from './input';
+import { parseAddExtraInput, parseAddInput, parseRemoveInput, parseSwapInput } from './input';
 
 const RECIPE = '3f2b8c1e-5d4a-4e7b-9a60-1c2d3e4f5a6b';
 const ENTRY = '4a2b8c1e-5d4a-4e7b-9a60-1c2d3e4f5a6b';
@@ -46,5 +46,23 @@ describe('parseRemoveInput', () => {
     [{}, false],
   ])('%j gives ok %s', (fields, ok) => {
     expect(parseRemoveInput(form(fields)).ok).toBe(ok);
+  });
+});
+
+describe('parseAddExtraInput', () => {
+  it('reads a meal and a recipe', () => {
+    expect(parseAddExtraInput(form({ meal: ENTRY, recipe_id: RECIPE }))).toEqual({
+      ok: true,
+      value: { mealId: ENTRY, recipeId: RECIPE },
+    });
+  });
+
+  it.each([
+    ['no meal', { recipe_id: RECIPE }],
+    ['a bad meal id', { meal: 'nope', recipe_id: RECIPE }],
+    ['no recipe', { meal: ENTRY }],
+    ['a bad recipe id', { meal: ENTRY, recipe_id: 'nope' }],
+  ])('rejects %s', (_name, fields) => {
+    expect(parseAddExtraInput(form(fields)).ok).toBe(false);
   });
 });

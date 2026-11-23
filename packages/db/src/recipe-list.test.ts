@@ -200,7 +200,7 @@ describe('recipe_list search_text', () => {
     return rows.map((row) => row.id);
   }
 
-  it('keeps the earlier columns in order, then search_text, tags, and courses', async () => {
+  it('keeps the earlier columns in order, then search_text, tags, courses, and image_path', async () => {
     const { rows } = await db.query<{ column_name: string }>(
       `select column_name from information_schema.columns
        where table_schema = 'public' and table_name = 'recipe_list' order by ordinal_position`,
@@ -219,6 +219,7 @@ describe('recipe_list search_text', () => {
       'search_text',
       'tags',
       'courses',
+      'image_path',
     ]);
   });
 

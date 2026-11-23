@@ -54,3 +54,6 @@ export {
   type UrlCheck,
   type UrlRejection,
 } from './url-guard';
+export { findRecipeImageUrl, webImageAddress } from './find-image';
+export { fetchRecipeImage, type ImageFailure, type ImageFetchResult } from './fetch-image';
+export { imageExtension, MAX_IMAGE_BYTES, sniffImageType, type ImageType } from './sniff-image';

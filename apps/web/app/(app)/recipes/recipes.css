@@ -360,3 +360,21 @@
 .tag-filter {
   align-items: center;
 }
+
+/* The recipe picture, at the top of the recipe page. A fixed shape, so the
+   page does not jump while the picture loads. */
+.recipe-picture {
+  margin: 0 0 var(--space-5);
+  border: 1.5px solid var(--outline);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+  background: var(--swatch-1);
+}
+
+.recipe-picture img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+}

@@ -14,6 +14,7 @@ import {
   glyphScale,
   groundColor,
   fromIconSource,
+  ICON_ZOOM,
   markPlacement,
   MASKABLE_SAFE_ZONE,
   PWA_ICONS,
@@ -150,10 +151,19 @@ describe('logo icon rules', () => {
 });
 
 describe('fromIconSource', () => {
-  it('shows every full-size icon edge to edge on the cream ground, the maskable one too', () => {
-    for (const icon of [...PWA_ICONS, APPLE_TOUCH_ICON]) {
+  it('shows the plain and Apple icons edge to edge on the cream ground', () => {
+    for (const icon of [...PWA_ICONS, APPLE_TOUCH_ICON].filter((i) => !i.maskable)) {
       expect(fromIconSource(icon)).toMatchObject({ ground: 'ground', markScale: 1 });
     }
+  });
+
+  it('shrinks the zoomed source in the maskable icon back inside the safe zone', () => {
+    const maskable = PWA_ICONS.find((icon) => icon.maskable);
+    if (!maskable) throw new Error('no maskable icon');
+    const spec = fromIconSource(maskable);
+    expect(spec?.markScale).toBeCloseTo(1 / ICON_ZOOM);
+    // The art's farthest point is 40% of the unzoomed square from the centre.
+    expect(0.4 * ICON_ZOOM * (spec?.markScale ?? 1)).toBeLessThanOrEqual(0.4 + 1e-9);
   });
 
   it('leaves the tab icons on the mark', () => {

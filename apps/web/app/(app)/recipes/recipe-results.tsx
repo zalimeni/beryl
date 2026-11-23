@@ -14,6 +14,8 @@ import {
 } from '../../../lib/recipes/filters';
 import { formatRating, formatTimes } from '../../../lib/recipes/format';
 import { ROLE_LABELS } from '../../../lib/recipes/options';
+import { signRecipeImages } from '../../../lib/recipes/images/storage';
+import { createRecipesClient } from '../../../lib/recipes/db';
 import { listRecipes, type RecipeListItem } from '../../../lib/recipes/queries';
 import { BulkStatusForm } from './bulk-status-form';
 
@@ -100,6 +102,11 @@ export async function RecipeResults({ filters }: { filters: RecipeFilters }) {
     listRecipes(filters),
   ]);
   const filtered = hasActiveFilters(filters);
+  // Only the roomy cards show a picture. Signing makes one call for the page.
+  const thumbs =
+    items.length > 0 && !filters.select && density !== 'compact'
+      ? await signRecipeImages(await createRecipesClient(), items, 'thumb')
+      : new Map<string, string>();
 
   return (
     <>
@@ -152,6 +159,7 @@ export async function RecipeResults({ filters }: { filters: RecipeFilters }) {
                 </>
               }
               note={recipe.needs_review ? REVIEW_NOTE : undefined}
+              imageSrc={thumbs.get(recipe.id)}
             />
           ))}
         </ul>

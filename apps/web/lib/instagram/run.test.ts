@@ -53,6 +53,7 @@ const PIE_OUTCOME: ImportOutcome = {
   partial: false,
   host: 'example.test',
   lookupUrls: [PIE_URL, `${PIE_URL}/`],
+  imageUrl: 'https://cdn.example.test/pie.jpg',
 };
 
 function makeDeps(overrides: Partial<RunDeps> = {}) {
@@ -234,6 +235,52 @@ describe('a caption that links to a recipe page', () => {
       notes: `Saved from Instagram: ${PHOTO}`,
       status: 'to_try',
     });
+  });
+
+  it('keeps the linked page picture for the saved recipe, after the save', async () => {
+    const attachImage = vi.fn(async () => ({ ok: true }));
+    const { deps } = makeDeps({
+      attachImage,
+      fetchPage: async (link) => ({
+        ok: true,
+        finalUrl: link,
+        html: postPage(`Apple pie! Recipe at ${PIE_URL} #pie`),
+      }),
+    });
+    await runInstagramImport(request([PHOTO]), deps);
+    expect(attachImage).toHaveBeenCalledWith('recipe-1', 'https://cdn.example.test/pie.jpg');
+  });
+
+  it('still imports the recipe when the picture step throws', async () => {
+    const attachImage = vi.fn(async () => {
+      throw new Error('storage down');
+    });
+    const { deps } = makeDeps({
+      attachImage,
+      fetchPage: async (link) => ({
+        ok: true,
+        finalUrl: link,
+        html: postPage(`Apple pie! Recipe at ${PIE_URL} #pie`),
+      }),
+    });
+    const report = await runInstagramImport(request([PHOTO]), deps);
+    expect(report.failed).toEqual([]);
+    expect(report.imported).toHaveLength(1);
+  });
+
+  it('does not look for a picture when the page has none', async () => {
+    const attachImage = vi.fn(async () => ({ ok: true }));
+    const { deps } = makeDeps({
+      attachImage,
+      importLinked: async () => ({ ...PIE_OUTCOME, imageUrl: null }),
+      fetchPage: async (link) => ({
+        ok: true,
+        finalUrl: link,
+        html: postPage(`Apple pie! Recipe at ${PIE_URL} #pie`),
+      }),
+    });
+    await runInstagramImport(request([PHOTO]), deps);
+    expect(attachImage).not.toHaveBeenCalled();
   });
 
   it('skips a linked page that is already saved', async () => {

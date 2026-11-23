@@ -188,17 +188,49 @@ async function readBody(
   return bytes;
 }
 
+/** What the guarded fetch returns: the raw body, so each caller decides how to read it. */
+export type GuardedResult =
+  | {
+      readonly ok: true;
+      readonly bytes: Uint8Array;
+      readonly finalUrl: string;
+      /** The declared media type, lower case, without parameters. */
+      readonly mediaType: string;
+      /** The declared charset, or utf-8. */
+      readonly charset: string;
+    }
+  | {
+      readonly ok: false;
+      /** `wrong-type` means the declared media type was refused. The caller names it. */
+      readonly failure: FetchFailure | { readonly kind: 'wrong-type' };
+    };
+
+export interface GuardedOptions {
+  /** The Accept header to send. */
+  accept: string;
+  /** True when the declared media type may be read. */
+  acceptsType: (mediaType: string) => boolean;
+  /** The most bytes to read. */
+  maxBytes: number;
+}
+
 /**
- * Fetch a recipe page. Returns the page text and the address it came from
- * after redirects, or the reason it failed. It never throws. The page text
- * stays on the server: callers extract the fields and drop it.
+ * The one guarded fetch every outside request goes through: the address and
+ * its resolved IPs are checked, redirects are followed by hand with the same
+ * checks on each hop, one time limit covers everything, and the body is read
+ * up to a size limit. Never throws. Page and picture fetches share it, so
+ * there is one set of rules.
  */
-export async function fetchRecipePage(rawUrl: string, deps: FetchDeps): Promise<FetchResult> {
-  const maxBytes = deps.maxBytes ?? FETCH_LIMITS.maxBytes;
+export async function fetchGuarded(
+  rawUrl: string,
+  deps: FetchDeps,
+  options: GuardedOptions,
+): Promise<GuardedResult> {
   const maxRedirects = deps.maxRedirects ?? FETCH_LIMITS.maxRedirects;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), deps.timeoutMs ?? FETCH_LIMITS.timeoutMs);
   const { signal } = controller;
+  const stop = (failure: FetchFailure): GuardedResult => ({ ok: false, failure });
 
   try {
     let target = await checkTarget(rawUrl, undefined, deps, signal);
@@ -214,7 +246,7 @@ export async function fetchRecipePage(rawUrl: string, deps: FetchDeps): Promise<
           referrerPolicy: 'no-referrer',
           headers: {
             'user-agent': USER_AGENT,
-            accept: 'text/html,application/xhtml+xml;q=0.9',
+            accept: options.accept,
           },
           signal,
         }),
@@ -224,9 +256,9 @@ export async function fetchRecipePage(rawUrl: string, deps: FetchDeps): Promise<
       if (REDIRECT_STATUSES.has(response.status)) {
         const location = response.headers.get('location');
         discard(response);
-        if (hop >= maxRedirects) return fail({ kind: 'too-many-redirects' });
+        if (hop >= maxRedirects) return stop({ kind: 'too-many-redirects' });
         if (location === null || location.trim() === '') {
-          return fail({ kind: 'http-error', status: response.status });
+          return stop({ kind: 'http-error', status: response.status });
         }
         target = await checkTarget(location, target.href, deps, signal);
         continue;
@@ -234,20 +266,44 @@ export async function fetchRecipePage(rawUrl: string, deps: FetchDeps): Promise<
 
       if (response.status < 200 || response.status > 299) {
         discard(response);
-        return fail({ kind: 'http-error', status: response.status });
+        return stop({ kind: 'http-error', status: response.status });
       }
-      if (!HTML_TYPES.has(mediaType(response))) {
+      const type = mediaType(response);
+      if (!options.acceptsType(type)) {
         discard(response);
-        return fail({ kind: 'not-html' });
+        return { ok: false, failure: { kind: 'wrong-type' } };
       }
 
-      const bytes = await readBody(response, maxBytes, signal);
-      return { ok: true, html: decode(bytes, charsetOf(response)), finalUrl: target.href };
+      const bytes = await readBody(response, options.maxBytes, signal);
+      return {
+        ok: true,
+        bytes,
+        finalUrl: target.href,
+        mediaType: type,
+        charset: charsetOf(response),
+      };
     }
   } catch (error) {
-    if (error instanceof Stop) return fail(error.failure);
-    return fail(signal.aborted ? { kind: 'timeout' } : { kind: 'unreachable' });
+    if (error instanceof Stop) return stop(error.failure);
+    return stop(signal.aborted ? { kind: 'timeout' } : { kind: 'unreachable' });
   } finally {
     clearTimeout(timer);
   }
+}
+
+/**
+ * Fetch a recipe page. Returns the page text and the address it came from
+ * after redirects, or the reason it failed. It never throws. The page text
+ * stays on the server: callers extract the fields and drop it.
+ */
+export async function fetchRecipePage(rawUrl: string, deps: FetchDeps): Promise<FetchResult> {
+  const result = await fetchGuarded(rawUrl, deps, {
+    accept: 'text/html,application/xhtml+xml;q=0.9',
+    acceptsType: (type) => HTML_TYPES.has(type),
+    maxBytes: deps.maxBytes ?? FETCH_LIMITS.maxBytes,
+  });
+  if (!result.ok) {
+    return fail(result.failure.kind === 'wrong-type' ? { kind: 'not-html' } : result.failure);
+  }
+  return { ok: true, html: decode(result.bytes, result.charset), finalUrl: result.finalUrl };
 }
