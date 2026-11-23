@@ -48,6 +48,21 @@ describe('PickRecipeForm', () => {
     expect(markup).toContain('value="r-1"');
   });
 
+  it.each([
+    ['Prep session', 'About prep sessions', 'does not link a prep session'],
+    ['Leftovers', 'About leftovers', 'does not link leftovers'],
+  ])('explains %s with an info button', async (label, button, rule) => {
+    const markup = await render({});
+    expect(markup).toContain(label);
+    expect(markup).toContain(`aria-label="${button}"`);
+    expect(markup).toContain(rule);
+  });
+
+  it('has no info button for a weeknight meal', async () => {
+    const markup = await render({});
+    expect(markup.split('class="info-help"')).toHaveLength(3);
+  });
+
   describe('suggestions and the full list', () => {
     const a = { id: 'r-a', title: 'Apple pie' };
     const b = { id: 'r-b', title: 'Beef stew' };

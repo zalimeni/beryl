@@ -2,7 +2,9 @@
 
 import { useActionState } from 'react';
 import { CookPicture, LogoBust } from '../../../../components/ui/logo';
+import { InfoHelp } from '../../../../components/ui/info-help';
 import { idle } from '../../../../lib/forms';
+import { KIND_HELP } from '../../../../lib/plan/help';
 import { PLAN_SLOTS, SLOT_LABELS } from '../../../../lib/plan/options';
 import { logCookedAction, pickRecipeAction } from '../actions';
 
@@ -65,13 +67,28 @@ export function PickRecipeForm({
         {swapId || mealId || logging ? null : (
           <fieldset>
             <legend>Kind of meal</legend>
-            <div className="choice-row">
-              {PLAN_SLOTS.map((slot, index) => (
-                <label key={slot} className="check">
-                  <input type="radio" name="slot" value={slot} defaultChecked={index === 0} />
-                  {SLOT_LABELS[slot]}
-                </label>
-              ))}
+            <div className="plan-kinds">
+              {PLAN_SLOTS.map((slot, index) => {
+                const help = KIND_HELP[slot];
+                return (
+                  <div key={slot} className="plan-kind">
+                    <label className="check">
+                      <input type="radio" name="slot" value={slot} defaultChecked={index === 0} />
+                      {SLOT_LABELS[slot]}
+                    </label>
+                    {help ? (
+                      <>
+                        <p className="hint plan-kind-hint">{help.hint}</p>
+                        <InfoHelp label={help.buttonLabel}>
+                          {help.sheet.map((line) => (
+                            <p key={line}>{line}</p>
+                          ))}
+                        </InfoHelp>
+                      </>
+                    ) : null}
+                  </div>
+                );
+              })}
             </div>
           </fieldset>
         )}
