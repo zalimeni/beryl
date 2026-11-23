@@ -20,7 +20,7 @@ Directives:
 - `default-src 'self'`
 - `script-src 'self' 'unsafe-inline'` (plus `'unsafe-eval'` in development only)
 - `style-src 'self' 'unsafe-inline'`
-- `img-src 'self' https: data:`
+- `img-src 'self' data:` plus the Supabase https origin, read from `NEXT_PUBLIC_SUPABASE_URL`. Recipe pictures load from signed Storage addresses there, and from no other site.
 - `font-src 'self'` (Nunito is self-hosted by `next/font`)
 - `connect-src 'self'` plus the Supabase origin over https and wss
 - `manifest-src 'self'`

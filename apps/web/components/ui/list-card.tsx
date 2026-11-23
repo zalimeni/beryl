@@ -12,6 +12,8 @@ interface ListCardProps {
   pills?: ReactNode;
   /** A quiet note, such as a flag. */
   note?: ReactNode;
+  /** A signed address for a small picture. It replaces the letter tile. */
+  imageSrc?: string | null;
 }
 
 /**
@@ -19,13 +21,30 @@ interface ListCardProps {
  * then the title, a meta line, and pills. The whole card is one link. Render
  * it inside a `ul` of class `card-list`.
  */
-export function ListCard({ href, title, meta, pills, note }: ListCardProps) {
+export function ListCard({ href, title, meta, pills, note, imageSrc }: ListCardProps) {
   return (
     <Card as="li" className="list-card">
-      {/* Decorative: the title already says the same thing. */}
-      <span className={`swatch swatch-${swatchNumber(title)}`} aria-hidden="true">
-        {firstLetter(title)}
-      </span>
+      {imageSrc ? (
+        // Decorative: the title already says what it is. A plain img: the
+        // address is a signed one that changes on every load, so next/image
+        // would add an image proxy and a cache that never hits.
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={imageSrc}
+          alt=""
+          className="swatch swatch-image"
+          width={64}
+          height={64}
+          loading="lazy"
+          decoding="async"
+          referrerPolicy="no-referrer"
+        />
+      ) : (
+        // Decorative: the title already says the same thing.
+        <span className={`swatch swatch-${swatchNumber(title)}`} aria-hidden="true">
+          {firstLetter(title)}
+        </span>
+      )}
       <div className="list-card-text">
         <h2 className="card-title">
           <Link href={href} className="stretched">

@@ -31,6 +31,8 @@ export type ImportFormState =
       readonly host: string;
       /** Recipes already saved with the same source address. */
       readonly duplicates: readonly DuplicateRecipe[];
+      /** The page's picture address, kept for the save to fetch. Never shown or loaded. */
+      readonly imageUrl: string | null;
     };
 
 export const idleImportForm: ImportFormState = { status: 'idle' };

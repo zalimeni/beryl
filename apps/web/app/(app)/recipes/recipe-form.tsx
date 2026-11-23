@@ -31,6 +31,7 @@ import {
   type RecipeFormValues,
 } from '../../../lib/recipes/validate';
 import { INCOMPLETE_FIELD, INCOMPLETE_PREVIEW } from '../../../lib/recipes/import/partial';
+import { IMAGE_SOURCE_FIELD } from '../../../lib/recipes/images/paths';
 import { saveRecipeAction } from './actions';
 
 interface RecipeFormProps {
@@ -41,6 +42,8 @@ interface RecipeFormProps {
   cancelHref: string;
   /** The recipe was read from a preview-only page. A new recipe is then saved flagged. */
   incomplete?: boolean;
+  /** The picture address the import found. A new recipe fetches and stores it on save. */
+  imageUrl?: string | null;
 }
 
 /** The browser's localStorage, or null where it is missing or blocked. */
@@ -57,6 +60,7 @@ export function RecipeForm({
   initialValues,
   cancelHref,
   incomplete = false,
+  imageUrl = null,
 }: RecipeFormProps) {
   const [state, action, pending] = useActionState(saveRecipeAction, idleRecipeForm);
   const formRef = useRef<HTMLFormElement>(null);
@@ -95,6 +99,9 @@ export function RecipeForm({
       noValidate
     >
       {recipeId !== null ? <input type="hidden" name="id" value={recipeId} /> : null}
+      {imageUrl !== null && recipeId === null ? (
+        <input type="hidden" name={IMAGE_SOURCE_FIELD} value={imageUrl} />
+      ) : null}
       {incomplete && recipeId === null ? (
         <input type="hidden" name={INCOMPLETE_FIELD} value={INCOMPLETE_PREVIEW} />
       ) : null}

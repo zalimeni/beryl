@@ -10,6 +10,7 @@ import { buildIndex } from '../../../lib/recipes/build-rows';
 import { fetchRecipePage } from '@beryl/core';
 import { defaultDeps } from '../../../lib/recipes/import/node-deps';
 import { importRecipe } from '../../../lib/recipes/import/import-recipe';
+import { attachRecipeImage } from '../../../lib/recipes/images/attach';
 import { saveRecipe } from '../../../lib/recipes/mutations';
 import { loadCatalog } from '../../../lib/recipes/queries';
 
@@ -37,6 +38,7 @@ export async function importInstagramPostsAction(input: unknown): Promise<Instag
       importLinked: (url) => importRecipe(url, defaultDeps),
       loadIndex: async () => buildIndex(await loadCatalog()),
       save: (recipe, rows) => saveRecipe(null, recipe, rows, { reviewed: false }),
+      attachImage: (recipeId, imageUrl) => attachRecipeImage(recipeId, imageUrl),
       hasOpenFailure: hasOpenImportFailure,
       recordFailure: async (item) => {
         await recordAttentionItem(item);

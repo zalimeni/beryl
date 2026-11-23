@@ -35,10 +35,18 @@ export function supabaseOrigins(supabaseUrl: string | undefined): string[] {
 }
 
 /**
+ * The origin that serves recipe pictures, for img-src: the Supabase https
+ * origin only, not the websocket one. Empty when the value is unset or not a
+ * URL.
+ */
+export function supabaseImageOrigins(supabaseUrl: string | undefined): string[] {
+  return supabaseOrigins(supabaseUrl).slice(0, 1);
+}
+
+/**
  * The Content-Security-Policy value. Next.js writes small inline scripts into
  * each page, so scripts need 'unsafe-inline' until a per-request nonce is
- * added. Everything else is locked to this site, the Supabase origin, and
- * https images.
+ * added. Everything else is locked to this site and the Supabase origin.
  */
 export function buildCsp({ supabaseUrl, dev = false }: HeaderOptions = {}): string {
   const scripts = [kw('self'), kw('unsafe-inline'), ...(dev ? [kw('unsafe-eval')] : [])];
@@ -46,7 +54,10 @@ export function buildCsp({ supabaseUrl, dev = false }: HeaderOptions = {}): stri
     ['default-src', [kw('self')]],
     ['script-src', scripts],
     ['style-src', [kw('self'), kw('unsafe-inline')]],
-    ['img-src', [kw('self'), 'https:', 'data:']],
+    // Pictures come from this site, from data: addresses, and from the
+    // Supabase origin, where signed recipe-picture addresses point. Not from
+    // other sites: the browser never loads the address a recipe page gave.
+    ['img-src', [kw('self'), 'data:', ...supabaseImageOrigins(supabaseUrl)]],
     ['font-src', [kw('self')]],
     ['connect-src', [kw('self'), ...supabaseOrigins(supabaseUrl)]],
     ['manifest-src', [kw('self')]],

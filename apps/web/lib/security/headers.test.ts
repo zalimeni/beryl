@@ -31,7 +31,7 @@ describe('buildCsp', () => {
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self' https://claude.ai http://localhost:* http://127.0.0.1:*",
-    "img-src 'self' https: data:",
+    "img-src 'self' data: https://example.invalid",
     "connect-src 'self' https://example.invalid wss://example.invalid",
   ])('contains %s', (directive) => {
     expect(buildCsp({ supabaseUrl: url }).split('; ')).toContain(directive);
@@ -42,6 +42,21 @@ describe('buildCsp', () => {
     ['development', true, true],
   ])('eval only in dev (%s)', (_name, dev, allowed) => {
     expect(buildCsp({ supabaseUrl: url, dev }).includes("'unsafe-eval'")).toBe(allowed);
+  });
+
+  it('limits img-src to this site and data: when no Supabase URL is set', () => {
+    expect(buildCsp().split('; ')).toContain("img-src 'self' data:");
+  });
+
+  it.each([
+    ['https images from any host', 'https:'],
+    ['images from a host that is not Supabase', 'https://other.invalid'],
+    ['the websocket origin', 'wss://example.invalid'],
+  ])('img-src does not allow %s', (_name, source) => {
+    const imgSrc = buildCsp({ supabaseUrl: url })
+      .split('; ')
+      .find((directive) => directive.startsWith('img-src '));
+    expect(imgSrc?.split(' ')).not.toContain(source);
   });
 
   it('limits connect-src to this site when no Supabase URL is set', () => {
