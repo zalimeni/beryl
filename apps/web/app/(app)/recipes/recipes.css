@@ -288,27 +288,6 @@
   width: 100%;
 }
 
-/* A ticked row has a heavier accent edge as well as its ticked box, so the
-   state is never shown by colour alone. */
-.select-row:has(input:checked) {
-  box-shadow: inset 4px 0 0 var(--accent);
-}
-
-.select-row:has(input:focus-visible) {
-  outline: 2px solid var(--accent);
-  outline-offset: -4px;
-}
-
-.select-row label {
-  cursor: pointer;
-}
-
-/* The checkbox sits above the stretched label, so a tap on it still lands. */
-.select-row input {
-  position: relative;
-  z-index: 1;
-}
-
 /* Keep the actions within thumb reach while the list scrolls. On a phone the
    bar sits above the tab bar, never under it. */
 .bulk-bar {
@@ -353,6 +332,21 @@
 @media (min-width: 45rem) {
   .bulk-bar {
     bottom: 0;
+  }
+}
+
+/* The bar slides up when select mode starts. It is not drawn with reduced
+   motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .bulk-bar {
+    animation: bulk-bar-in 0.18s ease-out;
+  }
+
+  @keyframes bulk-bar-in {
+    from {
+      opacity: 0;
+      transform: translateY(0.5rem);
+    }
   }
 }
 
