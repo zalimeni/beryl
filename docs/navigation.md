@@ -28,6 +28,10 @@ Issues: #82, #94, #98, #99.
 - A recipe action or heading needs the recipe. It shows only when the recipe exists and the viewer can see it, so a missing recipe has no Edit button, and the not-found page keeps one `h1`. The slots call `getRecipe`, the cached lookup the recipe page makes too, so the normal path adds no query. Not found is a normal answer. A failed lookup draws no action and the bar never throws. On the edit page a failed lookup keeps "Edit recipe" as the bar's `h1`, because the error page then holds no heading of its own. The page shows the error itself.
 - A test lists every page in `app/(app)/` with its action and its secondary action for each role, and its title. It fails when a new page is not in the list, so each new page gets a decision. It also reads each page and loading file to check where the `h1` lives.
 
+## The More page
+
+The More page (`/settings`) reads no data itself, so its first paint has the rows every member has (Appearance, About Beryl, Account) and Sign out. The line naming the role, and the rows only some roles can open (Members, Devices, Household, Preferences), each stream in behind their own `Suspense`, with a placeholder of the same shape, after the member lookup. The role-gated rows come last, so nothing already drawn moves when they arrive. Each part still calls `requireRole`, so a visitor who is not a member is still redirected. Before this, the whole body waited on that lookup behind the loading skeleton (#344).
+
 ## When a page fails
 
 `app/(app)/error.tsx` catches an error thrown while a signed-in page loads, such as a failed query. It sits inside the group layout, so the bar and tabs stay. It shows one plain sentence, "Try again" (Next's `retry`, which fetches the page again), and a link to Recipes. It never shows the error's message. It logs only the `digest`, which matches the server log. It keeps one `h1`: where the bar holds the page's fixed title, the sentence is a paragraph, and elsewhere it is the `h1`. `app/global-error.tsx` shows the same content when the root layout fails, with its own document and the bar from the sign-in page. Queries still throw as before.

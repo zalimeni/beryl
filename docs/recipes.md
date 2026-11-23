@@ -254,13 +254,13 @@ A recipe is reviewed once a person saves it in the editor. Changing its status, 
 Select mode sets the status of many recipes in one step, for example after a large import.
 
 1. Optionally choose **Review: Not reviewed yet**, and press **Load more** until the recipes you want are shown.
-2. Press **Select** above the list. Each row becomes a checkbox. A tap anywhere on a row ticks it.
+2. Press **Select** above the list. A tick box comes in on each row, and the row links pause. A tap anywhere on a row ticks it.
 3. Press **Select all shown**, or tick rows one by one. The bar at the bottom says how many are selected.
 4. Press **Keep**, or **To try** or **Retire**.
 
 The list refreshes in place and the ticks clear. The bar says how many changed, such as "Marked 50 recipes as keep." A status change does not mark a recipe reviewed, so with "Not reviewed yet" chosen the changed recipes stay in the list. Press **Done** to leave select mode. After an error the ticks stay.
 
-Select mode always shows compact rows, whatever the density. Without JavaScript it is a plain form: the buttons still work, but there is no count and no "Select all shown".
+The list is the same list in both modes, in either density. It is one markup, inside the bulk form (`BulkStatusForm`): each row holds a tick box (`PickBox`) that is disabled and hidden until select mode, and its title is a link until select mode, then the box's label (`PickTitle`). Select mode adds only the tick boxes and the bulk bar, so every row keeps its order, its picture, and its height, and the page keeps its scroll position (the Select link does not scroll). A roomy card shows the box over the corner of its tile. A compact row makes room for it at the start, so a long title may wrap a line sooner. The box comes in with a short fade and the bar slides up. Both are off with `prefers-reduced-motion`. Leaving select mode clears the ticks. The compact row is drawn in `recipe-results.tsx` with the same classes as `ListRow`, because `ListRow` has no tick box. Without JavaScript it is a plain form: the buttons still work, but there is no count and no "Select all shown".
 
 The change is one call per 200 selected recipes to `public.set_recipes_status(recipe_ids uuid[], new_status recipe_status)`, which returns the number changed. You can select up to 1,000 recipes, the most the list shows. The app sends them in batches of 200 and adds up the counts. If a batch fails, the error says how many were changed before it, and the earlier batches stay changed.
 
@@ -467,7 +467,7 @@ A picture that cannot be kept never stops the save. The recipe is saved without 
 
 ### Showing it
 
-- **List.** A roomy card shows the thumbnail in place of the letter tile. A recipe with no picture keeps the letter. The compact rows and select mode show neither.
+- **List.** A roomy card shows the thumbnail in place of the letter tile. A recipe with no picture keeps the letter. The compact rows show neither. Select mode keeps the pictures.
 - **Recipe page.** The picture is at the top, under the title, in a 3 by 2 frame with the card outline.
 - Both use plain `img` elements with an empty `alt`, because the title already names the dish. They do not use `next/image`: the address is signed and changes on every load, so an image proxy would add a way to fetch any host and a cache that never hits.
 - The server makes a signed address for each picture on each page load, with `createSignedUrls`. It is valid for one hour. The server uses the signed-in member's own client, so the storage policy decides who gets one.
