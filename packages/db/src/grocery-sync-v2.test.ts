@@ -15,7 +15,7 @@ const ids = {
   admin: '00000000-0000-4000-8000-00000000000a',
   deviceA: '70000000-0000-4000-8000-0000000000a1',
   deviceB: '70000000-0000-4000-8000-0000000000b1',
-  capture: '70000000-0000-4000-8000-0000000000c1',
+  recipes: '70000000-0000-4000-8000-0000000000c1',
   revoked: '70000000-0000-4000-8000-0000000000d1',
   recipe1: '90000000-0000-4000-8000-000000000001',
   recipe2: '90000000-0000-4000-8000-000000000002',
@@ -24,7 +24,7 @@ const ids = {
 const hashes = {
   a: 'a'.repeat(64),
   b: 'b'.repeat(64),
-  capture: 'c'.repeat(64),
+  recipes: 'c'.repeat(64),
   revoked: 'd'.repeat(64),
   unknown: 'e'.repeat(64),
 };
@@ -131,8 +131,8 @@ beforeEach(async () => {
   );
   await db.query(
     `insert into public.grocery_devices (id, name, token_hash, created_by, purpose)
-     values ($1, 'Capture', $2, $3, 'capture')`,
-    [ids.capture, hashes.capture, ids.admin],
+     values ($1, 'Recipes phone', $2, $3, 'recipes')`,
+    [ids.recipes, hashes.recipes, ids.admin],
   );
   await db.query(
     `insert into public.grocery_devices (id, name, token_hash, created_by, purpose, revoked_at)
@@ -434,7 +434,7 @@ describe('pull', () => {
     });
 
     it.each([
-      ['a capture device', hashes.capture],
+      ['a recipes device', hashes.recipes],
       ['a revoked device', hashes.revoked],
       ['an unknown token', hashes.unknown],
       ['a malformed hash', 'not-a-hash'],
@@ -1264,7 +1264,7 @@ describe('push', () => {
     });
 
     it.each([
-      ['a capture device', hashes.capture],
+      ['a recipes device', hashes.recipes],
       ['a revoked device', hashes.revoked],
       ['an unknown token', hashes.unknown],
       ['a malformed hash', 'not-a-hash'],

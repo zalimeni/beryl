@@ -52,16 +52,16 @@ const MCP: VendorTarget = {
 };
 
 /**
- * The capture (share to Beryl) function's copies: the request handler, the
+ * The recipes (Add recipes) function's copies: the request handler, the
  * guarded page fetch, the recipe readers, and the ingredient parser. Two
  * sources share the name types.ts, so their copies are renamed.
  */
-const CAPTURE: VendorTarget = {
-  dir: 'supabase/functions/capture/core',
+const ADD_RECIPES: VendorTarget = {
+  dir: 'supabase/functions/recipes/core',
   files: [
-    { source: 'capture/draft.ts', copy: 'draft.ts' },
-    { source: 'capture/handler.ts', copy: 'handler.ts' },
-    { source: 'capture/summary.ts', copy: 'summary.ts' },
+    { source: 'add-recipes/draft.ts', copy: 'draft.ts' },
+    { source: 'add-recipes/handler.ts', copy: 'handler.ts' },
+    { source: 'add-recipes/summary.ts', copy: 'summary.ts' },
     { source: 'groceries/token.ts', copy: 'token.ts' },
     { source: 'ingredients/alternatives.ts', copy: 'alternatives.ts' },
     { source: 'ingredients/amount-last.ts', copy: 'amount-last.ts' },
@@ -99,7 +99,7 @@ const CAPTURE: VendorTarget = {
   ],
 };
 
-export const VENDOR_TARGETS: readonly VendorTarget[] = [GROCERY_SYNC, MCP, CAPTURE];
+export const VENDOR_TARGETS: readonly VendorTarget[] = [GROCERY_SYNC, MCP, ADD_RECIPES];
 
 /** The grocery-sync copies, kept under their old names. */
 export const VENDOR_DIR = GROCERY_SYNC.dir;

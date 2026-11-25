@@ -24,9 +24,9 @@ verify_jwt = false
 # (signature, issuer, audience, expiry, client_id). See docs/connector.md.
 verify_jwt = false
 
-[functions.capture]
+[functions.recipes]
 # Required. The share Shortcut sends a Beryl device token, not a Supabase
 # JWT, so the gateway check would reject every call. The function checks
 # the token hash, the issuing member's role, and a per-device rate limit
-# itself. See docs/share-to-beryl.md.
+# itself. See docs/add-recipes.md.
 verify_jwt = false

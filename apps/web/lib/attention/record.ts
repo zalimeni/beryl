@@ -7,7 +7,7 @@ export type RecordResult =
 
 /**
  * Add an item to the needs-attention list. Other features call this when
- * something did not work: an import that failed, a capture that is missing a
+ * something did not work: an import that failed, a recipe that is missing a
  * piece, a grocery item that could not be matched.
  *
  * It acts as the signed-in user, so row-level security applies and only an

@@ -1,7 +1,7 @@
 // What a device token may do, and the picker's choices. Pure.
 //
 // A device has a purpose, picked when it is added and never changed:
-// sync (grocery sync only) or capture (Add recipes only). No token does
+// sync (grocery sync only) or recipes (Add recipes only). No token does
 // both. The database enforces the purpose on every call; these helpers
 // only decide what the Devices page offers and shows.
 
@@ -11,7 +11,7 @@ import type { Database } from '../supabase/database.types';
 export type DevicePurpose = Database['public']['Enums']['device_purpose'];
 
 /** Every purpose, in the order the picker shows them. Grocery sync comes first. */
-export const DEVICE_PURPOSES = ['sync', 'capture'] as const satisfies readonly DevicePurpose[];
+export const DEVICE_PURPOSES = ['sync', 'recipes'] as const satisfies readonly DevicePurpose[];
 
 // Fails to compile if the database enum gains a purpose this list lacks.
 type UnlistedPurpose = Exclude<DevicePurpose, (typeof DEVICE_PURPOSES)[number]>;
@@ -32,13 +32,13 @@ export const DEFAULT_DEVICE_PURPOSE: DevicePurpose = 'sync';
 
 export const DEVICE_PURPOSE_LABELS: Readonly<Record<DevicePurpose, string>> = {
   sync: 'Grocery sync',
-  capture: 'Add recipes',
+  recipes: 'Add recipes',
 };
 
 /** What each purpose may do, shown beside the picker and in the list. */
 export const DEVICE_PURPOSE_HINTS: Readonly<Record<DevicePurpose, string>> = {
   sync: 'Syncs the grocery list. Cannot add recipes.',
-  capture: 'Adds recipes from the share sheet. Cannot sync the grocery list.',
+  recipes: 'Adds recipes from the share sheet. Cannot sync the grocery list.',
 };
 
 export function isDevicePurpose(value: unknown): value is DevicePurpose {

@@ -96,7 +96,7 @@ The web app uses only the publishable key. It never uses the secret key, so ever
 
 "All four" means select, insert, update, and delete.
 
-"Own" on `grocery_devices` means the devices that editor added (`created_by`). An editor may add a device, and see, rename, and revoke their own; an admin sees, renames, and revokes every device. Each device has a purpose, `sync` or `capture`, picked when it is added and never changed. See [Grocery sync](grocery-sync.md#device-tokens).
+"Own" on `grocery_devices` means the devices that editor added (`created_by`). An editor may add a device, and see, rename, and revoke their own; an admin sees, renames, and revokes every device. Each device has a purpose, `sync` or `recipes`, picked when it is added and never changed. See [Grocery sync](grocery-sync.md#device-tokens).
 
 The grocery tables have more rules, such as a token hash that nobody can read and a queue delete that works only on pending items. See [Grocery sync](grocery-sync.md#what-beryl-stores).
 

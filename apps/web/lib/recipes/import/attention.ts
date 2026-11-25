@@ -56,7 +56,7 @@ export const PARTIAL_DETAIL_REASON = 'preview-only';
  */
 export function partialRecipeItem(recipeId: string, sourceUrl: string | null): AttentionInput {
   return {
-    kind: 'capture_incomplete',
+    kind: 'recipe_incomplete',
     summary: 'Recipe may be incomplete: the site shows only a preview.',
     detail: {
       reason: PARTIAL_DETAIL_REASON,

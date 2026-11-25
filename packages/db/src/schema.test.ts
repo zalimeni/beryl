@@ -80,7 +80,6 @@ describe('migrations', () => {
       'attention_items',
       'attention_summary',
       'canonical_ingredients',
-      'capture_rate_limits',
       'cooked_meals',
       'fixture_export_lines',
       'grocery_devices',
@@ -100,6 +99,7 @@ describe('migrations', () => {
       'recipe_ingredients',
       'recipe_list',
       'recipes',
+      'recipes_rate_limits',
       'unmatched_wordings',
     ]);
   });
@@ -111,7 +111,7 @@ describe('migrations', () => {
        group by t.typname order by t.typname`,
     );
     expect(Object.fromEntries(rows.map((r) => [r.typname, r.labels]))).toEqual({
-      attention_kind: ['import_failed', 'capture_incomplete', 'grocery_unmapped', 'other'],
+      attention_kind: ['import_failed', 'recipe_incomplete', 'grocery_unmapped', 'other'],
       correction_kind: [
         'confirmed_right',
         'fixed_reading',
@@ -137,7 +137,7 @@ describe('migrations', () => {
       ],
       grocery_buy_as: ['pantry', 'whole', 'measured'],
       grocery_line_status: ['pending', 'claimed', 'on_list', 'bought', 'removed'],
-      device_purpose: ['sync', 'capture'],
+      device_purpose: ['sync', 'recipes'],
       member_role: ['admin', 'editor'],
       plan_slot: ['prep_session', 'weeknight_meal', 'leftovers'],
       preference_rule_type: ['reduce', 'avoid_as_main'],

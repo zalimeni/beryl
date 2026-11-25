@@ -73,7 +73,7 @@ beforeEach(async () => {
     `insert into public.grocery_devices (id, name, token_hash, created_by, purpose, revoked_at)
      values ($1, 'Test phone', $2, $5, 'sync', null),
             ($3, 'Old phone', $4, $5, 'sync', now()),
-            ($6, 'Editor phone', $7, $8, 'capture', null)`,
+            ($6, 'Editor phone', $7, $8, 'recipes', null)`,
     [
       ids.device,
       hash,
@@ -250,8 +250,8 @@ const policyCases: [string, string, Access][] = [
     },
   ],
   [
-    'issue a capture device',
-    `insert into public.grocery_devices (name, token_hash, purpose) values ('New phone', '${'d'.repeat(64)}', 'capture')`,
+    'issue a recipes device',
+    `insert into public.grocery_devices (name, token_hash, purpose) values ('New phone', '${'d'.repeat(64)}', 'recipes')`,
     {
       admin: ok(1),
       editor: ok(1),
@@ -299,7 +299,7 @@ const policyCases: [string, string, Access][] = [
   ],
   [
     'change a device purpose',
-    `update public.grocery_devices set purpose = 'capture'`,
+    `update public.grocery_devices set purpose = 'recipes'`,
     {
       admin: denied,
       editor: denied,
@@ -1043,7 +1043,7 @@ describe('device purpose', () => {
     ).toBe(ids.editor2);
   });
 
-  it('refuses a capture device on pull and push, like an unknown token', async () => {
+  it('refuses a recipes device on pull and push, like an unknown token', async () => {
     const refused = { status: 'error', code: INVALID_AUTHORIZATION };
     expect(await attempt(service, 'select public.grocery_sync_pull($1)', [editorHash])).toEqual(
       refused,

@@ -29,17 +29,13 @@ describe('attention kinds', () => {
   });
 
   it.each([
-    ['capture_incomplete', { reason: 'preview-only' }, PREVIEW_ONLY_LABEL],
-    [
-      'capture_incomplete',
-      { reason: 'preview-only', url: 'https://a.example' },
-      PREVIEW_ONLY_LABEL,
-    ],
-    ['capture_incomplete', { reason: 'other' }, KIND_LABELS.capture_incomplete],
-    ['capture_incomplete', {}, KIND_LABELS.capture_incomplete],
-    ['capture_incomplete', null, KIND_LABELS.capture_incomplete],
-    ['capture_incomplete', 'preview-only', KIND_LABELS.capture_incomplete],
-    ['capture_incomplete', ['preview-only'], KIND_LABELS.capture_incomplete],
+    ['recipe_incomplete', { reason: 'preview-only' }, PREVIEW_ONLY_LABEL],
+    ['recipe_incomplete', { reason: 'preview-only', url: 'https://a.example' }, PREVIEW_ONLY_LABEL],
+    ['recipe_incomplete', { reason: 'other' }, KIND_LABELS.recipe_incomplete],
+    ['recipe_incomplete', {}, KIND_LABELS.recipe_incomplete],
+    ['recipe_incomplete', null, KIND_LABELS.recipe_incomplete],
+    ['recipe_incomplete', 'preview-only', KIND_LABELS.recipe_incomplete],
+    ['recipe_incomplete', ['preview-only'], KIND_LABELS.recipe_incomplete],
     ['import_failed', { reason: 'preview-only' }, KIND_LABELS.import_failed],
     ['something_new', { reason: 'preview-only' }, KIND_LABELS.other],
   ])('itemLabel(%j, %j) is %j', (kind, detail, expected) => {
