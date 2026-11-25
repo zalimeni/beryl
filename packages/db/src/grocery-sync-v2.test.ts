@@ -847,6 +847,87 @@ const scenarios: Scenario[] = [
     purchases: [{ line: 1, source: 'reminders', at: T2, device: A }],
   },
   {
+    name: 'delivered wins over removal: an on_list line on this list stays',
+    lines: [{ n: 1, status: 'on_list', listName: GROCERIES }],
+    push: byA([], [lineId(1)]),
+    result: { ...none, open: 1 },
+    after: { 1: after('on_list', { list: GROCERIES }) },
+    purchases: [],
+  },
+  {
+    name: 'completed item on a pending line: bought, one purchase',
+    lines: [{ n: 1 }],
+    push: byA([doneItem(1, T1)]),
+    result: { ...none, seen: 1, bought: 1 },
+    after: { 1: after('bought', { list: GROCERIES, title: 'Line 1', moved: true }) },
+    purchases: [{ line: 1, source: 'reminders', at: T1_UTC, device: A }],
+  },
+  {
+    name: 'completed item on a claimed line: bought, claim kept',
+    lines: [{ n: 1, status: 'claimed', device: B }],
+    push: byA([doneItem(1, T1)]),
+    result: { ...none, seen: 1, bought: 1 },
+    after: {
+      1: after('bought', {
+        list: GROCERIES,
+        device: B,
+        claimed: true,
+        title: 'Line 1',
+        moved: true,
+      }),
+    },
+    purchases: [{ line: 1, source: 'reminders', at: T1_UTC, device: A }],
+  },
+  {
+    name: 'completed item on a removed line: bought, one purchase',
+    lines: [{ n: 1, status: 'removed', listName: GROCERIES }],
+    push: byA([doneItem(1, T1)]),
+    result: { ...none, seen: 1, bought: 1 },
+    after: { 1: after('bought', { list: GROCERIES, title: 'Line 1', moved: true }) },
+    purchases: [{ line: 1, source: 'reminders', at: T1_UTC, device: A }],
+  },
+  {
+    name: 'a completed item that is also delivered: bought',
+    lines: [{ n: 1, status: 'claimed', device: A }],
+    push: byA([doneItem(1, T1)], [lineId(1)]),
+    result: { ...none, seen: 1, bought: 1 },
+    after: {
+      1: after('bought', {
+        list: GROCERIES,
+        device: A,
+        claimed: true,
+        title: 'Line 1',
+        moved: true,
+      }),
+    },
+    purchases: [{ line: 1, source: 'reminders', at: T1_UTC, device: A }],
+  },
+  {
+    name: 'a blank title counts as no title: the first sighting stores none',
+    lines: [{ n: 1 }],
+    push: byA([{ line: lineId(1), title: '   ' }]),
+    result: { ...none, seen: 1, delivered: 1, open: 1 },
+    after: { 1: after('on_list', { list: GROCERIES, moved: true }) },
+    purchases: [],
+  },
+  {
+    name: 'a blank title keeps the last seen title',
+    lines: [{ n: 1 }],
+    before: [byA([openItem(1, 'Onions · 3')])],
+    push: byA([{ line: lineId(1), title: '' }]),
+    result: { ...none, seen: 1, open: 1 },
+    after: { 1: after('on_list', { list: GROCERIES, title: 'Onions · 3' }) },
+    purchases: [],
+  },
+  {
+    name: 'a blank title on a completed item still buys, with the line title',
+    lines: [{ n: 1, status: 'on_list', listName: GROCERIES, title: 'Onions' }],
+    push: byA([{ line: lineId(1), title: ' ', completed: true, completedAt: T1 }]),
+    result: { ...none, seen: 1, bought: 1 },
+    after: { 1: after('bought', { list: GROCERIES, moved: true }) },
+    purchases: [{ line: 1, source: 'reminders', at: T1_UTC, device: A }],
+  },
+  {
     name: 'a long title is kept, cut to 200 characters',
     lines: [{ n: 1, status: 'claimed', device: A }],
     push: byA([openItem(1, 'x'.repeat(403))]),
@@ -955,6 +1036,14 @@ describe('push', () => {
         after: { 1: unchanged('bought', GROCERIES), 2: unchanged('removed', GROCERIES) },
       },
       {
+        name: 'an on_list line on this list that is delivered stays on_list',
+        lines: [{ n: 1, status: 'on_list', listName: GROCERIES }],
+        hash: hashes.a,
+        delivered: [1],
+        result: { ...none, open: 1 },
+        after: { 1: unchanged('on_list', GROCERIES) },
+      },
+      {
         name: 'a claimed line that is not delivered stays claimed',
         lines: [{ n: 1, status: 'claimed', device: A }],
         hash: hashes.a,
@@ -1036,10 +1125,60 @@ describe('push', () => {
       expect((await linesAfter())[1]).toEqual(after('pending'));
     });
 
+    it('runs ack-only when PostgREST passes a JSON null for p_items', async () => {
+      await addLine(1, { status: 'claimed', device: A });
+      await addLine(2, { status: 'on_list', listName: GROCERIES });
+      const body = JSON.stringify({
+        p_token_hash: hashes.a,
+        p_list: GROCERIES,
+        p_items: null,
+        p_delivered: [lineId(1)],
+      });
+      const result = await db.query<{ r: PushResult }>(
+        `select public.grocery_sync_push_v2(a.p_token_hash, a.p_list, a.p_items, a.p_delivered) as r
+         from json_to_record($1::json)
+           as a(p_token_hash text, p_list text, p_items jsonb, p_delivered jsonb)`,
+        [body],
+      );
+      expect(counts(result.rows[0]!.r)).toEqual({ ...none, delivered: 1, open: 2 });
+      expect((await linesAfter())[2]).toMatchObject({ status: 'on_list' });
+    });
+
     it('is not used for an empty list: [] is a snapshot and removes', async () => {
       await addLine(1, { status: 'on_list', listName: GROCERIES });
       expect(counts(await push(byA([])))).toEqual({ ...none, removed: 1 });
     });
+  });
+
+  it('does not release a claimed line that has no device', async () => {
+    await addLine(1, { status: 'claimed', device: A });
+    await db.query(`update public.grocery_queue set claimed_device_id = null`);
+    expect(counts(await push(byA([])))).toEqual(none);
+    expect(await rows(`select status::text as status from public.grocery_queue`)).toEqual([
+      { status: 'claimed' },
+    ]);
+  });
+
+  it('cuts a purchase time in the future to now', async () => {
+    await addLine(1, { status: 'on_list', listName: GROCERIES });
+    await addLine(2, { status: 'on_list', listName: GROCERIES });
+    await push(byA([doneItem(1, '2999-01-01T00:00:00Z'), doneItem(2, T1)]));
+    expect(
+      await rows(
+        `select right(queue_id::text, 1) as n, completed_at <= now() as ok,
+                completed_at_source as source
+         from public.grocery_purchases order by queue_id`,
+      ),
+    ).toEqual([
+      { n: '1', ok: true, source: 'reminders' },
+      { n: '2', ok: true, source: 'reminders' },
+    ]);
+    expect(
+      await rows(
+        `select 1 from public.grocery_purchases where completed_at > now() - interval '1 minute' and queue_id = $1`,
+        [lineId(1)],
+      ),
+    ).toHaveLength(1);
   });
 
   it('returns exactly the fields of the push response that the database owns', async () => {
@@ -1163,7 +1302,7 @@ describe('push', () => {
       ['a line id that is not text', GROCERIES, item({ line: 5 }), '[]'],
       ['no line id', GROCERIES, JSON.stringify([{ title: 'x' }]), '[]'],
       ['no title', GROCERIES, JSON.stringify([{ line: lineId(1) }]), '[]'],
-      ['a blank title', GROCERIES, item({ title: ' ' }), '[]'],
+      ['a missing title', GROCERIES, JSON.stringify([{ line: lineId(1), title: null }]), '[]'],
       ['a title that is not text', GROCERIES, item({ title: 5 }), '[]'],
       ['completed that is not a boolean', GROCERIES, item({ completed: 'Yes' }), '[]'],
       ['completedAt that is not text', GROCERIES, item({ completedAt: 5 }), '[]'],
