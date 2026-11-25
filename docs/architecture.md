@@ -107,10 +107,11 @@ Code: `apps/web`. Framework: Next.js 16 with the App Router, and React 19. It is
 | `/` (home)                                                        | `(app)` | Home. Every role can open it.                                  |
 | `/plan`, `/plan/add`                                              | `(app)` | Week plan and recipe picker.                                   |
 | `/recipes`, `/recipes/new`, `/recipes/[id]`, `/recipes/[id]/edit` | `(app)` | Recipe list, editor, and detail.                               |
-| `/import`                                                         | `(app)` | URL, Paprika, and Instagram import, and the "To fix" section.  |
+| `/import`                                                         | `(app)` | URL, Paprika, and Instagram import.                            |
+| `/recipes/to-fix`                                                 | `(app)` | The To fix sub tab of Recipes.                                 |
 | `/groceries`                                                      | `(app)` | Beryl's own lines, by state.                                   |
 | `/settings/*`                                                     | `(app)` | Household, preferences, members, devices, account, appearance. |
-| `/attention`, `/recipes/import`                                   | `(app)` | Redirects to `/import`. Old links still work.                  |
+| `/attention`, `/recipes/import`                                   | `(app)` | Redirects to `/import` or `/recipes/to-fix`. Old links work.   |
 | `/sign-in`, `/auth/confirm`, `/auth/callback`                     | none    | Sign-in. These are the only public pages.                      |
 | `/no-access`                                                      | none    | A signed-in person with no member row. Claim admin lives here. |
 | `/oauth/consent`                                                  | none    | The consent page for the connector (section 5.3).              |
@@ -549,7 +550,7 @@ sequenceDiagram
 8. The action checks saved recipes for the same source address and warns about a duplicate. Nothing is saved yet.
 9. The person reviews the prefilled editor and presses Save. `saveRecipeAction` parses each ingredient line, matches each item to the catalog, and builds rows. When the import was `partial`, the editor posts a hidden `incomplete` field. For a new recipe, the action then saves with `reviewed: false` and adds a `capture_incomplete` item that links to the recipe, with `detail.reason` of `preview-only` (best effort). The recipe page shows "This recipe may be incomplete: the site shows only a preview." while that item is open. No schema change is needed.
 10. `save_recipe` (security invoker) stores the recipe and replaces its lines in one transaction. A line that the parser doubts, or that has no catalog match, gets `needs_review = true`. A flag never blocks a save.
-11. Flagged lines appear in "To fix" on the Import page through the views `lines_to_fix` and `unmatched_wordings`. The save calls `revalidatePath('/', 'layout')`, so the Import count updates.
+11. Flagged lines appear in "To fix" (a sub tab of Recipes) through the views `lines_to_fix` and `unmatched_wordings`. The save calls `revalidatePath('/', 'layout')`, so the counts update.
 
 ### 11.3 Paprika import
 
@@ -629,7 +630,7 @@ flowchart TD
 3. **Fix reading** calls `fix_ingredient_line`. One transaction updates the line, clears the flag, sets `fixed_at`, and records `fixed_reading`.
 4. **Match to ingredient** calls `match_ingredient_line`. **New ingredient** calls `create_ingredient_for_line`, which finds or creates the ingredient and then does the same. In one transaction they point the line at the ingredient, clear the flag, record the correction, and add the wording as an alias when it differs from the name.
 5. **Same wording.** When the wording is now the ingredient's name or alias, the same call also matches every other line with that `item`, no ingredient, and no `fixed_at`. Those lines get no correction record and no `fixed_at`. A line clears its flag only when `flag_only_unmatched` is true and its latest correction is not `reported_wrong`. The call returns `{alias, also_matched}`.
-6. **Match again with the catalog** is a button on the Import page. It is for the time after the catalog grows. `rematchLinesAction` reads up to 100 unmatched, unfixed lines. It parses and matches each one again with `planRematch`. It writes only the item, ingredient, and flags. It never changes an amount or unit, and never touches a fixed line. Each write runs under RLS and guards on "still unmatched and unfixed". When lines remain, the form returns a cursor. The person presses again.
+6. **Match again with the catalog** is a button on the To fix tab. It is for the time after the catalog grows. `rematchLinesAction` reads up to 100 unmatched, unfixed lines. It parses and matches each one again with `planRematch`. It writes only the item, ingredient, and flags. It never changes an amount or unit, and never touches a fixed line. Each write runs under RLS and guards on "still unmatched and unfixed". When lines remain, the form returns a cursor. The person presses again.
 7. A saved recipe keeps the reading of a fixed line whose text is unchanged. `save_recipe` rebuilds the lines but copies the fixed reading forward.
 8. Every correction goes to `parse_corrections`. That table feeds the export in section 11.8.
 

@@ -79,6 +79,7 @@ describe('activeTab', () => {
     ['/recipes/abc/edit', 'recipes'],
     ['/import/to-fix', 'import'],
     ['/recipes/new', 'recipes'],
+    ['/recipes/to-fix', 'recipes'],
     ['/import/anything', 'import'],
     ['/settings/account', 'more'],
     ['/settings/members', 'more'],

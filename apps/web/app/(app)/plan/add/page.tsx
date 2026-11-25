@@ -8,11 +8,13 @@ import { requireRole } from '../../../../lib/auth/session';
 import { TAB_ROLES } from '../../../../lib/nav/tabs';
 import { dayLabel } from '../../../../lib/plan/format';
 import { isUuid } from '../../../../lib/plan/input';
+import { loadLeftoverRecipeIds } from '../../../../lib/plan/leftovers';
 import { weekHref } from '../../../../lib/plan/links';
 import { courseForKind, isExtraKind, orderByCourse } from '../../../../lib/plan/meals';
-import { SLOT_LABELS } from '../../../../lib/plan/options';
+import { SLOT_LABELS, isPlanSlot } from '../../../../lib/plan/options';
 import { loadRecipeCourses } from '../../../../lib/plan/courses';
 import { getPlanEntry, listExtras, loadHouseholdToday } from '../../../../lib/plan/queries';
+import { offersInOrder } from '../../../../lib/plan/select';
 import { loadSuggestions } from '../../../../lib/plan/suggestions';
 import { MAX_LIMIT, parseFilters, type SearchParamsInput } from '../../../../lib/recipes/filters';
 import { listRecipes } from '../../../../lib/recipes/queries';
@@ -61,22 +63,30 @@ export default async function AddMealPage({
   // With no search, a few ranked options lead the list, those not cooked
   // lately first (#25).
   const searched = filters.q !== '';
+  // Leftovers offers only food that will exist: planned earlier this week or
+  // cooked in the last seven days. `all=1` shows every recipe instead (#350).
+  const slotParam = first(params.slot);
+  const slot = isPlanSlot(slotParam) ? slotParam : 'weeknight_meal';
+  const leftoversOnly =
+    slot === 'leftovers' && !swapping && !addingExtra && !logging && first(params.all) !== '1';
   const taken = meal ? [meal.recipeId, ...(await listExtras(meal.id)).map((e) => e.recipeId)] : [];
   const [recipes, courses, suggestions] = await Promise.all([
     listRecipes(filters),
     loadRecipeCourses(),
-    searched
+    searched || leftoversOnly
       ? Promise.resolve([])
       : loadHouseholdToday().then((today) =>
-          loadSuggestions(today, [...taken, ...(entry ? [entry.recipeId] : [])], course),
+          loadSuggestions(today, day, [...taken, ...(entry ? [entry.recipeId] : [])], course),
         ),
   ]);
-  const ordered = orderByCourse(
-    recipes.items
-      .filter((recipe) => !taken.includes(recipe.id))
-      .map(({ id, title }) => ({ id, title, courses: courses.get(id) ?? [] })),
-    course,
-  );
+  const ordered = leftoversOnly
+    ? offersInOrder(await loadLeftoverRecipeIds(day), recipes.items)
+    : orderByCourse(
+        recipes.items
+          .filter((recipe) => !taken.includes(recipe.id))
+          .map(({ id, title }) => ({ id, title, courses: courses.get(id) ?? [] })),
+        course,
+      );
   const shown = ordered.slice(0, PICK_LIMIT);
 
   return (
@@ -98,6 +108,8 @@ export default async function AddMealPage({
           {meal ? <input type="hidden" name="meal" value={meal.id} /> : null}
           {meal ? <input type="hidden" name="kind" value={kind} /> : null}
           {logging ? <input type="hidden" name="log" value="1" /> : null}
+          {!swapping && !meal && !logging ? <input type="hidden" name="slot" value={slot} /> : null}
+          {first(params.all) === '1' ? <input type="hidden" name="all" value="1" /> : null}
           <div className="field">
             <label htmlFor="plan-q">Search recipes</label>
             <input id="plan-q" name="q" type="search" defaultValue={filters.q} />
@@ -115,9 +127,12 @@ export default async function AddMealPage({
         logging={logging}
         currentRecipeId={entry?.recipeId ?? null}
         recipes={shown.map(({ id, title }) => ({ id, title }))}
-        hasMore={recipes.hasMore || ordered.length > PICK_LIMIT}
+        hasMore={leftoversOnly ? false : recipes.hasMore || ordered.length > PICK_LIMIT}
         searched={searched}
         suggestions={suggestions}
+        slot={slot}
+        query={filters.q}
+        leftoversOnly={leftoversOnly}
       />
     </Page>
   );

@@ -1,9 +1,9 @@
 import { redirect } from 'next/navigation';
 import { attentionTarget } from '../../../lib/nav/redirects';
 
-// The needs-attention list is now the "To fix" section of the Import page.
+// The needs-attention list is now the To fix tab of Recipes.
 // Old links and bookmarks land there, and a `?recipe=` pin is kept. The role
-// check is the Import page's own.
+// check is the tab's own.
 export default async function AttentionRedirect({
   searchParams,
 }: {

@@ -1,0 +1,50 @@
+import type { Metadata } from 'next';
+import { Suspense } from 'react';
+import { Page } from '../../../../components/ui/page';
+import { SkeletonCards } from '../../../../components/ui/skeleton';
+import { requireRole } from '../../../../lib/auth/session';
+import { readImportParams, type SearchParamsInput } from '../../../../lib/import/params';
+import { TO_FIX_ID } from '../../../../lib/nav/redirects';
+import { RECIPE_EDITOR_ROLES } from '../../../../lib/recipes/access';
+import { ToFixSection } from '../../import/to-fix/to-fix-section';
+import { RecipeTabs } from '../recipe-tabs';
+import { ToFixCount } from '../to-fix-count';
+
+export const metadata: Metadata = { title: 'To fix · Beryl' };
+
+// The list changes as lines are fixed, so never cache the page.
+export const dynamic = 'force-dynamic';
+
+// The things to fix, as a sub tab of Recipes. `?recipe=` pins one recipe first
+// and `?limit=` sets how many recipes show. Both are checked by
+// `readImportParams`. The old `/import#to-fix` and `/attention` addresses lead
+// here (see next.config.ts and lib/nav/redirects.ts).
+export default async function ToFixPage({
+  searchParams,
+}: {
+  searchParams: Promise<SearchParamsInput>;
+}) {
+  // Convenience check. The actions check the role again, and row-level
+  // security guards the data.
+  const [, params] = await Promise.all([requireRole(RECIPE_EDITOR_ROLES), searchParams]);
+  const { pinnedRecipeId, limit } = readImportParams(params);
+
+  return (
+    <Page>
+      <RecipeTabs
+        current="to-fix"
+        count={
+          <Suspense fallback={null}>
+            <ToFixCount />
+          </Suspense>
+        }
+      />
+      <section id={TO_FIX_ID} aria-labelledby="to-fix-heading" className="to-fix">
+        <h2 id="to-fix-heading">To fix</h2>
+        <Suspense fallback={<SkeletonCards count={2} lines={3} />}>
+          <ToFixSection limit={limit} pinnedRecipeId={pinnedRecipeId} />
+        </Suspense>
+      </section>
+    </Page>
+  );
+}
