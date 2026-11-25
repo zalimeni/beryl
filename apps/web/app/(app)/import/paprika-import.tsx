@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { CookPicture } from '../../../components/ui/logo';
 import { Notice } from '../../../components/ui/notice';
-import { TO_FIX_ID } from '../../../lib/nav/redirects';
+import { toFixHref } from '../../../lib/nav/redirects';
 import { keepScreenAwake } from '../../../lib/paprika/wake-lock';
 import {
   runPaprikaImport,
@@ -213,8 +213,8 @@ export function PaprikaImport() {
             added from the file are marked not yet reviewed.
           </p>
           <p>
-            <Link href={`/import#${TO_FIX_ID}`}>Go to To fix</Link> for lines to check and recipes
-            that did not import.
+            <Link href={toFixHref()}>Go to To fix</Link> for lines to check and recipes that did not
+            import.
           </p>
           <div className="form-actions">
             <button

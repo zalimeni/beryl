@@ -8,7 +8,7 @@ import { Notice } from '../../../components/ui/notice';
 import { carryOnText, describeFailReason } from '../../../lib/instagram/messages';
 import { describeExportFailure, readInstagramExportFile } from '../../../lib/instagram/read-export';
 import { INSTAGRAM_RUN_LIMITS, type RunReport } from '../../../lib/instagram/run';
-import { TO_FIX_ID } from '../../../lib/nav/redirects';
+import { toFixHref } from '../../../lib/nav/redirects';
 import { keepScreenAwake } from '../../../lib/paprika/wake-lock';
 import { importInstagramPostsAction } from './instagram-actions';
 
@@ -89,7 +89,7 @@ function Report({ report, onAgain }: { report: RunReport; onAgain: () => void })
               ))}
             </ul>
             <p>
-              <Link href={`/import#${TO_FIX_ID}`}>Go to To fix</Link> to see these again later.
+              <Link href={toFixHref()}>Go to To fix</Link> to see these again later.
             </p>
           </>
         ) : (

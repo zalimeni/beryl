@@ -34,8 +34,8 @@ const nextConfig: NextConfig = {
   },
   // The To fix list was a section of Import. Links to it carried `?recipe=` (pin
   // one recipe) or `?limit=` (show more), and go to the To fix tab of Recipes.
-  // The rest of the query goes along. A bare `/import#to-fix` cannot be seen by
-  // the server, so it stays on Import.
+  // The rest of the query goes along. A fragment cannot be seen by the
+  // server, so no link in the app uses the old address with one.
   async redirects() {
     return ['recipe', 'limit'].map((key) => ({
       source: '/import',

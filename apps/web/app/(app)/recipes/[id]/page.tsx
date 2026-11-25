@@ -24,7 +24,7 @@ import { signRecipeImages } from '../../../../lib/recipes/images/storage';
 import { getRecipe } from '../../../../lib/recipes/queries';
 import { hasOpenPartialFlag, listLinesToFixIds } from '../../../../lib/attention/queries';
 import { describeFlag, fixLinkFor } from '../../../../lib/recipes/review';
-import { newIngredientsHref, recipeFixHref, TO_FIX_ID } from '../../../../lib/nav/redirects';
+import { newIngredientsHref, recipeFixHref, toFixHref } from '../../../../lib/nav/redirects';
 import { SAVED_PARAM } from '../../../../lib/recipes/draft';
 import { CoursePills } from '../course-pills';
 import { QuickActions } from '../quick-actions';
@@ -82,7 +82,7 @@ export default async function RecipePage({
         <Notice role="status">
           <p>{PARTIAL_FLAG}</p>
           <p>
-            <Link href={`/import#${TO_FIX_ID}`}>See it in To fix</Link>
+            <Link href={toFixHref()}>See it in To fix</Link>
           </p>
         </Notice>
       ) : null}

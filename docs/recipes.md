@@ -654,7 +654,7 @@ A failed picture never fails the recipe.
 - A recipe that cannot be saved, has no title, or could not be read from the file is added to the [needs-attention list](needs-attention.md) as "Import did not finish". The item holds the recipe title, its place in the file, and a short reason. It holds no file contents. At most 10 items are added for each batch. Every failure is still counted.
 - One failure never stops the others.
 - Lines the parser is unsure about are flagged as usual. See [Flagged lines](#flagged-lines). The summary counts the recipes that have some, and links to "To fix".
-- The page refreshes the layout after each batch, so the count on the Import tab stays right.
+- The page refreshes the layout after each batch, so the count on the Recipes tab stays right.
 - The summary links to the recipes list filtered to the status you chose. The list is newest first, so the import is at the top. There is no filter for "this import". The list's **Review: Not reviewed yet** filter shows imported recipes that no one has reviewed, and [select mode](#change-many-at-once) sets the status of many at once (it does not mark them reviewed; opening and saving each recipe does).
 
 ### The privacy checkbox for a batch
