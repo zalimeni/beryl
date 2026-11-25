@@ -3,7 +3,7 @@
 // The rules here are the rules in the code, written down. A kind is only a
 // label on the planned meal (`plan_entries.slot`). Counting, suggestions, and
 // cooking do not look at it. Nothing links a leftover to the dinner it came
-// from. See docs/plan.md, "Meal kinds".
+// from, or a frozen meal to the day it was made. See docs/plan.md, "Meal kinds".
 
 import type { PlanSlot } from './options';
 
@@ -34,6 +34,15 @@ export const KIND_HELP: Readonly<Partial<Record<PlanSlot, KindHelp>>> = {
       'Waste not, want not. Plan leftovers on the day you eat them, with the recipe they came from.',
       'It counts as one planned meal. Cooked marks it eaten, and then it counts as a cook of that recipe, so the recipe moves down the suggestions again.',
       'Beryl does not link leftovers to the dinner they came from. Cooking, swapping, or removing that dinner leaves the leftovers as they are.',
+    ],
+  },
+  frozen: {
+    hint: 'A meal prepped or bought outside the week plan.',
+    buttonLabel: 'About frozen meals',
+    sheet: [
+      'A frozen meal is something prepped or bought outside the planning cycle, such as a batch from the freezer. Pick any recipe, or write what it is.',
+      'It counts as one planned meal. Cooked marks it eaten, and then it counts as a cook of that recipe, so the recipe moves down the suggestions. A frozen meal written as text is not a recipe, so it is left out of the counts.',
+      'Beryl does not link a frozen meal to the day it was made or bought. It is a meal of its own.',
     ],
   },
 };

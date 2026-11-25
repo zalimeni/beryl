@@ -1,13 +1,23 @@
 // Reads and checks the plan forms. Pure.
 
 import { isPlanDate } from '@beryl/core';
+import { DAY_OFF, canHoldNote, cleanNote } from './notes';
 import { isPlanSlot, type PlanSlot } from './options';
 
-export type AddInput = {
-  readonly plannedOn: string;
-  readonly slot: PlanSlot;
-  readonly recipeId: string;
-};
+/** A recipe on a day, or a note (Day off, Order in pizza) with no recipe. */
+export type AddInput =
+  | {
+      readonly plannedOn: string;
+      readonly slot: PlanSlot;
+      readonly recipeId: string;
+      readonly note?: undefined;
+    }
+  | {
+      readonly plannedOn: string;
+      readonly slot: PlanSlot;
+      readonly note: string;
+      readonly recipeId?: undefined;
+    };
 export type AddExtraInput = { readonly mealId: string; readonly recipeId: string };
 export type SwapInput = { readonly entryId: string; readonly recipeId: string };
 export type RemoveInput = { readonly entryId: string };
@@ -29,12 +39,28 @@ function text(formData: FormData, name: string): string {
   return typeof value === 'string' ? value : '';
 }
 
-/** The add form: a day, a meal kind, and a recipe. */
+/**
+ * The add form: a day, a meal kind, and either a recipe (`recipe_id`) or a
+ * note (`note`). Exactly one of the two. A note is trimmed and checked here.
+ */
 export function parseAddInput(formData: FormData): Parsed<AddInput> {
   const plannedOn = text(formData, 'on');
   const slot = text(formData, 'slot');
   const recipeId = text(formData, 'recipe_id');
-  if (!isPlanDate(plannedOn) || !isUuid(recipeId)) return { ok: false, message: BAD_FORM };
+  if (!isPlanDate(plannedOn)) return { ok: false, message: BAD_FORM };
+  // The Day off button sends `day_off`; the text field sends `note`.
+  const dayOff = formData.has('day_off');
+  if (dayOff || formData.has('note')) {
+    // A recipe and a note together is a forged or broken form.
+    if (formData.has('recipe_id')) return { ok: false, message: BAD_FORM };
+    if (!isPlanSlot(slot)) return { ok: false, message: 'Choose what kind of meal it is.' };
+    if (!canHoldNote(slot)) return { ok: false, message: 'A prep session needs a recipe.' };
+    // Day off is a weeknight entry only.
+    if (dayOff && slot !== 'weeknight_meal') return { ok: false, message: BAD_FORM };
+    const note = cleanNote(dayOff ? DAY_OFF : text(formData, 'note'));
+    return note.ok ? { ok: true, value: { plannedOn, slot, note: note.note } } : note;
+  }
+  if (!isUuid(recipeId)) return { ok: false, message: BAD_FORM };
   if (!isPlanSlot(slot)) return { ok: false, message: 'Choose what kind of meal it is.' };
   return { ok: true, value: { plannedOn, slot, recipeId } };
 }

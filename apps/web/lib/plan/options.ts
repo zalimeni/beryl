@@ -9,12 +9,14 @@ export const PLAN_SLOTS = [
   'weeknight_meal',
   'prep_session',
   'leftovers',
+  'frozen',
 ] as const satisfies readonly PlanSlot[];
 
 export const SLOT_LABELS: Readonly<Record<PlanSlot, string>> = {
   weeknight_meal: 'Weeknight meal',
   prep_session: 'Prep session',
   leftovers: 'Leftovers',
+  frozen: 'Frozen',
 };
 
 export function isPlanSlot(value: unknown): value is PlanSlot {

@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { Pill } from '../../../components/ui/pill';
 import { extraLabel, type Meal } from '../../../lib/plan/meals';
 import { pickExtraHref, pickHref } from '../../../lib/plan/links';
+import { noteKindLabel } from '../../../lib/plan/notes';
 import { SLOT_LABELS } from '../../../lib/plan/options';
 import type { PlanEntry } from '../../../lib/plan/queries';
 import { markCookedAction, undoCookedAction } from './actions';
@@ -16,6 +17,24 @@ import { RemoveMealButton } from './remove-meal-button';
  */
 export function PlannedMeal({ meal, isPast }: { meal: Meal<PlanEntry>; isPast: boolean }) {
   const { main, extras } = meal;
+  // A note (Day off, Order in pizza) has no recipe: no link, Cooked, Swap, or
+  // extras, only Remove. The text is the household's own, shown as text.
+  if (main.recipeId === null) {
+    const label = main.note ?? '';
+    return (
+      <li className="plan-meal">
+        <div className="plan-meal-main">
+          <div className="plan-meal-text">
+            <span className="plan-note">{label}</span>
+            <Pill>{noteKindLabel(main.slot, SLOT_LABELS[main.slot])}</Pill>
+          </div>
+          <div className="plan-meal-actions">
+            <RemoveMealButton entryId={main.id} title={label} />
+          </div>
+        </div>
+      </li>
+    );
+  }
   return (
     <li className="plan-meal">
       <div className="plan-meal-main">

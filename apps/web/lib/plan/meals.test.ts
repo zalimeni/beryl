@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   addExtraRefusal,
+  isCountedMeal,
   courseForKind,
   extraLabel,
   extraRank,
@@ -111,11 +112,30 @@ describe('refusals', () => {
   });
 
   it.each([
-    ['a main not cooked', { mealId: null, cookedId: null }, null],
-    ['a cooked main', { mealId: null, cookedId: 'c1' }, 'Undo cooked first.'],
-    ['an extra', { mealId: 'm', cookedId: null }, expect.stringContaining('no longer')],
+    ['a main not cooked', { mealId: null, cookedId: null, recipeId: 'r' }, null],
+    ['a cooked main', { mealId: null, cookedId: 'c1', recipeId: 'r' }, 'Undo cooked first.'],
+    [
+      'an extra',
+      { mealId: 'm', cookedId: null, recipeId: 'r' },
+      expect.stringContaining('no longer'),
+    ],
+    [
+      'a note',
+      { mealId: null, cookedId: null, recipeId: null },
+      expect.stringContaining('not a note'),
+    ],
     ['a missing meal', null, expect.stringContaining('no longer')],
   ])('adding an extra to %s', (_name, main, expected) => {
     expect(addExtraRefusal(main)).toEqual(expected);
+  });
+});
+
+describe('isCountedMeal', () => {
+  it.each([
+    ['a recipe main', { mealId: null, recipeId: 'r' }, true],
+    ['an extra', { mealId: 'm', recipeId: 'r' }, false],
+    ['a note', { mealId: null, recipeId: null }, false],
+  ])('%s is counted: %s', (_name, entry, expected) => {
+    expect(isCountedMeal(entry)).toBe(expected);
   });
 });

@@ -8,8 +8,8 @@ const entries = Object.entries(KIND_HELP) as [
 ][];
 
 describe('KIND_HELP', () => {
-  it('covers prep sessions and leftovers, not weeknight meals', () => {
-    expect(Object.keys(KIND_HELP).sort()).toEqual(['leftovers', 'prep_session']);
+  it('covers prep sessions, leftovers, and frozen meals, not weeknight meals', () => {
+    expect(Object.keys(KIND_HELP).sort()).toEqual(['frozen', 'leftovers', 'prep_session']);
     for (const slot of Object.keys(KIND_HELP)) expect(PLAN_SLOTS).toContain(slot);
   });
 

@@ -49,9 +49,16 @@ export async function markPlannedCooked(entryId: string): Promise<CookedResult> 
       message: 'That meal is no longer on the plan. Reload the page to see the latest.',
     };
   }
+  // A note (Day off, Order in pizza) is not a cook.
+  if (entry.recipeId === null) {
+    return { ok: false, message: 'A note cannot be marked cooked.' };
+  }
   const extras = entry.mealId === null ? await listExtras(entry.id) : [];
   const cookedOn = cookedOnFor(entry.plannedOn, today);
-  return insertCooked(cookedRowsFor(entry, extras, cookedOn), 'mark planned meal cooked');
+  return insertCooked(
+    cookedRowsFor({ ...entry, recipeId: entry.recipeId }, extras, cookedOn),
+    'mark planned meal cooked',
+  );
 }
 
 /** Log a meal that was not on the plan, on today or an earlier day. */

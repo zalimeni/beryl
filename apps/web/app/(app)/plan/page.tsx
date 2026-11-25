@@ -11,7 +11,7 @@ import { requireRole } from '../../../lib/auth/session';
 import { TAB_ROLES } from '../../../lib/nav/tabs';
 import { dayLabel, planVersusActualLabel, weekRangeLabel } from '../../../lib/plan/format';
 import { dayAnchor, logHref, pickHref, weekHref } from '../../../lib/plan/links';
-import { groupMeals } from '../../../lib/plan/meals';
+import { groupMeals, isCountedMeal } from '../../../lib/plan/meals';
 import { listPlanEntries, loadPlanWeek, type PlanEntry } from '../../../lib/plan/queries';
 import { listUnplannedMeals, type UnplannedMeal } from '../../../lib/cooked/queries';
 import { undoCookedAction } from './actions';
@@ -37,9 +37,10 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
   ]);
   const summary = planVersusActualLabel(
     planVersusActual(
-      // A meal counts once. Its sides and dessert are cooked with it.
+      // A meal counts once. Its sides and dessert are cooked with it. A note
+      // (Day off, Order in pizza) is neither planned nor missed cooking.
       entries
-        .filter((entry) => entry.mealId === null)
+        .filter(isCountedMeal)
         .map((entry) => ({ plannedOn: entry.plannedOn, cooked: entry.cookedId !== null })),
       unplanned.length,
       week.today,

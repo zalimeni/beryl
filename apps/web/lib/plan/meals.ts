@@ -83,10 +83,24 @@ export function removeRefusal(entry: { readonly cookedId: string | null }): stri
 
 /** The message when an extra cannot be added to this row, or null when it can. */
 export function addExtraRefusal(
-  main: { readonly mealId: string | null; readonly cookedId: string | null } | null,
+  main: {
+    readonly mealId: string | null;
+    readonly cookedId: string | null;
+    readonly recipeId: string | null;
+  } | null,
 ): string | null {
   if (main === null || main.mealId !== null) {
     return 'That meal is no longer on the plan. Reload the page to see the latest.';
   }
+  // Sides and desserts go with a recipe, not a note.
+  if (main.recipeId === null) return 'A side or dessert goes with a recipe, not a note.';
   return main.cookedId === null ? null : 'Undo cooked first.';
+}
+
+/** A plan row that is a cook: a recipe main. Notes and extras are not counted as meals. */
+export function isCountedMeal(entry: {
+  readonly mealId: string | null;
+  readonly recipeId: string | null;
+}): boolean {
+  return entry.mealId === null && entry.recipeId !== null;
 }

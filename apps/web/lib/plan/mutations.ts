@@ -12,14 +12,17 @@ export type MutationResult =
 const PG_UNIQUE_VIOLATION = '23505';
 const PG_FOREIGN_KEY_VIOLATION = '23503';
 const PG_INSUFFICIENT_PRIVILEGE = '42501';
+const PG_CHECK_VIOLATION = '23514';
 
 /** A short message for a failed plan write. Unexpected errors are logged by code only. */
 export function describePlanError(error: { code?: string }, action: string): string {
   switch (error.code) {
     case PG_UNIQUE_VIOLATION:
-      return 'That recipe is already planned for that meal on that day.';
+      return 'That is already planned for that meal on that day.';
     case PG_FOREIGN_KEY_VIOLATION:
       return 'That recipe or meal was not found. It may have been deleted.';
+    case PG_CHECK_VIOLATION:
+      return 'That change is not allowed for that entry.';
     case PG_INSUFFICIENT_PRIVILEGE:
       return 'You do not have permission to do that.';
     default:
@@ -30,12 +33,16 @@ export function describePlanError(error: { code?: string }, action: string): str
 
 const GONE = 'That meal is no longer on the plan. Reload the page to see the latest.';
 
-/** Put a recipe on a day. */
+/** Put a recipe, or a note with no recipe, on a day. */
 export async function addPlanEntry(input: AddInput): Promise<MutationResult> {
   const supabase = await createClient();
   const { error } = await supabase
     .from('plan_entries')
-    .insert({ planned_on: input.plannedOn, slot: input.slot, recipe_id: input.recipeId });
+    .insert(
+      input.note === undefined
+        ? { planned_on: input.plannedOn, slot: input.slot, recipe_id: input.recipeId }
+        : { planned_on: input.plannedOn, slot: input.slot, note: input.note },
+    );
   if (error) return { ok: false, message: describePlanError(error, 'add plan entry') };
   return { ok: true, plannedOn: input.plannedOn };
 }

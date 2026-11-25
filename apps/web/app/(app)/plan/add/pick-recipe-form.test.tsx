@@ -15,9 +15,10 @@ describe('PickRecipeForm', () => {
     recipes?: readonly { id: string; title: string }[];
     suggestions?: readonly { id: string; title: string }[];
     searched?: boolean;
-    slot?: 'weeknight_meal' | 'prep_session' | 'leftovers';
+    slot?: 'weeknight_meal' | 'prep_session' | 'leftovers' | 'frozen';
     query?: string;
     leftoversOnly?: boolean;
+    showNote?: boolean;
   }) {
     const { PickRecipeForm } = await import('./pick-recipe-form');
     return renderToStaticMarkup(
@@ -34,6 +35,7 @@ describe('PickRecipeForm', () => {
         slot={props.slot}
         query={props.query}
         leftoversOnly={props.leftoversOnly}
+        showNote={props.showNote}
       />,
     );
   }
@@ -57,6 +59,7 @@ describe('PickRecipeForm', () => {
   it.each([
     ['Prep session', 'About prep sessions', 'does not link a prep session'],
     ['Leftovers', 'About leftovers', 'does not link leftovers'],
+    ['Frozen', 'About frozen meals', 'does not link a frozen meal'],
   ])('explains %s with an info button', async (label, button, rule) => {
     const markup = await render({});
     expect(markup).toContain(label);
@@ -66,7 +69,7 @@ describe('PickRecipeForm', () => {
 
   it('has no info button for a weeknight meal', async () => {
     const markup = await render({});
-    expect(markup.split('class="info-help"')).toHaveLength(3);
+    expect(markup.split('class="info-help"')).toHaveLength(4);
   });
 
   describe('suggestions and the full list', () => {
@@ -120,6 +123,7 @@ describe('PickRecipeForm', () => {
       ['Weeknight meal', 'weeknight_meal'],
       ['Prep session', 'prep_session'],
       ['Leftovers', 'leftovers'],
+      ['Frozen', 'frozen'],
     ])('links %s so the list can follow the kind', async (label, slot) => {
       const markup = await render({ query: 'soup' });
       expect(markup).toContain(`href="/plan/add?on=2026-11-20&amp;slot=${slot}&amp;q=soup"`);
@@ -156,6 +160,51 @@ describe('PickRecipeForm', () => {
       expect(markup).toContain(line);
       expect(markup).toContain('Show all recipes');
       expect(markup).not.toContain('No recipes in the book yet.');
+    });
+  });
+
+  describe('notes with no recipe (#351)', () => {
+    const noteForm = 'id="plan-note-form"';
+
+    it.each([
+      ['weeknight_meal', 'Not cooking', true],
+      ['frozen', 'Not a recipe', false],
+      ['leftovers', 'Not cooked at home', false],
+    ] as const)('%s has a %s section', async (slot, heading, hasDayOff) => {
+      const markup = await render({ slot, showNote: true });
+      expect(markup).toContain(`>${heading}</h2>`);
+      expect(markup).toContain(noteForm);
+      expect(markup).toContain('name="note"');
+      expect(markup.includes('name="day_off"')).toBe(hasDayOff);
+    });
+
+    it.each([
+      ['a prep session', { slot: 'prep_session' as const, showNote: false }],
+      ['a swap or a side', { swapId: 'e-1', showNote: false }],
+    ])('has no note controls for %s', async (_name, props) => {
+      const markup = await render(props);
+      expect(markup).not.toContain(noteForm);
+      expect(markup).not.toContain('name="note"');
+      expect(markup).not.toContain('name="day_off"');
+    });
+
+    it('ties the text field and buttons to their own form, so Enter never picks a recipe', async () => {
+      const markup = await render({ showNote: true });
+      expect(markup.match(/form="plan-note-form"/g)!.length).toBeGreaterThanOrEqual(3);
+      expect(markup).toContain('>Day off</button>');
+    });
+
+    it('puts the Leftovers text box after the list', async () => {
+      const markup = await render({ slot: 'leftovers', leftoversOnly: true, showNote: true });
+      expect(markup.indexOf('Planned or cooked lately')).toBeLessThan(
+        markup.indexOf('Leftovers of something not cooked at home'),
+      );
+    });
+
+    it('offers Frozen with the full list and no suggestions section', async () => {
+      const markup = await render({ slot: 'frozen', showNote: true });
+      expect(markup).not.toContain('Suggestions');
+      expect(markup).toContain('>Test recipe<');
     });
   });
 });
