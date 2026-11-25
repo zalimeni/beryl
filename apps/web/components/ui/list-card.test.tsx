@@ -27,3 +27,24 @@ describe('ListCard tile', () => {
     }
   });
 });
+
+describe('ListCard pick', () => {
+  const pickMarkup = (active: boolean) =>
+    renderToStaticMarkup(
+      <ListCard href="/recipes/1" title="Apple pie" pick={{ name: 'id', value: '1', active }} />,
+    );
+
+  it.each([
+    [false, '<a ', 'disabled=""'],
+    [true, '<label for="pick-1"', 'name="id"'],
+  ])('active %s: title is %s and the box has %s', (active, title, box) => {
+    const markup = pickMarkup(active);
+    expect(markup).toContain(title);
+    expect(markup).toContain(box);
+    expect(markup).toContain('<span class="swatch');
+  });
+
+  it('has no box without pick', () => {
+    expect(render()).not.toContain('type="checkbox"');
+  });
+});
