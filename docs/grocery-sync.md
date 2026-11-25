@@ -220,7 +220,7 @@ There are two forms. The **full push** sends `items` and a `scope`. The **acknow
 { "list": "Groceries", "delivered": "<line ids from the pull>" }
 ```
 
-An empty `delivered` is valid. The pull returned nothing, and the push is a no-op that only updates the device's last-used time. A body with neither `items` nor `delivered` is refused (400, detail `"items" is required.`).
+Omitting `items` means acknowledge only. Sending `"items": null` is not the same: it is refused (400). An empty `delivered` is valid. The pull returned nothing, and the push is a no-op that only updates the device's last-used time. A body with neither `items` nor `delivered` is refused (400, detail `"items" is required.`).
 
 The full push:
 
@@ -347,7 +347,7 @@ Rules:
 
 `grocery_sync_push_v2` returns `list`, `listChanged`, `seen`, `delivered`, `bought`, `removed`, `unknown`, and `open` (#125). The Edge Function adds `version`, `ok`, `summary`, `ignored`, and `skipped` (#127).
 
-The summary is one plain line for a notification. The acknowledge-only form says only "Beryl: 3 on the list." A pull says "Beryl: 3 to add." or "Beryl: nothing to add.". In the acknowledge-only form `seen`, `bought`, `removed`, `ignored`, and `skipped` are 0.
+The summary is one plain line for a notification. The acknowledge-only form says only "Beryl: 3 on the list." A pull says "Beryl: 3 to add." or "Beryl: nothing to add.". In the acknowledge-only form `seen`, `bought`, `removed`, `unknown`, `ignored`, and `skipped` are 0, `delivered` is the number of lines moved to `on_list`, and `open` is the number of `on_list` lines on that list.
 
 ### Errors
 
