@@ -2,7 +2,7 @@
 
 This page explains the meal plan: the week view, how meals are added, swapped, and removed, and how the data is stored.
 
-Issues: #23, #25, #307, #338, #341, #349, #350. The code is in `apps/web/app/(app)/plan/`, `apps/web/lib/plan/`, and `packages/core/src/plan/`. The table is in `supabase/migrations/20261118120000_meal_plan.sql`. Sides and desserts (#307) are in `supabase/migrations/20261122190000_plan_meals.sql`.
+Issues: #23, #25, #307, #338, #341, #349, #350, #351. The code is in `apps/web/app/(app)/plan/`, `apps/web/lib/plan/`, and `packages/core/src/plan/`. The table is in `supabase/migrations/20261118120000_meal_plan.sql`. Sides and desserts (#307) are in `supabase/migrations/20261122190000_plan_meals.sql`. Notes and the Frozen kind (#351) are in `supabase/migrations/20261125110000_plan_notes_frozen.sql`.
 
 ## Who can use it
 
@@ -23,21 +23,32 @@ A planned meal is one main, with any number of sides and desserts under it (#307
 
 - **Picker order.** "Add a meal" lists recipes with the course `main` first, then recipes with no course, then the rest. "Add a side" and "Add dessert" do the same with `side` and `dessert`. Nothing is hidden, on purpose: recipes with another course, and recipes with no course, still show, last, because imported recipes often have no course or a wrong one. A search finds every recipe that is not retired. Recipes already in the meal are not offered again. A recipe of another course is never suggested.
 - **Cooked.** "Cooked" on a main marks its extras cooked too, in one write, so all of them are cooked or none are. "Undo cooked" on the main undoes them together. A cooked meal takes no more extras. The extras do not have their own Cooked button. Each extra is a cooked row of its own, so its recipe counts in cook stats. See [cooked-log.md](cooked-log.md).
-- **Plan versus actual.** A meal counts once, by its main.
+- **Plan versus actual.** A meal counts once, by its main. A note is left out.
 
 After an add or a swap, the app goes back to the week, scrolled to the day.
 
 ## Meal kinds
 
-Adding a meal asks for its kind: Weeknight meal (the default), Prep session, or Leftovers. The kind is the `slot` column and a label on the planned meal. Each kind in the picker is a link (`?on=…&slot=…`), so the list can follow it and it works without JavaScript. The search text is kept. Only Leftovers changes the list (below). Nothing else in the code treats the kinds differently:
+Adding a meal asks for its kind: Weeknight meal (the default), Prep session, Leftovers, or Frozen. The kind is the `slot` column and a label on the planned meal. Each kind in the picker is a link (`?on=…&slot=…`), so the list can follow it and it works without JavaScript. The search text is kept. Only Leftovers changes the list (below). Nothing else in the code treats the kinds differently:
 
-- **Plan versus actual.** Every main counts once as a planned meal, whatever its kind (`planVersusActual`). "Cooked" on it counts it as cooked, the same as any other meal.
+- **Plan versus actual.** Every main counts once as a planned meal, whatever its kind (`planVersusActual`), except a note, which is not a meal to cook. "Cooked" on it counts it as cooked, the same as any other meal.
 - **Suggestions.** The ranking reads `recipe_cook_stats`, which counts every cooked row. A cooked prep session or leftover is a cook of its recipe, so that recipe moves down the suggestions for the recency window. The ranking never looks at the kind.
+- **Frozen (#351).** Something prepped or bought outside the planning cycle, such as a batch from the freezer. It counts exactly as Leftovers does: one planned meal by its main, and "Cooked" on it is a cook of that recipe, so the recipe moves down the suggestions. Nothing in the code looks at the kind. A Frozen meal written as text (below) has no recipe, so it is not a cook and is left out of every count. The picker for Frozen offers any recipe that is not retired, with search, and has no Suggestions section, because the list is not about what to cook next. The plan, the picker, and the help text say this the same way as for Prep and Leftovers ("About frozen meals").
 - **Link to a dinner.** There is none. A leftover has no link to the dinner it came from, and a prep session has none to the meals made from it. They are separate planned meals. Cooking, swapping, or removing one does not change the other. The only check is that one recipe cannot be in the same kind on the same day twice.
 
 The picker says this on screen. Each of Prep session and Leftovers has one plain line and an "i" button (`InfoHelp`, a `details` that opens in place) with the longer text. The words are in `apps/web/lib/plan/help.ts`, and a test checks that they say how the kind counts and that it is not linked. The leftovers sheet has one voiced line, "Waste not, want not." Weeknight meal has no button. A swap does not ask for the kind.
 
 - **Leftovers offer only food that will exist (#350).** With Leftovers chosen on an add, the list holds only: planned meals that are not leftovers on earlier days of the same plan week (mains, sides, and desserts), and meals cooked in the seven days before the leftover day. Newest first, each recipe once, never a retired recipe. There is no Suggestions section. A search narrows that set. If the set is empty, a plain line says so, and "Show all recipes" (`&all=1`) lists every recipe as for any kind. A swap, a side or dessert, and logging a cooked meal are not changed. The pure choice is `leftoverRecipeIds` in `apps/web/lib/plan/select.ts`.
+
+## Notes: a day off or free text (#351)
+
+A plan entry holds a recipe or a note, never both and never neither. A note is the household's own text, 1 to 120 characters, such as "Day off", "Order in pizza", or "Dinner at Allison's". It is saved in `plan_entries.note`, and `recipe_id` is null.
+
+- **Where to add one.** In the picker, a Weeknight meal has a "Not cooking" section: a Day off button, and a text field with Add note. Leftovers has a text box at the bottom, after the list from #350, for leftovers of something not cooked at home, such as a restaurant meal. Frozen has the same text field above the list. A prep session needs a recipe, so it has none. A swap, a side, and logging a cooked meal have none.
+- **On the plan.** A note shows as its text with a label: "Not cooking" for a weeknight note, otherwise its kind. It has no link, no Cooked, no Swap, and no sides or dessert, only Remove. A past note is never shown as "Not cooked".
+- **Text only.** The note is rendered as text by React, never as HTML, and the picker field sends it as plain text. The app trims it, refuses a line break or control character, and the database refuses an empty note or one over 120 characters.
+- **Counts.** A note is neither planned nor missed cooking. The plan versus actual line counts only recipe mains (`isCountedMeal` in `apps/web/lib/plan/meals.ts`). No cooked row can point at a note (`markPlannedCooked` refuses), so a note never reaches `recipe_cook_stats` or the suggestions. Notes are not offered as leftovers either. Frozen and Leftovers entries that have a recipe count as above.
+- **The connector.** `get_week_plan` lists a note as a planned meal with no recipe and no title. Showing the note text there is #26.
 
 ## Picker sections
 
@@ -70,15 +81,19 @@ A search hides the section. The list below it is unchanged.
 | Column                      | Notes                                                                                                          |
 | --------------------------- | -------------------------------------------------------------------------------------------------------------- |
 | `planned_on`                | The household calendar date. 2000-01-01 to 2199-12-31.                                                         |
-| `slot`                      | `plan_slot`: `weeknight_meal` (the default), `prep_session`, or `leftovers`.                                   |
-| `recipe_id`                 | The recipe. Deleting the recipe removes it from the plan (`on delete cascade`).                                |
+| `slot`                      | `plan_slot`: `weeknight_meal` (the default), `prep_session`, `leftovers`, or `frozen`.                         |
+| `recipe_id`                 | The recipe, or null for a note. Deleting the recipe removes it from the plan (`on delete cascade`).            |
+| `note`                      | Free text, 1 to 120 characters, for an entry with no recipe. Exactly one of `recipe_id` and `note` is set.     |
 | `meal_id`                   | Null for a main. For an extra, the plan entry of its main (`on delete cascade`). Set on insert, never changed. |
 | `is_extra`, `main_is_extra` | Generated from `meal_id`. They exist so one foreign key can hold the rules below.                              |
+| `is_note`, `main_is_note`   | Generated from `note` and `meal_id`. They let the same foreign key keep extras off a note.                     |
 
 - A day can hold several meals, such as a prep session and a weeknight meal.
-- The same recipe cannot be in the same slot on the same day twice (`plan_entries_day_slot_recipe_key`). That index also serves the week query.
+- The same recipe cannot be in the same slot on the same day twice (`plan_entries_day_slot_recipe_key`). That index also serves the week query. A null recipe never clashes in it, so notes have their own key: the same note cannot be in the same slot on the same day twice (`plan_entries_day_slot_note_key`, where `note` is not null). Different notes on one day are fine.
+- Checks: `plan_entries_recipe_xor_note` (exactly one of recipe or note), `plan_entries_note_length` (1 to 120 characters, not blank), and `plan_entries_extra_has_recipe` (an extra has a recipe). The extras foreign key now reads `(meal_id, main_is_extra, main_is_note, planned_on, slot)`, so an extra can only hang from a recipe main.
 - **Why columns, not a table.** Extras need the same day, slot, recipe, cooked link, and policies as a main, so they are rows of the same table. One composite foreign key, `(meal_id, main_is_extra, planned_on, slot)` to `(id, is_extra, planned_on, slot)`, makes the database enforce three rules: extras are deleted with their main; an extra hangs from a main, never from another extra, and a main with extras cannot become an extra; an extra shares its main's day and slot, so a main with extras cannot move to another day. Rows from before this change have a null `meal_id`, so they are mains.
-- Only `planned_on`, `slot`, `recipe_id`, and (on insert) `meal_id` are writable.
+- Only `planned_on`, `slot`, `recipe_id`, `note`, and (on insert) `meal_id` are writable. Row-level security is unchanged: admins and editors only.
+- Adding `frozen` to the enum adds no function or view change: nothing in the database lists the slots.
 - Planned is not cooked. Nothing here records that a meal was eaten. That is the cooked log: see [cooked-log.md](cooked-log.md).
 
 ## Not done yet
