@@ -32,6 +32,18 @@ const nextConfig: NextConfig = {
     NEXT_PUBLIC_APP_VERSION: version,
     NEXT_PUBLIC_LOGO_ICON_SRC: logo.icon,
   },
+  // The To fix list was a section of Import. Links to it carried `?recipe=` (pin
+  // one recipe) or `?limit=` (show more), and go to the To fix tab of Recipes.
+  // The rest of the query goes along. A bare `/import#to-fix` cannot be seen by
+  // the server, so it stays on Import.
+  async redirects() {
+    return ['recipe', 'limit'].map((key) => ({
+      source: '/import',
+      has: [{ type: 'query' as const, key }],
+      destination: '/recipes/to-fix',
+      permanent: false,
+    }));
+  },
   // Security headers on every route. See docs/security.md.
   async headers() {
     const headers = buildSecurityHeaders({

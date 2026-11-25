@@ -12,13 +12,14 @@ export const REFRESH_MIN_INTERVAL_MS = 30_000;
 /**
  * Pages that hold a form the person may be typing in. A refresh there could
  * disturb unsaved input, so it is skipped. These are the recipe editor, the
- * import page (a link field and a review editor), and every settings form.
+ * import page (a link field and a review editor), the To fix tab (its fix forms), and every settings form.
  * The Settings list itself has no form, so it refreshes.
  */
 const FORM_ROUTES: readonly RegExp[] = [
   /^\/recipes\/new$/,
   /^\/recipes\/[^/]+\/edit$/,
   /^\/import$/,
+  /^\/recipes\/to-fix$/,
   /^\/settings\/[^/]+$/,
 ];
 
