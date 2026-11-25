@@ -23,17 +23,60 @@ function isAlreadyThere(error: StorageFailure): boolean {
   return String(error.statusCode) === '409' || /already exists/i.test(error.message);
 }
 
-async function put(supabase: Client, path: string, body: Buffer): Promise<boolean> {
+/** 'created' for a file this call stored, 'present' for one that was already there, null on failure. */
+async function put(
+  supabase: Client,
+  path: string,
+  body: Buffer,
+): Promise<'created' | 'present' | null> {
   const { error } = await supabase.storage.from(IMAGE_BUCKET).upload(path, body, {
     contentType: 'image/webp',
     upsert: false,
     cacheControl: CACHE_SECONDS,
   });
-  if (error && !isAlreadyThere(error)) {
-    console.error('recipe image upload failed');
-    return false;
+  if (!error) return 'created';
+  if (isAlreadyThere(error)) return 'present';
+  console.error('recipe image upload failed');
+  return null;
+}
+
+export interface UploadedImage {
+  /** The page-size path. */
+  path: string;
+  /** The files this call stored. A file that was already there is not listed. */
+  created: string[];
+}
+
+/**
+ * Store the page-size file and the thumbnail. A file that is already there
+ * (the name holds the content hash) is left alone and not listed as created,
+ * so a caller that cleans up never deletes it. When a file fails, only the
+ * files this call created are removed. Returns null on failure.
+ */
+export async function uploadRecipeImageDetailed(
+  supabase: Client,
+  recipeId: string,
+  image: PreparedImage,
+): Promise<UploadedImage | null> {
+  const paths = imagePaths(recipeId, image.hash);
+  const created: string[] = [];
+  let ok = true;
+  for (const [path, body] of [
+    [paths.main, image.main],
+    [paths.thumb, image.thumb],
+  ] as const) {
+    const outcome = await put(supabase, path, body);
+    if (outcome === null) {
+      ok = false;
+      break;
+    }
+    if (outcome === 'created') created.push(path);
   }
-  return true;
+  if (!ok) {
+    if (created.length > 0) await supabase.storage.from(IMAGE_BUCKET).remove(created);
+    return null;
+  }
+  return { path: paths.main, created };
 }
 
 /** Store the page-size file and the thumbnail. Returns the page-size path, or null. */
@@ -42,15 +85,7 @@ export async function uploadRecipeImage(
   recipeId: string,
   image: PreparedImage,
 ): Promise<string | null> {
-  const paths = imagePaths(recipeId, image.hash);
-  const stored =
-    (await put(supabase, paths.main, image.main)) &&
-    (await put(supabase, paths.thumb, image.thumb));
-  if (!stored) {
-    await supabase.storage.from(IMAGE_BUCKET).remove([paths.main, paths.thumb]);
-    return null;
-  }
-  return paths.main;
+  return (await uploadRecipeImageDetailed(supabase, recipeId, image))?.path ?? null;
 }
 
 /**

@@ -1,13 +1,13 @@
 'use client';
 
 import Link from 'next/link';
-import { useActionState } from 'react';
+import { useActionState, useState } from 'react';
 import { CookPicture } from '../../../components/ui/logo';
 import { Notice } from '../../../components/ui/notice';
 import { PARTIAL_FLAG, TIMES_REMINDER } from '../../../lib/recipes/import/messages';
-import { idleImportForm } from '../../../lib/recipes/import/state';
+import { idleImportForm, idleReplaceForm } from '../../../lib/recipes/import/state';
 import { RecipeForm } from '../recipes/recipe-form';
-import { importRecipeAction } from './actions';
+import { importRecipeAction, replaceRecipeAction } from './actions';
 import { VOICE } from '../../../lib/voice/phrases';
 
 interface ImportFormProps {
@@ -17,6 +17,11 @@ interface ImportFormProps {
 
 export function ImportForm({ initialUrl = '' }: ImportFormProps) {
   const [state, action, pending] = useActionState(importRecipeAction, idleImportForm);
+  const [replaceState, replaceAction, replacing] = useActionState(
+    replaceRecipeAction,
+    idleReplaceForm,
+  );
+  const [confirming, setConfirming] = useState<string | null>(null);
   const typed = state.status === 'idle' ? initialUrl : state.url;
   const prefilled = state.status === 'idle' && initialUrl !== '';
 
@@ -108,17 +113,73 @@ export function ImportForm({ initialUrl = '' }: ImportFormProps) {
             <Notice role="status">
               <p>
                 {state.duplicates.length === 1
-                  ? 'A recipe with this source address is already saved:'
-                  : 'Recipes with this source address are already saved:'}
+                  ? 'A recipe with this source address is already saved.'
+                  : 'Recipes with this source address are already saved.'}{' '}
+                Replace swaps in this page&rsquo;s title, source, servings, times, ingredients and
+                method. Your notes, status, rating, tags, and picture stay.
               </p>
+              {replaceState.status === 'error' ? (
+                <p role="alert" className="error">
+                  {replaceState.message}
+                </p>
+              ) : null}
               <ul>
                 {state.duplicates.map((duplicate) => (
                   <li key={duplicate.id}>
                     <Link href={`/recipes/${duplicate.id}`}>{duplicate.title}</Link>
+                    {duplicate.edited ? ' (you have edited it)' : ' (not edited)'}
+                    <form action={replaceAction} className="form-actions">
+                      <input type="hidden" name="url" value={state.url} />
+                      <input type="hidden" name="recipeId" value={duplicate.id} />
+                      {duplicate.edited && confirming !== duplicate.id ? (
+                        <>
+                          <Link href={`/recipes/${duplicate.id}`} className="btn btn-primary">
+                            Keep mine
+                          </Link>
+                          <button
+                            type="button"
+                            className="btn btn-secondary"
+                            onClick={() => setConfirming(duplicate.id)}
+                          >
+                            Replace
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          {duplicate.edited ? (
+                            <p>
+                              You have edited this recipe. Replacing it overwrites your changes to
+                              the title, source, servings, times, ingredients and method with this
+                              page.
+                            </p>
+                          ) : null}
+                          <button type="submit" className="btn btn-primary" disabled={replacing}>
+                            {replacing
+                              ? 'Replacing…'
+                              : duplicate.edited
+                                ? 'Yes, replace my edited recipe'
+                                : 'Replace'}
+                          </button>
+                          {duplicate.edited ? (
+                            <button
+                              type="button"
+                              className="btn btn-secondary"
+                              onClick={() => setConfirming(null)}
+                            >
+                              Keep mine
+                            </button>
+                          ) : (
+                            <Link href={`/recipes/${duplicate.id}`} className="btn btn-secondary">
+                              Keep mine
+                            </Link>
+                          )}
+                        </>
+                      )}
+                    </form>
                   </li>
                 ))}
               </ul>
-              <p>You can still save this one.</p>
+              <p>You can also save this one as a new recipe below.</p>
             </Notice>
           ) : null}
 

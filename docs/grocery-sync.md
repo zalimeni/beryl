@@ -47,7 +47,7 @@ Each catalog ingredient (`canonical_ingredients`) has a buy-as kind. The kind is
 - When the person picks a kind under "Not sure", Beryl saves it to the catalog ingredient for next time. Admins and editors can already update `canonical_ingredients` under RLS, so no new grant is needed.
 - A line that matches no catalog ingredient has no row to save the kind to. A kind picked for it counts for this send only. The line stays in To fix, so the question comes back until a person matches the line.
 - **Pantry items.** A `pantry` item goes to the list with no amount. The review step shows the total amount that the recipes need beside the item, for example "Cumin, 1 tsp needed. Have it?", so the person can judge. If the person ticks "include amount", the line carries the amount ("Cumin · 1 tsp"). A pantry line is skipped when an open line for the item exists, with or without the amount.
-- **Kind per recipe.** A few ingredients differ by recipe (garlic: a head or a jar; lemon juice: lemons or a bottle; stock: cubes or a carton). The catalog gives the default. The recipe editor has an optional **buy-as override** on each ingredient line. It is collapsed and never prompted (#304). It is stored in `recipe_ingredients.buy_as` (nullable; null means "use the catalog"). In the review step the person can still change the kind or the amount for one send. When lines of one group have different overrides, the first override in recipe order wins.
+- **Kind per recipe.** A few ingredients differ by recipe (garlic: a head or a jar; lemon juice: lemons or a bottle; stock: cubes or a carton). The catalog gives the default. The recipe editor has an optional **buy-as override** on each ingredient line. It is collapsed and never prompted (#304). It is stored in `recipe_ingredients.buy_as` (nullable; null means "use the catalog"). In the review step the person can still change the kind or the amount for one send. When lines of one ingredient have different kinds, they are not combined (see [Combine](#2-combine)).
 - **Starter values.** A migration (#293) sets a kind on the starter catalog rows from rules by catalog category, then a reviewed list of exceptions. See [Ingredient catalog](ingredient-catalog.md#buy-as-kinds).
 
 ## From a recipe to the list
@@ -66,7 +66,7 @@ Beryl reads the recipe lines (`recipe_ingredients`) of each chosen recipe. It sk
 `packages/core/src/groceries/combine.ts` (#294) builds the draft. It is pure and table-tested.
 
 1. **Group key.** Lines with the same catalog ingredient are one group. A line with no catalog ingredient is grouped by its normalised item text.
-2. **Kind.** The group takes the kind of its catalog ingredient. With no kind, the group goes under "Not sure".
+2. **Kind.** The effective kind of a line is its own override (#304) when it has one, else the catalog kind. With no kind, the group goes under "Not sure". When lines of one ingredient have different effective kinds, the ingredient is not combined: there is one line for each kind, each with its own recipes, and each part carries `conflict: true`. The review step flags it ("Lemons: two recipes buy this differently."). Lines of the same kind combine.
 3. **Amounts.** Inside a group, Beryl adds amounts with the same unit ("1 onion" and "2 onions" give "3"). A range ("2–3 onions") counts as its upper end, because it is a shopping amount.
 4. **Units.** Units convert only where the conversion is safe: the same dimension and the same ingredient. Other amounts are listed side by side: "Butter · 200 g + 2 tbsp". The safe conversions are g and kg, ml and l, and oz and lb. Spoons and cups are never converted: "2 tbsp + 1 tsp" stays as two parts. #292 widens this later, in one table.
 5. **Count units** (cloves, bunches, tins) never convert. "2 tins + 400 g" stays as written.
@@ -110,6 +110,16 @@ Each entry matches a group from `buildGroceryDraft`: `title` is the group name, 
 - Anything else: a new `pending` line. Its `url_path` is `/recipes/<id>` for one recipe and `/plan` for several.
 
 The function stores `amounts` as `[]` when the amount text is null, and keeps only `quantity` and `unit` of each amount.
+
+The review page and its action (#22) keep to these rules:
+
+- **The action rebuilds the draft.** The page sends only what the person decided: the ticks, "include amount", edited amount text, and kind picks. `sendReview` in `apps/web/app/(app)/groceries/actions.ts` reads the recipe lines and the open lines again and builds the draft from them. Nothing the page says about amounts or open lines is trusted. The page reads the open lines again after every response, including a failure or a timeout, so a retry carries a fresh `mergeInto`.
+- **Merge sends the combined amounts.** `mergeSendAmounts` in `packages/core/src/groceries/merge-send.ts` adds the open line's `amounts` to the group's through `sumAmounts` and gives the combined text. "Onions · 3" waiting, plus 2 more, is sent as "Onions · 5". If the person typed their own amount text, the numbers no longer describe it: the text is joined to the open line's text with " + ", and `amounts` is empty. The same applies when the open line has text but no amounts.
+- **A claimed or sent line is not merged.** The draft gives a new line with this send's amount only, and the function decides again.
+- **One send at a time.** The button is disabled while a send runs, and the action refuses a second call from the same person while one runs (within one server instance; the database takes its own lock). Sending the same measured amount again after a send finished adds it again, because the amounts of a repeat cannot be told apart from new ones.
+- **Limits.** `title` and `itemNorm` are cut to 200 characters. A group with an empty name is not sent. Every ticked "Not sure" group needs a kind first: the action refuses otherwise, and so does the button.
+- **Saving a kind.** A kind picked under "Not sure" for a catalog ingredient is saved with `update canonical_ingredients set buy_as = ... where buy_as is null`, after the send succeeds. A save that fails does not undo the send; the page says the kind was not saved. A line with no catalog ingredient saves nothing.
+- **After the send** the page shows the counts and a link that runs the Shortcut (`shortcuts://run-shortcut?name=...`; the Shortcut is named "Beryl to Groceries"; the name is set in `apps/web/lib/groceries/shortcut.ts`).
 
 A member can send (admin or editor). Anyone else gets `42501`. Bad input gets `22023`, and a recipe or catalog ingredient that does not exist gets `23503`. Either way nothing is written.
 

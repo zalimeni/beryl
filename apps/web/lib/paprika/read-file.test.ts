@@ -42,6 +42,33 @@ describe('a .paprikarecipes zip', () => {
     expect(JSON.stringify(result)).not.toContain('QUJD');
   });
 
+  it('hands on a usable photo beside the fields, and null for anything else', async () => {
+    const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]).toString('base64');
+    const results = await collect(
+      asBlob(
+        buildZip([
+          entryFor('A.paprikarecipe', { name: 'A', photo_data: jpeg }),
+          entryFor('B.paprikarecipe', { name: 'B' }),
+          entryFor('C.paprikarecipe', soup),
+        ]),
+      ),
+    );
+    expect(results.map((r) => r.ok && r.photo?.type)).toEqual(['image/jpeg', undefined, undefined]);
+    expect(results.map((r) => r.ok && r.photo === null)).toEqual([false, true, true]);
+  });
+
+  it.each<[string, number[], number[]]>([
+    ['one place', [2], [2]],
+    ['two places', [3, 1], [1, 3]],
+    ['a place that is not there', [9], []],
+  ])('reads only %s when asked, and keeps the file positions', async (_name, only, expected) => {
+    const zip = buildZip([1, 2, 3].map((n) => entryFor(`R${n}.paprikarecipe`, { name: `R${n}` })));
+    const source = await openPaprikaFile(asBlob(zip));
+    const positions: number[] = [];
+    for await (const result of source.entries(new Set(only))) positions.push(result.position);
+    expect(positions).toEqual(expected);
+  });
+
   it('skips folders, macOS metadata, and other files', () => {
     const entries = [
       'Soup.paprikarecipe',

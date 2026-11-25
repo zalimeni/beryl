@@ -4,6 +4,10 @@ import { revalidatePath } from 'next/cache';
 import { failure, success, type FormState } from '../../../lib/forms';
 import { createGroceriesClient, describeDbError } from '../../../lib/groceries/db';
 import { parseId } from '../../../lib/groceries/validate';
+import { loadReview, saveCatalogKinds } from '../../../lib/groceries/review';
+import { parseReviewInput, planSend } from '../../../lib/groceries/review-input';
+import { createSendGuard } from '../../../lib/groceries/send-guard';
+import { sendGroceryLines } from '../../../lib/groceries/send';
 import { requireRole } from '../../../lib/auth/session';
 import { TAB_ROLES } from '../../../lib/nav/tabs';
 
@@ -23,4 +27,89 @@ export async function removeQueued(_prev: FormState, formData: FormData): Promis
   }
   revalidatePath(PATH);
   return success('Removed.');
+}
+
+export type SendReviewResult =
+  | {
+      status: 'sent';
+      queued: number;
+      merged: number;
+      skipped: number;
+      /** True when a kind picked under "Not sure" could not be saved to the catalog. */
+      kindNotSaved: boolean;
+    }
+  | { status: 'error'; message: string };
+
+const guard = createSendGuard();
+
+const BUSY = 'A send is already running. Wait for it to finish.';
+
+/**
+ * Send the reviewed lines (#22). The client sends only what the person
+ * decided. This action reads the recipe lines and the open lines again and
+ * builds the draft from them, so a change since the review (another member's
+ * send, a phone claim) is seen, and a merge carries the combined amounts. It
+ * refuses a second call from the same person while one runs. The page loads
+ * fresh open lines after every response.
+ */
+export async function sendReview(raw: unknown): Promise<SendReviewResult> {
+  const member = await requireRole(TAB_ROLES.groceries);
+  const parsed = parseReviewInput(raw);
+  if (!parsed.ok) return { status: 'error', message: parsed.message };
+  const input = parsed.value;
+
+  const result = await guard.run(member.userId, async (): Promise<SendReviewResult> => {
+    let data;
+    try {
+      data = await loadReview(input.recipeIds);
+    } catch (error) {
+      console.error('groceries: load review failed', {
+        code: (error as { cause?: { code?: string } }).cause?.code,
+      });
+      return { status: 'error', message: 'Something went wrong. Try again.' };
+    }
+    if (data.recipes.length !== input.recipeIds.length) {
+      return {
+        status: 'error',
+        message: 'A recipe was not found. It may have been deleted. Reload the page.',
+      };
+    }
+
+    const plan = planSend(data.lines, data.openLines, input);
+    if (!plan.build.ok) {
+      return {
+        status: 'error',
+        message:
+          plan.build.reason === 'not-sure'
+            ? `Pick a kind for ${plan.build.names.join(', ')}, or untick it.`
+            : 'Too many lines to send at once. Send fewer recipes.',
+      };
+    }
+    if (plan.build.entries.length === 0) {
+      return { status: 'error', message: 'Nothing is ticked to send.' };
+    }
+
+    const sent = await sendGroceryLines(plan.build.entries);
+    if (!sent.ok) return { status: 'error', message: sent.message };
+
+    let kindNotSaved = false;
+    try {
+      await saveCatalogKinds(plan.catalogSaves);
+    } catch (error) {
+      kindNotSaved = true;
+      console.error('groceries: save catalog kind failed', {
+        code: (error as { cause?: { code?: string } }).cause?.code,
+      });
+    }
+    revalidatePath(PATH);
+    revalidatePath('/groceries/review');
+    return {
+      status: 'sent',
+      queued: sent.queued,
+      merged: sent.merged,
+      skipped: sent.skipped,
+      kindNotSaved,
+    };
+  });
+  return result ?? { status: 'error', message: BUSY };
 }
