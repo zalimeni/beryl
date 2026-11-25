@@ -27,3 +27,15 @@ export function pickExtraHref(date: string, mealId: string, kind: 'side' | 'dess
 export function logHref(date: string): string {
   return `/plan/add?${new URLSearchParams({ on: date, log: '1' }).toString()}`;
 }
+
+/**
+ * The picker for a new meal on `date` with a kind chosen, keeping the search
+ * text. The kind is in the address so the list can follow it (#350). `all`
+ * shows every recipe for Leftovers.
+ */
+export function kindHref(date: string, slot: string, query = '', all = false): string {
+  const params = new URLSearchParams({ on: date, slot });
+  if (query) params.set('q', query);
+  if (all) params.set('all', '1');
+  return `/plan/add?${params.toString()}`;
+}

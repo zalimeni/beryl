@@ -15,6 +15,9 @@ describe('PickRecipeForm', () => {
     recipes?: readonly { id: string; title: string }[];
     suggestions?: readonly { id: string; title: string }[];
     searched?: boolean;
+    slot?: 'weeknight_meal' | 'prep_session' | 'leftovers';
+    query?: string;
+    leftoversOnly?: boolean;
   }) {
     const { PickRecipeForm } = await import('./pick-recipe-form');
     return renderToStaticMarkup(
@@ -28,6 +31,9 @@ describe('PickRecipeForm', () => {
         hasMore={false}
         searched={props.searched ?? false}
         suggestions={props.suggestions ?? []}
+        slot={props.slot}
+        query={props.query}
+        leftoversOnly={props.leftoversOnly}
       />,
     );
   }
@@ -106,6 +112,50 @@ describe('PickRecipeForm', () => {
         'No recipes in the book yet.',
       );
       expect(await render({ suggestions: [a], recipes: [a] })).not.toContain('No recipes');
+    });
+  });
+
+  describe('kind of meal (#350)', () => {
+    it.each([
+      ['Weeknight meal', 'weeknight_meal'],
+      ['Prep session', 'prep_session'],
+      ['Leftovers', 'leftovers'],
+    ])('links %s so the list can follow the kind', async (label, slot) => {
+      const markup = await render({ query: 'soup' });
+      expect(markup).toContain(`href="/plan/add?on=2026-11-20&amp;slot=${slot}&amp;q=soup"`);
+      expect(markup).toContain(`${label}</a>`);
+    });
+
+    it.each([
+      ['weeknight_meal', 'Weeknight meal'],
+      ['leftovers', 'Leftovers'],
+    ] as const)('marks %s as the chosen kind and sends it', async (slot, label) => {
+      const markup = await render({ slot });
+      expect(markup).toContain(`name="slot" value="${slot}"`);
+      expect(markup).toContain(`aria-current="true">${label}</a>`);
+      expect(markup.split('aria-current').length - 1).toBe(1);
+    });
+
+    it('lists only food that will exist for Leftovers, with a way to show all', async () => {
+      const markup = await render({ slot: 'leftovers', leftoversOnly: true });
+      expect(markup).toContain('Planned or cooked lately');
+      expect(markup).toContain('slot=leftovers&amp;all=1');
+      expect(markup).toContain('Show all recipes');
+    });
+
+    it.each([
+      ['no search', false, 'Nothing planned earlier this week or cooked in the last seven days.'],
+      ['a search', true, 'No planned or cooked recipes match that search.'],
+    ])('says so plainly when the set is empty with %s', async (_name, searched, line) => {
+      const markup = await render({
+        slot: 'leftovers',
+        leftoversOnly: true,
+        recipes: [],
+        searched,
+      });
+      expect(markup).toContain(line);
+      expect(markup).toContain('Show all recipes');
+      expect(markup).not.toContain('No recipes in the book yet.');
     });
   });
 });
