@@ -34,6 +34,12 @@ Client-safe means the value may reach the browser. Next.js sends any variable th
 
 These names match the variables that the Vercel and Supabase integration adds to a Vercel project. The integration also adds other variables, such as `SUPABASE_SECRET_KEY` and `POSTGRES_URL`. The app does not read them. If the integration keeps adding the secret key, it does no harm, because no code reads it.
 
+### Edge Function setting
+
+The `grocery-sync` Edge Function reads one setting, `BERYL_APP_URL`, from the Supabase secret store. It is the web app's base address, for example `<your-app-url>`, with no trailing slash. The v2 pull uses it to turn each stored path into a full URL for the reminder. Set it with `supabase secrets set BERYL_APP_URL=<your-app-url>`. Never put the real address in the repo.
+
+It is optional. If it is missing, or is not an http or https address, the v2 pull still works, but each `url` is a path such as `/plan?line=<id>`, and the function logs one warning when it starts. Set it before you rely on the links in Reminders.
+
 ## Where to set each value
 
 | Where                   | How                                                                                                                                     |

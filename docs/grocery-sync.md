@@ -6,7 +6,8 @@ Issues: #291 (design `v2`, owner decisions of 21 Nov). The build issues are list
 
 ## Status
 
-- **The contract is designed, not built.** This page is its specification. An earlier contract (`v1`) was deployed once, but no phone used it, and #300 removes it in the v2 build.
+- **The database functions and the routes are built.** The pull (#126), the push (#125), and the `/v2/pull` and `/v2/push` routes (#127) follow this page. An earlier contract (`v1`) was deployed once, but no phone used it, and #300 removes it. No Shortcut uses `v2` yet.
+- The first Shortcut is minimal: it pulls, adds each title to the Reminders list, then pushes in the [acknowledge-only form](#push-request). It sends no snapshot yet.
 - No part of the contract has run on a real phone. The phone spike (#124) confirms the Shortcuts details before the Shortcut is built (#19).
 - The owner decided every design question on 21 Nov. See [Decisions (21 Nov)](#decisions-21-nov).
 
@@ -180,7 +181,7 @@ The token must belong to a device with the purpose `sync`. The function does not
 
 ### Pull request
 
-Send an empty body or `{}`. The function ignores other fields.
+Send no body, an empty body, or `{}`, with or without `Content-Type: application/json`. The function ignores other fields.
 
 ### Pull response
 
@@ -214,7 +215,7 @@ Send an empty body or `{}`. The function ignores other fields.
 
 - `items` holds lines in the state `pending`, oldest first, at most 100. It also holds lines claimed by this device, lines whose claiming device was deleted, and lines whose claim is older than 10 minutes.
 - The pull **claims** each line it returns, in one statement (`update ... returning`): state `claimed`, this device, now. Another phone that pulls within 10 minutes does not get the line. A pull that finds a line locked by another pull skips it. The pull claims only the lines it returns, never the extra one that shows `more`. This is #126.
-- The database function `grocery_sync_pull_v2` returns `{ items, more }`, and each item is `{ id, title, notes, urlPath }`. The Edge Function adds the app URL to `urlPath`, builds the flat lists, `count`, and `summary` (#127). A line with no stored path gets `/plan` as its path, so `urlPath` is never null.
+- The database function `grocery_sync_pull_v2` returns `{ items, more }`, and each item is `{ id, title, notes, urlPath }`. The Edge Function adds the app URL (`BERYL_APP_URL`) to `urlPath`, builds the flat lists, `count`, and `summary` (#127). If `BERYL_APP_URL` is not set, `url` and `urls` hold the path as it is, for example `/plan?line=<id>`. A line with no stored path gets `/plan` as its path, so `urlPath` is never null. If a path does not start with a single `/`, the function uses `/plan?line=<id>` instead.
 - `title` is the line title, then `·` and the amount when the line has one. `notes` is `via Beryl`, then `·` and the recipe titles in alphabetical order, cut on a whole title with `…` to fit 500 characters. These are the same texts as `formatLineTitle` and `formatLineNotes` in `packages/core`. `urlPath` is the stored path plus `?line=<id>`.
 - Only a `sync` device can pull. A `capture` token, a revoked one, or an unknown one gets the same 401.
 - `ids`, `titles`, `notes`, and `urls` hold the same values as flat lists, in the same order. They are easier to use in Shortcuts.
@@ -222,6 +223,16 @@ Send an empty body or `{}`. The function ignores other fields.
 - The Shortcut adds each item as a new reminder in the device's list, with the title, the notes, and the URL.
 
 ### Push request
+
+There are two forms. The **full push** sends `items` and a `scope`. The **acknowledge-only push** sends `delivered` and no `items`: the function calls the database with no items, so it records the delivered lines and the device's last use, and removes nothing and records no purchase. The first Shortcut uses this form. Its body is:
+
+```json
+{ "list": "Groceries", "delivered": "<line ids from the pull>" }
+```
+
+Omitting `items` means acknowledge only. Sending `"items": null` is not the same: it is refused (400). An empty `delivered` is valid. The pull returned nothing, and the push is a no-op that only updates the device's last-used time. iOS may drop an empty field, so a body with `list` and neither `items` nor `delivered` is the same acknowledge-only push with an empty list (200; the database gets `p_items: null` and `p_delivered: []`). This is safe because the acknowledge-only form never removes anything. A body with no `list` is refused (400).
+
+The full push:
 
 ```json
 {
@@ -245,13 +256,17 @@ Send an empty body or `{}`. The function ignores other fields.
 }
 ```
 
-| Field        | Type                  | Required | Notes                                                                                                                                                |
-| ------------ | --------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `list`       | text                  | Yes      | The name of the Reminders list. Up to 100 characters, cleaned like every text field.                                                                 |
-| `scope`      | `"marked"` or `"all"` | Yes      | `marked`: the phone sent only marked reminders. `all`: the phone sent every reminder; the server drops unmarked ones.                                |
-| `items`      | list                  | Yes      | The marked reminders that are open, and those completed in the lookback window. A missing `items` is refused (400).                                  |
-| `allowEmpty` | `true`                | No       | An empty `items` is refused unless this is `true`. The Shortcut sets it only after it counted zero marked reminders (#127).                          |
-| `delivered`  | list                  | No       | The lines from the pull that the Shortcut added. Each entry is a line id as text, or `{ "line", "reminderId" }`. Unknown ids are ignored. Up to 100. |
+| Field        | Type                  | Required                     | Notes                                                                                                                                                                                  |
+| ------------ | --------------------- | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `list`       | text                  | Yes                          | The name of the Reminders list. Up to 100 characters, cleaned like every text field.                                                                                                   |
+| `scope`      | `"marked"` or `"all"` | With `items`                 | `marked`: the phone sent only marked reminders. `all`: the phone sent every reminder; the server drops unmarked ones.                                                                  |
+| `items`      | list                  | Yes, unless acknowledge-only | The marked reminders that are open, and those completed in the lookback window. Without `items` the push only acknowledges.                                                            |
+| `allowEmpty` | `true`                | No                           | An empty `items` is refused unless this is `true`. The Shortcut sets it only after it counted zero marked reminders (#127). A full push needs it too when no item has a Beryl line id. |
+| `delivered`  | list or text          | No                           | The lines from the pull that the Shortcut added. See below. Up to 100 after parsing (more is a 400).                                                                                   |
+
+A full push is also refused (400, detail `No item has a Beryl line id.`) unless `allowEmpty` is `true` or at least one item carries a Beryl line id in its URL. Without any line id the Shortcut has probably not set the reminder URL, and every Beryl line on the list would look removed. The Shortcut must set the reminder URL (with the `line` parameter) when it adds a pulled item, before it uses the full form. Until then, use the acknowledge-only form.
+
+`delivered` is a list, where each entry is a line id as text or `{ "line", "reminderId" }`, or one text. In Shortcuts a list variable put into a text field is joined with newlines, so a text is split on newlines, commas, and spaces. Only values that are a uuid are kept (any case, sent in lowercase). The rest are dropped and repeats are removed. An empty text or list means none.
 
 Each item in `items`:
 
@@ -267,7 +282,7 @@ Each item in `items`:
 - An item whose line id is not a uuid, or names no line, counts as `unknown`.
 - Two items with the same line id are merged: open when any copy is open, with the latest completion date. A reminder that a person copied by hand, with the URL, has the same line id as the original, so the two merge.
 
-The Edge Function (#127) passes the cleaned push to `grocery_sync_push_v2(p_token_hash, p_list, p_items, p_delivered)` (#125, built):
+The Edge Function (#127) passes the cleaned push to `grocery_sync_push_v2(p_token_hash, p_list, p_items, p_delivered)` (#125, built). A rare deadlock (`40P01`) is retried once. In the acknowledge-only form `p_items` is null:
 
 - `p_list` is `list`, 1 to 100 characters.
 - `p_items` is a list of at most 500 objects `{ line, title, completed, completedAt }`. `line` is the id from the URL's `line` parameter, as text. `title` is text; a blank title counts as no title and keeps the line's last seen title. `completed` is `true`, `false`, or null. `completedAt` is null or ISO 8601 text with a zone. Other fields are ignored.
@@ -316,7 +331,7 @@ Rules:
 {
   "version": 2,
   "ok": true,
-  "summary": "Beryl: 1 bought, 1 added. 4 of ours on the list.",
+  "summary": "Beryl: 1 bought, 1 added. 4 on the list.",
   "list": "Groceries",
   "listChanged": false,
   "seen": 2,
@@ -345,6 +360,8 @@ Rules:
 
 `grocery_sync_push_v2` returns `list`, `listChanged`, `seen`, `delivered`, `bought`, `removed`, `unknown`, and `open` (#125). The Edge Function adds `version`, `ok`, `summary`, `ignored`, and `skipped` (#127).
 
+The summary is one plain line for a notification. The acknowledge-only form says "Beryl: 3 added. 5 on the list." when lines were moved to `on_list`, and "Beryl: nothing new. 5 on the list." when none were A pull says "Beryl: 3 to add." or "Beryl: nothing to add.". In the acknowledge-only form `seen`, `bought`, `removed`, `unknown`, `ignored`, and `skipped` are 0, `delivered` is the number of lines moved to `on_list`, and `open` is the number of `on_list` lines on that list.
+
 ### Errors
 
 Every error is JSON with the same shape:
@@ -360,14 +377,14 @@ Every error is JSON with the same shape:
 
 Some errors also have a `detail` field with one sentence.
 
-| Status | `error`              | When                                                                                                                                                                                                            |
-| ------ | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 400    | `bad_request`        | The body is not a JSON object. `items` is missing or not a list. `items` is empty without `allowEmpty: true`. `list` or `scope` is missing or not valid. `delivered` is not valid or has more than 100 entries. |
-| 401    | `unauthorized`       | The token is missing, malformed, unknown, revoked, or not for the purpose `sync`. All five look the same.                                                                                                       |
-| 404    | `not_found`          | The path does not end in `/v2/pull` or `/v2/push`.                                                                                                                                                              |
-| 405    | `method_not_allowed` | The method is not `POST`.                                                                                                                                                                                       |
-| 413    | `too_large`          | The body is over 256 KiB, or `items` has more than 500 entries.                                                                                                                                                 |
-| 500    | `server_error`       | Something else failed. Try again later.                                                                                                                                                                         |
+| Status | `error`              | When                                                                                                                                                                                                                                                                                                      |
+| ------ | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 400    | `bad_request`        | The body is not a JSON object. `items` is present but not a list. `items` is empty, or has no Beryl line id, without `allowEmpty: true`. `list` is missing or not valid. `scope` is missing or not valid when `items` is sent. `delivered` is not a list or text, or has more than 100 ids after parsing. |
+| 401    | `unauthorized`       | The token is missing, malformed, unknown, revoked, or not for the purpose `sync`. All five look the same.                                                                                                                                                                                                 |
+| 404    | `not_found`          | The path does not end in `/pull` or `/push`.                                                                                                                                                                                                                                                              |
+| 405    | `method_not_allowed` | The method is not `POST`.                                                                                                                                                                                                                                                                                 |
+| 413    | `too_large`          | The body is over 256 KiB, or `items` has more than 500 entries.                                                                                                                                                                                                                                           |
+| 500    | `server_error`       | Something else failed. Try again later.                                                                                                                                                                                                                                                                   |
 
 The Shortcut should show `summary` for an error too.
 
@@ -567,11 +584,13 @@ supabase functions deploy grocery-sync --no-verify-jwt
 
 `--no-verify-jwt` does the same as the `config.toml` setting. Use it if the CLI does not read the setting.
 
-The function uses `SUPABASE_URL` and the secret key that Supabase supplies. Set `BERYL_APP_URL` (the web app's address, with no trailing slash) in the Supabase secret store before the first `v2` pull.
+The function uses `SUPABASE_URL` and the secret key that Supabase supplies. `BERYL_APP_URL` (the web app's address, with no trailing slash) is optional. Without it the `v2` pull returns paths, not full URLs. Set it in the Supabase secret store before the first real Shortcut run.
 
 ### Check after deploy
 
-Use a test device, and delete its token from your shell history after. These steps need one queued line. Send one from a recipe in Beryl first (review step, then "Send to list"). #127 adds these steps to the build.
+Use a test device, and delete its token from your shell history after. These steps need one queued line. Send one from a recipe in Beryl first (review step, then "Send to list").
+
+`BERYL_APP_URL` is optional for these steps. If it is not set, the `url` values in step 2 are paths such as `/plan?line=<id>`, not full addresses. Set it before the first real Shortcut run (see [Configuration](configuration.md#edge-function-setting)).
 
 1. In Beryl, open More, then Devices. Issue a token named "Test" with the purpose `sync`.
 2. Pull:
@@ -581,7 +600,7 @@ Use a test device, and delete its token from your shell history after. These ste
      -H "Authorization: Bearer <token>"
    ```
 
-   Expect `"ok": true` and your queued line in `items`, with a `notes` text that starts with `via Beryl` and a `url` that ends with `?line=<id>`. A second pull from the same token returns the same line. A pull from a second test device returns nothing for 10 minutes.
+   Expect `"ok": true` and your queued line in `items`, with a `notes` text that starts with `via Beryl` and a `url` that ends with `?line=<id>` (it starts with your app address when `BERYL_APP_URL` is set, and with `/` when it is not). A second pull from the same token returns the same line. A pull from a second test device returns nothing for 10 minutes.
 
 3. Push the line as open, and ack it:
 
@@ -593,7 +612,9 @@ Use a test device, and delete its token from your shell history after. These ste
 
    Expect `"seen": 1`. Open the Groceries page. The line shows as "On the list". Send the same request again and expect no change.
 
+   The acknowledge-only form: send `{"list": "Groceries", "delivered": "<line id>"}` and expect `"ok": true` and a summary like "Beryl: 1 added. 1 on the list.". Send `{"list": "Groceries", "delivered": ""}` and expect status 200 too, and so for `{"list": "Groceries"}`.
+
 4. Push the same item with `"completed": true`. Expect `"bought": 1`. Send it again and expect `"bought": 0`.
-5. Push `{"list": "Groceries", "scope": "marked", "items": []}` and expect status 400. Push it again with `"allowEmpty": true` and expect status 200.
+5. Push `{"list": "Groceries", "scope": "marked", "items": []}` and expect status 400. Push `{"delivered": []}` with no `list` and expect status 400. Push the empty `items` request again with `"allowEmpty": true` and expect status 200.
 6. Revoke the test device. Send the pull again and expect status 401. A token with the purpose `capture` also gets 401.
 7. Look at the function logs. Confirm they hold no token and no item text.
