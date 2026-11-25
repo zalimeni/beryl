@@ -8,10 +8,19 @@
 //
 // The file is untrusted. Every step has a cap (see limits.ts), and only one
 // entry is held in memory at a time. As soon as an entry's JSON is parsed,
-// everything but the twelve fields this import reads is dropped. That
-// includes the base64 photos.
+// everything but the twelve fields this import reads is dropped. The photo
+// is read at that moment, with the same rules as a fetched picture (5 MB,
+// JPEG, PNG, or WebP by content), and handed on beside the fields. It never
+// goes in a batch: the run sends it in a separate step, only for a recipe
+// that was saved and has no picture.
 
-import { exceedsDepth, pickPaprikaFields, type PaprikaFields } from '@beryl/core';
+import {
+  exceedsDepth,
+  pickPaprikaFields,
+  readPaprikaPhoto,
+  type PaprikaFields,
+  type PaprikaPhoto,
+} from '@beryl/core';
 import { canInflate, inflate, PaprikaReadError, type Bound } from './bounded';
 import { PAPRIKA_FILE_LIMITS, type PaprikaFileLimits } from './limits';
 import type { ReadFailure } from './messages';
@@ -19,7 +28,13 @@ import { entryData, looksLikeGzip, looksLikeZip, readZipDirectory, type ZipEntry
 
 /** One entry of the file: its fields, or why it could not be read. */
 export type EntryResult =
-  | { readonly ok: true; readonly position: number; readonly fields: PaprikaFields }
+  | {
+      readonly ok: true;
+      readonly position: number;
+      readonly fields: PaprikaFields;
+      /** The recipe's photo, or null when it has none or it is not a usable picture. */
+      readonly photo: PaprikaPhoto | null;
+    }
   | { readonly ok: false; readonly position: number; readonly failure: ReadFailure };
 
 export interface PaprikaSource {
@@ -28,9 +43,10 @@ export interface PaprikaSource {
   /**
    * The recipes, in file order. An entry that cannot be read gives a failed
    * result and the walk goes on. A problem with the whole file, such as too
-   * much data in all, throws `PaprikaReadError`.
+   * much data in all, throws `PaprikaReadError`. With `only`, entries whose
+   * position is not in the set are not unpacked, and are not yielded.
    */
-  entries(): AsyncGenerator<EntryResult>;
+  entries(only?: ReadonlySet<number>): AsyncGenerator<EntryResult>;
 }
 
 /** The ".paprikarecipe" entries of a zip. Folders, macOS metadata, and other files are skipped. */
@@ -45,8 +61,13 @@ export function recipeEntries(entries: readonly ZipEntry[]): ZipEntry[] {
 
 const textDecoder = new TextDecoder('utf-8', { fatal: true });
 
-/** Parse one recipe's JSON bytes into the fields this import reads. */
-function parseRecipe(bytes: Uint8Array, limits: PaprikaFileLimits): PaprikaFields {
+interface ParsedRecipe {
+  fields: PaprikaFields;
+  photo: PaprikaPhoto | null;
+}
+
+/** Parse one recipe's JSON bytes into the fields this import reads, and its photo. */
+function parseRecipe(bytes: Uint8Array, limits: PaprikaFileLimits): ParsedRecipe {
   let text: string;
   try {
     text = textDecoder.decode(bytes);
@@ -62,7 +83,7 @@ function parseRecipe(bytes: Uint8Array, limits: PaprikaFileLimits): PaprikaField
   }
   const fields = pickPaprikaFields(parsed);
   if (fields === null) throw new PaprikaReadError('not-recipe');
-  return fields;
+  return { fields, photo: readPaprikaPhoto(parsed) };
 }
 
 function boundFor(inputBytes: number, limits: PaprikaFileLimits, tooLarge: ReadFailure): Bound {
@@ -80,7 +101,7 @@ async function readGzipRecipe(
   gzip: Uint8Array,
   limits: PaprikaFileLimits,
   budget: { remaining: number },
-): Promise<PaprikaFields> {
+): Promise<ParsedRecipe> {
   if (!looksLikeGzip(gzip)) throw new PaprikaReadError('not-recipe');
   const json = await inflate(gzip, 'gzip', boundFor(gzip.length, limits, 'entry-too-large'));
   budget.remaining -= json.length;
@@ -92,11 +113,13 @@ async function* walkZip(
   file: Blob,
   entries: readonly ZipEntry[],
   limits: PaprikaFileLimits,
+  only?: ReadonlySet<number>,
 ): AsyncGenerator<EntryResult> {
   const budget = { remaining: limits.totalJsonBytes };
   let position = 0;
   for (const entry of entries) {
     position += 1;
+    if (only !== undefined && !only.has(position)) continue;
     try {
       if (entry.encrypted) throw new PaprikaReadError('encrypted');
       if (entry.method !== 0 && entry.method !== 8) throw new PaprikaReadError('unsupported');
@@ -112,7 +135,7 @@ async function* walkZip(
               'deflate-raw',
               boundFor(entry.compressedSize, limits, 'entry-too-large'),
             );
-      yield { ok: true, position, fields: await readGzipRecipe(gzip, limits, budget) };
+      yield { ok: true, position, ...(await readGzipRecipe(gzip, limits, budget)) };
     } catch (error) {
       if (!(error instanceof PaprikaReadError)) throw error;
       // The whole file is too much: stop. Anything else costs one entry.
@@ -122,13 +145,18 @@ async function* walkZip(
   }
 }
 
-async function* walkSingle(file: Blob, limits: PaprikaFileLimits): AsyncGenerator<EntryResult> {
+async function* walkSingle(
+  file: Blob,
+  limits: PaprikaFileLimits,
+  only?: ReadonlySet<number>,
+): AsyncGenerator<EntryResult> {
+  if (only !== undefined && !only.has(1)) return;
   try {
     const gzip = new Uint8Array(await file.arrayBuffer());
     yield {
       ok: true,
       position: 1,
-      fields: await readGzipRecipe(gzip, limits, { remaining: limits.totalJsonBytes }),
+      ...(await readGzipRecipe(gzip, limits, { remaining: limits.totalJsonBytes })),
     };
   } catch (error) {
     if (!(error instanceof PaprikaReadError)) throw error;
@@ -153,12 +181,12 @@ export async function openPaprikaFile(
 
   if (looksLikeGzip(head)) {
     if (file.size > limits.entryCompressedBytes) throw new PaprikaReadError('entry-too-large');
-    return { total: 1, entries: () => walkSingle(file, limits) };
+    return { total: 1, entries: (only) => walkSingle(file, limits, only) };
   }
   if (!looksLikeZip(head)) throw new PaprikaReadError('not-paprika');
 
   const recipes = recipeEntries(await readZipDirectory(file, limits));
   if (recipes.length === 0) throw new PaprikaReadError('no-recipes');
   if (recipes.length > limits.recipes) throw new PaprikaReadError('too-many-recipes');
-  return { total: recipes.length, entries: () => walkZip(file, recipes, limits) };
+  return { total: recipes.length, entries: (only) => walkZip(file, recipes, limits, only) };
 }

@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { PAPRIKA_FILE_LIMITS } from './limits';
-import { runPaprikaImport, type BatchRequest, type BatchResponse, type Progress } from './run';
+import { randomBytes } from 'node:crypto';
+import type { PaprikaPhoto } from '@beryl/core';
+import {
+  PHOTO_UPLOAD_MAX_BYTES,
+  runPaprikaImport,
+  runPaprikaReplace,
+  type BatchRequest,
+  type BatchResponse,
+  type Progress,
+} from './run';
+import type { BatchOutcome } from './summary';
 import { asBlob, buildZip, entryFor } from './test-archive';
 
 const recipe = (n: number) => ({ name: `Recipe ${n}`, ingredients: '1 egg' });
@@ -14,9 +24,22 @@ const archive = (count: number, extra: Parameters<typeof buildZip>[0] = []) =>
     ]),
   );
 
+const outcome = (over: Partial<BatchOutcome> = {}): BatchOutcome => ({
+  imported: 0,
+  replaced: 0,
+  kept: 0,
+  skipped: 0,
+  failed: 0,
+  needCheck: 0,
+  withWarnings: 0,
+  asked: [],
+  photos: [],
+  ...over,
+});
+
 const okResponse = (request: BatchRequest): BatchResponse => ({
   ok: true,
-  result: { imported: request.items.length, skipped: 0, failed: 0, needCheck: 0, withWarnings: 0 },
+  result: outcome({ imported: request.items.length }),
 });
 
 async function run(
@@ -61,13 +84,13 @@ describe('runPaprikaImport', () => {
       n += 1;
       return {
         ok: true,
-        result: {
+        result: outcome({
           imported: 10,
           skipped: n === 1 ? 4 : 0,
           failed: n === 2 ? 1 : 0,
           needCheck: 2,
           withWarnings: 3,
-        },
+        }),
       };
     });
     expect(result).toMatchObject({
@@ -173,5 +196,183 @@ describe('runPaprikaImport', () => {
       outcome: 'interrupted',
       totals: { imported: 2 },
     });
+  });
+});
+
+const JPEG = [0xff, 0xd8, 0xff, 0xe0, 1, 2, 3];
+const withPhoto = (n: number, bytes: number[] = JPEG) => ({
+  ...recipe(n),
+  photo_data: Buffer.from(bytes).toString('base64'),
+});
+const photoArchive = (count: number, withPhotos: readonly number[]) =>
+  asBlob(
+    buildZip(
+      Array.from({ length: count }, (_, i) =>
+        entryFor(
+          `R${i + 1}.paprikarecipe`,
+          withPhotos.includes(i + 1) ? withPhoto(i + 1) : recipe(i + 1),
+        ),
+      ),
+    ),
+  );
+
+async function runWith(
+  file: Blob,
+  send: (r: BatchRequest) => Promise<BatchResponse>,
+  extra: Partial<Parameters<typeof runPaprikaImport>[0]> = {},
+) {
+  return runPaprikaImport({
+    file,
+    status: 'keep',
+    excludeFromFixtures: false,
+    sendBatch: send,
+    signal: new AbortController().signal,
+    onProgress: () => undefined,
+    ...extra,
+  });
+}
+
+describe('photos', () => {
+  it('sends a photo in its own step, only for the recipes the server asks for', async () => {
+    const uploads: Array<[string, number[]]> = [];
+    const batches: BatchRequest[] = [];
+    const result = await runWith(
+      photoArchive(3, [1, 2, 3]),
+      async (request) => {
+        batches.push(request);
+        return {
+          ok: true,
+          result: outcome({
+            imported: 3,
+            photos: [
+              { position: 1, recipeId: 'r1' },
+              { position: 3, recipeId: 'r3' },
+            ],
+          }),
+        };
+      },
+      {
+        sendPhoto: async (id, photo) => {
+          uploads.push([id, [...photo.bytes]]);
+          return true;
+        },
+      },
+    );
+    // The photo never goes in the batch.
+    expect(JSON.stringify(batches)).not.toContain('photo');
+    expect(uploads).toEqual([
+      ['r1', JPEG],
+      ['r3', JPEG],
+    ]);
+    expect(result).toMatchObject({ totals: { photosAdded: 2, photosFailed: 0 } });
+  });
+
+  it.each<[string, (id: string, photo: PaprikaPhoto) => Promise<boolean>, number, number]>([
+    ['the server refuses it', async () => false, 0, 1],
+    [
+      'the upload throws',
+      async () => {
+        throw new Error('offline');
+      },
+      0,
+      1,
+    ],
+  ])(
+    'counts a photo as failed when %s, and carries on',
+    async (_name, sendPhoto, added, failed) => {
+      const result = await runWith(
+        photoArchive(1, [1]),
+        async () => ({
+          ok: true,
+          result: outcome({ imported: 1, photos: [{ position: 1, recipeId: 'r1' }] }),
+        }),
+        { sendPhoto },
+      );
+      expect(result).toMatchObject({
+        outcome: 'done',
+        totals: { imported: 1, photosAdded: added, photosFailed: failed },
+      });
+    },
+  );
+
+  it('makes a large photo smaller first, and gives up when it stays too big or cannot shrink', async () => {
+    const big = [...randomBytes(PHOTO_UPLOAD_MAX_BYTES + 1)];
+    big.splice(0, 4, ...JPEG.slice(0, 4));
+    const file = asBlob(buildZip([entryFor('R1.paprikarecipe', withPhoto(1, big))]));
+    const respond = async (): Promise<BatchResponse> => ({
+      ok: true,
+      result: outcome({ imported: 1, photos: [{ position: 1, recipeId: 'r1' }] }),
+    });
+    const sent: number[] = [];
+    const sendPhoto = async (_id: string, photo: PaprikaPhoto) => {
+      sent.push(photo.bytes.length);
+      return true;
+    };
+    const small: PaprikaPhoto = { bytes: new Uint8Array(10), type: 'image/jpeg' };
+    const shrunk = await runWith(file, respond, { sendPhoto, shrinkPhoto: async () => small });
+    expect(sent).toEqual([10]);
+    expect(shrunk).toMatchObject({ totals: { photosAdded: 1 } });
+
+    sent.length = 0;
+    const cannot = await runWith(file, respond, { sendPhoto, shrinkPhoto: async () => null });
+    const still = await runWith(file, respond, {
+      sendPhoto,
+      shrinkPhoto: async () => ({ ...small, bytes: new Uint8Array(big) }),
+    });
+    const none = await runWith(file, respond, { sendPhoto });
+    expect(sent).toEqual([]);
+    for (const r of [cannot, still, none]) {
+      expect(r).toMatchObject({ totals: { photosAdded: 0, photosFailed: 1 } });
+    }
+  });
+});
+
+describe('the review step', () => {
+  it('collects the edited recipes the server left alone, once for each saved recipe', async () => {
+    const result = await runWith(archive(3), async () => ({
+      ok: true,
+      result: outcome({
+        imported: 1,
+        kept: 2,
+        asked: [
+          { position: 2, recipeId: 'a', title: 'Two' },
+          { position: 3, recipeId: 'a', title: 'Two again' },
+        ],
+      }),
+    }));
+    expect(result).toMatchObject({
+      outcome: 'done',
+      totals: { imported: 1, kept: 2 },
+      asked: [{ position: 2, recipeId: 'a', title: 'Two' }],
+    });
+  });
+
+  it('reads the file again for the chosen positions only, marks them, and moves them from kept to replaced', async () => {
+    const first = await runWith(archive(6), async () => ({
+      ok: true,
+      result: outcome({ kept: 6 }),
+    }));
+    if (first.kind !== 'finished') throw new Error('expected a finished run');
+    const seen: Array<[number, boolean | undefined]> = [];
+    const second = await runPaprikaReplace({
+      file: archive(6),
+      status: 'keep',
+      excludeFromFixtures: false,
+      positions: new Set([2, 5]),
+      totals: first.totals,
+      signal: new AbortController().signal,
+      onProgress: () => undefined,
+      sendBatch: async (request) => {
+        for (const item of request.items) {
+          seen.push([item.position, 'fields' in item ? item.replaceEdited : undefined]);
+        }
+        return { ok: true, result: outcome({ replaced: request.items.length }) };
+      },
+    });
+    expect(seen).toEqual([
+      [2, true],
+      [5, true],
+    ]);
+    expect(second).toMatchObject({ outcome: 'done', totals: { replaced: 2, kept: 4, total: 6 } });
   });
 });

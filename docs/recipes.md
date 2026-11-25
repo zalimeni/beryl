@@ -372,7 +372,12 @@ This can count baking or resting as active time. The notice above the editor rem
 
 ### Duplicates
 
-If a saved recipe has the same source address, a notice links to it. You can still save the new one.
+If a saved recipe has the same source address, a notice lists it. Each listed recipe says whether you have edited it, and has two buttons:
+
+- **Replace** reads the page again on the server and replaces the saved recipe with it. See [Re-importing replaces](#re-importing-replaces).
+- **Keep mine** goes to the saved recipe and changes nothing.
+
+You can still save the page as a new recipe in the editor below the notice. Replace is offered for edited and not edited recipes alike: pressing it is the choice. A page that shows only a preview cannot replace a recipe.
 
 ### When it fails
 
@@ -504,7 +509,6 @@ Deleting a recipe removes its picture files too. The app does this through the S
 
 ### Not done yet
 
-- **Paprika photos.** The photo is base64 inside each recipe's JSON. A batch goes to the server as a server action body of about 1 MB, and the browser drops the photo before then (see [Safety rules](#safety-rules)). Sending photos needs a separate upload step. The reader is done and tested; the upload is not.
 - **Send to Beryl** (`capture`). It needs a function the `service_role` can call to store the file and set `image_path`. That is a separate piece of work.
 - **Changing or removing a picture** on the edit page.
 - **A backfill** for recipes saved before this. It is a separate issue.
@@ -527,7 +531,8 @@ Admins and editors can bring a whole Paprika collection into Beryl in one go. No
 4. Choose a status for the whole batch: Keep or To try. The default is Keep.
 5. Tick "Keep these recipes' lines out of shared test data" if you want that. See [The privacy checkbox](#the-privacy-checkbox-for-a-batch).
 6. Press "Import recipes". The page shows "Reading file", then "Importing 40 of 312". Press "Cancel import" to stop sending more.
-7. A summary shows what was imported, skipped, and failed. It also says how many imported recipes had warnings, such as no readable time.
+7. A summary shows how many recipes are new, replaced, kept because you edited them, skipped, and failed, and how many pictures were added. It also says how many recipes had warnings, such as no readable time.
+8. If the file listed recipes you have edited, a review step follows. See [Re-importing replaces](#re-importing-replaces).
 
 While an import runs, the page asks the device to keep the screen on (the Screen Wake Lock API). The lock is given up when the import finishes or fails, and asked for again if the page is hidden and then shown. Where the browser does not support it, nothing changes, and the page still says to run the import again if the screen sleeps.
 
@@ -554,13 +559,13 @@ The file never goes to the server whole. A server request body is limited to a f
 
 1. The browser reads the file in slices. It finds the zip directory at the end of the file. It never loads the whole file into memory.
 2. It reads one entry at a time. It unpacks the entry with the browser's `DecompressionStream`, then parses the JSON.
-3. It keeps twelve text fields and the categories, and drops the rest at once. Photos are dropped here. They never reach the server.
+3. It keeps twelve text fields and the categories, and drops the rest at once. The photo is read at that moment (`readPaprikaPhoto`) and held in the browser only. It never goes in a batch.
 4. It sends the recipes to the server in small batches. A batch has at most 15 recipes and about 200,000 characters. The server accepts at most 20 recipes in a batch.
-5. The server checks the batch, maps each recipe, skips duplicates, and saves the rest. Then the browser sends the next batch.
+5. The server checks the batch, maps each recipe, and saves new ones, replaces saved ones that were not edited, and leaves edited ones for the review step. It answers with the counts and the recipes that may take a picture. Then the browser uploads those pictures one at a time (see [Paprika photos](#paprika-photos)) and sends the next batch.
 
 The browser needs `DecompressionStream` with `deflate-raw`. That means Safari 16.4 or newer, and current Chrome, Edge, and Firefox. An older browser gets a plain message.
 
-If you cancel, or the phone sleeps, or the network stops, no further batches are sent. What was saved stays saved. Run the same file again. Recipes already saved are skipped.
+If you cancel, or the phone sleeps, or the network stops, no further batches are sent. What was saved stays saved. Run the same file again: nothing is added twice, and the second run changes nothing that the first did not.
 
 ### What is read
 
@@ -592,18 +597,53 @@ Paprika's `categories` is a list of names. The [tag rule for courses](#the-tag-r
 
 #### What is not read
 
-Nutrition, difficulty, and everything else in the file are ignored. The photo is not stored yet: `readPaprikaPhoto` in `packages/core/src/paprika/photo.ts` decodes it and checks it with the same rules as a page picture, but the browser still drops it before a batch is sent. See [Recipe pictures](#recipe-pictures).
+Nutrition, difficulty, and everything else in the file are ignored. The photo is stored, as a separate step. See [Paprika photos](#paprika-photos).
 
 ### Duplicates
 
-A recipe is skipped when a saved recipe, in any status, has:
+A recipe matches a saved recipe, in any status, when it has:
 
 1. the same source web address, with or without a trailing slash, or
 2. the same title and the same source name.
 
-Titles and names are compared with spaces trimmed and collapsed and with case ignored. A recipe with no source name matches a saved recipe with no source name. A recipe that appears twice in one file is imported once.
+The address is tried first. Titles and names are compared with spaces trimmed and collapsed and with case ignored. A recipe with no source name matches a saved recipe with no source name.
+
+A match is no longer skipped. It is replaced, or asked about. See [Re-importing replaces](#re-importing-replaces). Two cases are still skipped, and counted as skipped: a recipe that appears twice in one batch, and a recipe that matches more than one saved recipe (nothing says which to replace).
 
 The server does this with a few queries for the whole batch, not one per recipe. The title lookup matches the whole title without regard to case. If that query fails, it falls back to exact titles. A title that was changed after the first import, such as an edit of the wording, is a different recipe.
+
+### Re-importing replaces
+
+Issue: #334. Owner decision, 22 November: importing a recipe that is already saved replaces it, so that fixes to the import (parser, catalog, pictures) reach recipes imported earlier. This holds for Paprika and for a link. Instagram and Send to Beryl are not done yet.
+
+**How "edited" is decided.** From data already stored, with no extra column. A recipe is edited when any of these is true:
+
+1. It was saved in the editor after it was created: `reviewed_at` is later than `created_at`. The first save sets both in one transaction, so a link import saved once in the editor is not edited, and a bulk import, which leaves `reviewed_at` empty, is not edited until someone saves it.
+2. A row in `parse_corrections` names the recipe: a line was fixed, confirmed, matched, or reported in To fix.
+3. A line has `fixed_at` set.
+
+A status change, a rating, a cooked log entry, and a plan entry are not edits.
+
+**What is replaced.** Title, source name and address, servings, active time, method, and the ingredient lines. The lines are read again with the current parser and catalog, so the To fix items they raise are refreshed and the old ones for those lines are gone. A line that was fixed in To fix and has the same text keeps its fix (that is `save_recipe`'s own rule). The save goes through `save_recipe` with the same recipe id, with `reviewed` off, and without recording the new lines as edits (`replaceRecipe` in `apps/web/lib/recipes/mutations.ts`). So `reviewed_at` does not move, and a replaced recipe is not made "edited" by the replace.
+
+**What is kept.** The recipe id, so plan entries, the cooked log, and share links stay. Status, role, the privacy switch, the unattended time, and the rating. Notes: the import's notes are used only when the recipe has none. Tags and courses: the recipe's own, plus any the import adds. The picture: kept, unless the import brings one and the recipe has none (see [Paprika photos](#paprika-photos)).
+
+**Paprika: the review step.** A recipe that matches an edited one is left as it is and counted as "kept". When the run ends, the summary shows "Recipes you have edited". Each one has "Replace" and "Keep mine" (the default is "Keep mine"), and there are "Replace all" and "Keep all" buttons. The last button says how many will be replaced. The browser then reads the file again for those recipes only, and sends them marked "replace edited". The server never replaces an edited recipe without that mark. Choosing "Keep mine" changes nothing. An edited recipe stays edited, so the next import of the same file asks again.
+
+**Link: the panel.** See [Duplicates](#duplicates).
+
+**Same file twice.** The second run adds nothing. Every recipe that was not edited is replaced by the same content, so nothing changes. If one file lists the same recipe in two batches, the later one wins.
+
+### Paprika photos
+
+A photo is stored on a recipe the run saved or replaced, when the recipe has no picture. A recipe that already has a picture keeps it.
+
+1. The server answers each batch with the recipes that may take a picture: new ones, and replaced ones with no picture.
+2. For each, the browser sends the photo it held for that entry, alone, in its own server action (`addPaprikaPhotoAction`). A server action body is about 1 MB, so a photo over 900,000 bytes is first made smaller in the browser (at most 1,600 pixels on the long edge, JPEG). If that cannot be done, the photo is counted as one that could not be added.
+3. The server checks the bytes by content (JPEG, PNG, or WebP, 5 MB at most), re-encodes them like any other picture, stores them, and links them only if `image_path` is still empty (`attachRecipeImageBytes`).
+4. The summary says how many pictures were added, and how many could not be.
+
+A failed picture never fails the recipe.
 
 ### Problems
 
@@ -784,7 +824,7 @@ Checked on 2026-11-18. Instagram does not publish the format, so it rests on ope
 ## Not done yet
 
 - Import from pages with no schema.org data, and from apps other than Paprika and Instagram
-- Paprika photos (see [Recipe pictures](#recipe-pictures)) and nutrition. See [Not read](#what-is-not-read).
+- Paprika nutrition. See [Not read](#what-is-not-read).
 - A way to change or remove a recipe's picture. Delete the recipe to remove it.
 - A "fetch picture" run for recipes saved before #325.
 - Scaling servings
