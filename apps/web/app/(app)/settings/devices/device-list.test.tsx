@@ -60,7 +60,7 @@ describe('DeviceList', () => {
     const markup = render('admin', ADMIN);
     expect(markup).toContain('Used for: Grocery sync. Syncs the grocery list. Cannot add recipes.');
     expect(markup).toContain(
-      'Used for: Send to Beryl. Adds recipes from the share sheet. Cannot sync the grocery list.',
+      'Used for: Add recipes. Adds recipes from the share sheet. Cannot sync the grocery list.',
     );
   });
 
@@ -80,7 +80,7 @@ describe('DeviceList', () => {
 });
 
 describe('IssueDeviceForm', () => {
-  it('offers Grocery sync first and selected, then Send to Beryl', () => {
+  it('offers Grocery sync first and selected, then Add recipes', () => {
     const markup = renderToStaticMarkup(<IssueDeviceForm />);
     expect(markup).toMatch(/<label for="device-purpose">Used for<\/label>/);
     expect(markup).toMatch(/<select[^>]*name="purpose"/);
@@ -89,7 +89,7 @@ describe('IssueDeviceForm', () => {
     );
     expect(options).toEqual([
       ['sync', 'Grocery sync', true],
-      ['capture', 'Send to Beryl', false],
+      ['capture', 'Add recipes', false],
     ]);
     expect(markup).toContain('Syncs the grocery list. Cannot add recipes.');
     expect(markup).not.toMatch(/name="role"/);

@@ -1,7 +1,7 @@
 // What a device token may do, and the picker's choices. Pure.
 //
 // A device has a purpose, picked when it is added and never changed:
-// sync (grocery sync only) or capture (Send to Beryl only). No token does
+// sync (grocery sync only) or capture (Add recipes only). No token does
 // both. The database enforces the purpose on every call; these helpers
 // only decide what the Devices page offers and shows.
 
@@ -32,7 +32,7 @@ export const DEFAULT_DEVICE_PURPOSE: DevicePurpose = 'sync';
 
 export const DEVICE_PURPOSE_LABELS: Readonly<Record<DevicePurpose, string>> = {
   sync: 'Grocery sync',
-  capture: 'Send to Beryl',
+  capture: 'Add recipes',
 };
 
 /** What each purpose may do, shown beside the picker and in the list. */
