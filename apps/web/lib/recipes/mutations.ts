@@ -44,16 +44,18 @@ async function loadLineEdits(
  *
  * When an update rewrites the text of a line, the save goes through
  * `save_recipe_recording_edits` instead, which records each rewritten line
- * as `line_edited` in the same transaction as the save.
+ * as `line_edited` in the same transaction as the save. An import that
+ * replaces a recipe passes `recordEdits: false`: its new lines are not a
+ * person's edits, and recording them would mark the recipe as edited.
  */
 export async function saveRecipe(
   id: string | null,
   input: RecipeInput,
   rows: readonly RecipeIngredientRow[],
-  options: { reviewed?: boolean } = {},
+  options: { reviewed?: boolean; recordEdits?: boolean } = {},
 ): Promise<MutationResult<string>> {
   let edits: LineEdit[] = [];
-  if (id !== null) {
+  if (id !== null && options.recordEdits !== false) {
     const loaded = await loadLineEdits(id, rows);
     if (!loaded.ok) return loaded;
     edits = loaded.value;
@@ -95,6 +97,20 @@ export async function saveRecipe(
     return { ok: false, message: 'Something went wrong. Try again.' };
   }
   return { ok: true, value: data };
+}
+
+/**
+ * Replace a recipe with a fresh import, through the same `save_recipe` as
+ * every other save. The caller passes values already merged with what is
+ * kept (see `mergeForReplace`). `reviewed_at` is left as it is, and the
+ * rewritten lines are not recorded as a person's edits.
+ */
+export function replaceRecipe(
+  id: string,
+  input: RecipeInput,
+  rows: readonly RecipeIngredientRow[],
+): Promise<MutationResult<string>> {
+  return saveRecipe(id, input, rows, { reviewed: false, recordEdits: false });
 }
 
 /** Change one or more columns of a recipe. A missing or hidden row is an error. */

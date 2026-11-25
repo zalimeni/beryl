@@ -5,7 +5,7 @@ import { fetchRecipeImage } from '@beryl/core';
 vi.mock('server-only', () => ({}));
 vi.mock('../db', () => ({ createRecipesClient: vi.fn() }));
 
-const { attachRecipeImage } = await import('./attach');
+const { attachRecipeImage, attachRecipeImageBytes } = await import('./attach');
 
 const ID = '00000000-0000-4000-8000-0000000000c1';
 const PREPARED = { main: Buffer.from('m'), thumb: Buffer.from('t'), hash: 'a'.repeat(64) };
@@ -39,7 +39,7 @@ describe('attachRecipeImage', () => {
     });
     expect(d.fetchImage).toHaveBeenCalledWith(SOURCE);
     expect(d.prepare).toHaveBeenCalledWith(JPEG);
-    expect(d.store).toHaveBeenCalledWith(ID, PREPARED);
+    expect(d.store).toHaveBeenCalledWith(ID, PREPARED, {});
   });
 
   it.each([
@@ -119,5 +119,64 @@ describe('with the real guarded fetch', () => {
     const { d, fetchMock } = network(async () => ['192.168.1.20']);
     expect(await attachRecipeImage(ID, SOURCE, d)).toEqual({ ok: false, reason: 'blocked' });
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('attachRecipeImageBytes', () => {
+  const bytes = JPEG;
+
+  it('re-encodes the bytes and stores them for a recipe with no picture', async () => {
+    const d = deps({ hasNoPicture: vi.fn(async () => true) });
+    expect(await attachRecipeImageBytes(ID, bytes, d)).toEqual({
+      ok: true,
+      path: `${ID}/${PREPARED.hash}.webp`,
+    });
+    expect(d.store).toHaveBeenCalledWith(ID, PREPARED, { onlyIfNone: true });
+  });
+
+  it('leaves a recipe that has a picture alone', async () => {
+    const d = deps({ hasNoPicture: vi.fn(async () => false) });
+    expect(await attachRecipeImageBytes(ID, bytes, d)).toEqual({
+      ok: false,
+      reason: 'has-picture',
+    });
+    expect(d.prepare).not.toHaveBeenCalled();
+    expect(d.store).not.toHaveBeenCalled();
+  });
+
+  it.each<[string, Uint8Array, string]>([
+    ['empty', new Uint8Array(), 'size'],
+    ['not a picture', new Uint8Array([1, 2, 3, 4, 5, 6, 7]), 'unreadable'],
+    ['a GIF', new Uint8Array([0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0, 0]), 'unreadable'],
+  ])('refuses bytes that are %s, and stores nothing', async (_name, input, reason) => {
+    const d = deps({ hasNoPicture: vi.fn(async () => true) });
+    expect(await attachRecipeImageBytes(ID, input, d)).toEqual({ ok: false, reason });
+    expect(d.store).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['prepare cannot read it', { prepare: vi.fn(async () => null) }, 'unreadable'],
+    ['the store fails', { store: vi.fn(async () => null) }, 'store-failed'],
+    ['the store throws', { store: vi.fn(async () => Promise.reject(new Error('db'))) }, 'error'],
+  ])('gives a reason when %s', async (_name, over, reason) => {
+    const d = deps({ hasNoPicture: vi.fn(async () => true), ...over });
+    expect(await attachRecipeImageBytes(ID, bytes, d)).toEqual({ ok: false, reason });
+  });
+});
+
+describe('attachRecipeImage with onlyIfNone', () => {
+  it('does not even fetch when the recipe has a picture', async () => {
+    const d = deps({ hasNoPicture: vi.fn(async () => false) });
+    expect(await attachRecipeImage(ID, SOURCE, d, { onlyIfNone: true })).toEqual({
+      ok: false,
+      reason: 'has-picture',
+    });
+    expect(d.fetchImage).not.toHaveBeenCalled();
+  });
+
+  it('stores with the flag when the recipe has none', async () => {
+    const d = deps({ hasNoPicture: vi.fn(async () => true) });
+    await attachRecipeImage(ID, SOURCE, d, { onlyIfNone: true });
+    expect(d.store).toHaveBeenCalledWith(ID, PREPARED, { onlyIfNone: true });
   });
 });

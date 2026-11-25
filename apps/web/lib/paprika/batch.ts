@@ -6,7 +6,8 @@ import type { ReadFailure } from './messages';
 
 /** One recipe in a batch: its fields, or why it could not be read. */
 export type BatchItem =
-  { position: number; fields: PaprikaFields } | { position: number; readError: ReadFailure };
+  | { position: number; fields: PaprikaFields; replaceEdited?: boolean }
+  | { position: number; readError: ReadFailure };
 
 /** The size of an item as JSON text, in characters. */
 export function itemChars(item: BatchItem): number {

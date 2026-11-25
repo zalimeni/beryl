@@ -6,44 +6,52 @@ import {
   outcomePose,
   progressText,
   summaryLines,
+  type BatchResult,
 } from './summary';
+
+const result = (over: Partial<BatchResult> = {}): BatchResult => ({
+  imported: 0,
+  replaced: 0,
+  kept: 0,
+  skipped: 0,
+  failed: 0,
+  needCheck: 0,
+  withWarnings: 0,
+  ...over,
+});
 
 describe('addBatchResult', () => {
   it('adds each batch to the totals', () => {
     let totals = emptyTotals(30);
     totals = addBatchResult(
       totals,
-      { imported: 8, skipped: 1, failed: 1, needCheck: 3, withWarnings: 0 },
+      result({ imported: 6, replaced: 2, kept: 1, skipped: 1, failed: 1, needCheck: 3 }),
       10,
     );
-    totals = addBatchResult(
-      totals,
-      { imported: 9, skipped: 0, failed: 0, needCheck: 2, withWarnings: 0 },
-      9,
-    );
+    totals = addBatchResult(totals, result({ imported: 7, replaced: 1, kept: 1, needCheck: 2 }), 9);
     expect(totals).toEqual({
       total: 30,
       processed: 19,
-      imported: 17,
+      imported: 13,
+      replaced: 3,
+      kept: 2,
       skipped: 1,
       failed: 1,
       needCheck: 5,
       withWarnings: 0,
+      photosAdded: 0,
+      photosFailed: 0,
     });
   });
 
   it('never counts more processed than the file holds', () => {
-    const totals = addBatchResult(
-      emptyTotals(5),
-      { imported: 5, skipped: 0, failed: 0, needCheck: 0, withWarnings: 0 },
-      99,
-    );
+    const totals = addBatchResult(emptyTotals(5), result({ imported: 5 }), 99);
     expect(totals.processed).toBe(5);
   });
 
   it('does not change the totals it is given', () => {
     const start = emptyTotals(3);
-    addBatchResult(start, { imported: 1, skipped: 0, failed: 0, needCheck: 0, withWarnings: 0 }, 1);
+    addBatchResult(start, result({ imported: 1 }), 1);
     expect(start.imported).toBe(0);
   });
 });
@@ -56,54 +64,50 @@ describe('progressText', () => {
 
 describe('summaryLines', () => {
   it.each([
+    [{ imported: 1, processed: 1 }, ['New: 1 recipe.']],
     [
-      { imported: 1, skipped: 0, failed: 0, needCheck: 0, withWarnings: 0, processed: 1 },
-      ['Imported 1 recipe.'],
-    ],
-    [
-      { imported: 280, skipped: 25, failed: 7, needCheck: 12, withWarnings: 0, processed: 312 },
+      {
+        imported: 200,
+        replaced: 60,
+        kept: 12,
+        skipped: 25,
+        failed: 7,
+        needCheck: 12,
+        processed: 304,
+      },
       [
-        'Imported 280 recipes.',
-        'Skipped 25 already saved (duplicates).',
+        'New: 200 recipes.',
+        'Replaced from the file: 60 recipes.',
+        'Kept, because you edited them: 12 recipes.',
+        'Skipped 25 repeated in the file, or matching more than one saved recipe.',
         '7 recipes did not import. They are in the To fix list.',
         '12 recipes imported with ingredient lines to check.',
       ],
     ],
     [
-      { imported: 0, skipped: 1, failed: 1, needCheck: 1, withWarnings: 0, processed: 2 },
+      { imported: 0, kept: 1, failed: 1, needCheck: 1, processed: 2 },
       [
-        'Imported 0 recipes.',
-        'Skipped 1 already saved (a duplicate).',
+        'New: 0 recipes.',
+        'Kept, because you edited it: 1 recipe.',
         '1 recipe did not import. They are in the To fix list.',
         '1 recipe imported with ingredient lines to check.',
       ],
     ],
     [
-      { imported: 6, skipped: 0, failed: 0, needCheck: 0, withWarnings: 2, processed: 6 },
-      ['Imported 6 recipes.', '2 recipes had warnings, such as no readable time.'],
+      { imported: 6, withWarnings: 2, processed: 6 },
+      ['New: 6 recipes.', '2 recipes had warnings, such as no readable time.'],
     ],
     [
-      { imported: 2, skipped: 0, failed: 0, needCheck: 1, withWarnings: 1, processed: 2 },
-      [
-        'Imported 2 recipes.',
-        '1 recipe imported with ingredient lines to check.',
-        '1 recipe had warnings, such as no readable time.',
-      ],
+      { imported: 3, photosAdded: 2, photosFailed: 1, processed: 3 },
+      ['New: 3 recipes.', '2 pictures added.', '1 picture could not be added.'],
     ],
     [
-      {
-        imported: 4,
-        skipped: 0,
-        failed: 0,
-        needCheck: 0,
-        withWarnings: 0,
-        processed: 4,
-        total: 10,
-      },
-      ['Imported 4 recipes.', '6 recipes in the file were not reached.'],
+      { imported: 4, processed: 4, total: 10 },
+      ['New: 4 recipes.', '6 recipes in the file were not reached.'],
     ],
   ])('%j', (partial, expected) => {
-    expect(summaryLines({ ...emptyTotals(partial.processed), ...partial })).toEqual(expected);
+    const base = emptyTotals(partial.processed);
+    expect(summaryLines({ ...base, ...partial })).toEqual(expected);
   });
 });
 

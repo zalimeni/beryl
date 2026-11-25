@@ -31,7 +31,12 @@ const fieldsShape = { ...textShape, categories };
 const position = z.number().int().min(1).max(100_000);
 
 const item = z.union([
-  z.strictObject({ position, fields: z.strictObject(fieldsShape) }),
+  z.strictObject({
+    position,
+    fields: z.strictObject(fieldsShape),
+    // The person chose to replace an edited recipe in the review step.
+    replaceEdited: z.boolean().optional(),
+  }),
   z.strictObject({ position, readError: z.enum(READ_FAILURES) }),
 ]);
 
@@ -42,7 +47,8 @@ const batch = z.strictObject({
 });
 
 export type ServerItem =
-  { position: number; fields: PaprikaFields } | { position: number; readError: ReadFailure };
+  | { position: number; fields: PaprikaFields; replaceEdited?: boolean }
+  | { position: number; readError: ReadFailure };
 
 export interface PaprikaBatch {
   status: 'keep' | 'to_try';

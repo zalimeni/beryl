@@ -6,9 +6,13 @@
 // Titles and names are compared after trimming, collapsing spaces, and
 // lowercasing. An empty source name matches an empty source name.
 // Recipes earlier in the same file count too.
+//
+// A match is then replaced (not edited), asked about (edited), or skipped (more
+// than one saved recipe matches, or it was handled earlier in the batch).
 
 import { normalizeText } from '@beryl/core';
 import { sourceUrlVariants } from '../recipes/import/prefill';
+import type { ExistingRecipe } from '../recipes/import/replace';
 
 /** The columns a saved recipe is compared on. */
 export interface KnownRecipe {
@@ -27,24 +31,63 @@ export function addressKeys(address: string | null): string[] {
   return address === null || address === '' ? [] : sourceUrlVariants([address]);
 }
 
+/** A saved recipe in the lookup. `existing` is what a replace needs to know about it. */
+export interface SavedEntry extends KnownRecipe {
+  existing?: ExistingRecipe;
+}
+
+/** What a draft matches. `seen` is a recipe handled earlier in this batch. */
+export type Match =
+  | { kind: 'none' }
+  | { kind: 'seen' }
+  | { kind: 'ambiguous' }
+  | { kind: 'saved'; recipe: ExistingRecipe };
+
 /** Everything seen so far: saved recipes, and recipes imported earlier in this run. */
 export class KnownRecipes {
-  private readonly addresses = new Set<string>();
-  private readonly titles = new Set<string>();
+  private readonly addresses = new Map<string, SavedEntry[]>();
+  private readonly titles = new Map<string, SavedEntry[]>();
 
-  constructor(saved: readonly KnownRecipe[] = []) {
-    for (const recipe of saved) this.add(recipe.title, recipe.source_name, recipe.source_url);
+  constructor(saved: readonly SavedEntry[] = []) {
+    for (const entry of saved) this.put(entry);
   }
 
+  private put(entry: SavedEntry): void {
+    for (const key of addressKeys(entry.source_url)) push(this.addresses, key, entry);
+    push(this.titles, titleKey(entry.title, entry.source_name), entry);
+  }
+
+  /** Note a recipe handled in this batch, so a repeat later in the file is skipped. */
   add(title: string, sourceName: string | null, sourceUrl: string | null): void {
-    for (const key of addressKeys(sourceUrl)) this.addresses.add(key);
-    this.titles.add(titleKey(title, sourceName));
+    this.put({ title, source_name: sourceName, source_url: sourceUrl });
+  }
+
+  /**
+   * What the draft matches. A source address is tried first, then the title
+   * with the source name. When more than one recipe matches, the answer is
+   * `ambiguous`, and nothing is replaced.
+   */
+  find(title: string, sourceName: string | null, sourceUrl: string | null): Match {
+    const byAddress = new Set(
+      addressKeys(sourceUrl).flatMap((key) => this.addresses.get(key) ?? []),
+    );
+    const found =
+      byAddress.size > 0 ? byAddress : new Set(this.titles.get(titleKey(title, sourceName)));
+    if (found.size === 0) return { kind: 'none' };
+    if (found.size > 1) return { kind: 'ambiguous' };
+    const [entry] = [...found];
+    return entry?.existing ? { kind: 'saved', recipe: entry.existing } : { kind: 'seen' };
   }
 
   has(title: string, sourceName: string | null, sourceUrl: string | null): boolean {
-    if (addressKeys(sourceUrl).some((key) => this.addresses.has(key))) return true;
-    return this.titles.has(titleKey(title, sourceName));
+    return this.find(title, sourceName, sourceUrl).kind !== 'none';
   }
+}
+
+function push(map: Map<string, SavedEntry[]>, key: string, entry: SavedEntry): void {
+  const list = map.get(key);
+  if (list) list.push(entry);
+  else map.set(key, [entry]);
 }
 
 /** Split values into groups whose total length stays within `maxChars`, so a lookup address stays short. */

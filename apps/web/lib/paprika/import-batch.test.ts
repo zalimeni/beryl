@@ -45,8 +45,9 @@ function deps(over: Partial<ImportDeps> = {}) {
     loadIndex: vi.fn(async () => buildCatalogIndex([{ id: 'c1', name: 'water', aliases: [] }])),
     save: vi.fn(async (input) => {
       saved.push(input);
-      return { ok: true } as const;
+      return { ok: true, value: `new-${saved.length}` } as const;
     }),
+    replace: vi.fn(async (id: string) => ({ ok: true, value: id }) as const),
     recordFailure: vi.fn(async (item) => {
       failures.push(item);
     }),
@@ -176,7 +177,9 @@ describe('importPaprikaBatch', () => {
     let calls = 0;
     const { full, failures } = deps({
       save: async () =>
-        ++calls === 1 ? { ok: false, message: 'db said: secret row text' } : { ok: true },
+        ++calls === 1
+          ? { ok: false, message: 'db said: secret row text' }
+          : { ok: true, value: 'new-2' },
     });
     const result = await importPaprikaBatch(
       batch({}, fields({ name: 'First' }), fields({ name: 'Second', source_url: null })),
