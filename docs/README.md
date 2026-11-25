@@ -17,7 +17,7 @@ Project documentation. Put investigation notes in `docs/spikes/`. The top-level 
 - [Recipes](recipes.md): the recipe pages and fields, how ingredient lines are typed and read, flagged lines, and how saving works.
 - [Meal plan](plan.md): the week view, adding, swapping, and removing meals, the plan week, and the `plan_entries` table.
 - [Cooked log](cooked-log.md): marking meals cooked, plan versus actual, last cooked on a recipe, and the `cooked_meals` table.
-- [Needs attention](needs-attention.md): the list of problems to check, what each action does, how other features add items, and the visible-but-quiet rule.
+- [Needs attention](needs-attention.md): the list of problems to check (the To fix sub tab of Recipes), what each action does, how other features add items, and the visible-but-quiet rule.
 - [Parsing corrections](corrections.md): how fixes to parsed lines are recorded as test cases, the privacy checkbox, the export view, and the parser version rule.
 - [Fixture capture](fixture-capture.md): the tool that collects anonymized real-world ingredient lines and JSON-LD structures for tests, and how to run it.
 - [Corrections export](corrections-export.md): the weekly workflow that turns corrections into fixtures, the export login, the one-time setup, and the open-source model.

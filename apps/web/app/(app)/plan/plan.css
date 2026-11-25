@@ -33,12 +33,34 @@
 
 .plan-meal {
   display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.plan-meal-main,
+.plan-extra {
+  display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-  padding: var(--space-2) 0;
-  border-bottom: 1px solid var(--hairline);
+}
+
+.plan-extras {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 var(--space-3);
+  border-left: 2px solid var(--hairline);
+  display: grid;
+  gap: var(--space-2);
+}
+
+.plan-meal-add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }
 
 .plan-meal-text {
@@ -88,4 +110,69 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
+}
+
+/* The kind of meal choices, with an info button beside Prep and Leftovers. */
+.plan-kinds {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.plan-kind {
+  position: relative;
+  padding-right: var(--tap-min);
+}
+
+.plan-kind-link {
+  display: inline-block;
+  min-height: var(--tap-min);
+  line-height: var(--tap-min);
+}
+
+.plan-kind-link[aria-current='true'] {
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.plan-kind-hint {
+  margin: 0;
+}
+
+/* `InfoHelp` (components/ui/info-help.tsx). The button sits at the top right
+   of its choice. The explanation opens below it, over the full width. */
+.info-help > summary {
+  position: absolute;
+  top: 0;
+  right: 0;
+  justify-content: center;
+  width: var(--tap-min);
+  padding: 0;
+  color: var(--accent);
+  font-style: italic;
+  font-family: serif;
+}
+
+.info-help > summary::before {
+  display: none;
+}
+
+.info-help > summary > span {
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: var(--outline-width) solid currentColor;
+  border-radius: 50%;
+}
+
+.info-help-body {
+  margin: var(--space-2) calc(var(--tap-min) * -1) 0 0;
+  padding: var(--space-3) var(--space-4);
+  border: var(--outline-width) solid var(--outline);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.info-help-body > :last-child {
+  margin-bottom: 0;
 }

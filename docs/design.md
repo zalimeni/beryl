@@ -124,6 +124,8 @@ Every page has exactly one `h1`. When a recipe is missing, the not-found page br
 
 **Bar button.** The action is a link styled `btn btn-primary btn-bar`. `btn-bar` is the compact size: less padding and 15px text. It is still 44px tall, so the touch target is kept.
 
+**Sub tabs.** A page with two or three sibling views under one tab uses a segmented control at the top of the page content, below the bar: `<RecipeTabs>` (`app/(app)/recipes/recipe-tabs.tsx`), a `nav` with the label "Recipe sections" holding a list of links. Each tab has its own address, so the back button and links work, and the current one has `aria-current="page"`. The pills are 44px high and share the width. The current pill is accent text on the accent tint with a 2px outline, so colour is not the only cue. A tab may carry the count badge in `--badge-bg`, with hidden words such as ", 3 items". It shows nothing at zero. The Recipes page has two: "Recipes" and "To fix".
+
 **Secondary bar action.** A page may show one secondary action beside its primary one. It is for a shortcut to a page that has its own way in. The recipe list uses it for "Import from web", which leads to the Import tab. It is a link styled `btn btn-secondary btn-bar btn-bar-secondary`: a 44px square with a stroke icon, placed before the primary action, so the primary action stays at the far right. It is an icon button at every width, because the bar has no room for a second label beside the links. Its label is in the markup, hidden from sight, so it is the link's accessible name, and it is also the tooltip. The icon is decorative. `components/bar-actions.tsx` draws both actions. Use a secondary action sparingly: at 360px the bar holds the mark, a short title, the icon button, and the primary button, and no more.
 
 **Page and page heading.** Use `<Page back title>` for the `main` of every page. It starts on the ground colour with the back link, if the page has one, as its first element. It draws an `h1` only when you pass `title`, in the page title size. Pass `title` only for a title that comes from data, such as a recipe's name, and for the pages outside the shell. A fixed title is the `h1` in the bar, and a second `h1` would break the rule of one per page. A secondary action goes in the page content, near the thing it acts on. The page's primary action goes in the bar.
@@ -170,7 +172,7 @@ All buttons are at least 44px tall, weight 800. Use a real `button` for an actio
 
 **Cook poses.** `<CookPicture pose="worried" />` is the cook in one of six poses. It has the same sizes, the same empty alt, and the same classes as `<LogoBust />`, so the dark-theme disc applies. Each pose is `public/cook-<pose>.svg` or `.png`. With no file for a pose, it shows the bust. `next.config.ts` finds the files at build time (`cookSources` in `lib/brand/logo-file.ts`) and passes them in `NEXT_PUBLIC_COOK_SRCS`.
 
-**About page.** `/settings/about` is a row on the More page. It shows the badge at 96px, the name "Beryl", the version, and a credit line: "The picture of the cook was made for Beryl." The version is the first 7 characters of `VERCEL_GIT_COMMIT_SHA`, read by `apps/web/lib/brand/version.ts`.
+**About page.** `/settings/about` is a row on the More page. It shows the badge at 96px, the name "Beryl", and the version. It has no prose and no credit line. The version is the first 7 characters of `VERCEL_GIT_COMMIT_SHA`, read by `apps/web/lib/brand/version.ts`.
 
 ### Logo and the cook
 
@@ -197,7 +199,7 @@ The owner's art is only cropped, scaled, and recoloured. It is never redrawn. Th
 - **Dark theme.** The bust's and the poses' navy outline fades into the dark ground, so in the dark theme only a soft cream disc (`#fbf6ec`, the light ground) sits behind it. It is CSS on `.logo-bust` in `components/app-bar.css`, not a second image. Both dark forms (device setting and hand-picked) carry the rule.
 - **Palette mapping.** The bust is recoloured to the app's palette: the outline to the badge's navy (the badge's `#1f3443` ring family; `#223545` is the ring colour of the marks), the hair and dress to a fixed hue in the greens, and the cap and apron left white. A last step matches the skin to the badge: mean face skin `#f1b79b`. `docs/design-assets/bust.py` and `marks.py` show how; the skin match was a final step from a script that is not kept here.
 - **Recolour of the poses.** `docs/design-assets/poses.py` crops the six drawings of `cook-poses-source.jpg`, all at one scale, keeping her counter line. It makes the background transparent by flood fill from the sheet edge (and one named gap, the white between the raised arm and the head in `worried`). Then it recolours each region to the bust's measured mean colour: outline, hair, dress, skin, pencil, white, and the blue-grey shade of the cap and apron. A region is found by hue, saturation, and value (the hair and the dress by the piece they belong to). The change is a shift in CIE Lab, weighted by a soft mask, so the shading stays. It is not a flat fill. The pencil matches the bust's pencil. The script prints the before and after mean of each region and the distance (delta E, CIE76) from the bust. After the shift every region is within 1.5 of the bust, from 6 before. The art is not redrawn.
-- **Install icons.** The icon is the badge on the cream ground, kept inside the maskable safe zone (a circle of 40 percent radius), so one picture serves the plain and the maskable icons. The tab icons keep the circle mark, because the badge does not read at 16px.
+- **Install icons.** The icon is the badge on the cream ground, zoomed in so the cook and pin span about 84 percent of the width (`docs/design-assets/icon.py`). The maskable icon shows the same file shrunk by `ICON_ZOOM` in `lib/brand/icons.ts`, so its picture stays inside the safe zone (a circle of 40 percent radius). The tab icons keep the circle mark, because the badge does not read at 16px.
 
 ### Logo files
 
@@ -209,7 +211,7 @@ To change the logo, add files to `apps/web/public/`. No code change is needed.
 | `logo.svg` or `.png`        | Square. A PNG is at least 512px. Transparent background                                                                                        | The sign-in, confirm, consent, and About pages. The mark when there is no mark |
 | `logo-bust.svg` or `.png`   | Square. A PNG is at least 512px. Transparent background                                                                                        | The not-found and no-access pages, empty states, and invitations               |
 | `cook-<pose>.svg` or `.png` | Square. A PNG is at least 512px. Transparent background. One file for each pose: `notepad`, `worried`, `thumbs-up`, `book`, `sheet`, `welcome` | `<CookPicture>`. A pose with no file shows the bust                            |
-| `logo-icon.svg` or `.png`   | Square. 512px or more. On the cream ground, no transparency, inside the safe zone                                                              | The Home Screen and install icons. Without it the mark is used                 |
+| `logo-icon.svg` or `.png`   | Square. 512px or more. On the cream ground, no transparency, art about 84 percent of the width                                                 | The Home Screen and install icons. Without it the mark is used                 |
 
 - If both an SVG and a PNG exist for a name, the SVG is used.
 - The mark should be simple and fill its square, such as a head in a circle, so it reads at 24px. A picture with parts that stick out past the edge (such as a rolling pin) belongs in the full badge, not the mark.
@@ -224,10 +226,10 @@ The install and tab icons are built at build time, in `app/pwa-icons/[file]/rout
 | -------------------------------------- | ------------------------------------------------------------------------------- |
 | `favicon-16.png`, `-32.png`, `-48.png` | The circle mark alone, transparent                                              |
 | `icon-192.png`, `icon-512.png` (any)   | `logo-icon.png` filling the icon (the mark on cream when there is no icon file) |
-| `icon-maskable-512.png` (maskable)     | `logo-icon.png` filling the icon, which keeps its picture inside the safe zone  |
+| `icon-maskable-512.png` (maskable)     | `logo-icon.png` shrunk by `ICON_ZOOM`, to keep its picture inside the safe zone |
 | `apple-touch-icon.png` (180px)         | `logo-icon.png` filling the icon, with no transparent pixel                     |
 
-The maskable icon keeps the picture inside the safe zone (`logo-icon.png` already does; the mark fallback is scaled to 80 percent), a circle with a radius of 40 percent of the width, because a phone may crop it to a circle or a rounded square. The Apple icon has no transparency, because iOS fills transparent pixels with black. A phone keeps the icon it was given when the app was added, so after the logo changes, remove the Home Screen app and add it again (see [Install](install.md)).
+The maskable icon keeps the picture inside the safe zone (`logo-icon.png` is shrunk by `ICON_ZOOM`; the mark fallback is scaled to 80 percent), a circle with a radius of 40 percent of the width, because a phone may crop it to a circle or a rounded square. The Apple icon has no transparency, because iOS fills transparent pixels with black. A phone keeps the icon it was given when the app was added, so after the logo changes, remove the Home Screen app and add it again (see [Install](install.md)).
 
 ## Navigation
 
@@ -249,7 +251,7 @@ There are five tabs, in this order. The rules for how they are built, loaded, an
 - A page that is not a tab has a link to its parent first in its content, such as "All recipes" or "Settings", so there is a way back with no browser back button. Use the `back` prop of `<Page>`. The link is in the page, not in the bar. It stays in the page when the title moves to the bar.
 - Every page that has the tab bar adds bottom padding equal to the bar height, so nothing hides under it. A sticky bar inside a page sits above the tab bar.
 - A role that cannot open a page must not see its tab. The tab list and the page checks use the same role lists in `lib/nav/tabs.ts`. These checks only choose what to show. Row-level security enforces access.
-- Import holds "Add from a link" and a "To fix" list of flagged items. The old address `/attention` redirects to `/import#to-fix`.
+- Import holds "Add from a link" and the file imports. The "To fix" list of flagged items is a sub tab of Recipes (see "Sub tabs" below). The old address `/attention` redirects to `/recipes/to-fix`.
 - Plan and Groceries are placeholder pages. They say plainly that the feature is coming.
 - More opens Settings. Settings lists Members (admin), Household and Preferences (admin and editor), Appearance, and Account, and it holds Sign out. Every member can open Settings, so every role can reach Account and Sign out.
 - A signed-in visitor who is not a member sees the app bar with no links. The no-access page and the Account page carry the Account link and Sign out in their content.

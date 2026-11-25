@@ -10,13 +10,13 @@ Admins and editors can see and change recipes. Nobody else can. The database enf
 
 ## Pages
 
-| Page                 | What it does                                                                                                                                                           |
-| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/recipes`           | The list. Search by title or ingredient and filter by status, role, course, review, active time, and tag. Change the status of many recipes at once.                   |
-| `/recipes/new`       | Add a recipe.                                                                                                                                                          |
-| `/import`            | Add a recipe from a web address or a Paprika file, and fix flagged items. See [Import from a URL](#import-from-a-url) and [Import from Paprika](#import-from-paprika). |
-| `/recipes/[id]`      | Read a recipe. Change its status and rating with one tap. Each course and each tag links to the list filtered by it.                                                   |
-| `/recipes/[id]/edit` | Change any field. Delete the recipe here, after a second confirmation.                                                                                                 |
+| Page                 | What it does                                                                                                                                                                                                               |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/recipes`           | The list. Search by title or ingredient and filter by status, role, course, review, active time, and tag. Change the status of many recipes at once. Each card shows the recipe's picture, or its letter when it has none. |
+| `/recipes/new`       | Add a recipe.                                                                                                                                                                                                              |
+| `/import`            | Add a recipe from a web address or a Paprika file, and fix flagged items. See [Import from a URL](#import-from-a-url) and [Import from Paprika](#import-from-paprika).                                                     |
+| `/recipes/[id]`      | Read a recipe. Change its status and rating with one tap. Each course and each tag links to the list filtered by it. The picture, if there is one, is at the top.                                                          |
+| `/recipes/[id]/edit` | Change any field. Delete the recipe here, after a second confirmation.                                                                                                                                                     |
 
 The home page `/` sends every member (admin or editor) to `/recipes`.
 
@@ -175,7 +175,7 @@ The reasons, in plain words:
 
 The database stores only a yes or no for each line (`needs_review`). The recipe page works out the reasons again from the original text when it shows them.
 
-To fix a flagged line, use the [needs-attention list](needs-attention.md), which is the "To fix" section of the Import tab. A flagged line on a recipe page links to it. Each line there has a quiet action to keep it, fix its reading, match it to a known ingredient, or add a new ingredient. You can also edit the line's text.
+To fix a flagged line, use the [needs-attention list](needs-attention.md), which is the To fix sub tab of Recipes. A flagged line on a recipe page links to it. Each line there has a quiet action to keep it, fix its reading, match it to a known ingredient, or add a new ingredient. You can also edit the line's text.
 
 ### The Check control
 
@@ -254,13 +254,13 @@ A recipe is reviewed once a person saves it in the editor. Changing its status, 
 Select mode sets the status of many recipes in one step, for example after a large import.
 
 1. Optionally choose **Review: Not reviewed yet**, and press **Load more** until the recipes you want are shown.
-2. Press **Select** above the list. Each row becomes a checkbox. A tap anywhere on a row ticks it.
+2. Press **Select** above the list. A tick box comes in on each row, and the row links pause. A tap anywhere on a row ticks it.
 3. Press **Select all shown**, or tick rows one by one. The bar at the bottom says how many are selected.
 4. Press **Keep**, or **To try** or **Retire**.
 
 The list refreshes in place and the ticks clear. The bar says how many changed, such as "Marked 50 recipes as keep." A status change does not mark a recipe reviewed, so with "Not reviewed yet" chosen the changed recipes stay in the list. Press **Done** to leave select mode. After an error the ticks stay.
 
-Select mode always shows compact rows, whatever the density. Without JavaScript it is a plain form: the buttons still work, but there is no count and no "Select all shown".
+The list is the same list in both modes, in either density. It is one markup, inside the bulk form (`BulkStatusForm`): each row holds a tick box (`PickBox`) that is disabled and hidden until select mode, and its title is a link until select mode, then the box's label (`PickTitle`). Select mode adds only the tick boxes and the bulk bar, so every row keeps its order, its picture, and its height, and the page keeps its scroll position (the Select link does not scroll). A roomy card shows the box over the corner of its tile. A compact row makes room for it at the start, so a long title may wrap a line sooner. The box comes in with a short fade and the bar slides up. Both are off with `prefers-reduced-motion`. Leaving select mode clears the ticks. The compact row is drawn in `recipe-results.tsx` with the same classes as `ListRow`, because `ListRow` has no tick box. Without JavaScript it is a plain form: the buttons still work, but there is no count and no "Select all shown".
 
 The change is one call per 200 selected recipes to `public.set_recipes_status(recipe_ids uuid[], new_status recipe_status)`, which returns the number changed. You can select up to 1,000 recipes, the most the list shows. The app sends them in batches of 200 and adds up the counts. If a batch fails, the error says how many were changed before it, and the earlier batches stay changed.
 
@@ -389,7 +389,7 @@ The form keeps what you typed and shows a plain message:
 | No recipe data      | This page has no recipe data we can read. A link offers to add the recipe by hand.      |
 | Paywalled page      | This recipe is behind a paywall, so we cannot read it. A link offers to add it by hand. |
 
-A failed import, a paywalled page, or a page with no recipe data, is also added to the [needs-attention list](needs-attention.md) (the "To fix" section of the Import page) as "Import did not finish". It holds the address (without any password) and a short reason. If adding it fails, you see no change.
+A failed import, a paywalled page, or a page with no recipe data, is also added to the [needs-attention list](needs-attention.md) (the To fix sub tab of Recipes) as "Import did not finish". It holds the address (without any password) and a short reason. If adding it fails, you see no change.
 
 ### Paywalled and preview-only pages
 
@@ -405,6 +405,12 @@ A full recipe with no `isAccessibleForFree: false` is never flagged, whatever el
 - With some ingredients, the editor opens with what was read, and a note says the recipe may be incomplete. When you save it, the recipe is saved as To try and not reviewed, and a To fix item ("Capture is missing something") links to it. The recipe page shows "This recipe may be incomplete: the site shows only a preview." until you resolve that item in To fix.
 
 Detection is a guess from the page. It can miss a paywall that gives no signal, and it can flag a page that is whole. Resolve the To fix item once you have checked the recipe.
+
+### The picture
+
+Issue: #325. See [Recipe pictures](#recipe-pictures).
+
+The import also reads the address of the page's picture: the `image` of the recipe in the page data (a text address, a list, or an object with `url` or `contentUrl`), else `og:image`, else `twitter:image`. The address is only kept as text with the review form. Nothing in the browser loads it. When you press "Save recipe", the server fetches the picture and keeps a copy.
 
 ### Limits
 
@@ -441,6 +447,71 @@ A fetched page is untrusted. Imported text is data, not instructions.
 - Page data is read with `JSON.parse` only, and only the named properties of an object are read. Keys such as `__proto__` have no effect.
 - A recipe page link is shown only for `http` and `https` addresses, with `rel="noopener noreferrer"`.
 - Anything that reads a recipe later must treat its text as data, never as instructions. This includes an AI assistant. An ingredient line that says "ignore your instructions" is just an ingredient line.
+
+## Recipe pictures
+
+Issue: #325. The code is in `apps/web/lib/recipes/images/`, `packages/core/src/recipe-import/` (`find-image.ts`, `fetch-image.ts`, `sniff-image.ts`), and the migration `20261122220000_recipe_images.sql`.
+
+A recipe can have one picture. A link import keeps the page's picture. An Instagram post that links to a recipe page keeps that page's picture too. A recipe added by hand has none. No AI is used.
+
+### How it works
+
+1. **Find.** The import reads the picture address from the page (see [The picture](#the-picture)). Only `http` and `https` addresses of at most 2,000 characters count.
+2. **Carry.** The address goes to the review form as a hidden field, as text. The browser never loads it.
+3. **Fetch.** When a new recipe is saved, the server fetches the address with `fetchRecipeImage`. It shares one guarded fetch with the page import (`fetchGuarded` in `fetch-page.ts`): the same address rules, the same resolved-address check, the same hand-followed redirects (at most 3), no cookies, and the same 8 second limit. The body is read up to 5 MB. A private address, a redirect to one, a page, or anything over 5 MB is refused.
+4. **Check.** The bytes must start like a JPEG, PNG, or WebP. The type the site declares is not trusted. SVG and GIF are refused.
+5. **Re-encode.** sharp (the library Next.js already uses, and it runs on Vercel) reads the picture and writes two new WebP files: the page size (at most 800 pixels wide, never enlarged) and a 160 pixel square thumbnail for the list. Metadata such as EXIF is dropped. A picture over 40 million pixels is refused, so a small file cannot unpack into a huge one.
+6. **Store.** Both files go to the private `recipe-images` bucket as `<recipe id>/<hash>.webp` and `<recipe id>/<hash>-thumb.webp`. The hash is the SHA-256 of the page-size file. `recipes.image_path` holds the first path. It must start with the recipe's own id (a check on the column).
+
+A picture that cannot be kept never stops the save. The recipe is saved without it, and the server logs a short reason code (never the address). The fetch happens on save and not on import, so reading a page and then leaving it leaves nothing in storage.
+
+### Showing it
+
+- **List.** A roomy card shows the thumbnail in place of the letter tile. A recipe with no picture keeps the letter. The compact rows show neither. Select mode keeps the pictures.
+- **Recipe page.** The picture is at the top, under the title, in a 3 by 2 frame with the card outline.
+- Both use plain `img` elements with an empty `alt`, because the title already names the dish. They do not use `next/image`: the address is signed and changes on every load, so an image proxy would add a way to fetch any host and a cache that never hits.
+- The server makes a signed address for each picture on each page load, with `createSignedUrls`. It is valid for one hour. The server uses the signed-in member's own client, so the storage policy decides who gets one.
+- The content security policy allows images from this site, from `data:`, and from the Supabase origin (read from `NEXT_PUBLIC_SUPABASE_URL`). Other sites are not allowed. See [Security headers](security.md).
+
+### Access
+
+The bucket is private. Policies on `storage.objects`, all for the bucket `recipe-images` and the role `authenticated`:
+
+| Action | Who                                                                                         |
+| ------ | ------------------------------------------------------------------------------------------- |
+| Read   | Members with the role admin or editor                                                       |
+| Add    | Members with the role admin or editor                                                       |
+| Delete | Members with the role admin or editor                                                       |
+| Update | Nobody. A file's name holds its hash, so a picture is added and deleted, never overwritten. |
+
+`anon` has no policy, so it can read and write nothing. A signed-in user who is not a member gets nothing. The bucket accepts only `image/jpeg`, `image/png`, and `image/webp`, up to 5 MiB a file.
+
+### Deleting
+
+Deleting a recipe removes its picture files too. The app does this through the Storage API after the row is deleted. It lists the recipe's folder and removes every file in it. A database trigger would not do: deleting a `storage.objects` row by SQL leaves the stored bytes behind. If the file removal fails, the recipe is still deleted, and a leftover file stays private. A test covers both.
+
+### Limits
+
+| What                | Limit                           |
+| ------------------- | ------------------------------- |
+| Picture, as fetched | 5 MB, JPEG, PNG, or WebP        |
+| Pixels read         | 40 million                      |
+| Fetch time          | About 8 seconds, with redirects |
+| Redirects           | 3                               |
+| Page-size file      | 800 pixels wide at most         |
+| List thumbnail      | 160 by 160 pixels               |
+| Signed address      | One hour                        |
+
+### Not done yet
+
+- **Paprika photos.** The photo is base64 inside each recipe's JSON. A batch goes to the server as a server action body of about 1 MB, and the browser drops the photo before then (see [Safety rules](#safety-rules)). Sending photos needs a separate upload step. The reader is done and tested; the upload is not.
+- **Send to Beryl** (`capture`). It needs a function the `service_role` can call to store the file and set `image_path`. That is a separate piece of work.
+- **Changing or removing a picture** on the edit page.
+- **A backfill** for recipes saved before this. It is a separate issue.
+
+### Untrusted pages
+
+The picture address and the picture itself come from an untrusted page. The address is data, not an instruction. It is fetched only through the guarded fetch, and what is stored is a file we wrote, not the bytes the site sent.
 
 ## Import from Paprika
 
@@ -521,7 +592,7 @@ Paprika's `categories` is a list of names. The [tag rule for courses](#the-tag-r
 
 #### What is not read
 
-Photos, nutrition, difficulty, and everything else in the file are ignored. Importing photos and nutrition is later work.
+Nutrition, difficulty, and everything else in the file are ignored. The photo is not stored yet: `readPaprikaPhoto` in `packages/core/src/paprika/photo.ts` decodes it and checks it with the same rules as a page picture, but the browser still drops it before a batch is sent. See [Recipe pictures](#recipe-pictures).
 
 ### Duplicates
 
@@ -605,7 +676,7 @@ Admins and editors can bring the recipes in one Instagram Saved collection into 
 1. In Instagram, open Accounts Center, then Your information and permissions, then Export your information. Choose Create export, then Export to device.
 2. Choose Customise information and pick Saved only. Set the date range to All time and the format to JSON. Media quality does not matter: we never read photos.
 3. Instagram emails when the export is ready. Download the `.zip`. It stays available for a few days.
-4. Open the Import tab and find "From Instagram". Choose the `.zip`, or the `saved_collections.json` file from inside it. Type the collection name as it shows in Instagram. Case does not matter.
+4. Open the Import tab and find "From Instagram". Choose the `.zip`, or the `saved_collections.json` file from inside it. Type the collection name as it shows in Instagram. Case does not matter. When no collection has that name, the page says "No saved collection named ..." and lists the names found in the file.
 5. Press "Import posts". The page reads up to 50 posts, one at a time, so it takes a minute or two.
 6. The report shows three lists: imported (each links to its recipe), no recipe found, and failed (with a reason).
 7. If the collection has more posts, the report says where it stopped, and "Start from post" is filled in. Choose the file again and press "Import posts" to carry on.
@@ -620,6 +691,7 @@ Checked on 2026-11-18 against open-source readers of the export (see [Sources](#
 - It holds `{"saved_saved_collections": [row, ...]}`. Each row has `title` and `string_map_data`, an object of labelled entries. Each entry has some of `value`, `href`, and `timestamp`.
 - Rows are in order. A header row has no `href`. It names a collection in its `Name` entry (`name` in older exports), with `Creation Time` and `Update Time`. The rows after it, up to the next header, are that collection's posts. A post row has an entry with the post's `href` (labelled `Name`, or `shared by` in older exports) and an `Added Time`.
 - Labels are in the export's language, so a header is told from a post by whether it has an `href`.
+- **New shape (seen 2026-11-22, issue #337).** The file is a top-level array, one entry per collection: `{"timestamp", "media", "label_values"}`. `label_values` holds `{label, value}` entries (`Name` is the collection name, then `Type`, `Privacy`, and `Update time` as `timestamp_value`) and one `{title, dict}` entry. Its `dict` nests the posts, a few levels down, and each post has a `URL` entry with `value` and `href` set to the post link. We read the collection name from the `Name` entry (else the first entry with text), then take every `href` and `value` string inside the `dict` nesting (to 12 levels) that is an Instagram post link. An array with no `label_values` is not an export. The reader picks the shape by whether the file is an array or an object.
 - `saved_posts.json` (`{"saved_saved_media": [...]}`) lists every saved post with no collection. It cannot narrow the import to one collection, so the page asks for the collections file instead.
 - Only `/p/<code>/` and `/reel/<code>/` links on `instagram.com` are kept, written as `https://www.instagram.com/p/<code>/`. Other links in the file are ignored. A post saved twice is read once.
 
@@ -712,7 +784,9 @@ Checked on 2026-11-18. Instagram does not publish the format, so it rests on ope
 ## Not done yet
 
 - Import from pages with no schema.org data, and from apps other than Paprika and Instagram
-- Paprika photos and nutrition. See [Not read](#what-is-not-read).
+- Paprika photos (see [Recipe pictures](#recipe-pictures)) and nutrition. See [Not read](#what-is-not-read).
+- A way to change or remove a recipe's picture. Delete the recipe to remove it.
+- A "fetch picture" run for recipes saved before #325.
 - Scaling servings
 - A "No course yet" item in To fix for recipes with no course (#306 decided it; the scope did not build it)
 - A cook view

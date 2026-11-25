@@ -14,37 +14,37 @@ const ID = '0b9e6b70-8d3f-4a43-9a53-2a8f0b6f3c11';
 
 describe('attentionTarget', () => {
   it('goes to the To fix section of Import', () => {
-    expect(attentionTarget({})).toBe('/import#to-fix');
+    expect(attentionTarget({})).toBe('/recipes/to-fix');
     expect(TO_FIX_ID).toBe('to-fix');
   });
 
   it('keeps the recipe pin', () => {
-    expect(attentionTarget({ recipe: ID })).toBe(`/import?recipe=${ID}#to-fix`);
+    expect(attentionTarget({ recipe: ID })).toBe(`/recipes/to-fix?recipe=${ID}`);
   });
 
   it('keeps the limit', () => {
-    expect(attentionTarget({ limit: '30' })).toBe('/import?limit=30#to-fix');
+    expect(attentionTarget({ limit: '30' })).toBe('/recipes/to-fix?limit=30');
   });
 
   it('keeps both, in a fixed order', () => {
     expect(attentionTarget({ limit: '20', recipe: ID })).toBe(
-      `/import?recipe=${ID}&limit=20#to-fix`,
+      `/recipes/to-fix?recipe=${ID}&limit=20`,
     );
   });
 
   it('uses the first value of a repeated parameter', () => {
-    expect(attentionTarget({ recipe: [ID, 'other'] })).toBe(`/import?recipe=${ID}#to-fix`);
+    expect(attentionTarget({ recipe: [ID, 'other'] })).toBe(`/recipes/to-fix?recipe=${ID}`);
   });
 
   it('drops empty values and parameters it does not know', () => {
     expect(attentionTarget({ recipe: '', limit: '', url: 'https://example.com/', x: '1' })).toBe(
-      '/import#to-fix',
+      '/recipes/to-fix',
     );
   });
 
   it('encodes a value, so it cannot add parameters or leave the page', () => {
     const target = attentionTarget({ recipe: 'a&url=https://evil.example/#x' });
-    expect(target.startsWith('/import?recipe=')).toBe(true);
+    expect(target.startsWith('/recipes/to-fix?recipe=')).toBe(true);
     expect(new URL(target, 'https://app.invalid').searchParams.get('url')).toBeNull();
     expect(new URL(target, 'https://app.invalid').host).toBe('app.invalid');
   });
@@ -74,26 +74,26 @@ describe('recipesImportTarget', () => {
 });
 
 describe('links inside the app', () => {
-  it('toFixHref points at the section', () => {
-    expect(toFixHref()).toBe('/import#to-fix');
-    expect(toFixHref({ recipe: ID, limit: 20 })).toBe(`/import?recipe=${ID}&limit=20#to-fix`);
+  it('toFixHref points at the tab', () => {
+    expect(toFixHref()).toBe('/recipes/to-fix');
+    expect(toFixHref({ recipe: ID, limit: 20 })).toBe(`/recipes/to-fix?recipe=${ID}&limit=20`);
   });
 
   it('recipeFixHref pins the recipe and lands on it', () => {
-    expect(recipeFixHref(ID)).toBe(`/import?recipe=${ID}#recipe-${ID}`);
+    expect(recipeFixHref(ID)).toBe(`/recipes/to-fix?recipe=${ID}#recipe-${ID}`);
   });
 
-  it('newIngredientsHref lands on the New ingredients section', () => {
+  it('newIngredientsHref lands on the New ingredients section of the tab', () => {
     expect(NEW_INGREDIENTS_ID).toBe('new-ingredients');
-    expect(newIngredientsHref()).toBe('/import#new-ingredients');
+    expect(newIngredientsHref()).toBe('/recipes/to-fix#new-ingredients');
   });
 
   it('showMoreHref asks for the next page and keeps the pin', () => {
-    expect(showMoreHref(10, null)).toBe('/import?limit=20#to-fix');
-    expect(showMoreHref(10, ID)).toBe(`/import?recipe=${ID}&limit=20#to-fix`);
+    expect(showMoreHref(10, null)).toBe('/recipes/to-fix?limit=20');
+    expect(showMoreHref(10, ID)).toBe(`/recipes/to-fix?recipe=${ID}&limit=20`);
   });
 
   it('showMoreHref stops at the largest limit', () => {
-    expect(showMoreHref(100, null)).toBe('/import?limit=100#to-fix');
+    expect(showMoreHref(100, null)).toBe('/recipes/to-fix?limit=100');
   });
 });

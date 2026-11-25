@@ -16,6 +16,31 @@ const COLLECTIONS = {
     },
   ],
 };
+const NEW_SHAPE = [
+  {
+    timestamp: 1700000000,
+    media: [],
+    label_values: [
+      { label: 'Name', value: 'Recipes' },
+      { label: 'Update time', timestamp_value: 1700000100 },
+      {
+        title: 'Saved',
+        dict: [
+          {
+            title: '',
+            dict: [
+              {
+                label: 'URL',
+                value: 'https://www.instagram.com/p/AAAAA11111/',
+                href: 'https://www.instagram.com/p/AAAAA11111/',
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+];
 const json = (value: unknown) => new TextEncoder().encode(JSON.stringify(value));
 const stored = (name: string, data: Uint8Array): TestEntry => ({ name, data });
 const deflated = (name: string, data: Uint8Array): TestEntry => ({
@@ -36,6 +61,18 @@ describe('readInstagramExportFile', () => {
     ],
     ['an older zip, stored', zip(stored('saved/saved_collections.json', json(COLLECTIONS)))],
     ['the JSON file alone', asBlob(json(COLLECTIONS))],
+    ['the new shape alone', asBlob(json(NEW_SHAPE))],
+    [
+      'a new-shape zip, deflated',
+      zip(
+        stored('your_instagram_activity/saved/saved_posts.json', json({ saved_saved_media: [] })),
+        deflated('your_instagram_activity/saved/saved_collections.json', json(NEW_SHAPE)),
+      ),
+    ],
+    [
+      'a new-shape zip under another folder',
+      zip(deflated('export-2026/deep/path/saved/saved_collections.json', json(NEW_SHAPE))),
+    ],
   ])('reads %s', async (_name, file) => {
     const read = await readInstagramExportFile(file);
     expect(read.ok && read.collections.map((c) => [c.name, c.posts.length])).toEqual([

@@ -1,9 +1,13 @@
-// Where the old addresses go now that Import replaces the Needs attention
-// tab. Pure, so the targets and the query handling are unit tested.
+// Where the old addresses go. The To fix list is a sub tab of Recipes, at
+// `/recipes/to-fix`. It was a section of Import, and before that the Needs
+// attention tab. Pure, so the targets and the query handling are unit tested.
 
 import { nextRecipeLimit } from '../attention/paging';
 
-/** The id of the "To fix" section on the Import page. */
+/** The address of the To fix tab, the sub tab of Recipes. */
+export const TO_FIX_PATH = '/recipes/to-fix';
+
+/** The id of the "To fix" section on its page. Old links used it as an anchor. */
 export const TO_FIX_ID = 'to-fix';
 
 /** The id of the "New ingredients" section on the Import page. */
@@ -33,7 +37,7 @@ export function recipesImportTarget(params: Params): string {
 }
 
 /**
- * `/attention` is now the "To fix" section of `/import`. The `recipe` value
+ * `/attention` is now the To fix tab of Recipes. The `recipe` value
  * (which pins one recipe first) and the `limit` value (how many recipes show)
  * are kept, so links from recipe pages and "Show more" still work. The Import
  * page checks both.
@@ -44,25 +48,25 @@ export function attentionTarget(params: Params): string {
   if (recipe !== undefined && recipe !== '') query.set('recipe', recipe);
   const limit = first(params.limit);
   if (limit !== undefined && limit !== '') query.set('limit', limit);
-  return withQuery('/import', query, TO_FIX_ID);
+  return withQuery(TO_FIX_PATH, query);
 }
 
-/** The address of the "To fix" section, for links within the app. */
+/** The address of the To fix tab, for links within the app. */
 export function toFixHref(options: { recipe?: string | null; limit?: number } = {}): string {
   const query = new URLSearchParams();
   if (options.recipe) query.set('recipe', options.recipe);
   if (options.limit !== undefined) query.set('limit', String(options.limit));
-  return withQuery('/import', query, TO_FIX_ID);
+  return withQuery(TO_FIX_PATH, query);
 }
 
 /** One recipe's flagged lines in the "To fix" list, which pins that recipe first. */
 export function recipeFixHref(recipeId: string): string {
-  return withQuery('/import', new URLSearchParams({ recipe: recipeId }), `recipe-${recipeId}`);
+  return withQuery(TO_FIX_PATH, new URLSearchParams({ recipe: recipeId }), `recipe-${recipeId}`);
 }
 
-/** The "New ingredients" section of the Import page, where a new wording is matched. */
+/** The "New ingredients" section of the To fix tab, where a new wording is matched. */
 export function newIngredientsHref(): string {
-  return `/import#${NEW_INGREDIENTS_ID}`;
+  return `${TO_FIX_PATH}#${NEW_INGREDIENTS_ID}`;
 }
 
 /** The "Show more recipes" link: the next page size, keeping the pinned recipe. */

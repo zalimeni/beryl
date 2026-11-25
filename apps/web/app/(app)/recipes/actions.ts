@@ -21,6 +21,8 @@ import {
   setRecipesStatus,
   setRecipeStatus,
 } from '../../../lib/recipes/mutations';
+import { attachRecipeImage } from '../../../lib/recipes/images/attach';
+import { IMAGE_SOURCE_FIELD } from '../../../lib/recipes/images/paths';
 import { isUuid, loadCatalog } from '../../../lib/recipes/queries';
 import type { RecipeFormState } from '../../../lib/recipes/state';
 import { parseRecipeForm, readFormValues } from '../../../lib/recipes/validate';
@@ -76,6 +78,19 @@ export async function saveRecipeAction(
       partialRecipeItem(saved.value, parsed.data.sourceUrl),
     );
     if (!recorded.ok) console.error('record incomplete recipe item failed');
+  }
+
+  // A new recipe from a link keeps the page's picture. The address is only
+  // text here: attachRecipeImage fetches it through the guarded fetch. A
+  // failure means no picture, never a failed save.
+  const imageSource = formData.get(IMAGE_SOURCE_FIELD);
+  if (id === null && typeof imageSource === 'string' && imageSource !== '') {
+    try {
+      const attached = await attachRecipeImage(saved.value, imageSource);
+      if (!attached.ok) console.error('recipe image not kept', { reason: attached.reason });
+    } catch {
+      console.error('recipe image step failed');
+    }
   }
 
   // A save can add or clear flagged lines, which changes the count on the Import

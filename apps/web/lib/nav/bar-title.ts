@@ -47,6 +47,7 @@ export const BAR_TITLES: readonly BarTitleRule[] = [
   { route: '/plan', text: 'Plan', heading: true },
   { route: '/plan/add', text: 'Add a meal', heading: true },
   { route: '/recipes', text: 'Recipes', heading: true },
+  { route: '/recipes/to-fix', text: 'Recipes', heading: true },
   { route: '/recipes/new', text: 'Add recipe', heading: true },
   { route: '/recipes/:recipe', text: 'Recipe', heading: false },
   { route: '/recipes/:recipe/edit', text: 'Edit recipe', heading: true, forRecipe: true },

@@ -2,14 +2,14 @@
 
 This page explains the needs-attention list. It shows problems that a person should look at. It shows them quietly.
 
-Issues: #16, #12, #57, #69, #82, #84, #95, #129, #222, #223. The list is the "To fix" section of the Import page. The code is in `apps/web/app/(app)/import/to-fix/` and `apps/web/lib/attention/`.
+Issues: #16, #12, #57, #69, #82, #84, #95, #129, #222, #223, #352. The list is the To fix sub tab of Recipes, at `/recipes/to-fix`. The page is `apps/web/app/(app)/recipes/to-fix/`. The list itself is in `apps/web/app/(app)/import/to-fix/`, and the queries are in `apps/web/lib/attention/`.
 
 ## The rule: visible but quiet
 
 A problem must never be hidden. A problem must also never shout. So:
 
 - Every problem shows up in the list.
-- The only sign elsewhere is a small count on the Import tab. It is a number, not an alert.
+- The only sign elsewhere is a small count on the To fix sub tab and the Import tab. It is a number, not an alert.
 - Nothing blocks you. Nothing pops up. Nothing is urgent.
 - A flagged item still works. A flagged ingredient line is saved and used as it is.
 - Each entry keeps its source details, so you can see what went wrong.
@@ -20,7 +20,7 @@ Admins and editors can see and change the list. Nobody else can. The database en
 
 ## What appears in the list
 
-The list is the "To fix" section of the Import page, at `/import#to-fix`. The old address `/attention` redirects there, and keeps a `?recipe=` pin and a `?limit=` value. It has three parts under the "To fix" heading.
+The list is the To fix sub tab of Recipes, at `/recipes/to-fix`. The Recipes page has two sub tabs at the top, "Recipes" and "To fix". Each has its own address, so the back button and links work. The To fix tab shows the open count as a badge (see [The count](#the-tab-and-its-count)). The old addresses redirect there and keep a `?recipe=` pin and a `?limit=` value: `/attention` (a page redirect), and `/import?recipe=` and `/import?limit=` (redirects in `next.config.ts`). A bare `/import#to-fix` cannot be seen by the server, so it stays on Import. The list has three parts under the "To fix" heading.
 
 ### Ingredient lines to check
 
@@ -61,11 +61,11 @@ Every flagged line is in exactly one of the two lists.
 
 A recipe needs attention when it has at least one line in `lines_to_fix`: a flagged line that is not a new wording. Three things use that one rule, so they always agree:
 
-- the count on the Import tab (`attention_summary.recipes_with_flagged_lines` and `flagged_lines`)
+- the count on the To fix and Import tabs (`attention_summary.recipes_with_flagged_lines` and `flagged_lines`)
 - the "To fix" list
 - the marker on the recipe list (`recipe_list.needs_review`)
 
-A recipe with only new wordings has no marker and is not counted. Its wordings are counted separately, as new ingredients. On the recipe page, a line in `lines_to_fix` links to "Fix in the Import tab", which opens that recipe in the list. A flagged line that is a new wording links to "Match it under New ingredients in the Import tab", which opens `/import#new-ingredients`. If the page cannot read `lines_to_fix`, every flagged line gets the first link, as before.
+A recipe with only new wordings has no marker and is not counted. Its wordings are counted separately, as new ingredients. On the recipe page, a line in `lines_to_fix` links to "Fix in the To fix tab", which opens that recipe in the list. A flagged line that is a new wording links to "Match it under New ingredients in the To fix tab", which opens `/recipes/to-fix#new-ingredients`. If the page cannot read `lines_to_fix`, every flagged line gets the first link, as before.
 
 ### Other items
 
@@ -185,7 +185,7 @@ Each item in "Recently resolved" has a "Reopen" button. It clears who resolved i
 
 ## The tab and its count
 
-The count is on the Import tab. See [Navigation](navigation.md) for how the tabs work. The tab is for admins and editors. It shows a small count: recipes with lines to check, plus open items. New ingredients are not counted, so a big import does not make the tab loud. There is no count when it is zero. The count has hidden text for screen readers, such as "3 items". It is not shown by colour alone.
+The count is on the To fix sub tab of Recipes, and on the Import tab. See [Navigation](navigation.md) for how the tabs work. The tabs are for admins and editors. Each shows a small count: recipes with lines to check, plus open items. New ingredients are not counted, so a big import does not make the tab loud. There is no count when it is zero. The count has hidden text for screen readers, such as "3 items". It is not shown by colour alone.
 
 The count loads behind `Suspense`, so it never holds up a page. It is in the shared layout, so it does not load again when you change tabs. An action that changes the count, such as saving or deleting a recipe, a failed import, or fixing a line, refreshes the layout. The count then updates. If the query fails, the tab shows no count and the page still loads.
 
@@ -256,7 +256,7 @@ Notes on `attention_items`:
 
 ## Linking to a recipe's lines
 
-A recipe page links to that recipe's flagged lines with `/import?recipe=<id>#recipe-<id>`. The `recipe` value pins that recipe first in the list, even past the 10 shown. The page checks that the value is an id and ignores anything else.
+A recipe page links to that recipe's flagged lines with `/recipes/to-fix?recipe=<id>#recipe-<id>`. The `recipe` value pins that recipe first in the list, even past the 10 shown. The page checks that the value is an id and ignores anything else.
 
 ## Not done yet
 

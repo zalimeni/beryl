@@ -34,6 +34,7 @@ const PAGES: readonly (readonly [route: string, expected: Expected])[] = [
   [`/recipes/${ID}/edit`, null],
   ['/recipes/import', null],
   ['/recipes/new', null],
+  ['/recipes/to-fix', null],
   ['/settings', null],
   ['/settings/account', null],
   ['/settings/about', null],
