@@ -63,7 +63,7 @@ Goal: move recipes in from another app or from the web.
 | 2    | Read the result. See how many recipes came in.                          | `/import`                    | 0    | Exists. Not checked on a phone.                                                           |
 | 3    | Add one recipe from a web link.                                         | `/import`, "Add from a link" | 3    | Exists. Not measured on real links (#138).                                                |
 | 4    | Send a link from Safari with the share-sheet Shortcut.                  | Safari, then `/import`       | 3    | Exists as a manual Shortcut in [install.md](install.md). The Shortcut spike (#5) is open. |
-| 5    | See why a link gave no recipe.                                          | `/import`, "To fix"          | 1    | Planned: #78. Today the page shows a short error.                                         |
+| 5    | See why a link gave no recipe.                                          | `/recipes/to-fix`            | 1    | Planned: #78. Today the page shows a short error.                                         |
 | 6    | Export Saved from Instagram. Choose the file, type the collection name. | `/import`, "From Instagram"  | 4    | Exists (#246). Not checked with a real export or from Vercel. Reads 50 posts a run.       |
 | 7    | Read the report: imported, no recipe, failed. Carry on for the rest.    | `/import`                    | 1    | Exists. Failures go to To fix once per post.                                              |
 
@@ -86,14 +86,14 @@ Done when: a person marks fifty imported recipes in a few minutes, and the list 
 
 Goal: fix the ingredient lines that Beryl could not read with confidence.
 
-| Step | What the person does                                                                     | Page             | Taps | State                                                                 |
-| ---- | ---------------------------------------------------------------------------------------- | ---------------- | ---- | --------------------------------------------------------------------- |
-| 1    | See the count on the Import tab. Open the tab.                                           | `/import`        | 1    | Exists. Not checked on a phone.                                       |
-| 2    | Open the "To fix" list.                                                                  | `/import#to-fix` | 0    | Exists.                                                               |
-| 3    | For each line: "Looks right", "Match to ingredient", "New ingredient", or "Fix reading". | `/import#to-fix` | 2    | Exists. See [corrections.md](corrections.md). Not checked on a phone. |
-| 4    | A match applies to every line with the same wording.                                     | `/import#to-fix` | 0    | Exists. See [needs-attention.md](needs-attention.md).                 |
-| 5    | See new ingredient wordings, listed apart.                                               | `/import#to-fix` | 1    | Exists. See [needs-attention.md](needs-attention.md).                 |
-| 6    | Open a recipe and fix a line there.                                                      | `/recipes/[id]`  | 3    | Exists. Not checked on a phone.                                       |
+| Step | What the person does                                                                     | Page              | Taps | State                                                                 |
+| ---- | ---------------------------------------------------------------------------------------- | ----------------- | ---- | --------------------------------------------------------------------- |
+| 1    | See the count on the To fix tab of Recipes. Open the tab.                                | `/recipes/to-fix` | 1    | Exists. Not checked on a phone.                                       |
+| 2    | Open the "To fix" list.                                                                  | `/recipes/to-fix` | 0    | Exists.                                                               |
+| 3    | For each line: "Looks right", "Match to ingredient", "New ingredient", or "Fix reading". | `/recipes/to-fix` | 2    | Exists. See [corrections.md](corrections.md). Not checked on a phone. |
+| 4    | A match applies to every line with the same wording.                                     | `/recipes/to-fix` | 0    | Exists. See [needs-attention.md](needs-attention.md).                 |
+| 5    | See new ingredient wordings, listed apart.                                               | `/recipes/to-fix` | 1    | Exists. See [needs-attention.md](needs-attention.md).                 |
+| 6    | Open a recipe and fix a line there.                                                      | `/recipes/[id]`   | 3    | Exists. Not checked on a phone.                                       |
 
 Done when: the count reaches zero for a real import, and a fix is still there after the recipe is saved again. Open work: #86 (triage of exported corrections) and #112.
 
@@ -163,13 +163,14 @@ Done when: a Beryl line bought on a phone shows in the history once, with its in
 
 Goal: choose meals for the week and see what was cooked.
 
-| Step | What the person does                            | Page    | Taps | State                                 |
-| ---- | ----------------------------------------------- | ------- | ---- | ------------------------------------- |
-| 1    | Open the week view.                             | `/plan` | 1    | Exists. Not checked on a phone.       |
-| 2    | Put a recipe on a day.                          | `/plan` | 3    | Exists. Swap and remove one meal too. |
-| 3    | Pick from three to five options.                | `/plan` | 2    | Planned: #25.                         |
-| 4    | Mark a meal as cooked. Compare plan and actual. | `/plan` | 1    | Exists. Not checked on a phone.       |
-| 5    | Add the week's ingredients to the grocery list. | `/plan` | 2    | Planned: #299, after #22.             |
+| Step | What the person does                            | Page    | Taps | State                                  |
+| ---- | ----------------------------------------------- | ------- | ---- | -------------------------------------- |
+| 1    | Open the week view.                             | `/plan` | 1    | Exists. Not checked on a phone.        |
+| 2    | Put a recipe on a day.                          | `/plan` | 3    | Exists. Swap and remove one meal too.  |
+| 3    | Pick from three to five options.                | `/plan` | 2    | Planned: #25.                          |
+| 4    | Mark a meal as cooked. Compare plan and actual. | `/plan` | 1    | Exists. Not checked on a phone.        |
+| 5    | Add a side or a dessert to a meal.              | `/plan` | 3    | Exists (#307). Not checked on a phone. |
+| 6    | Add the week's ingredients to the grocery list. | `/plan` | 2    | Planned: #299, after #22.              |
 
 Done when: a person plans seven dinners, sends the ingredients to the list, and later marks meals as cooked.
 

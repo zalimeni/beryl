@@ -65,5 +65,6 @@ export async function importRecipeAction(
     partial: outcome.partial,
     host: outcome.host,
     duplicates,
+    imageUrl: outcome.imageUrl,
   };
 }

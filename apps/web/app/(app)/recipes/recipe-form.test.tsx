@@ -65,3 +65,35 @@ describe('the course picker', () => {
     expect(markup).toContain('is saved as a course instead');
   });
 });
+
+describe('the picture address from an import', () => {
+  const field = (markup: string) => /<input[^>]*name="image_source_url"[^>]*>/.exec(markup)?.[0];
+  const form = (props: { recipeId: string | null; imageUrl?: string | null }) =>
+    renderToStaticMarkup(
+      <RecipeForm
+        recipeId={props.recipeId}
+        initialValues={emptyValues}
+        cancelHref="/recipes"
+        imageUrl={props.imageUrl}
+      />,
+    );
+
+  it('is carried as a hidden field on a new recipe', () => {
+    const input = field(form({ recipeId: null, imageUrl: 'https://cdn.example/pie.jpg' }));
+    expect(input).toContain('type="hidden"');
+    expect(input).toContain('value="https://cdn.example/pie.jpg"');
+  });
+
+  it.each([
+    ['there is no address', { recipeId: null, imageUrl: null }],
+    ['the form has no address prop', { recipeId: null }],
+    ['an existing recipe is edited', { recipeId: 'r1', imageUrl: 'https://cdn.example/pie.jpg' }],
+  ])('is not sent when %s', (_name, props) => {
+    expect(field(form(props))).toBeUndefined();
+  });
+
+  it('escapes the address, so a hostile value cannot break out of the attribute', () => {
+    const markup = form({ recipeId: null, imageUrl: 'https://a.example/"><script>x</script>' });
+    expect(markup).not.toContain('<script>x');
+  });
+});

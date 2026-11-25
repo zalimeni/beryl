@@ -291,6 +291,7 @@ describe('everything else is closed to fixture_export', () => {
     expect(rows).toEqual([
       { nspname: 'auth', usage: false, create: false },
       { nspname: 'public', usage: true, create: false },
+      { nspname: 'storage', usage: false, create: false },
     ]);
   });
 });

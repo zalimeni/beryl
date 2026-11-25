@@ -8,6 +8,7 @@ export type AddInput = {
   readonly slot: PlanSlot;
   readonly recipeId: string;
 };
+export type AddExtraInput = { readonly mealId: string; readonly recipeId: string };
 export type SwapInput = { readonly entryId: string; readonly recipeId: string };
 export type RemoveInput = { readonly entryId: string };
 
@@ -36,6 +37,14 @@ export function parseAddInput(formData: FormData): Parsed<AddInput> {
   if (!isPlanDate(plannedOn) || !isUuid(recipeId)) return { ok: false, message: BAD_FORM };
   if (!isPlanSlot(slot)) return { ok: false, message: 'Choose what kind of meal it is.' };
   return { ok: true, value: { plannedOn, slot, recipeId } };
+}
+
+/** The add-an-extra form: the meal (its main's plan entry) and a recipe. */
+export function parseAddExtraInput(formData: FormData): Parsed<AddExtraInput> {
+  const mealId = text(formData, 'meal');
+  const recipeId = text(formData, 'recipe_id');
+  if (!isUuid(mealId) || !isUuid(recipeId)) return { ok: false, message: BAD_FORM };
+  return { ok: true, value: { mealId, recipeId } };
 }
 
 /** The swap form: the planned meal and its new recipe. */

@@ -24,14 +24,23 @@ function checkboxes(form: HTMLFormElement | null): HTMLInputElement[] {
 }
 
 /**
- * The list's select mode: the rows (passed as children) are checkboxes named
+ * The list's select mode: the rows (passed as children) hold checkboxes named
  * `id`, and a sticky bar at the bottom sets the status of every ticked recipe
- * in one call. Without JavaScript it is a plain form that posts to the
+ * in one call. The form wraps the list in both modes, so entering select mode
+ * keeps the rows and their pictures in place and only turns on the boxes and
+ * adds the bar. Leaving it clears the ticks. Without JavaScript it is a plain form that posts to the
  * action. With it, the bar counts the ticks, offers "Select all shown", and
  * shows the result in place. The form clears after a change, and the list
  * refreshes on the server.
  */
-export function BulkStatusForm({ children }: { children: ReactNode }) {
+export function BulkStatusForm({
+  selecting,
+  children,
+}: {
+  /** True in select mode. Off, the form is only the list's wrapper. */
+  selecting: boolean;
+  children: ReactNode;
+}) {
   const formRef = useRef<HTMLFormElement>(null);
   const [state, action, pending] = useActionState(setStatusesAction, idle);
   // Null until the page runs JavaScript: then the count is not known, so the
@@ -55,6 +64,13 @@ export function BulkStatusForm({ children }: { children: ReactNode }) {
     if (state.status !== 'success') return;
     for (const box of checkboxes(formRef.current)) box.checked = false;
   }, [state]);
+
+  // Leaving select mode drops the ticks, so the next visit starts clear.
+  useEffect(() => {
+    if (selecting) return;
+    for (const box of checkboxes(formRef.current)) box.checked = false;
+    recount();
+  }, [selecting]);
 
   // The ticks live in the page, not in React, so read them on first run,
   // after each action, and whenever the rows change (Load more, or the
@@ -83,7 +99,7 @@ export function BulkStatusForm({ children }: { children: ReactNode }) {
       ref={formRef}
       action={action}
       className="bulk-form"
-      aria-label="Change status of selected recipes"
+      aria-label={selecting ? 'Change status of selected recipes' : undefined}
       onChange={() => {
         recount();
         setDismissed(state);
@@ -99,46 +115,48 @@ export function BulkStatusForm({ children }: { children: ReactNode }) {
     >
       {children}
 
-      <div className="bulk-bar">
-        <div className="bulk-bar-top">
-          <p className="bulk-count" role="status">
-            {live}
-          </p>
-          {count !== null && total > 0 ? (
-            <button type="button" className="btn btn-link" onClick={() => setAll(!allChecked)}>
-              {allChecked ? 'Clear selection' : 'Select all shown'}
-            </button>
+      {selecting ? (
+        <div className="bulk-bar">
+          <div className="bulk-bar-top">
+            <p className="bulk-count" role="status">
+              {live}
+            </p>
+            {count !== null && total > 0 ? (
+              <button type="button" className="btn btn-link" onClick={() => setAll(!allChecked)}>
+                {allChecked ? 'Clear selection' : 'Select all shown'}
+              </button>
+            ) : null}
+          </div>
+          {showResult && state.status === 'error' ? (
+            <p className="error" role="alert">
+              {state.message}
+            </p>
           ) : null}
-        </div>
-        {showResult && state.status === 'error' ? (
-          <p className="error" role="alert">
-            {state.message}
-          </p>
-        ) : null}
-        <div className="bulk-bar-actions">
-          <button
-            type="submit"
-            name="status"
-            value="keep"
-            className="btn btn-primary"
-            disabled={pending || none}
-          >
-            {STATUS_LABELS.keep}
-          </button>
-          {SECONDARY.map((status) => (
+          <div className="bulk-bar-actions">
             <button
-              key={status}
               type="submit"
               name="status"
-              value={status}
-              className="btn btn-secondary"
+              value="keep"
+              className="btn btn-primary"
               disabled={pending || none}
             >
-              {status === 'retired' ? 'Retire' : STATUS_LABELS[status]}
+              {STATUS_LABELS.keep}
             </button>
-          ))}
+            {SECONDARY.map((status) => (
+              <button
+                key={status}
+                type="submit"
+                name="status"
+                value={status}
+                className="btn btn-secondary"
+                disabled={pending || none}
+              >
+                {status === 'retired' ? 'Retire' : STATUS_LABELS[status]}
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
+      ) : null}
     </form>
   );
 }

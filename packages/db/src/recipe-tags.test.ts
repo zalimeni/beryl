@@ -250,7 +250,7 @@ describe('recipe_list tags', () => {
       `select column_name from information_schema.columns
        where table_schema = 'public' and table_name = 'recipe_list' order by ordinal_position`,
     );
-    expect(rows.map((row) => row.column_name).slice(-3, -1)).toEqual(['search_text', 'tags']);
+    expect(rows.map((row) => row.column_name).slice(-4, -2)).toEqual(['search_text', 'tags']);
   });
 
   it('stays security_invoker and readable by authenticated only', async () => {

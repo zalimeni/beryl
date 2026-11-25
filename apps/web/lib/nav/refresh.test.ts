@@ -6,6 +6,7 @@ describe('isFormRoute', () => {
     '/recipes/new',
     '/recipes/0b9e6b70-8d3f-4a43-9a53-2a8f0b6f3c11/edit',
     '/import',
+    '/recipes/to-fix',
     '/import/',
     '/settings/household',
     '/settings/preferences',

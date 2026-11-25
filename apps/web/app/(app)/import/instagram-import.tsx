@@ -141,7 +141,7 @@ export function InstagramImport() {
         kind: 'idle',
         error:
           pick.names.length > 0
-            ? 'No collection has that name. These are the collections in the file:'
+            ? `No saved collection named "${name}". These are the collections in the file:`
             : 'The file has no saved collections.',
         names: pick.names,
       });

@@ -7,6 +7,7 @@ import { batchIds } from './bulk-status';
 import { createRecipesClient, describeDbError } from './db';
 import type { RecipeInput } from './validate';
 import { splitSteps } from './steps';
+import { removeRecipeImages } from './images/storage';
 
 export type MutationResult<T = undefined> =
   { readonly ok: true; readonly value: T } | { readonly ok: false; readonly message: string };
@@ -155,13 +156,23 @@ export function setRecipeRating(id: string, rating: number | null): Promise<Muta
   return updateRecipe(id, { rating }, 'set recipe rating');
 }
 
-/** Delete a recipe. Its ingredient lines go with it (cascade). */
+/**
+ * Delete a recipe. Its ingredient lines go with it (cascade). Its picture
+ * files are deleted too, after the row is gone, through the Storage API:
+ * deleting storage rows by SQL would leave the stored bytes behind. If that
+ * step fails the recipe is still deleted, and a leftover file stays private.
+ */
 export async function deleteRecipe(id: string): Promise<MutationResult> {
   const supabase = await createRecipesClient();
   const { data, error } = await supabase.from('recipes').delete().eq('id', id).select('id');
   if (error) return { ok: false, message: describeDbError(error, 'delete recipe') };
   if (!data || data.length === 0) {
     return { ok: false, message: 'That recipe was not found, or you cannot delete it.' };
+  }
+  try {
+    await removeRecipeImages(supabase, id);
+  } catch {
+    console.error('remove recipe images threw');
   }
   return { ok: true, value: undefined };
 }
