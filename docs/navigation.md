@@ -30,7 +30,14 @@ Issues: #82, #94, #98, #99.
 
 ## The More page
 
-The More page (`/settings`) reads no data itself, so its first paint has the rows every member has (Appearance, About Beryl, Account) and Sign out. The line naming the role, and the rows only some roles can open (Members, Devices, Household, Preferences), each stream in behind their own `Suspense`, with a placeholder of the same shape, after the member lookup. The role-gated rows come last, so nothing already drawn moves when they arrive. Each part still calls `requireRole`, so a visitor who is not a member is still redirected. Before this, the whole body waited on that lookup behind the loading skeleton (#344).
+The More page (`/settings`) is static. It reads no data and makes no role lookup, so every row is in the first paint, for every signed-in person, with no `Suspense` and no placeholder. The sections are fixed, in this order:
+
+1. **Household:** Members, Household, Preferences.
+2. **Devices:** Devices.
+3. **App:** Appearance, About Beryl.
+4. **Account:** Account, then Sign out as the last item, in its own wrapper with bottom spacing above the tab bar.
+
+The proxy already requires a session, so showing Sign out at once is safe. Each page behind a row calls `requireRole` and refuses plainly when the role cannot open it. Admins and editors can open every row except Members, which is for admins: an editor who opens it sees one plain line, "Only admins can manage members", with the back link. The markup test lists the order with `it.each` (#354, after #344 and #348).
 
 ## When a page fails
 
