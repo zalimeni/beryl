@@ -12,6 +12,7 @@ import { TAB_ROLES } from '../../../lib/nav/tabs';
 import { dayLabel, planVersusActualLabel, weekRangeLabel } from '../../../lib/plan/format';
 import { dayAnchor, logHref, pickHref, weekHref } from '../../../lib/plan/links';
 import { groupMeals } from '../../../lib/plan/meals';
+import { weekRecipes } from '../../../lib/plan/week-groceries';
 import { listPlanEntries, loadPlanWeek, type PlanEntry } from '../../../lib/plan/queries';
 import { listUnplannedMeals, type UnplannedMeal } from '../../../lib/cooked/queries';
 import { undoCookedAction } from './actions';
@@ -46,6 +47,8 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
     ),
   );
 
+  const toAdd = weekRecipes(entries);
+
   return (
     <Page>
       <PageIntro pose="notepad" picture={entries.length > 0}>
@@ -68,6 +71,21 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
           </>
         )}
       </p>
+      {toAdd.ids.length > 0 ? (
+        <div className="plan-week-groceries">
+          <Link
+            className="btn btn-primary"
+            href={`/groceries/review?recipes=${toAdd.ids.join(',')}`}
+          >
+            Add the week to groceries
+          </Link>
+          {toAdd.truncated ? (
+            <p className="hint">
+              That is a lot of recipes. Only the first {toAdd.ids.length} go to the review.
+            </p>
+          ) : null}
+        </div>
+      ) : null}
       {entries.length === 0 ? (
         <div className="empty">
           <CookPicture pose="notepad" size={120} />

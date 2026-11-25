@@ -141,6 +141,8 @@ Goal: send a recipe's ingredients to the household's Reminders list. Design: [Gr
 | 6    | See Beryl's lines: waiting, on the list, bought. See which list each phone sends to.                                     | `/groceries`              | 1    | Planned: #297, #298. Sync health: #145.                                           |
 | 7    | Tap a reminder's link in Reminders to open the recipe.                                                                   | iOS Reminders, then Beryl | 1    | Planned: #126 (URL on the line). The spike (#124) checks that the URL can be set. |
 
+With nothing on the list, the Groceries tab shows the steps in plain text: plan meals or open a recipe, add to groceries, check the list, send it, then run the Shortcut on the iPhone (#299). The first step links to `/plan`. A week's ingredients start from the "Add the week to groceries" button on `/plan` (journey 9, step 6).
+
 Hand-added items in Reminders stay on the phone. Beryl does not see them, and they do not appear in Beryl. Beryl has no form to type items.
 
 Done when: a person adds a recipe's ingredients in three taps plus the review, the lines appear in Reminders at the next sync with the marker, and no hand-added item reaches Beryl.
@@ -164,14 +166,14 @@ Done when: a Beryl line bought on a phone shows in the history once, with its in
 
 Goal: choose meals for the week and see what was cooked.
 
-| Step | What the person does                            | Page    | Taps | State                                  |
-| ---- | ----------------------------------------------- | ------- | ---- | -------------------------------------- |
-| 1    | Open the week view.                             | `/plan` | 1    | Exists. Not checked on a phone.        |
-| 2    | Put a recipe on a day.                          | `/plan` | 3    | Exists. Swap and remove one meal too.  |
-| 3    | Pick from three to five options.                | `/plan` | 2    | Planned: #25.                          |
-| 4    | Mark a meal as cooked. Compare plan and actual. | `/plan` | 1    | Exists. Not checked on a phone.        |
-| 5    | Add a side or a dessert to a meal.              | `/plan` | 3    | Exists (#307). Not checked on a phone. |
-| 6    | Add the week's ingredients to the grocery list. | `/plan` | 2    | Planned: #299, after #22.              |
+| Step | What the person does                            | Page    | Taps | State                                                                                                  |
+| ---- | ----------------------------------------------- | ------- | ---- | ------------------------------------------------------------------------------------------------------ |
+| 1    | Open the week view.                             | `/plan` | 1    | Exists. Not checked on a phone.                                                                        |
+| 2    | Put a recipe on a day.                          | `/plan` | 3    | Exists. Swap and remove one meal too.                                                                  |
+| 3    | Pick from three to five options.                | `/plan` | 2    | Planned: #25.                                                                                          |
+| 4    | Mark a meal as cooked. Compare plan and actual. | `/plan` | 1    | Exists. Not checked on a phone.                                                                        |
+| 5    | Add a side or a dessert to a meal.              | `/plan` | 3    | Exists (#307). Not checked on a phone.                                                                 |
+| 6    | Add the week's ingredients to the grocery list. | `/plan` | 2    | Exists (#299): "Add the week to groceries" opens the review for the week's uncooked meals, extras too. |
 
 Done when: a person plans seven dinners, sends the ingredients to the list, and later marks meals as cooked.
 
