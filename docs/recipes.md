@@ -175,7 +175,7 @@ The reasons, in plain words:
 
 The database stores only a yes or no for each line (`needs_review`). The recipe page works out the reasons again from the original text when it shows them.
 
-To fix a flagged line, use the [needs-attention list](needs-attention.md), which is the "To fix" section of the Import tab. A flagged line on a recipe page links to it. Each line there has a quiet action to keep it, fix its reading, match it to a known ingredient, or add a new ingredient. You can also edit the line's text.
+To fix a flagged line, use the [needs-attention list](needs-attention.md), which is the To fix sub tab of Recipes. A flagged line on a recipe page links to it. Each line there has a quiet action to keep it, fix its reading, match it to a known ingredient, or add a new ingredient. You can also edit the line's text.
 
 ### The Check control
 
@@ -389,7 +389,7 @@ The form keeps what you typed and shows a plain message:
 | No recipe data      | This page has no recipe data we can read. A link offers to add the recipe by hand.      |
 | Paywalled page      | This recipe is behind a paywall, so we cannot read it. A link offers to add it by hand. |
 
-A failed import, a paywalled page, or a page with no recipe data, is also added to the [needs-attention list](needs-attention.md) (the "To fix" section of the Import page) as "Import did not finish". It holds the address (without any password) and a short reason. If adding it fails, you see no change.
+A failed import, a paywalled page, or a page with no recipe data, is also added to the [needs-attention list](needs-attention.md) (the To fix sub tab of Recipes) as "Import did not finish". It holds the address (without any password) and a short reason. If adding it fails, you see no change.
 
 ### Paywalled and preview-only pages
 

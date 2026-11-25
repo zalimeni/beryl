@@ -51,7 +51,7 @@ The corrected reading is built by the database from the line as it is after the 
 
 ## The actions
 
-All of these are in the "To fix" section of the Import page. "Fix reading" and "Report wrong reading" are also on the recipe page.
+All of these are in the To fix sub tab of Recipes. "Fix reading" and "Report wrong reading" are also on the recipe page.
 
 - **Looks right.** Calls `record_line_correction` with `confirmed_right`. The same call clears the flag, so the record and the flag change together.
 - **Match to ingredient.** Calls `match_ingredient_line`. In one transaction it points the line at the ingredient, clears the flag, records `matched_ingredient`, and remembers the wording if asked. If any step fails, nothing changes. It returns `{"alias": ..., "also_matched": ...}`. `alias` says what happened to the wording: `none`, `added`, `kept` (already on this ingredient), or `taken` (already on another ingredient, so left alone). When it is `added` or `kept`, or when the wording is the ingredient's own name (`alias` is `none`), the same call also matches the other unmatched, unfixed lines with that item, and `also_matched` counts them. It matches none when the wording is the name of another ingredient. Those lines are matched by the system: they get no record and no `fixed_at`. See [Needs attention](needs-attention.md#other-lines-with-the-same-wording).
