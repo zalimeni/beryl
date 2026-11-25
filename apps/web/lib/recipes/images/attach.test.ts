@@ -5,7 +5,7 @@ import { fetchRecipeImage } from '@beryl/core';
 vi.mock('server-only', () => ({}));
 vi.mock('../db', () => ({ createRecipesClient: vi.fn() }));
 
-const { attachRecipeImage } = await import('./attach');
+const { attachRecipeImage, attachRecipeImageBytes, storeAndLinkWith } = await import('./attach');
 
 const ID = '00000000-0000-4000-8000-0000000000c1';
 const PREPARED = { main: Buffer.from('m'), thumb: Buffer.from('t'), hash: 'a'.repeat(64) };
@@ -39,7 +39,7 @@ describe('attachRecipeImage', () => {
     });
     expect(d.fetchImage).toHaveBeenCalledWith(SOURCE);
     expect(d.prepare).toHaveBeenCalledWith(JPEG);
-    expect(d.store).toHaveBeenCalledWith(ID, PREPARED);
+    expect(d.store).toHaveBeenCalledWith(ID, PREPARED, {});
   });
 
   it.each([
@@ -119,5 +119,139 @@ describe('with the real guarded fetch', () => {
     const { d, fetchMock } = network(async () => ['192.168.1.20']);
     expect(await attachRecipeImage(ID, SOURCE, d)).toEqual({ ok: false, reason: 'blocked' });
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('attachRecipeImageBytes', () => {
+  const bytes = JPEG;
+
+  it('re-encodes the bytes and stores them for a recipe with no picture', async () => {
+    const d = deps({ hasNoPicture: vi.fn(async () => true) });
+    expect(await attachRecipeImageBytes(ID, bytes, d)).toEqual({
+      ok: true,
+      path: `${ID}/${PREPARED.hash}.webp`,
+    });
+    expect(d.store).toHaveBeenCalledWith(ID, PREPARED, { onlyIfNone: true });
+  });
+
+  it('leaves a recipe that has a picture alone', async () => {
+    const d = deps({ hasNoPicture: vi.fn(async () => false) });
+    expect(await attachRecipeImageBytes(ID, bytes, d)).toEqual({
+      ok: false,
+      reason: 'has-picture',
+    });
+    expect(d.prepare).not.toHaveBeenCalled();
+    expect(d.store).not.toHaveBeenCalled();
+  });
+
+  it.each<[string, Uint8Array, string]>([
+    ['empty', new Uint8Array(), 'size'],
+    ['not a picture', new Uint8Array([1, 2, 3, 4, 5, 6, 7]), 'unreadable'],
+    ['a GIF', new Uint8Array([0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0, 0]), 'unreadable'],
+  ])('refuses bytes that are %s, and stores nothing', async (_name, input, reason) => {
+    const d = deps({ hasNoPicture: vi.fn(async () => true) });
+    expect(await attachRecipeImageBytes(ID, input, d)).toEqual({ ok: false, reason });
+    expect(d.store).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['prepare cannot read it', { prepare: vi.fn(async () => null) }, 'unreadable'],
+    ['the store fails', { store: vi.fn(async () => null) }, 'store-failed'],
+    ['the store throws', { store: vi.fn(async () => Promise.reject(new Error('db'))) }, 'error'],
+  ])('gives a reason when %s', async (_name, over, reason) => {
+    const d = deps({ hasNoPicture: vi.fn(async () => true), ...over });
+    expect(await attachRecipeImageBytes(ID, bytes, d)).toEqual({ ok: false, reason });
+  });
+});
+
+describe('attachRecipeImage with onlyIfNone', () => {
+  it('does not even fetch when the recipe has a picture', async () => {
+    const d = deps({ hasNoPicture: vi.fn(async () => false) });
+    expect(await attachRecipeImage(ID, SOURCE, d, { onlyIfNone: true })).toEqual({
+      ok: false,
+      reason: 'has-picture',
+    });
+    expect(d.fetchImage).not.toHaveBeenCalled();
+  });
+
+  it('stores with the flag when the recipe has none', async () => {
+    const d = deps({ hasNoPicture: vi.fn(async () => true) });
+    await attachRecipeImage(ID, SOURCE, d, { onlyIfNone: true });
+    expect(d.store).toHaveBeenCalledWith(ID, PREPARED, { onlyIfNone: true });
+  });
+});
+
+describe('storeAndLinkWith cleanup', () => {
+  const MAIN = `${ID}/${PREPARED.hash}.webp`;
+  const THUMB = `${ID}/${PREPARED.hash}-thumb.webp`;
+  const exists = { error: { message: 'The resource already exists', statusCode: '409' } };
+
+  // A fake client: the update matches `linked` rows, and the recipe's image_path is `current`.
+  function fake(opts: { uploads: unknown[]; linked: number; current: string | null | 'error' }) {
+    const remove = vi.fn(async () => ({ error: null }));
+    const upload = vi.fn(async () => ({ error: null }));
+    for (const answer of opts.uploads) upload.mockResolvedValueOnce(answer as never);
+    const update = {
+      eq: () => update,
+      is: () => update,
+      select: async () => ({
+        data: Array.from({ length: opts.linked }, () => ({ id: ID })),
+        error: null,
+      }),
+    };
+    const read = {
+      eq: () => read,
+      maybeSingle: async () =>
+        opts.current === 'error'
+          ? { data: null, error: { code: 'x', message: 'x' } }
+          : { data: { image_path: opts.current }, error: null },
+    };
+    const client = {
+      storage: {
+        from: () => ({ upload, remove, list: vi.fn(async () => ({ data: [], error: null })) }),
+      },
+      from: () => ({ update: () => update, select: () => read }),
+    };
+    return { client: client as never, remove };
+  }
+
+  it.each<[string, Parameters<typeof fake>[0], string[] | null]>([
+    [
+      'it created both files and the recipe has no picture',
+      { uploads: [], linked: 0, current: null },
+      [MAIN, THUMB],
+    ],
+    [
+      'the recipe already points at the same picture, so nothing it found is removed',
+      { uploads: [exists, exists], linked: 0, current: MAIN },
+      null,
+    ],
+    [
+      'the upload found the files already present',
+      { uploads: [exists, exists], linked: 0, current: `${ID}/other.webp` },
+      null,
+    ],
+    [
+      'it created only the thumbnail, and the recipe points at another picture',
+      { uploads: [exists, { error: null }], linked: 0, current: `${ID}/other.webp` },
+      [THUMB],
+    ],
+    [
+      'it created a file the recipe now points at',
+      { uploads: [], linked: 0, current: THUMB },
+      [MAIN],
+    ],
+    ['the current picture cannot be read', { uploads: [], linked: 0, current: 'error' }, null],
+  ])('on a failed link, removes only files that are safe when %s', async (_name, opts, removed) => {
+    const { client, remove } = fake(opts);
+    expect(await storeAndLinkWith(client, ID, PREPARED, { onlyIfNone: true })).toBeNull();
+    if (removed === null) expect(remove).not.toHaveBeenCalled();
+    else expect(remove).toHaveBeenCalledWith(removed);
+  });
+
+  it('gives the path and removes nothing when the link works', async () => {
+    const { client, remove } = fake({ uploads: [], linked: 1, current: null });
+    expect(await storeAndLinkWith(client, ID, PREPARED, { onlyIfNone: true })).toBe(MAIN);
+    expect(remove).not.toHaveBeenCalled();
   });
 });

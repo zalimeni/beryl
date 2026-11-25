@@ -10,10 +10,12 @@ import { openPaprikaFile } from './read-file';
 import {
   addBatchResult,
   emptyTotals,
-  type BatchResult,
+  type AskedRecipe,
+  type BatchOutcome,
   type Outcome,
   type Totals,
 } from './summary';
+import type { PaprikaPhoto } from '@beryl/core';
 
 export interface BatchRequest {
   status: 'keep' | 'to_try';
@@ -21,32 +23,74 @@ export interface BatchRequest {
   items: BatchItem[];
 }
 
-export type BatchResponse = { ok: true; result: BatchResult } | { ok: false; message: string };
+export type BatchResponse = { ok: true; result: BatchOutcome } | { ok: false; message: string };
 
 export type Progress = { phase: 'reading' } | { phase: 'importing'; done: number; total: number };
+
+/** Photos over this size are made smaller first, to stay under a server action's size limit. */
+export const PHOTO_UPLOAD_MAX_BYTES = 900_000;
 
 export interface RunInput {
   file: Blob;
   status: 'keep' | 'to_try';
   excludeFromFixtures: boolean;
   sendBatch: (request: BatchRequest) => Promise<BatchResponse>;
+  /**
+   * Store a photo on a saved recipe, in a step of its own. True when it was
+   * added. The server leaves a recipe that already has a picture alone.
+   */
+  sendPhoto?: (recipeId: string, photo: PaprikaPhoto) => Promise<boolean>;
+  /** Make a large photo smaller. Null when it cannot be done. Browser only. */
+  shrinkPhoto?: (photo: PaprikaPhoto) => Promise<PaprikaPhoto | null>;
   signal: AbortSignal;
   onProgress: (progress: Progress) => void;
   limits?: PaprikaFileLimits;
 }
 
+export interface ReplaceInput extends RunInput {
+  /** The edited recipes the person chose to replace, by place in the file. */
+  positions: ReadonlySet<number>;
+  /** The totals of the first pass, which this adds to. */
+  totals: Totals;
+}
+
 export type RunResult =
   | { kind: 'refused'; message: string }
-  | { kind: 'finished'; outcome: Outcome; totals: Totals; message: string | null };
+  | {
+      kind: 'finished';
+      outcome: Outcome;
+      totals: Totals;
+      message: string | null;
+      /** Edited recipes found again and left alone, for the review step. One per saved recipe. */
+      asked: AskedRecipe[];
+    };
 
 /**
  * Run an import. Cancelling stops further batches. A batch already sent
  * still finishes on the server, and its counts are kept. A batch that fails,
  * or a file problem part way through, ends the run as "interrupted". Running
- * the same file again skips what was saved.
+ * the same file again changes nothing that was not edited a second time.
  */
-export async function runPaprikaImport(input: RunInput): Promise<RunResult> {
-  const { file, status, excludeFromFixtures, sendBatch, signal, onProgress } = input;
+export function runPaprikaImport(input: RunInput): Promise<RunResult> {
+  return walk(input, { replaceEdited: false, only: undefined, totals: null });
+}
+
+/**
+ * The second pass of the review step: read the file again, only for the
+ * edited recipes the person chose to replace, and replace them.
+ */
+export function runPaprikaReplace(input: ReplaceInput): Promise<RunResult> {
+  return walk(input, { replaceEdited: true, only: input.positions, totals: input.totals });
+}
+
+interface Mode {
+  replaceEdited: boolean;
+  only: ReadonlySet<number> | undefined;
+  totals: Totals | null;
+}
+
+async function walk(input: RunInput, mode: Mode): Promise<RunResult> {
+  const { file, status, excludeFromFixtures, signal, onProgress } = input;
   onProgress({ phase: 'reading' });
 
   let source: Awaited<ReturnType<typeof openPaprikaFile>>;
@@ -59,35 +103,83 @@ export async function runPaprikaImport(input: RunInput): Promise<RunResult> {
     throw error;
   }
 
-  let totals = emptyTotals(source.total);
+  const expected = mode.only?.size ?? source.total;
+  let totals = mode.totals ?? emptyTotals(source.total);
+  let answered = 0;
   let outcome: Outcome = 'done';
   let message: string | null = null;
-  onProgress({ phase: 'importing', done: 0, total: totals.total });
+  const asked = new Map<string, AskedRecipe>();
+  // Photos wait here, by place in the file, until their batch is answered.
+  const photos = new Map<number, PaprikaPhoto>();
+  onProgress({ phase: 'importing', done: 0, total: expected });
+
+  const addPhotos = async (response: BatchOutcome): Promise<void> => {
+    for (const target of response.photos) {
+      const photo = photos.get(target.position);
+      if (photo === undefined || input.sendPhoto === undefined) continue;
+      let ready: PaprikaPhoto | null = photo;
+      if (photo.bytes.length > PHOTO_UPLOAD_MAX_BYTES) {
+        ready = input.shrinkPhoto ? await input.shrinkPhoto(photo).catch(() => null) : null;
+        if (ready !== null && ready.bytes.length > PHOTO_UPLOAD_MAX_BYTES) ready = null;
+      }
+      let added = false;
+      if (ready !== null) {
+        try {
+          added = await input.sendPhoto(target.recipeId, ready);
+        } catch {
+          added = false;
+        }
+      }
+      totals = added
+        ? { ...totals, photosAdded: totals.photosAdded + 1 }
+        : { ...totals, photosFailed: totals.photosFailed + 1 };
+    }
+  };
 
   const send = async (items: BatchItem[]): Promise<boolean> => {
     let response: BatchResponse;
     try {
-      response = await sendBatch({ status, excludeFromFixtures, items });
+      response = await input.sendBatch({ status, excludeFromFixtures, items });
     } catch {
       response = { ok: false, message: 'The connection stopped.' };
     }
     if (!response.ok) {
+      for (const item of items) photos.delete(item.position);
       outcome = 'interrupted';
       message = response.message;
       return false;
     }
+    answered += items.length;
+    const before = totals;
     totals = addBatchResult(totals, response.result, items.length);
-    onProgress({ phase: 'importing', done: totals.processed, total: totals.total });
+    if (mode.replaceEdited) {
+      // A recipe replaced after the review is no longer kept as it was.
+      totals = {
+        ...totals,
+        kept: Math.max(0, before.kept - response.result.replaced - response.result.unchanged),
+      };
+    }
+    for (const entry of response.result.asked) {
+      if (!asked.has(entry.recipeId)) asked.set(entry.recipeId, entry);
+    }
+    await addPhotos(response.result);
+    for (const item of items) photos.delete(item.position);
+    onProgress({ phase: 'importing', done: answered, total: expected });
     return true;
   };
 
   const batcher = new Batcher();
   try {
-    for await (const entry of source.entries()) {
+    for await (const entry of source.entries(mode.only)) {
       if (signal.aborted) break;
-      const item: BatchItem = entry.ok
-        ? { position: entry.position, fields: entry.fields }
-        : { position: entry.position, readError: entry.failure };
+      let item: BatchItem;
+      if (entry.ok) {
+        item = { position: entry.position, fields: entry.fields };
+        if (mode.replaceEdited) item = { ...item, replaceEdited: true };
+        if (entry.photo !== null) photos.set(entry.position, entry.photo);
+      } else {
+        item = { position: entry.position, readError: entry.failure };
+      }
       for (const ready of batcher.add(item)) {
         if (!(await send(ready))) return finish();
       }
@@ -106,6 +198,6 @@ export async function runPaprikaImport(input: RunInput): Promise<RunResult> {
   return finish();
 
   function finish(): RunResult {
-    return { kind: 'finished', outcome, totals, message };
+    return { kind: 'finished', outcome, totals, message, asked: [...asked.values()] };
   }
 }

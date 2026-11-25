@@ -60,6 +60,72 @@ describe('KnownRecipes', () => {
   });
 });
 
+describe('KnownRecipes.find', () => {
+  const recipe = (id: string) => ({ id }) as never;
+  const known = new KnownRecipes([
+    {
+      title: 'Lemon Soup',
+      source_name: 'Example Kitchen',
+      source_url: 'https://recipes.example/lemon-soup',
+      existing: recipe('a'),
+    },
+    { title: 'Plain Rice', source_name: null, source_url: null, existing: recipe('b') },
+    { title: 'Plain Rice', source_name: null, source_url: null, existing: recipe('c') },
+  ]);
+
+  it.each<[string, [string, string | null, string | null], unknown]>([
+    ['nothing saved', ['Bean Stew', null, null], { kind: 'none' }],
+    [
+      'one saved recipe by address',
+      ['Other', null, 'https://recipes.example/lemon-soup/'],
+      { kind: 'saved', recipe: { id: 'a' } },
+    ],
+    [
+      'one saved recipe by title and source',
+      ['lemon soup', 'example kitchen', null],
+      { kind: 'saved', recipe: { id: 'a' } },
+    ],
+    ['two saved recipes with one key', ['Plain Rice', null, null], { kind: 'ambiguous' }],
+  ])('%s', (_name, [title, source, url], expected) => {
+    expect(known.find(title, source, url)).toEqual(expected);
+  });
+
+  it('prefers the address over a title that matches another recipe', () => {
+    expect(known.find('Plain Rice', null, 'https://recipes.example/lemon-soup')).toEqual({
+      kind: 'saved',
+      recipe: { id: 'a' },
+    });
+  });
+
+  it('reports a recipe added in this run as seen, and a replaced one beside its saved row as ambiguous', () => {
+    const fresh = new KnownRecipes([
+      { title: 'A', source_name: null, source_url: null, existing: recipe('x') },
+    ]);
+    fresh.add('New', null, null);
+    fresh.add('A', null, null);
+    expect(fresh.find('New', null, null)).toEqual({ kind: 'seen' });
+    expect(fresh.find('A', null, null)).toEqual({ kind: 'ambiguous' });
+  });
+});
+
+describe('KnownRecipes.find title fallback', () => {
+  const recipe = (id: string) => ({ id }) as never;
+  const entry = (url: string | null) =>
+    new KnownRecipes([
+      { title: 'Soup', source_name: 'Site', source_url: url, existing: recipe('a') },
+    ]);
+
+  it.each<[string, string | null, string | null, string]>([
+    ['both have addresses and they differ', 'https://a.example/x', 'https://b.example/y', 'none'],
+    ['the saved recipe has no address', null, 'https://b.example/y', 'saved'],
+    ['the draft has no address', 'https://a.example/x', null, 'saved'],
+    ['neither has an address', null, null, 'saved'],
+    ['both have the same address', 'https://a.example/x', 'https://a.example/x/', 'saved'],
+  ])('when %s: %s', (_name, savedUrl, draftUrl, kind) => {
+    expect(entry(savedUrl).find('Soup', 'Site', draftUrl).kind).toBe(kind);
+  });
+});
+
 describe('titleKey', () => {
   it('ignores case and spacing only', () => {
     expect(titleKey(' A  b ', ' C ')).toBe(titleKey('a b', 'c'));

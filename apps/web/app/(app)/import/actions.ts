@@ -1,6 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
 import { hasOpenImportFailure, recordAttentionItem } from '../../../lib/attention';
 import { requireRole } from '../../../lib/auth/session';
 import { RECIPE_EDITOR_ROLES } from '../../../lib/recipes/access';
@@ -9,10 +10,22 @@ import {
   safeAddress,
   shouldRecordImportFailure,
 } from '../../../lib/recipes/import/attention';
-import { findRecipesBySourceUrl } from '../../../lib/recipes/import/duplicates';
+import {
+  findExistingBySourceUrl,
+  findRecipesBySourceUrl,
+} from '../../../lib/recipes/import/duplicates';
+import { replaceFromPage } from '../../../lib/recipes/import/replace-from-page';
+import { buildIndex } from '../../../lib/recipes/build-rows';
+import { attachRecipeImage } from '../../../lib/recipes/images/attach';
+import { replaceRecipe } from '../../../lib/recipes/mutations';
+import { isUuid, loadCatalog } from '../../../lib/recipes/queries';
 import { importRecipe } from '../../../lib/recipes/import/import-recipe';
 import { readTypedUrl } from '@beryl/core';
-import type { DuplicateRecipe, ImportFormState } from '../../../lib/recipes/import/state';
+import type {
+  DuplicateRecipe,
+  ImportFormState,
+  ReplaceFormState,
+} from '../../../lib/recipes/import/state';
 
 // requireRole is a convenience here, as on the other recipe pages. This action
 // fetches a page on the server for the person, so it must only run for signed-in
@@ -67,4 +80,38 @@ export async function importRecipeAction(
     duplicates,
     imageUrl: outcome.imageUrl,
   };
+}
+
+/**
+ * Replace a saved recipe with a fresh read of the page it came from. The
+ * person pressed "Replace" in the "already saved" panel, so an edited recipe
+ * is replaced too. The page is read again here: only the address and the
+ * recipe's id come from the browser. A success goes to the recipe.
+ */
+export async function replaceRecipeAction(
+  _previous: ReplaceFormState,
+  formData: FormData,
+): Promise<ReplaceFormState> {
+  await requireRole(RECIPE_EDITOR_ROLES);
+  const url = readTypedUrl(formData.get('url'));
+  const recipeId = formData.get('recipeId');
+  if (typeof recipeId !== 'string' || !isUuid(recipeId)) {
+    return { status: 'error', message: 'That recipe was not found.' };
+  }
+
+  const result = await replaceFromPage(url, recipeId, {
+    readPage: (address) => importRecipe(address),
+    findExisting: findExistingBySourceUrl,
+    loadIndex: async () => buildIndex(await loadCatalog()),
+    replace: replaceRecipe,
+    attachPicture: async (id, imageUrl) => {
+      const attached = await attachRecipeImage(id, imageUrl, undefined, { onlyIfNone: true });
+      if (!attached.ok) console.error('recipe image not kept', { reason: attached.reason });
+    },
+  });
+  if (!result.ok) return { status: 'error', message: result.message };
+
+  // Lines to fix may have changed, which changes the count on the Import tab.
+  revalidatePath('/', 'layout');
+  redirect(`/recipes/${result.id}`);
 }

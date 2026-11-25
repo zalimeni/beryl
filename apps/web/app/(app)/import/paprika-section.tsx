@@ -24,8 +24,10 @@ export function PaprikaSection() {
         <li>Choose that file below.</li>
       </ol>
       <p className="hint">
-        We read the title, ingredients, directions, notes, servings, times, source and rating.
-        Photos, categories and nutrition are left behind. Recipes you already have are skipped.
+        We read the title, ingredients, directions, notes, servings, times, source, rating,
+        categories and photo. Nutrition is left behind. A recipe you already have is replaced by the
+        file&rsquo;s version, unless you have edited it. We ask about those at the end. Your notes,
+        status, tags and picture stay.
       </p>
       <noscript>
         <p className="error">
