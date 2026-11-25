@@ -139,7 +139,7 @@ describe('migrations', () => {
       grocery_line_status: ['pending', 'claimed', 'on_list', 'bought', 'removed'],
       device_purpose: ['sync', 'capture'],
       member_role: ['admin', 'editor'],
-      plan_slot: ['prep_session', 'weeknight_meal', 'leftovers'],
+      plan_slot: ['prep_session', 'weeknight_meal', 'leftovers', 'frozen'],
       preference_rule_type: ['reduce', 'avoid_as_main'],
       recipe_course: [
         'main',

@@ -672,10 +672,13 @@ export type Database = {
           created_at: string;
           id: string;
           is_extra: boolean | null;
+          is_note: boolean | null;
           main_is_extra: boolean | null;
+          main_is_note: boolean | null;
           meal_id: string | null;
+          note: string | null;
           planned_on: string;
-          recipe_id: string;
+          recipe_id: string | null;
           slot: Database['public']['Enums']['plan_slot'];
           updated_at: string;
         };
@@ -683,10 +686,13 @@ export type Database = {
           created_at?: string;
           id?: string;
           is_extra?: never;
+          is_note?: never;
           main_is_extra?: never;
+          main_is_note?: never;
           meal_id?: string | null;
+          note?: string | null;
           planned_on: string;
-          recipe_id: string;
+          recipe_id?: string | null;
           slot?: Database['public']['Enums']['plan_slot'];
           updated_at?: string;
         };
@@ -694,20 +700,23 @@ export type Database = {
           created_at?: string;
           id?: string;
           is_extra?: never;
+          is_note?: never;
           main_is_extra?: never;
+          main_is_note?: never;
           meal_id?: string | null;
+          note?: string | null;
           planned_on?: string;
-          recipe_id?: string;
+          recipe_id?: string | null;
           slot?: Database['public']['Enums']['plan_slot'];
           updated_at?: string;
         };
         Relationships: [
           {
             foreignKeyName: 'plan_entries_meal_id_fkey';
-            columns: ['meal_id', 'main_is_extra', 'planned_on', 'slot'];
+            columns: ['meal_id', 'main_is_extra', 'main_is_note', 'planned_on', 'slot'];
             isOneToOne: false;
             referencedRelation: 'plan_entries';
-            referencedColumns: ['id', 'is_extra', 'planned_on', 'slot'];
+            referencedColumns: ['id', 'is_extra', 'is_note', 'planned_on', 'slot'];
           },
           {
             foreignKeyName: 'plan_entries_recipe_id_fkey';
@@ -1383,7 +1392,7 @@ export type Database = {
       grocery_buy_as: 'pantry' | 'whole' | 'measured';
       grocery_line_status: 'pending' | 'claimed' | 'on_list' | 'bought' | 'removed';
       member_role: 'admin' | 'editor';
-      plan_slot: 'prep_session' | 'weeknight_meal' | 'leftovers';
+      plan_slot: 'prep_session' | 'weeknight_meal' | 'leftovers' | 'frozen';
       preference_rule_type: 'reduce' | 'avoid_as_main';
       recipe_course:
         'main' | 'side' | 'dessert' | 'breakfast' | 'baking' | 'snack' | 'drink' | 'component';
@@ -1446,7 +1455,7 @@ export const Constants = {
       grocery_buy_as: ['pantry', 'whole', 'measured'],
       grocery_line_status: ['pending', 'claimed', 'on_list', 'bought', 'removed'],
       member_role: ['admin', 'editor'],
-      plan_slot: ['prep_session', 'weeknight_meal', 'leftovers'],
+      plan_slot: ['prep_session', 'weeknight_meal', 'leftovers', 'frozen'],
       preference_rule_type: ['reduce', 'avoid_as_main'],
       recipe_course: [
         'main',
