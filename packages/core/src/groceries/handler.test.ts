@@ -256,6 +256,18 @@ describe('errors', () => {
     expect(JSON.stringify(logs)).not.toMatch(/bgs_|Secret sauce|[0-9a-f]{64}/);
   });
 
+  it('logs no token or item text on a v2 push failure', async () => {
+    const { handler, logs } = setup(() => ({ ok: false, code: 'XX000' }));
+    const request = {
+      list: LIST,
+      scope: 'marked',
+      items: [{ title: 'Secret sauce', notes: 'via Beryl', url: `/plan?line=${ID_1}` }],
+    };
+    expect((await handler(post('/v2/push', request))).status).toBe(500);
+    expect(logs).toHaveLength(1);
+    expect(JSON.stringify(logs)).not.toMatch(/bgs_|Secret sauce|[0-9a-f]{64}/);
+  });
+
   it('sets no CORS header and asks clients not to cache', async () => {
     const response = await setup().handler(post('/v1/pull'));
     expect(response.headers.get('access-control-allow-origin')).toBeNull();
@@ -341,10 +353,11 @@ describe('v2 pull', () => {
 
   it.each<[string, string, string]>([
     ['a path', '/recipes/abc?line=x', 'https://app.example.test/recipes/abc?line=x'],
-    ['a path with no slash', 'recipes', 'https://app.example.test/plan'],
-    ['a protocol-relative path', '//evil.test/x', 'https://app.example.test/plan'],
+    ['a path with no slash', 'recipes', `https://app.example.test/plan?line=${ID_1}`],
+    ['an empty path', '', `https://app.example.test/plan?line=${ID_1}`],
+    ['a protocol-relative path', '//evil.test/x', `https://app.example.test/plan?line=${ID_1}`],
   ])('buildUrl with %s', (_name, path, expected) => {
-    expect(buildUrl(APP_URL, path)).toBe(expected);
+    expect(buildUrl(APP_URL, path, ID_1)).toBe(expected);
   });
 
   it('gives 500 for an item with no path', async () => {
@@ -379,7 +392,6 @@ describe('v2 pull: bodies a Shortcut may send', () => {
 
 describe('v2 push: refusals', () => {
   it.each<[string, unknown, string]>([
-    ['neither items nor delivered', { list: LIST }, '"items" is required.'],
     ['an empty body', {}, '"list" is required.'],
     [
       'empty items',
@@ -390,6 +402,16 @@ describe('v2 push: refusals', () => {
       'empty items and allowEmpty false',
       { list: LIST, scope: 'marked', items: [], allowEmpty: false },
       'Send "allowEmpty": true to clear the list.',
+    ],
+    [
+      'items with no line id',
+      { list: LIST, scope: 'all', items: [{ title: 'Hand edited', notes: 'via Beryl' }] },
+      'No item has a Beryl line id.',
+    ],
+    [
+      'plain titles only',
+      { list: LIST, scope: 'marked', items: ['Milk', { title: 'Eggs' }] },
+      'No item has a Beryl line id.',
     ],
     [
       'items that scope "all" dropped',
@@ -493,6 +515,15 @@ describe('v2 push: full form', () => {
     expect(calls[0]?.args).toMatchObject({ p_items: [], p_delivered: [] });
   });
 
+  it('lets items with no line id through with allowEmpty', async () => {
+    const { handler, calls } = setup();
+    const request = { list: LIST, scope: 'marked', items: ['Milk'], allowEmpty: true };
+    expect((await handler(post('/v2/push', request))).status).toBe(200);
+    expect(calls[0]?.args.p_items).toEqual([
+      { line: 'x:0', title: 'Milk', completed: null, completedAt: null },
+    ]);
+  });
+
   it('with scope "all" drops unmarked items and counts them as ignored', async () => {
     const { handler, calls, logs } = setup();
     const { body } = await read(
@@ -562,6 +593,7 @@ describe('v2 push: acknowledge only', () => {
     ['duplicates', `${ID_1}\n${ID_1.toUpperCase()}\n${ID_2}\n${ID_1}`, [ID_1, ID_2]],
     ['array duplicates and junk', [ID_1, ID_1, 'x', 4, null, {}], [ID_1]],
     ['an empty array', [], []],
+    ['missing', undefined, []],
     ['an empty string', '', []],
     ['a blank string', ' \n ', []],
     ['null', null, []],
@@ -572,7 +604,7 @@ describe('v2 push: acknowledge only', () => {
     expect(body).toMatchObject({
       version: 2,
       ok: true,
-      summary: 'Beryl: 4 on the list.',
+      summary: 'Beryl: 1 added. 4 on the list.',
       ignored: 0,
     });
     expect(calls).toEqual([

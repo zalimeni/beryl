@@ -53,7 +53,9 @@ function appUrl(env: Env): string | null {
     valid = false;
   }
   if (!valid) {
-    console.warn('grocery-sync: BERYL_APP_URL is not set; the v2 pull returns paths');
+    console.warn(
+      'grocery-sync: BERYL_APP_URL is missing or not an http(s) URL; the v2 pull returns paths',
+    );
     return null;
   }
   return raw.replace(/\/+$/, '');

@@ -2,7 +2,7 @@
 // PostgREST call, and error mapping. Request handling itself is tested by
 // Vitest in packages/core. These run under Deno with a fake fetch.
 
-import { assertEquals, assertThrows } from 'jsr:@std/assert@1';
+import { assertEquals, assertMatch, assertNotEquals, assertThrows } from 'jsr:@std/assert@1';
 import { createApp } from './app.ts';
 
 const URL_BASE = 'https://project.example.test';
@@ -125,7 +125,7 @@ const v2Request = (path: string, body: unknown) =>
   new Request(`${URL_BASE}/functions/v1/grocery-sync/v2/${path}`, {
     method: 'POST',
     headers: { authorization: `Bearer ${TOKEN}` },
-    body: JSON.stringify(body),
+    body: body === undefined ? undefined : JSON.stringify(body),
   });
 
 for (const [name, appUrl, expected] of [
@@ -191,9 +191,12 @@ Deno.test('the v2 push sends the v2 parameters, and 28000 gives 401', async () =
       spy,
     )(v2Request('push', { list: 'Groceries', delivered: LINE }));
     assertEquals(ok.status, 200);
-    assertEquals((await ok.json()).summary, 'Beryl: 1 on the list.');
+    assertEquals((await ok.json()).summary, 'Beryl: 1 added. 1 on the list.');
+    const hash = (seen[0]?.body as { p_token_hash: string }).p_token_hash;
+    assertMatch(hash, /^[0-9a-f]{64}$/);
+    assertNotEquals(hash, TOKEN);
     assertEquals(seen[0]?.body, {
-      p_token_hash: (seen[0]?.body as { p_token_hash: string }).p_token_hash,
+      p_token_hash: hash,
       p_list: 'Groceries',
       p_items: null,
       p_delivered: [LINE],
@@ -204,6 +207,46 @@ Deno.test('the v2 push sends the v2 parameters, and 28000 gives 401', async () =
     )(v2Request('push', { list: 'Groceries', delivered: [] }));
     assertEquals(denied.status, 401);
     await denied.body?.cancel();
+  } finally {
+    console.warn = warn;
+  }
+});
+
+Deno.test('the v2 pull works with no body', async () => {
+  const warn = console.warn;
+  console.warn = () => {};
+  try {
+    const seen: Seen[] = [];
+    const app = createApp(newStyle, fakeFetch(200, V2_PULL, seen));
+    const response = await app(v2Request('pull', undefined));
+    assertEquals(response.status, 200);
+    assertEquals((await response.json()).ids, [LINE]);
+    assertEquals(seen[0]?.url, `${URL_BASE}/rest/v1/rpc/grocery_sync_pull_v2`);
+  } finally {
+    console.warn = warn;
+  }
+});
+
+Deno.test('the v2 push reads delivered as newline text', async () => {
+  const warn = console.warn;
+  console.warn = () => {};
+  try {
+    const other = '7a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d';
+    const bodies: unknown[] = [];
+    const counts = { list: 'Groceries', listChanged: false, delivered: 2, open: 2 };
+    const spy: typeof fetch = (_input, init) => {
+      bodies.push(JSON.parse(String(init?.body)));
+      return Promise.resolve(new Response(JSON.stringify(counts), { status: 200 }));
+    };
+    const response = await createApp(
+      newStyle,
+      spy,
+    )(v2Request('push', { list: 'Groceries', delivered: `${LINE}\n${other}\n` }));
+    assertEquals(response.status, 200);
+    await response.body?.cancel();
+    const sent = bodies[0] as { p_items: unknown; p_delivered: string[] };
+    assertEquals(sent.p_items, null);
+    assertEquals(sent.p_delivered, [LINE, other]);
   } finally {
     console.warn = warn;
   }

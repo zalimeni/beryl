@@ -60,8 +60,9 @@ describe('pushSummaryV2', () => {
       string,
     ]
   >([
-    [{ open: 3, delivered: 3 }, true, 0, 'Beryl: 3 on the list.'],
-    [{ open: 0 }, true, 0, 'Beryl: 0 on the list.'],
+    [{ open: 5, delivered: 3 }, true, 0, 'Beryl: 3 added. 5 on the list.'],
+    [{ open: 5, delivered: 0 }, true, 0, 'Beryl: nothing new. 5 on the list.'],
+    [{ open: 0 }, true, 0, 'Beryl: nothing new. 0 on the list.'],
     [{ open: 4 }, false, 0, 'Beryl: 4 on the list.'],
     [
       { open: 4, bought: 1, delivered: 2, removed: 3 },

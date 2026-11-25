@@ -78,7 +78,7 @@ const ERROR_STATUS: Readonly<Record<ErrorCode, number>> = {
 const ERROR_SUMMARY: Readonly<Record<ErrorCode, string>> = {
   unauthorized: 'Beryl: this device is not allowed to sync. Check its token.',
   bad_request: 'Beryl: the sync request was not understood.',
-  not_found: 'Beryl: unknown sync address. Check the URL ends in /v1/pull or /v1/push.',
+  not_found: 'Beryl: unknown sync address. Check the URL ends in /pull or /push.',
   method_not_allowed: 'Beryl: use POST to sync.',
   too_large: 'Beryl: the list is too large to sync.',
   server_error: 'Beryl: sync failed. Try again later.',
@@ -271,8 +271,8 @@ async function push(
   return json(200, { ok: true, summary: pushSummary(counts, skipped), ...picked, skipped });
 }
 
-const V2_DETAIL_ITEMS = '"items" is required.';
 const V2_DETAIL_EMPTY = 'Send "allowEmpty": true to clear the list.';
+const V2_DETAIL_NO_LINE = 'No item has a Beryl line id.';
 
 /** A text value is split on newlines, commas, and spaces (a Shortcuts list in a text field). */
 const DELIVERED_SEPARATORS = /[\s,]+/;
@@ -311,8 +311,8 @@ export function parseDeliveredV2(value: unknown): string[] {
 }
 
 /** Turn a stored path into a full URL, or leave it as a path when there is no base. */
-export function buildUrl(appUrl: string | null | undefined, urlPath: string): string {
-  const path = urlPath.startsWith('/') && !urlPath.startsWith('//') ? urlPath : '/plan';
+export function buildUrl(appUrl: string | null | undefined, urlPath: string, id: string): string {
+  const path = urlPath.startsWith('/') && !urlPath.startsWith('//') ? urlPath : `/plan?line=${id}`;
   const base = (appUrl ?? '').replace(/\/+$/, '');
   return `${base}${path}`;
 }
@@ -352,7 +352,7 @@ async function pullV2(hash: string, deps: SyncDeps): Promise<Response> {
     id: item.id,
     title: item.title,
     notes: item.notes ?? '',
-    url: buildUrl(deps.appUrl, item.urlPath),
+    url: buildUrl(deps.appUrl, item.urlPath, item.id),
   }));
   return json(
     200,
@@ -409,12 +409,13 @@ interface PushPlan {
   skipped: number;
 }
 
-/** Check and clean `items` and `scope`. A body with no `items` and a `delivered` only acknowledges. */
+/**
+ * Check and clean `items` and `scope`. A body with no `items` only
+ * acknowledges, even with no `delivered` either: iOS may drop an empty field,
+ * and the acknowledge-only form never removes anything.
+ */
 function planPush(body: Record<string, unknown>, deps: SyncDeps): PushPlan {
-  if (body.items === undefined) {
-    if (body.delivered === undefined) throw new RequestError('bad_request', V2_DETAIL_ITEMS);
-    return { items: null, ignored: 0, skipped: 0 };
-  }
+  if (body.items === undefined) return { items: null, ignored: 0, skipped: 0 };
   if (body.scope !== 'marked' && body.scope !== 'all') {
     throw new RequestError('bad_request', '"scope" must be "marked" or "all".');
   }
@@ -430,6 +431,12 @@ function planPush(body: Record<string, unknown>, deps: SyncDeps): PushPlan {
   // emptied, too.
   if (prepared.items.length === 0 && body.allowEmpty !== true) {
     throw new RequestError('bad_request', V2_DETAIL_EMPTY);
+  }
+  // A list with no Beryl line id could be a Shortcut that has not set the
+  // reminder URL yet. Every Beryl line on the list would then look removed.
+  const hasLineId = prepared.items.some((item) => !item.line.startsWith('x:'));
+  if (!hasLineId && body.allowEmpty !== true) {
+    throw new RequestError('bad_request', V2_DETAIL_NO_LINE);
   }
   return { items: prepared.items, ignored: prepared.ignored, skipped: prepared.skipped };
 }

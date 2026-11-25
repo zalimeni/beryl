@@ -65,14 +65,19 @@ export function pullSummaryV2(count: number, more: boolean): string {
 }
 
 /**
- * One line for a v2 push. The acknowledge-only form says only how many lines
- * are on the list, for example "Beryl: 3 on the list." A full push names the
+ * One line for a v2 push. The acknowledge-only form says how many lines were
+ * added and how many are on the list, for example "Beryl: 3 added. 5 on the
+ * list." or "Beryl: nothing new. 5 on the list." A full push names the
  * changes that are not zero first, for example "Beryl: 1 bought, 2 removed.
  * 4 on the list."
  */
 export function pushSummaryV2(counts: PushCountsV2, ackOnly: boolean, skipped = 0): string {
   const onList = `${counts.open} on the list.`;
-  if (ackOnly) return `Beryl: ${onList}`;
+  if (ackOnly) {
+    return counts.delivered > 0
+      ? `Beryl: ${counts.delivered} added. ${onList}`
+      : `Beryl: nothing new. ${onList}`;
+  }
 
   const parts: string[] = [];
   if (counts.bought > 0) parts.push(`${counts.bought} bought`);
