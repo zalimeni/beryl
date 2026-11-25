@@ -23,6 +23,7 @@ const REASONS: Readonly<Record<Exclude<FailReason, `http-${number}`>, string>> =
     'The caption links to a page with no recipe we could read. Import the blog link by hand with "Add from a link".',
   'invalid-recipe': 'The recipe in the caption did not pass the editor checks.',
   'save-failed': 'The recipe could not be saved.',
+  'replace-failed': 'The saved recipe could not be replaced, so it is as it was.',
 };
 
 /** Why a post failed, in a short plain sentence. */

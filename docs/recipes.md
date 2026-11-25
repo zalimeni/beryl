@@ -616,7 +616,7 @@ The server does this with a few queries for the whole batch, not one per recipe.
 
 ### Re-importing replaces
 
-Issue: #334. Owner decision, 22 November: importing a recipe that is already saved replaces it, so that fixes to the import (parser, catalog, pictures) reach recipes imported earlier. This holds for Paprika and for a link. Instagram and Send to Beryl are not done yet.
+Issue: #334. Owner decision, 22 November: importing a recipe that is already saved replaces it, so that fixes to the import (parser, catalog, pictures) reach recipes imported earlier. This holds for Paprika, a link, and Instagram (#358). Send to Beryl is not done yet.
 
 **How "edited" is decided.** From data already stored, with no extra column. A recipe is edited when any of these is true:
 
@@ -626,7 +626,7 @@ Issue: #334. Owner decision, 22 November: importing a recipe that is already sav
 
 If a time cannot be read, the recipe counts as edited (fail closed). A status change, a rating, a cooked log entry, and a plan entry are not edits.
 
-**Bulk imports ask more.** A Paprika (and later Instagram) import always saves with `reviewed` off, so any set `reviewed_at` means a person or a link import made the recipe. A bulk import therefore asks about every recipe with a `reviewed_at` set (`needsAsk`), and about those with line work. This keeps a hand-typed recipe, saved once, from being replaced as if it were a copy. The link panel uses the first rule only, because a link import's own first save is an editor save.
+**Bulk imports ask more.** A Paprika or Instagram import always saves with `reviewed` off, so any set `reviewed_at` means a person or a link import made the recipe. A bulk import therefore asks about every recipe with a `reviewed_at` set (`needsAsk`), and about those with line work. This keeps a hand-typed recipe, saved once, from being replaced as if it were a copy. The link panel uses the first rule only, because a link import's own first save is an editor save.
 
 **What is replaced.** Title, source name and address, servings, active time, method, and the ingredient lines. The lines are read again with the current parser and catalog, so the To fix items they raise are refreshed and the old ones for those lines are gone. A line that was fixed in To fix and has the same text keeps its fix (that is `save_recipe`'s own rule). The save goes through `save_recipe` with the same recipe id, with `reviewed` off, and without recording the new lines as edits (`replaceRecipe` in `apps/web/lib/recipes/mutations.ts`). So `reviewed_at` does not move, and a replaced recipe is not made "edited" by the replace.
 
@@ -722,10 +722,21 @@ Admins and editors can bring the recipes in one Instagram Saved collection into 
 3. Instagram emails when the export is ready. Download the `.zip`. It stays available for a few days.
 4. Open the Import tab and find "From Instagram". Choose the `.zip`, or the `saved_collections.json` file from inside it. Type the collection name as it shows in Instagram. Case does not matter. When no collection has that name, the page says "No saved collection named ..." and lists the names found in the file.
 5. Press "Import posts". The page reads up to 50 posts, one at a time, so it takes a minute or two.
-6. The report shows three lists: imported (each links to its recipe), no recipe found, and failed (with a reason).
+6. The report counts the recipes: "New", "Replaced from Instagram", "Kept, because you edited them", and "Already up to date". Under the counts are lists: new (each links to its recipe), no recipe found, saved but not read again, and failed (with a reason). If the collection listed edited recipes, a review step comes first. See [Saved posts are replaced](#saved-posts-are-replaced).
 7. If the collection has more posts, the report says where it stopped, and "Start from post" is filled in. Choose the file again and press "Import posts" to carry on.
 
 If no collection has that name, the page lists the collection names in the file. Without JavaScript the section only says that it needs JavaScript.
+
+### Saved posts are replaced
+
+Issue: #358, part of #334. A post that is already saved is no longer skipped. It is read again, so that fixes to the import (reader, parser, catalog, pictures) reach recipes imported earlier. The rules are the same as Paprika's, from [Re-importing replaces](#re-importing-replaces), and the code is shared (`isEdited`, `needsAsk`, `mergeForReplace`, `replaceRecipe`).
+
+- **Which recipe.** The saved recipe whose source address is the post link (either the `/p/` or the `/reel/` form), or, for a caption that links to a blog page, the recipe saved from that page. If more than one saved recipe matches, nothing is changed and the report says how many were skipped.
+- **Not edited:** replaced. The recipe id, notes, plan entries, cooked log, status, share links, tags and courses stay. A picture is added only when the recipe has none and a linked page shows one.
+- **Edited** (`needsAsk`): left as it is and listed in the review step, "Recipes you have edited". Each has "Replace" or "Keep mine", and the default is "Keep mine". "Replace all" and "Keep all" set every row. The last button says how many will be replaced. The chosen posts are then read again and sent with `replaceEdited` set. The server never replaces an edited recipe without it. "Keep mine" changes nothing, so the next import of the collection asks again.
+- **Not written when equal.** The server compares the merged values and the re-read lines with what is stored. When they are equal it writes nothing, so the second run of a collection changes nothing and the recipe counts as "Already up to date".
+- **A saved post that cannot be read** (a sign-in wall, a timeout, no recipe in the caption any more) leaves the recipe as it was. It is listed under "Saved, but not read again" and makes no To fix item.
+- **Reading cost.** Every post in the run is fetched, saved or not, so the 50 posts a run, the pause, and the time budget apply to all of them.
 
 ### The export format
 

@@ -27,7 +27,8 @@ export function InstagramSection() {
       </ol>
       <p className="hint">
         We read the caption of each public post. A caption with an ingredient list becomes a recipe
-        to try. We read 50 posts at a time. Posts you already have are skipped.
+        to try. We read 50 posts at a time. Posts you already have are read again and replace the
+        saved recipe, unless you have edited it. We ask about those at the end.
       </p>
       <noscript>
         <p className="error">This import needs JavaScript. Turn it on to use it.</p>
