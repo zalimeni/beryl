@@ -2,6 +2,8 @@ import 'server-only';
 import { createClient } from '../supabase/server';
 import type { AddExtraInput, AddInput, SwapInput } from './input';
 import { addExtraRefusal, removeRefusal } from './meals';
+import { canonicalNote } from './notes';
+import { loadEarlierNotes } from './notes-history';
 import { getPlanEntry } from './queries';
 
 export type MutationResult =
@@ -36,13 +38,17 @@ const GONE = 'That meal is no longer on the plan. Reload the page to see the lat
 /** Put a recipe, or a note with no recipe, on a day. */
 export async function addPlanEntry(input: AddInput): Promise<MutationResult> {
   const supabase = await createClient();
-  const { error } = await supabase
-    .from('plan_entries')
-    .insert(
-      input.note === undefined
-        ? { planned_on: input.plannedOn, slot: input.slot, recipe_id: input.recipeId }
-        : { planned_on: input.plannedOn, slot: input.slot, note: input.note },
-    );
+  // A note that matches an earlier one is saved as that earlier text.
+  const { error } =
+    input.note === undefined
+      ? await supabase
+          .from('plan_entries')
+          .insert({ planned_on: input.plannedOn, slot: input.slot, recipe_id: input.recipeId })
+      : await supabase.from('plan_entries').insert({
+          planned_on: input.plannedOn,
+          slot: input.slot,
+          note: canonicalNote(input.note, await loadEarlierNotes()),
+        });
   if (error) return { ok: false, message: describePlanError(error, 'add plan entry') };
   return { ok: true, plannedOn: input.plannedOn };
 }

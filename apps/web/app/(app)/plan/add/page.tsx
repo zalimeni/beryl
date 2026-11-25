@@ -8,6 +8,8 @@ import { requireRole } from '../../../../lib/auth/session';
 import { TAB_ROLES } from '../../../../lib/nav/tabs';
 import { dayLabel } from '../../../../lib/plan/format';
 import { isUuid } from '../../../../lib/plan/input';
+import { loadEarlierNotes } from '../../../../lib/plan/notes-history';
+import { suggestNotes } from '../../../../lib/plan/notes';
 import { loadLeftoverRecipeIds } from '../../../../lib/plan/leftovers';
 import { weekHref } from '../../../../lib/plan/links';
 import { courseForKind, isExtraKind, orderByCourse } from '../../../../lib/plan/meals';
@@ -75,6 +77,7 @@ export default async function AddMealPage({
   // Frozen offers any recipe, with search and no suggestions: it is not a cook.
   const frozen = slot === 'frozen' && addingMeal;
   const showNote = addingMeal && canHoldNote(slot);
+  const noteSuggestions = showNote ? suggestNotes(await loadEarlierNotes(), '') : [];
   const taken = meal?.recipeId
     ? [meal.recipeId, ...(await listExtras(meal.id)).map((e) => e.recipeId)]
     : [];
@@ -142,6 +145,7 @@ export default async function AddMealPage({
         logging={logging}
         currentRecipeId={entry?.recipeId ?? null}
         showNote={showNote}
+        noteSuggestions={noteSuggestions}
         recipes={shown.map(({ id, title }) => ({ id, title }))}
         hasMore={leftoversOnly ? false : recipes.hasMore || ordered.length > PICK_LIMIT}
         searched={searched}

@@ -19,6 +19,7 @@ describe('PickRecipeForm', () => {
     query?: string;
     leftoversOnly?: boolean;
     showNote?: boolean;
+    noteSuggestions?: readonly string[];
   }) {
     const { PickRecipeForm } = await import('./pick-recipe-form');
     return renderToStaticMarkup(
@@ -36,6 +37,7 @@ describe('PickRecipeForm', () => {
         query={props.query}
         leftoversOnly={props.leftoversOnly}
         showNote={props.showNote}
+        noteSuggestions={props.noteSuggestions}
       />,
     );
   }
@@ -192,6 +194,23 @@ describe('PickRecipeForm', () => {
       const markup = await render({ showNote: true });
       expect(markup.match(/form="plan-note-form"/g)!.length).toBeGreaterThanOrEqual(3);
       expect(markup).toContain('>Day off</button>');
+    });
+
+    it.each([
+      ['earlier notes', ['Order in pizza', 'Dinner at Allison'], true],
+      ['none', [], false],
+    ])('offers %s in a datalist: %s', async (_name, noteSuggestions, listed) => {
+      const markup = await render({ showNote: true, noteSuggestions });
+      expect(markup.includes('<datalist id="plan-note-options">')).toBe(listed);
+      expect(markup.includes('list="plan-note-options"')).toBe(listed);
+      for (const note of noteSuggestions)
+        expect(markup).toContain(`<option value="${note}"></option>`);
+    });
+
+    it('escapes an earlier note in the datalist', async () => {
+      const markup = await render({ showNote: true, noteSuggestions: ['"><b>x</b>'] });
+      expect(markup).not.toContain('<b>x');
+      expect(markup).toContain('&quot;&gt;&lt;b&gt;x&lt;/b&gt;');
     });
 
     it('puts the Leftovers text box after the list', async () => {

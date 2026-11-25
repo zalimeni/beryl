@@ -33,6 +33,8 @@ interface PickRecipeFormProps {
   leftoversOnly?: boolean;
   /** True to offer a note with no recipe (Day off, free text) for this kind. */
   showNote?: boolean;
+  /** Earlier notes, distinct, newest first, offered while typing a note. */
+  noteSuggestions?: readonly string[];
 }
 
 /**
@@ -54,6 +56,7 @@ export function PickRecipeForm({
   query = '',
   leftoversOnly = false,
   showNote = false,
+  noteSuggestions = [],
 }: PickRecipeFormProps) {
   const [state, action, pending] = useActionState(
     logging ? logCookedAction : pickRecipeAction,
@@ -117,7 +120,15 @@ export function PickRecipeForm({
           maxLength={NOTE_MAX}
           autoComplete="off"
           aria-describedby="plan-note-hint"
+          list={noteSuggestions.length > 0 ? 'plan-note-options' : undefined}
         />
+        {noteSuggestions.length > 0 ? (
+          <datalist id="plan-note-options">
+            {noteSuggestions.map((suggestion) => (
+              <option key={suggestion} value={suggestion} />
+            ))}
+          </datalist>
+        ) : null}
         <p id="plan-note-hint" className="hint">
           {kind === 'weeknight_meal'
             ? 'For example, Order in pizza. Up to 120 characters.'
