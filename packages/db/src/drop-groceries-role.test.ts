@@ -174,6 +174,7 @@ describe('after the migration', () => {
         'grocery_sync_pull(text,integer)',
         'grocery_sync_pull_v2(text,integer)',
         'grocery_sync_push(text,jsonb,uuid[])',
+        'grocery_sync_push_v2(text,text,jsonb,jsonb)',
       ].map((fn) => ({ fn })),
     );
   });

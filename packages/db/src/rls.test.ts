@@ -667,6 +667,7 @@ const SERVICE_FUNCTIONS = [
   'grocery_sync_pull',
   'grocery_sync_pull_v2',
   'grocery_sync_push',
+  'grocery_sync_push_v2',
 ];
 
 describe('service_role', () => {

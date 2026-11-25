@@ -264,27 +264,51 @@ Each item in `items`:
 | `completedAt` | text, ISO 8601 with zone | No       | For example `2026-11-14T09:30:00-08:00` or `...Z`. In Shortcuts, format the date as "ISO 8601". A date with no zone is ignored.             |
 | `id`          | text                     | No       | A reminder identifier, if the spike shows that Shortcuts gives a stable one. Up to 200.                                                     |
 
-- An item whose line id is unknown, or whose line is in another state that the push cannot change, counts as `unknown`. A reminder that a person copied by hand, with the URL, is such a case.
-- Two items with the same line id are merged: open when any copy is open, with the latest completion date.
+- An item whose line id is not a uuid, or names no line, counts as `unknown`.
+- Two items with the same line id are merged: open when any copy is open, with the latest completion date. A reminder that a person copied by hand, with the URL, has the same line id as the original, so the two merge.
+
+The Edge Function (#127) passes the cleaned push to `grocery_sync_push_v2(p_token_hash, p_list, p_items, p_delivered)` (#125, built):
+
+- `p_list` is `list`, 1 to 100 characters.
+- `p_items` is a list of at most 500 objects `{ line, title, completed, completedAt }`. `line` is the id from the URL's `line` parameter, as text. `title` is text; a blank title counts as no title and keeps the line's last seen title. `completed` is `true`, `false`, or null. `completedAt` is null or ISO 8601 text with a zone. Other fields are ignored.
+- `p_items` null means acknowledge only: only `p_delivered` is applied (pending or claimed lines become `on_list`); no sightings, purchases, removals, or claim release. `[]` is a snapshot of an empty list.
+- `p_delivered` is null or a list of at most 100 line ids as text. An id that is not a uuid, or names no line, is ignored.
+- The function checks the input again. A bad value raises SQLSTATE `22023` with a plain message, and nothing is written. A title over 200 characters is not refused, because matching is by line id: it is stored cut to 200 characters. A pulled title can be longer than 200 (the title, `·`, and the amount).
 
 ### Line states
 
-| State     | Meaning                                                 | Set by                                                                                      |
-| --------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `pending` | Queued. No phone has it yet.                            | `grocery_queue_send`.                                                                       |
-| `claimed` | A phone pulled it. It may be in Reminders.              | Pull. A claim older than 10 minutes can be taken by another phone.                          |
-| `on_list` | A phone saw it open in Reminders, or acknowledged it.   | Push: the item is open, or its id is in `delivered`.                                        |
-| `bought`  | A phone saw it completed. A purchase row exists.        | Push: the item is completed. One purchase per line, ever (#125).                            |
-| `removed` | It was on the list and is gone without being completed. | Push: an `on_list` line whose `list_name` is this push's list, and which is not in `items`. |
+Built: the pull (#126) and the push (#125).
+
+| State     | Meaning                                                 | Set by                                                                                                                                               |
+| --------- | ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pending` | Queued. No phone has it yet.                            | `grocery_queue_send`. Push: a `claimed` line that the pushing device holds, and which is in neither `items` nor `delivered`, goes back to `pending`. |
+| `claimed` | A phone pulled it. It may be in Reminders.              | Pull. A claim older than 10 minutes can be taken by another phone.                                                                                   |
+| `on_list` | A phone saw it open in Reminders, or acknowledged it.   | Push: the item is open, or its id is in `delivered` while the line is `pending` or `claimed`.                                                        |
+| `bought`  | A phone saw it completed. A purchase row exists.        | Push: the item is completed. One purchase per line, ever (#125).                                                                                     |
+| `removed` | It was on the list and is gone without being completed. | Push: an `on_list` line whose `list_name` is this push's list, and which is in neither `items` nor `delivered`.                                      |
+
+What a push does to a line, by its state before the push. "Same" means no change.
+
+| The line in this push | `pending`     | `claimed`                                  | `on_list`                          | `bought`  | `removed`     |
+| --------------------- | ------------- | ------------------------------------------ | ---------------------------------- | --------- | ------------- |
+| In `items`, open      | `on_list`     | `on_list`                                  | Same                               | `on_list` | `on_list`     |
+| In `items`, completed | `bought`, buy | `bought`, buy                              | `bought`, buy                      | Same      | `bought`, buy |
+| Only in `delivered`   | `on_list`     | `on_list`, whichever device holds it       | Same                               | Same      | Same          |
+| In neither            | Same          | `pending` if this device holds it, or same | `removed` if on this list, or same | Same      | Same          |
+
+"Buy" records a purchase row, unless the line already has one.
 
 Rules:
 
 - A claimed line whose device was deleted keeps its state with no device, and any device may claim it.
-- A `removed` line that shows up again goes back to `on_list`. A `bought` line that shows up open goes back to `on_list`. Its purchase row stays.
+- A `removed` line that shows up again goes back to `on_list`. A `bought` line that shows up open goes back to `on_list`. Its purchase row stays, and a later completion records no second purchase.
 - An absent `bought` line stays `bought`. Completed reminders leave the lookback window, and that is normal.
-- A push from list "B" never changes a line last seen on list "A".
-- A repeated push changes no line and no purchase. Only the device's last-used time changes. The `packages/db` tests check this for each row of the table.
-- The purchase time is `completedAt` when the item has one (`completed_at_source = 'reminders'`), else the push time (`'observed'`).
+- A push from list "B" never marks a line last seen on list "A" as removed. A line in B's `items` is on B now, and its `list_name` becomes B.
+- A `delivered` id counts even when another device now holds the claim: the reminder exists.
+- A phone that pulls but whose push fails would keep its claims. So the device's next push sends each line that it holds, but did not report, back to `pending`, and any phone can pull it again.
+- `status_at` moves only when the status changes. A line in `items` gets `list_name`, `last_seen_at`, and `last_seen_title`. A line that moves to `on_list` through `delivered` gets `list_name`. `claimed_device_id` and `claimed_at` stay as they are, except on the way back to `pending`, which clears both.
+- A repeated push changes no line state and no purchase. Only the times of the sighting move: `last_seen_at` of each line in `items`, and the device's `last_used_at`, `last_push_at`, and `reported_list_name_at`. The `packages/db` tests check this for each scenario.
+- A purchase row has `queue_id`, the line's `canonical_ingredient_id`, `item_key = 'q:' || queue_id`, the line's `title` (without the amount), and the device. The purchase time is `completedAt` when the item has one (`completed_at_source = 'reminders'`), else the push time (`'observed'`).
 
 ### Push response
 
@@ -306,18 +330,20 @@ Rules:
 }
 ```
 
-| Field         | Meaning                                                                     |
-| ------------- | --------------------------------------------------------------------------- |
-| `list`        | The list name as stored for the device.                                     |
-| `listChanged` | `true` when the reported list name differs from the expected one.           |
-| `seen`        | Items matched to a Beryl line.                                              |
-| `delivered`   | Lines that moved from `pending` or `claimed` to `on_list`.                  |
-| `bought`      | Purchases recorded from this push.                                          |
-| `removed`     | Lines that moved to `removed`.                                              |
-| `unknown`     | Marked items with no known line.                                            |
-| `ignored`     | Unmarked items dropped by the server (`scope: "all"` only). Always a count. |
-| `skipped`     | Items with no usable title.                                                 |
-| `open`        | Beryl lines in `on_list` for this list after the push.                      |
+| Field         | Meaning                                                                                                  |
+| ------------- | -------------------------------------------------------------------------------------------------------- |
+| `list`        | The expected list name stored for the device. The first push sets it when it is empty.                   |
+| `listChanged` | `true` when the reported list name differs from the expected one.                                        |
+| `seen`        | Items matched to a Beryl line, after items with the same line id are merged.                             |
+| `delivered`   | Lines that moved from `pending` or `claimed` to `on_list`, through `items` or `delivered`.               |
+| `bought`      | Purchases recorded from this push. A line that already has a purchase records none.                      |
+| `removed`     | Lines that moved to `removed`.                                                                           |
+| `unknown`     | Marked items whose line id is not a uuid or names no line, after items with the same line id are merged. |
+| `ignored`     | Unmarked items dropped by the server (`scope: "all"` only). Always a count.                              |
+| `skipped`     | Items with no usable title.                                                                              |
+| `open`        | Beryl lines in `on_list` for this list after the push.                                                   |
+
+`grocery_sync_push_v2` returns `list`, `listChanged`, `seen`, `delivered`, `bought`, `removed`, `unknown`, and `open` (#125). The Edge Function adds `version`, `ok`, `summary`, `ignored`, and `skipped` (#127).
 
 ### Errors
 
@@ -416,12 +442,12 @@ Production has no grocery data, so no data migration is needed. Each new column 
 
 Each function revokes execute from `public` and `anon`, and grants execute only to the roles below, in the same migration (`CLAUDE.md` rule 5). Each is `security definer` with `set search_path = ''`, except the internal helper, which is `security invoker` with the same search path.
 
-| Function                                                                                               | Execute         | What it does                                                                                                                                                                                                                                                                                                                                                           | Issue |
-| ------------------------------------------------------------------------------------------------------ | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
-| `grocery_queue_send(p_lines jsonb) returns jsonb`                                                      | `authenticated` | Built (#296). Checks that the caller is a member (`current_member_role()` is not null). Writes new lines, merges into pending lines, skips `whole` and `pantry` lines with an open line, links recipes. One transaction, under a lock, so a `whole` or `pantry` line sent twice adds no second line. A `measured` line sent twice without `mergeInto` gives two lines. | #296  |
-| `grocery_sync_pull_v2(p_token_hash text, p_max_items integer default 100) returns jsonb`               | `service_role`  | Claims and returns lines, with title, notes, and URL path composed from the line and its recipes.                                                                                                                                                                                                                                                                      | #126  |
-| `grocery_format_notes(p_titles text[]) returns text`                                                   | none            | Internal helper of the pull: the notes text, same as `formatLineNotes`. Stable, security invoker, no API grants.                                                                                                                                                                                                                                                       | #126  |
-| `grocery_sync_push_v2(p_token_hash text, p_list text, p_items jsonb, p_delivered jsonb) returns jsonb` | `service_role`  | Applies the line state rules, records purchases, stores the reported list name. Runs under an advisory lock, so two phones cannot interleave.                                                                                                                                                                                                                          | #125  |
+| Function                                                                                               | Execute         | What it does                                                                                                                                                                                                                                                                                                                                                                                                            | Issue |
+| ------------------------------------------------------------------------------------------------------ | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
+| `grocery_queue_send(p_lines jsonb) returns jsonb`                                                      | `authenticated` | Built (#296). Checks that the caller is a member (`current_member_role()` is not null). Writes new lines, merges into pending lines, skips `whole` and `pantry` lines with an open line, links recipes. One transaction, under a lock, so a `whole` or `pantry` line sent twice adds no second line. A `measured` line sent twice without `mergeInto` gives two lines.                                                  | #296  |
+| `grocery_sync_pull_v2(p_token_hash text, p_max_items integer default 100) returns jsonb`               | `service_role`  | Claims and returns lines, with title, notes, and URL path composed from the line and its recipes.                                                                                                                                                                                                                                                                                                                       | #126  |
+| `grocery_format_notes(p_titles text[]) returns text`                                                   | none            | Internal helper of the pull: the notes text, same as `formatLineNotes`. Stable, security invoker, no API grants.                                                                                                                                                                                                                                                                                                        | #126  |
+| `grocery_sync_push_v2(p_token_hash text, p_list text, p_items jsonb, p_delivered jsonb) returns jsonb` | `service_role`  | Built (#125). Applies the [line state rules](#line-states), records at most one purchase per line, stores the reported list name on the device, and sets the expected name when it is empty. Takes its own advisory lock, then the `grocery_queue_send` lock (the send locks rows in entry order), then locks rows in id order, so it cannot deadlock with a send; the pull skips locked rows. One push runs at a time. | #125  |
 
 The Edge Function does the `allowEmpty`, `scope`, and marker checks before it calls the push function. The push function never receives an unmarked item.
 
