@@ -676,7 +676,7 @@ Admins and editors can bring the recipes in one Instagram Saved collection into 
 1. In Instagram, open Accounts Center, then Your information and permissions, then Export your information. Choose Create export, then Export to device.
 2. Choose Customise information and pick Saved only. Set the date range to All time and the format to JSON. Media quality does not matter: we never read photos.
 3. Instagram emails when the export is ready. Download the `.zip`. It stays available for a few days.
-4. Open the Import tab and find "From Instagram". Choose the `.zip`, or the `saved_collections.json` file from inside it. Type the collection name as it shows in Instagram. Case does not matter.
+4. Open the Import tab and find "From Instagram". Choose the `.zip`, or the `saved_collections.json` file from inside it. Type the collection name as it shows in Instagram. Case does not matter. When no collection has that name, the page says "No saved collection named ..." and lists the names found in the file.
 5. Press "Import posts". The page reads up to 50 posts, one at a time, so it takes a minute or two.
 6. The report shows three lists: imported (each links to its recipe), no recipe found, and failed (with a reason).
 7. If the collection has more posts, the report says where it stopped, and "Start from post" is filled in. Choose the file again and press "Import posts" to carry on.
@@ -691,6 +691,7 @@ Checked on 2026-11-18 against open-source readers of the export (see [Sources](#
 - It holds `{"saved_saved_collections": [row, ...]}`. Each row has `title` and `string_map_data`, an object of labelled entries. Each entry has some of `value`, `href`, and `timestamp`.
 - Rows are in order. A header row has no `href`. It names a collection in its `Name` entry (`name` in older exports), with `Creation Time` and `Update Time`. The rows after it, up to the next header, are that collection's posts. A post row has an entry with the post's `href` (labelled `Name`, or `shared by` in older exports) and an `Added Time`.
 - Labels are in the export's language, so a header is told from a post by whether it has an `href`.
+- **New shape (seen 2026-11-22, issue #337).** The file is a top-level array, one entry per collection: `{"timestamp", "media", "label_values"}`. `label_values` holds `{label, value}` entries (`Name` is the collection name, then `Type`, `Privacy`, and `Update time` as `timestamp_value`) and one `{title, dict}` entry. Its `dict` nests the posts, a few levels down, and each post has a `URL` entry with `value` and `href` set to the post link. We read the collection name from the `Name` entry (else the first entry with text), then take every `href` and `value` string inside the `dict` nesting (to 12 levels) that is an Instagram post link. An array with no `label_values` is not an export. The reader picks the shape by whether the file is an array or an object.
 - `saved_posts.json` (`{"saved_saved_media": [...]}`) lists every saved post with no collection. It cannot narrow the import to one collection, so the page asks for the collections file instead.
 - Only `/p/<code>/` and `/reel/<code>/` links on `instagram.com` are kept, written as `https://www.instagram.com/p/<code>/`. Other links in the file are ignored. A post saved twice is read once.
 
