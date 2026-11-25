@@ -123,8 +123,19 @@
   padding-right: var(--tap-min);
 }
 
+.plan-kind-link {
+  display: inline-block;
+  min-height: var(--tap-min);
+  line-height: var(--tap-min);
+}
+
+.plan-kind-link[aria-current='true'] {
+  font-weight: 700;
+  text-decoration: none;
+}
+
 .plan-kind-hint {
-  margin: 0 0 0 var(--space-6);
+  margin: 0;
 }
 
 /* `InfoHelp` (components/ui/info-help.tsx). The button sits at the top right

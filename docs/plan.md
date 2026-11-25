@@ -2,7 +2,7 @@
 
 This page explains the meal plan: the week view, how meals are added, swapped, and removed, and how the data is stored.
 
-Issues: #23, #25, #307, #338, #341. The code is in `apps/web/app/(app)/plan/`, `apps/web/lib/plan/`, and `packages/core/src/plan/`. The table is in `supabase/migrations/20261118120000_meal_plan.sql`. Sides and desserts (#307) are in `supabase/migrations/20261122190000_plan_meals.sql`.
+Issues: #23, #25, #307, #338, #341, #349, #350. The code is in `apps/web/app/(app)/plan/`, `apps/web/lib/plan/`, and `packages/core/src/plan/`. The table is in `supabase/migrations/20261118120000_meal_plan.sql`. Sides and desserts (#307) are in `supabase/migrations/20261122190000_plan_meals.sql`.
 
 ## Who can use it
 
@@ -29,13 +29,15 @@ After an add or a swap, the app goes back to the week, scrolled to the day.
 
 ## Meal kinds
 
-Adding a meal asks for its kind: Weeknight meal (the default), Prep session, or Leftovers. The kind is the `slot` column and a label on the planned meal. Nothing in the code treats the kinds differently:
+Adding a meal asks for its kind: Weeknight meal (the default), Prep session, or Leftovers. The kind is the `slot` column and a label on the planned meal. Each kind in the picker is a link (`?on=…&slot=…`), so the list can follow it and it works without JavaScript. The search text is kept. Only Leftovers changes the list (below). Nothing else in the code treats the kinds differently:
 
 - **Plan versus actual.** Every main counts once as a planned meal, whatever its kind (`planVersusActual`). "Cooked" on it counts it as cooked, the same as any other meal.
 - **Suggestions.** The ranking reads `recipe_cook_stats`, which counts every cooked row. A cooked prep session or leftover is a cook of its recipe, so that recipe moves down the suggestions for the recency window. The ranking never looks at the kind.
 - **Link to a dinner.** There is none. A leftover has no link to the dinner it came from, and a prep session has none to the meals made from it. They are separate planned meals. Cooking, swapping, or removing one does not change the other. The only check is that one recipe cannot be in the same kind on the same day twice.
 
 The picker says this on screen. Each of Prep session and Leftovers has one plain line and an "i" button (`InfoHelp`, a `details` that opens in place) with the longer text. The words are in `apps/web/lib/plan/help.ts`, and a test checks that they say how the kind counts and that it is not linked. The leftovers sheet has one voiced line, "Waste not, want not." Weeknight meal has no button. A swap does not ask for the kind.
+
+- **Leftovers offer only food that will exist (#350).** With Leftovers chosen on an add, the list holds only: planned meals that are not leftovers on earlier days of the same plan week (mains, sides, and desserts), and meals cooked in the seven days before the leftover day. Newest first, each recipe once, never a retired recipe. There is no Suggestions section. A search narrows that set. If the set is empty, a plain line says so, and "Show all recipes" (`&all=1`) lists every recipe as for any kind. A swap, a side or dessert, and logging a cooked meal are not changed. The pure choice is `leftoverRecipeIds` in `apps/web/lib/plan/select.ts`.
 
 ## Picker sections
 
@@ -55,7 +57,11 @@ With no search text, the picker shows a "Suggestions" section above the full lis
 2. Then the one cooked longest ago. Ties go to the recipe cooked fewer times, then to a shuffle seeded by the date (an FNV-1a hash with a final mix of the recipe id and the household date). The same data on the same day gives the same list, and a new day gives a different order among equals.
 3. Recipes cooked within the window come last. They fill the list only when too few others exist.
 
-The option count and recency window are on Settings, Household (see [preferences.md](preferences.md)). The cook dates come from the `recipe_cook_stats` view ([cooked-log.md](cooked-log.md)). Retired recipes are never offered, and a swap does not offer the recipe it replaces. A search hides the section. The list below it is unchanged.
+The option count and recency window are on Settings, Household (see [preferences.md](preferences.md)). The cook dates come from the `recipe_cook_stats` view ([cooked-log.md](cooked-log.md)). Retired recipes are never offered, and a swap does not offer the recipe it replaces.
+
+Suggestions rotate (#349). Every recipe already planned in the shown week, on any day, in any kind, is left out of the suggestions before ranking. So after a suggested recipe goes on the plan, the next ranked recipe takes its place, and the picker for another day shows a full list of different recipes. Fewer show only when fewer recipes exist. The full list is not changed: it still offers a recipe that is planned. The pure choice is `chooseSuggestions` in `apps/web/lib/plan/select.ts`.
+
+A search hides the section. The list below it is unchanged.
 
 ## Data
 
