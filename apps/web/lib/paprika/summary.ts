@@ -23,6 +23,8 @@ export interface BatchOutcome {
   imported: number;
   /** Saved recipes that were not edited, replaced from the file. */
   replaced: number;
+  /** Saved recipes that already held the file's values, so nothing was written. */
+  unchanged: number;
   /** Edited recipes left as they were, until the person chooses. */
   kept: number;
   /** Skipped: repeated in the file, or more than one saved recipe matched. */
@@ -57,6 +59,7 @@ export const emptyTotals = (total: number): Totals => ({
   processed: 0,
   imported: 0,
   replaced: 0,
+  unchanged: 0,
   kept: 0,
   skipped: 0,
   photosAdded: 0,
@@ -73,6 +76,7 @@ export function addBatchResult(totals: Totals, result: BatchResult, size: number
     processed: Math.min(totals.total, totals.processed + size),
     imported: totals.imported + result.imported,
     replaced: totals.replaced + result.replaced,
+    unchanged: totals.unchanged + result.unchanged,
     kept: totals.kept + result.kept,
     photosAdded: totals.photosAdded,
     photosFailed: totals.photosFailed,
@@ -106,6 +110,7 @@ export function headline(outcome: Outcome): string {
 export function summaryLines(totals: Totals): string[] {
   const lines = [`New: ${recipes(totals.imported)}.`];
   if (totals.replaced > 0) lines.push(`Replaced from the file: ${recipes(totals.replaced)}.`);
+  if (totals.unchanged > 0) lines.push(`Already up to date: ${recipes(totals.unchanged)}.`);
   if (totals.kept > 0)
     lines.push(
       `Kept, because you edited ${totals.kept === 1 ? 'it' : 'them'}: ${recipes(totals.kept)}.`,

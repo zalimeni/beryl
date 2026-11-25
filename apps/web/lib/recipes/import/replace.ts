@@ -48,7 +48,24 @@ export function isEdited(
 ): boolean {
   if (recipe.hasLineWork) return true;
   if (recipe.reviewedAt === null) return false;
-  return Date.parse(recipe.reviewedAt) > Date.parse(recipe.createdAt);
+  const reviewed = Date.parse(recipe.reviewedAt);
+  const created = Date.parse(recipe.createdAt);
+  // Fail closed: a time that cannot be read counts as edited.
+  if (Number.isNaN(reviewed) || Number.isNaN(created)) return true;
+  return reviewed > created;
+}
+
+/**
+ * Whether a bulk import (Paprika, Instagram) must ask before replacing. A bulk
+ * import always saves with `reviewed` off, so any set `reviewed_at` means the
+ * editor or a link import made the recipe: it is not a copy of a bulk import,
+ * and is asked about. This is stricter than `isEdited`, which a link import
+ * uses because its first save is itself an editor save.
+ */
+export function needsAsk(
+  recipe: Pick<ExistingRecipe, 'createdAt' | 'reviewedAt' | 'hasLineWork'>,
+): boolean {
+  return recipe.reviewedAt !== null || isEdited(recipe);
 }
 
 /** True when the import should add a picture: it brings one and the recipe has none. */

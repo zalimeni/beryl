@@ -16,7 +16,7 @@ import { buildIngredientRows, countFlagged, type RecipeIngredientRow } from '../
 import { DEFAULT_ROLE } from '../recipes/options';
 import { parseRecipeForm, type RecipeFormValues, type RecipeInput } from '../recipes/validate';
 import {
-  isEdited,
+  needsAsk,
   mergeForReplace,
   wantsPicture,
   type ExistingRecipe,
@@ -26,7 +26,7 @@ import { readFailureReason } from './messages';
 import type { PaprikaBatch, ServerItem } from './schema';
 import type { BatchOutcome } from './summary';
 
-type SaveResult = { ok: true; value: string } | { ok: false; message: string };
+type SaveResult = { ok: true; value: string; unchanged?: boolean } | { ok: false; message: string };
 
 /** Needs-attention items recorded for one batch, at most. The rest are still counted. */
 export const MAX_ATTENTION_PER_BATCH = 10;
@@ -123,6 +123,7 @@ export async function importPaprikaBatch(
   const result: BatchOutcome = {
     imported: 0,
     replaced: 0,
+    unchanged: 0,
     kept: 0,
     skipped: 0,
     failed: 0,
@@ -161,7 +162,7 @@ export async function importPaprikaBatch(
     const existing: ExistingRecipe | null = match.kind === 'saved' ? match.recipe : null;
 
     // An edited recipe is left alone unless the person chose to replace it.
-    if (existing !== null && isEdited(existing) && !entry.replaceEdited) {
+    if (existing !== null && needsAsk(existing) && !entry.replaceEdited) {
       result.kept += 1;
       result.asked.push({ position: entry.position, recipeId: existing.id, title: existing.title });
       known.add(draft.title, draft.sourceName, draft.sourceUrl);
@@ -192,6 +193,7 @@ export async function importPaprikaBatch(
 
     known.add(draft.title, draft.sourceName, draft.sourceUrl);
     if (existing === null) result.imported += 1;
+    else if (saved.unchanged) result.unchanged += 1;
     else result.replaced += 1;
     // A picture is wanted for a new recipe, and for a replaced one that has none.
     if (existing === null || wantsPicture(existing)) {

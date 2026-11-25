@@ -153,10 +153,20 @@ describe('importing a recipe that is already saved', () => {
   it.each<[string, Partial<Row>, boolean]>([
     ['a bulk import nobody has saved', { reviewedAt: null }, false],
     [
-      'a link import saved once in the editor',
+      'a link import or hand-typed recipe saved once (reviewed_at is set)',
       { createdAt: '2026-11-01T10:00:00Z', reviewedAt: '2026-11-01T10:00:00Z' },
-      false,
+      true,
     ],
+    [
+      'a hand-typed recipe saved once, with no address, matched by title',
+      {
+        sourceUrl: null,
+        createdAt: '2026-11-01T10:00:00Z',
+        reviewedAt: '2026-11-01T10:00:00Z',
+      },
+      true,
+    ],
+    ['a time that cannot be read', { reviewedAt: 'not a time' }, true],
     ['an editor save after the first', { reviewedAt: '2026-11-03T09:00:00Z' }, true],
     ['a line fixed or reported in To fix', { hasLineWork: true }, true],
     [
@@ -175,6 +185,32 @@ describe('importing a recipe that is already saved', () => {
       expect(result).toMatchObject({ replaced: 1, kept: 0, asked: [] });
       expect(store[0]).toMatchObject({ steps: 'Boil.' });
     }
+  });
+
+  it.each<[string, Partial<Row>]>([
+    ['another address, same title and source', { sourceUrl: 'https://other.example/soup' }],
+    [
+      'another address, hand-typed once',
+      {
+        sourceUrl: 'https://other.example/soup',
+        createdAt: '2026-11-01T10:00:00Z',
+        reviewedAt: '2026-11-01T10:00:00Z',
+      },
+    ],
+  ])('adds a new recipe, and leaves the saved one, for %s', async (_name, over) => {
+    const { store, deps, replaceCalls } = server([saved(over)]);
+    const result = await importPaprikaBatch(batch([{ fields: fields() }]), deps);
+    expect(result).toMatchObject({ imported: 1, replaced: 0, kept: 0, skipped: 0 });
+    expect(replaceCalls).toEqual([]);
+    expect(store).toHaveLength(2);
+    expect(store[0]).toMatchObject({ steps: 'Old method.' });
+  });
+
+  it('counts a replace that finds the same values as unchanged', async () => {
+    const { deps } = server([saved()]);
+    deps.replace = async (id) => ({ ok: true, value: id, unchanged: true });
+    const result = await importPaprikaBatch(batch([{ fields: fields() }]), deps);
+    expect(result).toMatchObject({ replaced: 0, unchanged: 1, failed: 0 });
   });
 
   it('replaces an edited recipe when the person chose Replace', async () => {

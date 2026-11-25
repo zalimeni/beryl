@@ -2,6 +2,7 @@ import 'server-only';
 import { chunkByLength } from '../../paprika/dedupe';
 import { createRecipesClient } from '../db';
 import type { ExistingRecipe } from './replace';
+import type { StoredRecipe } from './unchanged';
 import type { RecipeCourse, RecipeRole, RecipeStatus } from '../types';
 
 // A lookup address must stay short, so ids go in groups.
@@ -75,4 +76,27 @@ export async function toExisting(rows: readonly ExistingRow[]): Promise<Existing
     courses: row.courses,
     hasLineWork: worked.has(row.id),
   }));
+}
+
+/** The stored recipe and its lines, to tell whether a replace would change anything. Null when not found. */
+export async function loadStoredRecipe(id: string): Promise<StoredRecipe | null> {
+  const supabase = await createRecipesClient();
+  const recipe = await supabase
+    .from('recipes')
+    .select(
+      'title, source_name, source_url, servings, steps, notes, active_minutes, unattended_minutes, role, status, rating, tags, courses, exclude_from_fixtures',
+    )
+    .eq('id', id)
+    .maybeSingle();
+  if (recipe.error) throw new Error('load stored recipe', { cause: recipe.error });
+  if (recipe.data === null) return null;
+  const lines = await supabase
+    .from('recipe_ingredients')
+    .select(
+      'position, section, original_text, quantity, quantity_max, unit, canonical_ingredient_id, note, needs_review, item, flag_only_unmatched',
+    )
+    .eq('recipe_id', id)
+    .order('position');
+  if (lines.error) throw new Error('load stored lines', { cause: lines.error });
+  return { ...recipe.data, lines: lines.data };
 }

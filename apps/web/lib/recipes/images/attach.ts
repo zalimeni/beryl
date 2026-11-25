@@ -10,8 +10,8 @@ import {
 import { createRecipesClient } from '../db';
 import { defaultDeps } from '../import/node-deps';
 import { prepareImage, type PreparedImage } from './prepare';
-import { imagePaths, IMAGE_BUCKET } from './paths';
-import { removeRecipeImages, uploadRecipeImage } from './storage';
+import { IMAGE_BUCKET, thumbPathOf } from './paths';
+import { removeRecipeImages, uploadRecipeImageDetailed } from './storage';
 
 export type AttachOutcome =
   { readonly ok: true; readonly path: string } | { readonly ok: false; readonly reason: string };
@@ -48,29 +48,67 @@ async function recipeHasNoPicture(recipeId: string): Promise<boolean> {
   return !error && data !== null && data.image_path === null;
 }
 
-async function storeAndLink(
+type Client = Awaited<ReturnType<typeof createRecipesClient>>;
+
+/**
+ * Store a prepared picture and point the recipe at it. With `onlyIfNone` the
+ * link is made only while `image_path` is empty. If linking fails, the
+ * cleanup never removes a file the recipe's current `image_path` points to,
+ * or one that the upload found already present: only files this call created.
+ */
+export async function storeAndLinkWith(
+  supabase: Client,
   recipeId: string,
   image: PreparedImage,
   options: { onlyIfNone?: boolean } = {},
 ): Promise<string | null> {
-  const supabase = await createRecipesClient();
-  const path = await uploadRecipeImage(supabase, recipeId, image);
-  if (path === null) return null;
-  let update = supabase.from('recipes').update({ image_path: path }).eq('id', recipeId);
+  const uploaded = await uploadRecipeImageDetailed(supabase, recipeId, image);
+  if (uploaded === null) return null;
+  let update = supabase.from('recipes').update({ image_path: uploaded.path }).eq('id', recipeId);
   if (options.onlyIfNone) update = update.is('image_path', null);
   const { data, error } = await update.select('id');
   if (error || !data || data.length === 0) {
     console.error('recipe image link failed', { code: error?.code });
     if (options.onlyIfNone) {
-      // The recipe may hold a picture already. Remove only the two files just stored.
-      const stored = imagePaths(recipeId, image.hash);
-      await supabase.storage.from(IMAGE_BUCKET).remove([stored.main, stored.thumb]);
+      await removeCreated(supabase, recipeId, uploaded.created);
     } else {
       await removeRecipeImages(supabase, recipeId);
     }
     return null;
   }
-  return path;
+  return uploaded.path;
+}
+
+async function removeCreated(
+  supabase: Client,
+  recipeId: string,
+  created: readonly string[],
+): Promise<void> {
+  if (created.length === 0) return;
+  const current = await supabase
+    .from('recipes')
+    .select('image_path')
+    .eq('id', recipeId)
+    .maybeSingle();
+  // If the current picture cannot be read, leave the files: they are private.
+  if (current.error) return;
+  const keep = new Set<string>();
+  const path = current.data?.image_path ?? null;
+  if (path !== null) {
+    keep.add(path);
+    const thumb = thumbPathOf(path);
+    if (thumb !== null) keep.add(thumb);
+  }
+  const doomed = created.filter((file) => !keep.has(file));
+  if (doomed.length > 0) await supabase.storage.from(IMAGE_BUCKET).remove(doomed);
+}
+
+async function storeAndLink(
+  recipeId: string,
+  image: PreparedImage,
+  options: { onlyIfNone?: boolean } = {},
+): Promise<string | null> {
+  return storeAndLinkWith(await createRecipesClient(), recipeId, image, options);
 }
 
 const realDeps = (fetchDeps: FetchDeps): AttachDeps => ({

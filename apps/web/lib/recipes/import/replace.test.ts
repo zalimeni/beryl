@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isEdited, mergeForReplace, wantsPicture, type ExistingRecipe } from './replace';
+import { isEdited, mergeForReplace, needsAsk, wantsPicture, type ExistingRecipe } from './replace';
 import type { RecipeInput } from '../validate';
 
 const T0 = '2026-11-01T10:00:00Z';
@@ -21,6 +21,35 @@ describe('isEdited', () => {
     ['both', { createdAt: T0, reviewedAt: '2026-11-02T10:00:00Z', hasLineWork: true }, true],
   ])('%s', (_name, recipe, expected) => {
     expect(isEdited(recipe)).toBe(expected);
+  });
+});
+
+describe('isEdited fails closed', () => {
+  it.each<[string, string | null, string]>([
+    ['an unreadable reviewed time', 'not a time', T0],
+    ['an unreadable created time', T0, ''],
+  ])('%s counts as edited', (_name, reviewedAt, createdAt) => {
+    expect(isEdited({ createdAt, reviewedAt, hasLineWork: false })).toBe(true);
+  });
+});
+
+describe('needsAsk (bulk imports)', () => {
+  it.each<[string, Parameters<typeof needsAsk>[0], boolean]>([
+    ['never saved by a person', { createdAt: T0, reviewedAt: null, hasLineWork: false }, false],
+    [
+      'saved once in the editor or by a link import',
+      { createdAt: T0, reviewedAt: T0, hasLineWork: false },
+      true,
+    ],
+    [
+      'saved again',
+      { createdAt: T0, reviewedAt: '2026-11-02T10:00:00Z', hasLineWork: false },
+      true,
+    ],
+    ['a line fixed', { createdAt: T0, reviewedAt: null, hasLineWork: true }, true],
+    ['an unreadable time', { createdAt: 'x', reviewedAt: null, hasLineWork: false }, false],
+  ])('%s', (_name, recipe, expected) => {
+    expect(needsAsk(recipe)).toBe(expected);
   });
 });
 

@@ -5,7 +5,7 @@ import { fetchRecipeImage } from '@beryl/core';
 vi.mock('server-only', () => ({}));
 vi.mock('../db', () => ({ createRecipesClient: vi.fn() }));
 
-const { attachRecipeImage, attachRecipeImageBytes } = await import('./attach');
+const { attachRecipeImage, attachRecipeImageBytes, storeAndLinkWith } = await import('./attach');
 
 const ID = '00000000-0000-4000-8000-0000000000c1';
 const PREPARED = { main: Buffer.from('m'), thumb: Buffer.from('t'), hash: 'a'.repeat(64) };
@@ -178,5 +178,80 @@ describe('attachRecipeImage with onlyIfNone', () => {
     const d = deps({ hasNoPicture: vi.fn(async () => true) });
     await attachRecipeImage(ID, SOURCE, d, { onlyIfNone: true });
     expect(d.store).toHaveBeenCalledWith(ID, PREPARED, { onlyIfNone: true });
+  });
+});
+
+describe('storeAndLinkWith cleanup', () => {
+  const MAIN = `${ID}/${PREPARED.hash}.webp`;
+  const THUMB = `${ID}/${PREPARED.hash}-thumb.webp`;
+  const exists = { error: { message: 'The resource already exists', statusCode: '409' } };
+
+  // A fake client: the update matches `linked` rows, and the recipe's image_path is `current`.
+  function fake(opts: { uploads: unknown[]; linked: number; current: string | null | 'error' }) {
+    const remove = vi.fn(async () => ({ error: null }));
+    const upload = vi.fn(async () => ({ error: null }));
+    for (const answer of opts.uploads) upload.mockResolvedValueOnce(answer as never);
+    const update = {
+      eq: () => update,
+      is: () => update,
+      select: async () => ({
+        data: Array.from({ length: opts.linked }, () => ({ id: ID })),
+        error: null,
+      }),
+    };
+    const read = {
+      eq: () => read,
+      maybeSingle: async () =>
+        opts.current === 'error'
+          ? { data: null, error: { code: 'x', message: 'x' } }
+          : { data: { image_path: opts.current }, error: null },
+    };
+    const client = {
+      storage: {
+        from: () => ({ upload, remove, list: vi.fn(async () => ({ data: [], error: null })) }),
+      },
+      from: () => ({ update: () => update, select: () => read }),
+    };
+    return { client: client as never, remove };
+  }
+
+  it.each<[string, Parameters<typeof fake>[0], string[] | null]>([
+    [
+      'it created both files and the recipe has no picture',
+      { uploads: [], linked: 0, current: null },
+      [MAIN, THUMB],
+    ],
+    [
+      'the recipe already points at the same picture, so nothing it found is removed',
+      { uploads: [exists, exists], linked: 0, current: MAIN },
+      null,
+    ],
+    [
+      'the upload found the files already present',
+      { uploads: [exists, exists], linked: 0, current: `${ID}/other.webp` },
+      null,
+    ],
+    [
+      'it created only the thumbnail, and the recipe points at another picture',
+      { uploads: [exists, { error: null }], linked: 0, current: `${ID}/other.webp` },
+      [THUMB],
+    ],
+    [
+      'it created a file the recipe now points at',
+      { uploads: [], linked: 0, current: THUMB },
+      [MAIN],
+    ],
+    ['the current picture cannot be read', { uploads: [], linked: 0, current: 'error' }, null],
+  ])('on a failed link, removes only files that are safe when %s', async (_name, opts, removed) => {
+    const { client, remove } = fake(opts);
+    expect(await storeAndLinkWith(client, ID, PREPARED, { onlyIfNone: true })).toBeNull();
+    if (removed === null) expect(remove).not.toHaveBeenCalled();
+    else expect(remove).toHaveBeenCalledWith(removed);
+  });
+
+  it('gives the path and removes nothing when the link works', async () => {
+    const { client, remove } = fake({ uploads: [], linked: 1, current: null });
+    expect(await storeAndLinkWith(client, ID, PREPARED, { onlyIfNone: true })).toBe(MAIN);
+    expect(remove).not.toHaveBeenCalled();
   });
 });

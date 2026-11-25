@@ -7,6 +7,9 @@
 // lowercasing. An empty source name matches an empty source name.
 // Recipes earlier in the same file count too.
 //
+// The title rule applies only when the draft or the saved recipe has no
+// address. When both have addresses and they differ, they are different recipes.
+//
 // A match is then replaced (not edited), asked about (edited), or skipped (more
 // than one saved recipe matches, or it was handled earlier in the batch).
 
@@ -63,16 +66,23 @@ export class KnownRecipes {
   }
 
   /**
-   * What the draft matches. A source address is tried first, then the title
-   * with the source name. When more than one recipe matches, the answer is
+   * What the draft matches. A source address is tried first. The title with
+   * the source name is used only when the draft or the saved recipe has no
+   * address. When more than one recipe matches, the answer is
    * `ambiguous`, and nothing is replaced.
    */
   find(title: string, sourceName: string | null, sourceUrl: string | null): Match {
     const byAddress = new Set(
       addressKeys(sourceUrl).flatMap((key) => this.addresses.get(key) ?? []),
     );
-    const found =
-      byAddress.size > 0 ? byAddress : new Set(this.titles.get(titleKey(title, sourceName)));
+    // The title is a fallback for recipes with no address on one side. Two
+    // recipes with different addresses are different recipes, whatever they
+    // are called.
+    const draftHasAddress = hasAddress(sourceUrl);
+    const byTitle = (this.titles.get(titleKey(title, sourceName)) ?? []).filter(
+      (entry) => !draftHasAddress || !hasAddress(entry.source_url),
+    );
+    const found = byAddress.size > 0 ? byAddress : new Set(byTitle);
     if (found.size === 0) return { kind: 'none' };
     if (found.size > 1) return { kind: 'ambiguous' };
     const [entry] = [...found];
@@ -83,6 +93,8 @@ export class KnownRecipes {
     return this.find(title, sourceName, sourceUrl).kind !== 'none';
   }
 }
+
+const hasAddress = (address: string | null): boolean => (address ?? '').trim() !== '';
 
 function push(map: Map<string, SavedEntry[]>, key: string, entry: SavedEntry): void {
   const list = map.get(key);

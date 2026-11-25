@@ -12,6 +12,7 @@ import {
 const result = (over: Partial<BatchResult> = {}): BatchResult => ({
   imported: 0,
   replaced: 0,
+  unchanged: 0,
   kept: 0,
   skipped: 0,
   failed: 0,
@@ -34,6 +35,7 @@ describe('addBatchResult', () => {
       processed: 19,
       imported: 13,
       replaced: 3,
+      unchanged: 0,
       kept: 2,
       skipped: 1,
       failed: 1,
@@ -65,6 +67,7 @@ describe('progressText', () => {
 describe('summaryLines', () => {
   it.each([
     [{ imported: 1, processed: 1 }, ['New: 1 recipe.']],
+    [{ unchanged: 2, processed: 2 }, ['New: 0 recipes.', 'Already up to date: 2 recipes.']],
     [
       {
         imported: 200,

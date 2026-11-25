@@ -27,6 +27,7 @@ const archive = (count: number, extra: Parameters<typeof buildZip>[0] = []) =>
 const outcome = (over: Partial<BatchOutcome> = {}): BatchOutcome => ({
   imported: 0,
   replaced: 0,
+  unchanged: 0,
   kept: 0,
   skipped: 0,
   failed: 0,

@@ -154,7 +154,10 @@ async function walk(input: RunInput, mode: Mode): Promise<RunResult> {
     totals = addBatchResult(totals, response.result, items.length);
     if (mode.replaceEdited) {
       // A recipe replaced after the review is no longer kept as it was.
-      totals = { ...totals, kept: Math.max(0, before.kept - response.result.replaced) };
+      totals = {
+        ...totals,
+        kept: Math.max(0, before.kept - response.result.replaced - response.result.unchanged),
+      };
     }
     for (const entry of response.result.asked) {
       if (!asked.has(entry.recipeId)) asked.set(entry.recipeId, entry);

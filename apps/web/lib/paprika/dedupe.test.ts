@@ -108,6 +108,24 @@ describe('KnownRecipes.find', () => {
   });
 });
 
+describe('KnownRecipes.find title fallback', () => {
+  const recipe = (id: string) => ({ id }) as never;
+  const entry = (url: string | null) =>
+    new KnownRecipes([
+      { title: 'Soup', source_name: 'Site', source_url: url, existing: recipe('a') },
+    ]);
+
+  it.each<[string, string | null, string | null, string]>([
+    ['both have addresses and they differ', 'https://a.example/x', 'https://b.example/y', 'none'],
+    ['the saved recipe has no address', null, 'https://b.example/y', 'saved'],
+    ['the draft has no address', 'https://a.example/x', null, 'saved'],
+    ['neither has an address', null, null, 'saved'],
+    ['both have the same address', 'https://a.example/x', 'https://a.example/x/', 'saved'],
+  ])('when %s: %s', (_name, savedUrl, draftUrl, kind) => {
+    expect(entry(savedUrl).find('Soup', 'Site', draftUrl).kind).toBe(kind);
+  });
+});
+
 describe('titleKey', () => {
   it('ignores case and spacing only', () => {
     expect(titleKey(' A  b ', ' C ')).toBe(titleKey('a b', 'c'));

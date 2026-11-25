@@ -8,6 +8,8 @@ import { createRecipesClient, describeDbError } from './db';
 import type { RecipeInput } from './validate';
 import { splitSteps } from './steps';
 import { removeRecipeImages } from './images/storage';
+import { loadStoredRecipe } from './import/existing';
+import { isUnchanged } from './import/unchanged';
 
 export type MutationResult<T = undefined> =
   { readonly ok: true; readonly value: T } | { readonly ok: false; readonly message: string };
@@ -99,17 +101,32 @@ export async function saveRecipe(
   return { ok: true, value: data };
 }
 
+export type ReplaceResult =
+  | { readonly ok: true; readonly value: string; readonly unchanged?: boolean }
+  | { readonly ok: false; readonly message: string };
+
 /**
  * Replace a recipe with a fresh import, through the same `save_recipe` as
  * every other save. The caller passes values already merged with what is
  * kept (see `mergeForReplace`). `reviewed_at` is left as it is, and the
- * rewritten lines are not recorded as a person's edits.
+ * rewritten lines are not recorded as a person's edits. When the stored
+ * recipe already holds exactly these values, nothing is written, so
+ * `updated_at` does not move, and the result says `unchanged`.
  */
-export function replaceRecipe(
+export async function replaceRecipe(
   id: string,
   input: RecipeInput,
   rows: readonly RecipeIngredientRow[],
-): Promise<MutationResult<string>> {
+): Promise<ReplaceResult> {
+  try {
+    const stored = await loadStoredRecipe(id);
+    if (stored !== null && isUnchanged(stored, input, rows)) {
+      return { ok: true, value: id, unchanged: true };
+    }
+  } catch {
+    // Cannot compare: write, which is always safe.
+    console.error('compare stored recipe failed');
+  }
   return saveRecipe(id, input, rows, { reviewed: false, recordEdits: false });
 }
 

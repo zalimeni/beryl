@@ -377,6 +377,8 @@ If a saved recipe has the same source address, a notice lists it. Each listed re
 - **Replace** reads the page again on the server and replaces the saved recipe with it. See [Re-importing replaces](#re-importing-replaces).
 - **Keep mine** goes to the saved recipe and changes nothing.
 
+For a recipe you have edited, "Keep mine" is the main button. "Replace" first asks again, and says that your changes to the title, source, servings, times, ingredients and method will be overwritten.
+
 You can still save the page as a new recipe in the editor below the notice. Replace is offered for edited and not edited recipes alike: pressing it is the choice. A page that shows only a preview cannot replace a recipe.
 
 ### When it fails
@@ -606,7 +608,7 @@ A recipe matches a saved recipe, in any status, when it has:
 1. the same source web address, with or without a trailing slash, or
 2. the same title and the same source name.
 
-The address is tried first. Titles and names are compared with spaces trimmed and collapsed and with case ignored. A recipe with no source name matches a saved recipe with no source name.
+The address is tried first. The title and source name are used only when the file's recipe or the saved recipe has no address. When both have addresses and they differ, they are different recipes, and the file's recipe is added as new. Titles and names are compared with spaces trimmed and collapsed and with case ignored. A recipe with no source name matches a saved recipe with no source name.
 
 A match is no longer skipped. It is replaced, or asked about. See [Re-importing replaces](#re-importing-replaces). Two cases are still skipped, and counted as skipped: a recipe that appears twice in one batch, and a recipe that matches more than one saved recipe (nothing says which to replace).
 
@@ -622,7 +624,9 @@ Issue: #334. Owner decision, 22 November: importing a recipe that is already sav
 2. A row in `parse_corrections` names the recipe: a line was fixed, confirmed, matched, or reported in To fix.
 3. A line has `fixed_at` set.
 
-A status change, a rating, a cooked log entry, and a plan entry are not edits.
+If a time cannot be read, the recipe counts as edited (fail closed). A status change, a rating, a cooked log entry, and a plan entry are not edits.
+
+**Bulk imports ask more.** A Paprika (and later Instagram) import always saves with `reviewed` off, so any set `reviewed_at` means a person or a link import made the recipe. A bulk import therefore asks about every recipe with a `reviewed_at` set (`needsAsk`), and about those with line work. This keeps a hand-typed recipe, saved once, from being replaced as if it were a copy. The link panel uses the first rule only, because a link import's own first save is an editor save.
 
 **What is replaced.** Title, source name and address, servings, active time, method, and the ingredient lines. The lines are read again with the current parser and catalog, so the To fix items they raise are refreshed and the old ones for those lines are gone. A line that was fixed in To fix and has the same text keeps its fix (that is `save_recipe`'s own rule). The save goes through `save_recipe` with the same recipe id, with `reviewed` off, and without recording the new lines as edits (`replaceRecipe` in `apps/web/lib/recipes/mutations.ts`). So `reviewed_at` does not move, and a replaced recipe is not made "edited" by the replace.
 
@@ -632,7 +636,7 @@ A status change, a rating, a cooked log entry, and a plan entry are not edits.
 
 **Link: the panel.** See [Duplicates](#duplicates).
 
-**Same file twice.** The second run adds nothing. Every recipe that was not edited is replaced by the same content, so nothing changes. If one file lists the same recipe in two batches, the later one wins.
+**Same file twice.** The second run adds nothing. Before it writes, the server compares the merged values and the re-read lines with what is stored. When they are equal it writes nothing, so `updated_at` does not move, and the summary counts the recipe as "Already up to date". If one file lists the same recipe in two batches, the later one wins.
 
 ### Paprika photos
 
