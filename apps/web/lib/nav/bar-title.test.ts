@@ -27,6 +27,7 @@ const PAGES: readonly (readonly [route: string, expected: Expected])[] = [
   [`/recipes/${ID}/edit`, 'H:Edit recipe'],
   ['/recipes/import', null],
   ['/recipes/new', 'H:Add recipe'],
+  ['/recipes/to-fix', 'H:Recipes'],
   ['/settings', 'H:Settings'],
   ['/settings/account', 'H:Account'],
   ['/settings/about', 'H:About Beryl'],

@@ -21,6 +21,8 @@ import { pickIntro } from '../../../lib/voice/intros';
 import { DELETED_PARAM } from '../../../lib/recipes/draft';
 import { ClearDeletedDraft } from './clear-deleted-draft';
 import { RecipeResults } from './recipe-results';
+import { RecipeTabs } from './recipe-tabs';
+import { ToFixCount } from './to-fix-count';
 
 export const metadata: Metadata = { title: 'Recipes · Beryl' };
 
@@ -40,6 +42,14 @@ export default async function RecipesPage({
 
   return (
     <Page>
+      <RecipeTabs
+        current="recipes"
+        count={
+          <Suspense fallback={null}>
+            <ToFixCount />
+          </Suspense>
+        }
+      />
       <ClearDeletedDraft flag={params[DELETED_PARAM]} />
       <PageIntro pose="book">{pickIntro('recipes')}</PageIntro>
       <Card className="filters">

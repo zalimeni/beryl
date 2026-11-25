@@ -10,7 +10,7 @@ Issues: #82, #94, #98, #99.
 2. **Every route has a loading state.** Each section has a `loading.tsx` built from `components/ui/skeleton.tsx`. It draws the page frame (a back link placeholder where the page has one, and plain blocks for cards, rows, or fields), so a tap shows the destination at once. A fixed page title is in the app bar, so the frame has no heading for it. A title that comes from data, such as a recipe's name, has a placeholder. The app bar is not part of the frame, because it persists in the layout. A new route needs one. A loading file must read no cookies, so Next can prefetch it.
 3. **One auth lookup per request.** Call `getViewer()`, or `requireRole()` and its relatives, from `lib/auth/session.ts`. They are cached for the request, so the layout and the page share one token check and one member query. Do not call `supabase.auth.getClaims()` or read the `members` table again. For a claim such as the email, use `getSessionClaims()`.
 4. **Fetch in parallel.** Start independent queries together with `Promise.all`. The role check is a convenience, and it does not have to finish before the queries start. A redirect drops their results. Row-level security still guards every query.
-5. **Secondary data streams.** Anything slow that is not the point of the page goes behind `Suspense` with a quiet fallback. The count on the Import tab, and the "To fix" list on the Import page, work this way. They never block the page frame.
+5. **Secondary data streams.** Anything slow that is not the point of the page goes behind `Suspense` with a quiet fallback. The count on the Import tab, the count on the To fix sub tab, and the "To fix" list, work this way. They never block the page frame.
 6. **The layout does not re-render on a tab change.** Only the page does. So data that lives in the layout, such as the Import count, goes stale after an action unless the action calls `revalidatePath('/', 'layout')`. Actions that change flagged lines or items (save or delete a recipe, a failed import, fixing a line) do this.
 
 ## The app bar
@@ -39,6 +39,10 @@ The More page (`/settings`) reads no data itself, so its first paint has the row
 ## Pages still check their own role
 
 A layout does not run again when a person moves between pages in it. So the layout is not a security check. Every page calls `requireRole` with its own roles, as before. The shell only chooses what to show. Row-level security enforces access.
+
+## Sub tabs of Recipes
+
+The Recipes tab has two sub tabs, "Recipes" (`/recipes`) and "To fix" (`/recipes/to-fix`), drawn by `recipes/recipe-tabs.tsx` at the top of each page. Each is its own page with its own address and `loading.tsx`, and not a client switch, so the back button works. The loading frames draw the tabs too, because they need no data. The count on "To fix" is `ToFixCount`, behind its own `Suspense`, and it shares the cached `getAttentionSummary()` with the Import tab. Both pages have the bar title "Recipes" (`BAR_TITLES`). `/recipes/to-fix` marks the Recipes tab, and the bar has no action there. It is in the no-refresh list in `lib/nav/refresh.ts`, because its fix forms hold input. Old To fix addresses redirect there: `/attention`, and `/import` with a `recipe` or `limit` value (`redirects()` in `next.config.ts`).
 
 ## The tab bar
 
