@@ -7,7 +7,7 @@
 import {
   buildGroceryDraft,
   buildSendEntries,
-  groupId,
+  SEND_LINES_LIMIT,
   SEND_RECIPES_LIMIT,
   type GroceryBuyAs,
   type GroupChoice,
@@ -20,6 +20,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const KINDS: readonly GroceryBuyAs[] = ['pantry', 'whole', 'measured'];
 
 export const MAX_AMOUNT_TEXT = 200;
+export const MAX_PICKS = SEND_LINES_LIMIT * 10;
+export const MAX_CHOICES = SEND_LINES_LIMIT * 3;
 
 /** Recipe ids from `?recipes=a,b`. Bad, repeated, and extra ids are dropped. */
 export function parseRecipeIds(value: string | string[] | undefined | null): string[] {
@@ -63,7 +65,7 @@ export function parseReviewInput(raw: unknown): ParsedInput {
   if (recipeIds.length === 0) return BAD;
 
   const picks: KindPick[] = [];
-  if (!Array.isArray(raw.picks)) return BAD;
+  if (!Array.isArray(raw.picks) || raw.picks.length > MAX_PICKS) return BAD;
   for (const p of raw.picks) {
     if (!isObject(p)) return BAD;
     const { recipeId, position, kind } = p;
@@ -73,9 +75,12 @@ export function parseReviewInput(raw: unknown): ParsedInput {
     picks.push({ recipeId: recipeId.toLowerCase(), position, kind: kind as GroceryBuyAs });
   }
 
-  const choices: Record<string, GroupChoice> = {};
+  // No prototype, so a "__proto__" key is only a key.
+  const choices: Record<string, GroupChoice> = Object.create(null);
   if (!isObject(raw.choices)) return BAD;
-  for (const [id, c] of Object.entries(raw.choices)) {
+  const entries = Object.entries(raw.choices);
+  if (entries.length > MAX_CHOICES) return BAD;
+  for (const [id, c] of entries) {
     if (!isObject(c) || typeof c.ticked !== 'boolean' || typeof c.includeAmount !== 'boolean') {
       return BAD;
     }
@@ -135,12 +140,5 @@ export function planSend(
   }
   const draft = buildGroceryDraft(applyPicks(lines, input.picks), openLines);
   const build = buildSendEntries(draft, input.choices, openLines);
-  // Save a kind only for a group that is ticked and sent.
-  const sent = new Set(
-    draft.filter((g) => input.choices[groupId(g)]?.ticked ?? g.ticked).map((g) => g.key),
-  );
-  return {
-    build,
-    catalogSaves: catalogSaves.filter((s) => sent.has(`c:${s.canonicalIngredientId}`)),
-  };
+  return { build, catalogSaves };
 }

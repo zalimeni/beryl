@@ -28,11 +28,12 @@ interface Props {
   lines: RecipeLineInput[];
   openLines: OpenLineWithText[];
   backHref: string;
+  backLabel: string;
 }
 
 const KINDS = Object.keys(KIND_LABELS) as GroceryBuyAs[];
 
-export function ReviewForm({ recipeIds, lines, openLines, backHref }: Props) {
+export function ReviewForm({ recipeIds, lines, openLines, backHref, backLabel }: Props) {
   const router = useRouter();
   const [picks, setPicks] = useState<KindPick[]>([]);
   const [edits, setEdits] = useState<Record<string, Partial<GroupChoice>>>({});
@@ -68,7 +69,7 @@ export function ReviewForm({ recipeIds, lines, openLines, backHref }: Props) {
       } catch {
         res = {
           status: 'error',
-          message: 'The send did not finish. Check the list, then try again.',
+          message: 'The send may not have finished. Check the list before you send again.',
         };
       }
       setResult(res);
@@ -96,7 +97,7 @@ export function ReviewForm({ recipeIds, lines, openLines, backHref }: Props) {
         </p>
         <p>
           <a className="btn btn-secondary" href={backHref}>
-            Back to the recipe
+            {backLabel}
           </a>
         </p>
       </section>
@@ -125,6 +126,9 @@ export function ReviewForm({ recipeIds, lines, openLines, backHref }: Props) {
         <p className="hint">{g.recipeTitles.join(', ')}</p>
         {g.conflict ? <p className="flag">{conflictNote(g.name)}</p> : null}
         {note ? <p className="hint">{note}</p> : null}
+        {g.notSure && g.key.startsWith('c:') ? (
+          <p className="hint">It is saved for next time.</p>
+        ) : null}
         {g.buyAs === 'pantry' ? (
           <>
             <p className="hint">{pantryNeeded(g)}</p>
@@ -189,7 +193,7 @@ export function ReviewForm({ recipeIds, lines, openLines, backHref }: Props) {
       {notSure.length > 0 ? (
         <section aria-labelledby="not-sure-heading">
           <h2 id="not-sure-heading">Not sure</h2>
-          <p className="hint">Pick a kind for each. It is saved for next time.</p>
+          <p className="hint">Pick a kind for each.</p>
           <ul className="review-list">{notSure.map(row)}</ul>
         </section>
       ) : null}

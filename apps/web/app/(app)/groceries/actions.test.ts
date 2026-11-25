@@ -109,12 +109,12 @@ describe('sendReview', () => {
   );
 
   it.each([
-    ['bad input', { recipeIds: [] }, /not valid/],
-    ['a ticked "Not sure"', input, /Pick a kind/],
-  ])('refuses %s and sends nothing', async (_n, raw, message) => {
+    ['bad input', { recipeIds: [] }, 'measured', /not valid/],
+    ['a ticked "Not sure"', input, null, /Pick a kind/],
+  ])('refuses %s and sends nothing', async (_n, raw, buyAs, message) => {
     loadReview.mockResolvedValue({
       recipes: [{ id: A, title: 'Chilli' }],
-      lines: [{ ...lineRow, buyAs: _n === 'bad input' ? 'measured' : null }],
+      lines: [{ ...lineRow, buyAs }],
       openLines: [],
     });
     const r = await sendReview(raw);

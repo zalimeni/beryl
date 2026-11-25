@@ -5,7 +5,15 @@ import {
   type RecipeLineInput,
 } from '@beryl/core';
 import { describe, expect, it } from 'vitest';
-import { applyPicks, parseRecipeIds, parseReviewInput, planSend } from './review-input';
+import { collectChoices } from './review-view';
+import {
+  applyPicks,
+  parseRecipeIds,
+  parseReviewInput,
+  planSend,
+  MAX_CHOICES,
+  MAX_PICKS,
+} from './review-input';
 
 const A = '3f2b8c1e-5d4a-4e7b-9a60-1c2d3e4f5a6b';
 const B = '4f2b8c1e-5d4a-4e7b-9a60-1c2d3e4f5a6b';
@@ -141,19 +149,95 @@ describe('planSend', () => {
     expect(r.build).toMatchObject({ ok: true, entries: [{ buyAs: 'whole' }] });
   });
 
-  it('saves no kind for a "Not sure" group that is unticked', () => {
+  it.each([
+    ['ticked', true],
+    ['unticked', false],
+  ])('saves the kind of a "Not sure" group that is %s', (_n, tick) => {
     const lines = [line({ buyAs: null })];
     const picks = [{ recipeId: A, position: 0, kind: 'whole' as const }];
     const draft = buildGroceryDraft(applyPicks(lines, picks));
     const r = planSend(lines, [], {
       picks,
-      choices: { [groupId(draft[0]!)]: { ...ticked, ticked: false } },
+      choices: { [groupId(draft[0]!)]: { ...ticked, ticked: tick } },
     });
-    expect(r.catalogSaves).toEqual([]);
+    expect(r.catalogSaves).toEqual([{ canonicalIngredientId: 'onion', kind: 'whole' }]);
+  });
+
+  it('saves a Pantry pick left at the default choices', () => {
+    const lines = [
+      line({ buyAs: null, ingredientName: 'cumin', item: 'cumin', canonicalIngredientId: 'cumin' }),
+    ];
+    const picks = [{ recipeId: A, position: 0, kind: 'pantry' as const }];
+    const draft = buildGroceryDraft(applyPicks(lines, picks));
+    const choices = collectChoices(draft, {});
+    expect(choices[groupId(draft[0]!)]?.ticked).toBe(false);
+    const r = planSend(lines, [], { picks, choices });
+    expect(r.catalogSaves).toEqual([{ canonicalIngredientId: 'cumin', kind: 'pantry' }]);
   });
 
   it('refuses a ticked "Not sure" with no pick', () => {
     const r = planSend([line({ buyAs: null })], [], { picks: [], choices: {} });
     expect(r.build).toMatchObject({ ok: false, reason: 'not-sure' });
+  });
+});
+
+describe('parseReviewInput bounds', () => {
+  const choice = { ticked: true, includeAmount: false, amountText: null };
+  const base = { recipeIds: [A], picks: [], choices: {} };
+
+  it.each([
+    [
+      'picks at the limit',
+      {
+        picks: Array.from({ length: MAX_PICKS }, () => ({
+          recipeId: A,
+          position: 0,
+          kind: 'whole',
+        })),
+      },
+      true,
+    ],
+    [
+      'picks over the limit',
+      {
+        picks: Array.from({ length: MAX_PICKS + 1 }, () => ({
+          recipeId: A,
+          position: 0,
+          kind: 'whole',
+        })),
+      },
+      false,
+    ],
+    [
+      'choices at the limit',
+      {
+        choices: Object.fromEntries(
+          Array.from({ length: MAX_CHOICES }, (_, i) => [`k${i}`, choice]),
+        ),
+      },
+      true,
+    ],
+    [
+      'choices over the limit',
+      {
+        choices: Object.fromEntries(
+          Array.from({ length: MAX_CHOICES + 1 }, (_, i) => [`k${i}`, choice]),
+        ),
+      },
+      false,
+    ],
+  ])('%s', (_n, over, ok) => {
+    expect(parseReviewInput({ ...base, ...over }).ok).toBe(ok);
+  });
+
+  it('keeps a "__proto__" key as a plain key', () => {
+    const raw = JSON.parse(
+      `{"recipeIds":["${A}"],"picks":[],"choices":{"__proto__":{"ticked":true,"includeAmount":false,"amountText":null}}}`,
+    );
+    const r = parseReviewInput(raw);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(Object.getPrototypeOf(r.value.choices)).toBeNull();
+    expect(Object.keys(r.value.choices)).toEqual(['__proto__']);
   });
 });

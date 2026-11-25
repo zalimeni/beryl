@@ -52,6 +52,7 @@ export default async function ReviewPage({
         lines={data.lines}
         openLines={data.openLines}
         backHref={back.href}
+        backLabel={back.label}
       />
     </Page>
   );

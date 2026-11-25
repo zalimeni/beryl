@@ -118,7 +118,7 @@ The review page and its action (#22) keep to these rules:
 - **One send at a time.** The button is disabled while a send runs, and the action refuses a second call from the same person while one runs (within one server instance; the database takes its own lock). Sending the same measured amount again after a send finished adds it again, because the amounts of a repeat cannot be told apart from new ones.
 - **Limits.** `title` and `itemNorm` are cut to 200 characters. A group with an empty name is not sent. Every ticked "Not sure" group needs a kind first: the action refuses otherwise, and so does the button.
 - **Saving a kind.** A kind picked under "Not sure" for a catalog ingredient is saved with `update canonical_ingredients set buy_as = ... where buy_as is null`, after the send succeeds. A save that fails does not undo the send; the page says the kind was not saved. A line with no catalog ingredient saves nothing.
-- **After the send** the page shows the counts and a link that runs the Shortcut (`shortcuts://run-shortcut?name=...`; the name is set in `apps/web/lib/groceries/shortcut.ts` and is fixed by #19).
+- **After the send** the page shows the counts and a link that runs the Shortcut (`shortcuts://run-shortcut?name=...`; the Shortcut is named "Beryl to Groceries"; the name is set in `apps/web/lib/groceries/shortcut.ts`).
 
 A member can send (admin or editor). Anyone else gets `42501`. Bad input gets `22023`, and a recipe or catalog ingredient that does not exist gets `23503`. Either way nothing is written.
 
