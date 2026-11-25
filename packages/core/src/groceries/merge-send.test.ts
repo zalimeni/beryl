@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildGroceryDraft,
+  formatLineTitle,
   type GroceryBuyAs,
   type OpenLineInput,
   type RecipeLineInput,
@@ -188,7 +189,7 @@ describe('buildSendEntries', () => {
         {
           canonicalIngredientId: 'ing-onion',
           itemNorm: 'onion',
-          title: 'Onions · 2',
+          title: 'Onions',
           buyAs: 'measured',
           amountText: '2',
           amounts: [{ quantity: 2, unit: null }],
@@ -206,7 +207,7 @@ describe('buildSendEntries', () => {
       'pantry with "include amount" carries it',
       'pantry',
       { ticked: true, includeAmount: true, amountText: null },
-      'Onion · 1',
+      'Onion',
       '1',
       [{ quantity: 1, unit: null }],
     ],
@@ -232,7 +233,7 @@ describe('buildSendEntries', () => {
     });
     expect(r).toMatchObject({
       ok: true,
-      entries: [{ title: 'Onion · 2 large', amountText: '2 large', amounts: [] }],
+      entries: [{ title: 'Onion', amountText: '2 large', amounts: [] }],
     });
   });
 
@@ -254,7 +255,7 @@ describe('buildSendEntries', () => {
       entries: [
         {
           mergeInto: 'o1',
-          title: 'Onion · 5',
+          title: 'Onion',
           amountText: '5',
           amounts: [{ quantity: 5, unit: null }],
         },
@@ -269,7 +270,7 @@ describe('buildSendEntries', () => {
     const r = entriesFor([line({ quantity: 2 })], {}, [open({ status })]);
     expect(r).toMatchObject({
       ok: true,
-      entries: [{ mergeInto: null, title: 'Onion · 2', amountText: '2' }],
+      entries: [{ mergeInto: null, title: 'Onion', amountText: '2' }],
     });
   });
 
@@ -297,13 +298,16 @@ describe('buildSendEntries', () => {
 
   it.each([
     ['no name at all', { ingredientName: '   ', item: '   ', canonicalIngredientId: 'ing-x' }],
-    [
-      'a name that is only spaces, no catalog',
-      { ingredientName: null, item: ' ', canonicalIngredientId: null },
-    ],
   ] as const)('does not send a group with an empty name: %s', (_n, over) => {
     const r = entriesFor([line({ buyAs: 'whole', ...over })]);
-    expect(r).toEqual({ ok: true, entries: [], skippedEmpty: expect.any(Number) });
+    expect(r).toEqual({ ok: true, entries: [], skippedEmpty: 1 });
+  });
+
+  it('builds no draft group for a name of only spaces with no catalog row', () => {
+    const draft = buildGroceryDraft([
+      line({ buyAs: 'whole', ingredientName: null, item: ' ', canonicalIngredientId: null }),
+    ]);
+    expect(buildSendEntries(draft, {})).toEqual({ ok: true, entries: [], skippedEmpty: 0 });
   });
 
   it('counts a catalog group with a blank name as skipped', () => {
@@ -390,7 +394,34 @@ describe('buildSendEntries', () => {
     );
     expect(r.ok && r.entries.map((e) => [e.buyAs, e.title, e.recipeIds])).toEqual([
       ['pantry', 'Onion', ['a']],
-      ['measured', 'Onion · 2', ['b']],
+      ['measured', 'Onion', ['b']],
     ]);
+  });
+});
+
+describe('title and amount', () => {
+  const ticked = { ticked: true, includeAmount: true, amountText: null };
+  it.each([
+    ['pantry', 'new line', false],
+    ['pantry', 'merge', true],
+    ['whole', 'new line', false],
+    ['whole', 'merge', true],
+    ['measured', 'new line', false],
+    ['measured', 'merge', true],
+  ] as const)('%s, %s: the title is the name and the amount shows once', (kind, _n, merge) => {
+    const lines = [line({ buyAs: kind, quantity: 2, ingredientName: 'Onions', item: 'onions' })];
+    const draft = buildGroceryDraft(lines, merge ? [open({ buyAs: kind })] : []);
+    const r = buildSendEntries(
+      draft,
+      { [groupId(draft[0]!)]: ticked },
+      merge ? [open({ buyAs: kind })] : [],
+    );
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const [e] = r.entries;
+    expect(e!.title).toBe('Onions');
+    const shown = formatLineTitle(e!.title, e!.amountText);
+    expect(shown.split(' · ').length).toBe(e!.amountText ? 2 : 1);
+    if (e!.amountText) expect(shown.split(e!.amountText).length).toBe(2);
   });
 });

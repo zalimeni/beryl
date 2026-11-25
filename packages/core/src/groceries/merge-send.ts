@@ -11,7 +11,6 @@
 import { singularizePhrase } from '../ingredients/singular';
 import {
   formatAmount,
-  groupTitle,
   sumAmounts,
   type Amount,
   type DraftGroup,
@@ -184,9 +183,8 @@ export function buildSendEntries(
     entries.push({
       canonicalIngredientId: g.key.startsWith('c:') ? g.key.slice(2) : null,
       itemNorm,
-      title: cutText(
-        groupTitle({ name: g.name, buyAs: kind, includeAmount: amountText !== null, amountText }),
-      ),
+      // The name only: the pull adds " · amount_text" itself.
+      title: cutText(clean(g.name)),
       buyAs: kind,
       amountText,
       amounts: amounts
