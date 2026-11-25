@@ -18,11 +18,7 @@ describe('DEVICE_PURPOSES', () => {
 
   it.each([
     ['sync', 'Grocery sync', 'Syncs the grocery list. Cannot add recipes.'],
-    [
-      'capture',
-      'Send to Beryl',
-      'Adds recipes from the share sheet. Cannot sync the grocery list.',
-    ],
+    ['capture', 'Add recipes', 'Adds recipes from the share sheet. Cannot sync the grocery list.'],
   ] as const)('labels %s as %s', (purpose, label, hint) => {
     expect(DEVICE_PURPOSE_LABELS[purpose]).toBe(label);
     expect(DEVICE_PURPOSE_HINTS[purpose]).toBe(hint);

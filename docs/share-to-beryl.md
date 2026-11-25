@@ -29,7 +29,7 @@ The notification lines:
 
 ## Build the Shortcut
 
-You need a Send to Beryl device token. An admin or an editor issues one in More, then Devices, and picks "Send to Beryl" under "Used for". A Grocery sync token cannot share. See "Who may share" below.
+You need an Add recipes device token. An admin or an editor issues one in More, then Devices, and picks "Add recipes" under "Used for". A Grocery sync token cannot share. See "Who may share" below.
 
 In the Shortcuts app, make a new Shortcut named **Send to Beryl**:
 
@@ -98,16 +98,16 @@ Every response is JSON with `version`, `ok`, and a one-line `summary`. A success
 
 ### Errors
 
-| Status | `error`              | When                                                                                                                                               |
-| ------ | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 400    | `bad_request`        | The body is not a JSON object, or it has no acceptable link.                                                                                       |
-| 401    | `unauthorized`       | No token, a token of the wrong shape, an unknown token, or a revoked device.                                                                       |
-| 403    | `forbidden`          | The device is not a Send to Beryl (`capture`) device, or its issuer is no longer a member (SQLSTATE `BR403`). Any other permission error is a 500. |
-| 404    | `not_found`          | The path does not end in `/v1/capture`.                                                                                                            |
-| 405    | `method_not_allowed` | Not `POST`.                                                                                                                                        |
-| 413    | `too_large`          | The body is over 64 KB.                                                                                                                            |
-| 429    | `rate_limited`       | The device made 30 requests in the last hour. `Retry-After` is 3600.                                                                               |
-| 500    | `server_error`       | Anything else. The summary says to try again later. The log holds only a code.                                                                     |
+| Status | `error`              | When                                                                                                                                              |
+| ------ | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 400    | `bad_request`        | The body is not a JSON object, or it has no acceptable link.                                                                                      |
+| 401    | `unauthorized`       | No token, a token of the wrong shape, an unknown token, or a revoked device.                                                                      |
+| 403    | `forbidden`          | The device is not an Add recipes (`capture`) device, or its issuer is no longer a member (SQLSTATE `BR403`). Any other permission error is a 500. |
+| 404    | `not_found`          | The path does not end in `/v1/capture`.                                                                                                           |
+| 405    | `method_not_allowed` | Not `POST`.                                                                                                                                       |
+| 413    | `too_large`          | The body is over 64 KB.                                                                                                                           |
+| 429    | `rate_limited`       | The device made 30 requests in the last hour. `Retry-After` is 3600.                                                                              |
+| 500    | `server_error`       | Anything else. The summary says to try again later. The log holds only a code.                                                                    |
 
 Every 401 looks the same, whatever was wrong with the token. No error repeats the link, the text, or anything from the page.
 
@@ -130,11 +130,11 @@ The `capture` function uses the devices in More, then Devices (`grocery_devices`
 | Purpose   | Label in the app | Grocery sync | Share to Beryl |
 | --------- | ---------------- | ------------ | -------------- |
 | `sync`    | Grocery sync     | Yes          | No (403)       |
-| `capture` | Send to Beryl    | No (401)     | Yes            |
+| `capture` | Add recipes      | No (401)     | Yes            |
 
-Grocery sync is selected first in the picker, so a device made for the grocery Shortcut cannot add recipes unless the person adding it picks Send to Beryl.
+Grocery sync is selected first in the picker, so a device made for the grocery Shortcut cannot add recipes unless the person adding it picks Add recipes.
 
-A device works only while the member who issued it is a member now. So a Send to Beryl device stops at once when its issuer is removed, and works again if they are added back. Admins and editors may add devices. An editor sees and revokes only the devices they added; an admin sees and revokes every device. A device's purpose cannot be changed later. Revoke it and add a new one.
+A device works only while the member who issued it is a member now. So an Add recipes device stops at once when its issuer is removed, and works again if they are added back. Admins and editors may add devices. An editor sees and revokes only the devices they added; an admin sees and revokes every device. A device's purpose cannot be changed later. Revoke it and add a new one.
 
 Until 21 Nov a device had a member role instead (`groceries` or `editor`, #268). The migration of #303 gave each `groceries` device the purpose `sync` and each `editor` device the purpose `capture`.
 
