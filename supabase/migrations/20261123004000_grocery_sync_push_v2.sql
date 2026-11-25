@@ -15,7 +15,8 @@
 --   "line" is the line id from the reminder URL. A line that is not a
 --   uuid, or that does not exist, counts as unknown. "title" is stored cut
 --   to 200 characters; a longer title is not refused, because matching is
---   by line id. A missing "completed" counts as completed only when
+--   by line id. A blank title is not refused either: it counts as no title,
+--   and last_seen_title keeps its value. A missing "completed" counts as completed only when
 --   "completedAt" is set. Two items for one line merge: open when any copy
 --   is open, with the latest completion date.
 --   Null means acknowledge only (see below).
@@ -167,10 +168,8 @@ begin
     end if;
     v_line := v_item ->> 'line';
 
-    if pg_catalog.jsonb_typeof(v_item -> 'title') is distinct from 'string'
-       or v_item ->> 'title' !~ '\S' then
-      raise exception 'Item %: the title must be text that is not blank.', v_n
-        using errcode = '22023';
+    if pg_catalog.jsonb_typeof(v_item -> 'title') is distinct from 'string' then
+      raise exception 'Item %: the title must be text.', v_n using errcode = '22023';
     end if;
 
     if coalesce(pg_catalog.jsonb_typeof(v_item -> 'completed'), 'null')
@@ -203,7 +202,10 @@ begin
     -- One key per line: the uuid in its usual form, or the text as sent.
     v_keys := v_keys || case when v_line ~ c_uuid then v_line::uuid::text else v_line end;
     v_ids := v_ids || case when v_line ~ c_uuid then v_line::uuid end;
-    v_titles := v_titles || pg_catalog.left(v_item ->> 'title', c_title_limit);
+    -- A blank title counts as no title: last_seen_title is not overwritten.
+    v_titles := v_titles || case
+      when v_item ->> 'title' ~ '\S' then pg_catalog.left(v_item ->> 'title', c_title_limit)
+    end;
     v_done := v_done || case
       when pg_catalog.jsonb_typeof(v_item -> 'completed') = 'boolean'
         then (v_item ->> 'completed')::boolean
@@ -278,7 +280,8 @@ begin
     -- the latest completion date and the title of the first copy.
     select i.key,
            i.id,
-           (pg_catalog.array_agg(i.title order by i.n))[1] as title,
+           (pg_catalog.array_agg(i.title order by i.n) filter (where i.title is not null))[1]
+             as title,
            pg_catalog.bool_and(i.done) as done,
            pg_catalog.max(i.done_at) as done_at
     from items as i
@@ -319,7 +322,8 @@ begin
         list_name = case when p.seen or (p.new_status = 'on_list' and p.old_status <> 'on_list')
                          then p_list else q.list_name end,
         last_seen_at = case when p.seen then pg_catalog.now() else q.last_seen_at end,
-        last_seen_title = case when p.seen then p.seen_title else q.last_seen_title end
+        last_seen_title = case when p.seen then coalesce(p.seen_title, q.last_seen_title)
+                               else q.last_seen_title end
     from plan as p
     where q.id = p.id
       and (p.seen or p.new_status <> p.old_status)
@@ -336,7 +340,8 @@ begin
            p.canonical_ingredient_id,
            'q:' || p.id::text,
            p.line_title,
-           coalesce(p.done_at, pg_catalog.now()),
+           -- A date in the future is cut to now.
+           least(coalesce(p.done_at, pg_catalog.now()), pg_catalog.now()),
            case when p.done_at is null then 'observed' else 'reminders' end,
            device
     from plan as p

@@ -273,7 +273,8 @@ Each item in `items`:
 The Edge Function (#127) passes the cleaned push to `grocery_sync_push_v2(p_token_hash, p_list, p_items, p_delivered)` (#125, built). A rare deadlock (`40P01`) is retried once. In the acknowledge-only form `p_items` is null:
 
 - `p_list` is `list`, 1 to 100 characters.
-- `p_items` is a list of at most 500 objects `{ line, title, completed, completedAt }`. `line` is the id from the URL's `line` parameter, as text. `title` is text that is not blank. `completed` is `true`, `false`, or null. `completedAt` is null or ISO 8601 text with a zone. Other fields are ignored.
+- `p_items` is a list of at most 500 objects `{ line, title, completed, completedAt }`. `line` is the id from the URL's `line` parameter, as text. `title` is text; a blank title counts as no title and keeps the line's last seen title. `completed` is `true`, `false`, or null. `completedAt` is null or ISO 8601 text with a zone. Other fields are ignored.
+- `p_items` null means acknowledge only: only `p_delivered` is applied (pending or claimed lines become `on_list`); no sightings, purchases, removals, or claim release. `[]` is a snapshot of an empty list.
 - `p_delivered` is null or a list of at most 100 line ids as text. An id that is not a uuid, or names no line, is ignored.
 - The function checks the input again. A bad value raises SQLSTATE `22023` with a plain message, and nothing is written. A title over 200 characters is not refused, because matching is by line id: it is stored cut to 200 characters. A pulled title can be longer than 200 (the title, `·`, and the amount).
 
