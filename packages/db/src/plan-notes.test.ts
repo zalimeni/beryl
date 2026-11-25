@@ -171,19 +171,24 @@ describe('extras only on recipe mains', () => {
        values ('2026-11-21', 'weeknight_meal', 'Side of chips', '${recipeMain}')`,
       CHECK_VIOLATION,
     ],
-    [
-      'a recipe main with extras turned into a note',
-      `update public.plan_entries set recipe_id = null, note = 'x' where id = '${recipeMain}'`,
-      null,
-    ],
-  ])('%s', async (name, sql, code) => {
-    if (name.includes('turned into a note')) {
-      // Allowed while it has no extras; refused once it has one.
-      await db.exec(extra(recipeMain, '2026-11-21'));
-      expect(await run(sql)).toBe(FOREIGN_KEY_VIOLATION);
-      return;
-    }
+  ])('refuses %s', async (_name, sql, code) => {
     expect(await run(sql)).toBe(code);
+  });
+
+  const toNote = `update public.plan_entries set recipe_id = null, note = 'x' where id = '${recipeMain}'`;
+
+  it('refuses a recipe main with extras becoming a note', async () => {
+    await db.exec(extra(recipeMain, '2026-11-21'));
+    expect(await run(toNote)).toBe(FOREIGN_KEY_VIOLATION);
+  });
+
+  it('allows a recipe main with no extras to become a note', async () => {
+    expect(await run(toNote)).toBeNull();
+    const { rows } = await db.query(
+      `select recipe_id, note from public.plan_entries where id = $1`,
+      [recipeMain],
+    );
+    expect(rows).toEqual([{ recipe_id: null, note: 'x' }]);
   });
 
   it('still allows an extra on a recipe main', async () => {

@@ -31,8 +31,8 @@ export const KIND_HELP: Readonly<Partial<Record<PlanSlot, KindHelp>>> = {
     hint: 'A meal made from food left over earlier.',
     buttonLabel: 'About leftovers',
     sheet: [
-      'Waste not, want not. Plan leftovers on the day you eat them, with the recipe they came from.',
-      'It counts as one planned meal. Cooked marks it eaten, and then it counts as a cook of that recipe, so the recipe moves down the suggestions again.',
+      'Waste not, want not. Plan leftovers on the day you eat them, with the recipe they came from, or write what they are in the box at the bottom, such as a restaurant meal.',
+      'Leftovers are not a cook. They have no Cooked button, they are not counted as planned or missed cooking, and the recipe stays where it is in the suggestions.',
       'Beryl does not link leftovers to the dinner they came from. Cooking, swapping, or removing that dinner leaves the leftovers as they are.',
     ],
   },
@@ -41,7 +41,7 @@ export const KIND_HELP: Readonly<Partial<Record<PlanSlot, KindHelp>>> = {
     buttonLabel: 'About frozen meals',
     sheet: [
       'A frozen meal is something prepped or bought outside the planning cycle, such as a batch from the freezer. Pick any recipe, or write what it is.',
-      'It counts as one planned meal. Cooked marks it eaten, and then it counts as a cook of that recipe, so the recipe moves down the suggestions. A frozen meal written as text is not a recipe, so it is left out of the counts.',
+      'A frozen meal with a recipe counts as one planned meal. Cooked marks it eaten, and then it counts as a cook of that recipe, so the recipe moves down the suggestions. A frozen meal written as text is not a recipe, so it is left out of the counts.',
       'Beryl does not link a frozen meal to the day it was made or bought. It is a meal of its own.',
     ],
   },

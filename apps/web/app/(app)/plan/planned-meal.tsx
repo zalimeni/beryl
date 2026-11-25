@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { Pill } from '../../../components/ui/pill';
-import { extraLabel, type Meal } from '../../../lib/plan/meals';
+import { canBeCooked, extraLabel, type Meal } from '../../../lib/plan/meals';
 import { pickExtraHref, pickHref } from '../../../lib/plan/links';
 import { noteKindLabel } from '../../../lib/plan/notes';
 import { SLOT_LABELS } from '../../../lib/plan/options';
@@ -42,7 +42,9 @@ export function PlannedMeal({ meal, isPast }: { meal: Meal<PlanEntry>; isPast: b
           <Link href={`/recipes/${main.recipeId}`}>{main.recipeTitle}</Link>
           <Pill>{SLOT_LABELS[main.slot]}</Pill>
           {main.cookedId ? <Pill tone="keep">Cooked</Pill> : null}
-          {!main.cookedId && isPast ? <Pill tone="retired">Not cooked</Pill> : null}
+          {!main.cookedId && isPast && canBeCooked(main) ? (
+            <Pill tone="retired">Not cooked</Pill>
+          ) : null}
         </div>
         <div className="plan-meal-actions">
           {main.cookedId ? (
@@ -55,14 +57,16 @@ export function PlannedMeal({ meal, isPast }: { meal: Meal<PlanEntry>; isPast: b
             />
           ) : (
             <>
-              <MealActionButton
-                action={markCookedAction}
-                name="entry_id"
-                value={main.id}
-                label="Cooked"
-                title={main.recipeTitle}
-                primary
-              />
+              {canBeCooked(main) ? (
+                <MealActionButton
+                  action={markCookedAction}
+                  name="entry_id"
+                  value={main.id}
+                  label="Cooked"
+                  title={main.recipeTitle}
+                  primary
+                />
+              ) : null}
               <Link className="btn btn-secondary" href={pickHref(main.plannedOn, main.id)}>
                 Swap<span className="visually-hidden"> {main.recipeTitle}</span>
               </Link>

@@ -1,8 +1,8 @@
 import 'server-only';
 import { planWeek, weekStartsOnFor, type PlanWeek, type RecipeCourse } from '@beryl/core';
 import { createClient } from '../supabase/server';
-import { extraRank } from './meals';
-import { slotOrder, type PlanSlot } from './options';
+import { byDaySlotTitle } from './order';
+import type { PlanSlot } from './options';
 
 /** One planned meal, with its recipe's title. */
 export interface PlanEntry {
@@ -111,16 +111,6 @@ export async function listPlanEntries(first: string, last: string): Promise<Plan
     .overrideTypes<EntryRow[], { merge: false }>();
   if (error) throw new Error('list plan entries', { cause: error });
   return data.map(toEntry).sort(byDaySlotTitle);
-}
-
-function byDaySlotTitle(a: PlanEntry, b: PlanEntry): number {
-  return (
-    a.plannedOn.localeCompare(b.plannedOn) ||
-    slotOrder(a.slot) - slotOrder(b.slot) ||
-    extraRank(a.courses) * Number(a.mealId !== null) -
-      extraRank(b.courses) * Number(b.mealId !== null) ||
-    a.recipeTitle.localeCompare(b.recipeTitle)
-  );
 }
 
 /** One planned meal, or null when it is gone or the caller cannot see it. */

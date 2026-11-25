@@ -97,10 +97,23 @@ export function addExtraRefusal(
   return main.cookedId === null ? null : 'Undo cooked first.';
 }
 
-/** A plan row that is a cook: a recipe main. Notes and extras are not counted as meals. */
+/**
+ * A plan row that counts in plan versus actual: a recipe main that is not
+ * Leftovers. Extras, notes, and Leftovers are neither planned nor missed
+ * cooking.
+ */
 export function isCountedMeal(entry: {
   readonly mealId: string | null;
   readonly recipeId: string | null;
+  readonly slot: string;
 }): boolean {
-  return entry.mealId === null && entry.recipeId !== null;
+  return entry.mealId === null && entry.recipeId !== null && entry.slot !== 'leftovers';
+}
+
+/** True when a plan entry can be marked cooked: a recipe that is not Leftovers. */
+export function canBeCooked(entry: {
+  readonly recipeId: string | null;
+  readonly slot: string;
+}): boolean {
+  return entry.recipeId !== null && entry.slot !== 'leftovers';
 }

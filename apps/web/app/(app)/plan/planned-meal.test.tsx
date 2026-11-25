@@ -93,6 +93,21 @@ describe('PlannedMeal', () => {
     expect(markup).not.toContain('value="side-1"');
   });
 
+  describe('Leftovers are never a cook (#351)', () => {
+    it.each([
+      ['leftovers', false],
+      ['frozen', true],
+      ['weeknight_meal', true],
+      ['prep_session', true],
+    ] as const)('%s shows a Cooked button: %s', async (slot, shown) => {
+      const markup = await render(entry({ slot }), [], true);
+      expect(markup.includes('>Cooked<span')).toBe(shown);
+      expect(markup.includes('Not cooked')).toBe(shown);
+      expect(markup).toContain('Swap');
+      expect(markup).toContain('Remove');
+    });
+  });
+
   describe('a note with no recipe (#351)', () => {
     const note = (over: Partial<PlanEntry> = {}) =>
       entry({ id: 'note-1', recipeId: null, recipeTitle: '', note: 'Order in pizza', ...over });
