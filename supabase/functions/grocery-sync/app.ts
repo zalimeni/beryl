@@ -39,6 +39,26 @@ function supabaseUrl(env: Env): string {
   return url.replace(/\/+$/, '');
 }
 
+/**
+ * The web app's base URL from `BERYL_APP_URL`, with no trailing slash, or
+ * null when it is not set or is not an http(s) address. Without it the v2
+ * pull returns paths instead of full URLs. Logs one warning, never the value.
+ */
+function appUrl(env: Env): string | null {
+  const raw = env.get('BERYL_APP_URL')?.trim() ?? '';
+  let valid = false;
+  try {
+    valid = ['http:', 'https:'].includes(new URL(raw).protocol);
+  } catch {
+    valid = false;
+  }
+  if (!valid) {
+    console.warn('grocery-sync: BERYL_APP_URL is not set; the v2 pull returns paths');
+    return null;
+  }
+  return raw.replace(/\/+$/, '');
+}
+
 /** Build the request handler. Throws when the environment has no URL or key. */
 export function createApp(
   env: Env,
@@ -46,6 +66,7 @@ export function createApp(
 ): (request: Request) => Promise<Response> {
   const baseUrl = supabaseUrl(env);
   const key = secretKey(env);
+  const appBase = appUrl(env);
   // New secret keys go on the apikey header only. A legacy key is a JWT, and
   // PostgREST reads the role from the Authorization header.
   const authHeaders: Record<string, string> = key.startsWith('sb_')
@@ -73,6 +94,7 @@ export function createApp(
   const handler = createGrocerySyncHandler({
     rpc,
     now: () => new Date(),
+    appUrl: appBase,
     // Only event names, function names, and error codes. Never a token,
     // a header, or item text.
     logError: (event, fields) => console.error(event, fields),

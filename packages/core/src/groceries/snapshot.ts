@@ -175,3 +175,101 @@ export function prepareSnapshot(rawItems: readonly unknown[], now: Date): Prepar
 
   return { entries: [...byKey.values()], skipped };
 }
+
+// ---------------------------------------------------------------------------
+// Contract v2: items for `grocery_sync_push_v2`.
+// ---------------------------------------------------------------------------
+
+/**
+ * The text that every Beryl reminder's notes start with. The same value as
+ * `BERYL_MARKER` in `combine.ts`; a test keeps the two equal. It is defined
+ * here too because this file is copied to the Edge Function on its own.
+ */
+export const MARKER = 'via Beryl';
+
+/** Longest URL that is read. A longer one is ignored. */
+const URL_LIMIT = 500;
+
+const LINE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** One item as `grocery_sync_push_v2` takes it. */
+export interface PushItem {
+  /** The line id from the URL, lowercase, or `x:<n>` when there is none. */
+  line: string;
+  /** Cleaned title. Blank when the reminder had none. */
+  title: string;
+  completed: boolean | null;
+  completedAt: string | null;
+}
+
+export interface PreparedPush {
+  items: PushItem[];
+  /** Unmarked items dropped (`scope: "all"` only). */
+  ignored: number;
+  /** Items with no usable title and no line id. */
+  skipped: number;
+}
+
+/** The line id in the `line` parameter of `url`, lowercase, or null. */
+export function lineIdFromUrl(url: unknown): string | null {
+  if (typeof url !== 'string') return null;
+  const text = cleanTextLine(url);
+  if (text === '' || text.length > URL_LIMIT) return null;
+  let value: string | null;
+  try {
+    value = new URL(text, 'https://placeholder.invalid').searchParams.get('line');
+  } catch {
+    return null;
+  }
+  const id = value?.trim().toLowerCase() ?? '';
+  return LINE_UUID.test(id) ? id : null;
+}
+
+/**
+ * Clean the items of a v2 push. With scope "all", an item is kept only when
+ * its URL has a line id or its notes start with the marker; every other item
+ * is dropped and counted, and none of its text is kept. A marked item with
+ * no line id is passed with a placeholder id, so the database counts it as
+ * unknown. An item with a line id is kept even when its title is blank.
+ */
+export function preparePush(
+  rawItems: readonly unknown[],
+  scope: 'marked' | 'all',
+  now: Date,
+): PreparedPush {
+  const items: PushItem[] = [];
+  let ignored = 0;
+  let skipped = 0;
+
+  rawItems.forEach((raw, index) => {
+    const source = typeof raw === 'string' ? { title: raw } : raw;
+    if (typeof source !== 'object' || source === null || Array.isArray(source)) {
+      skipped += 1;
+      return;
+    }
+    const item = source as Record<string, unknown>;
+    const line = lineIdFromUrl(item.url);
+    const notes = typeof item.notes === 'string' ? cleanTextLine(item.notes) : '';
+    const marked = line !== null || notes.startsWith(MARKER);
+    if (scope === 'all' && !marked) {
+      ignored += 1;
+      return;
+    }
+    const title =
+      typeof item.title === 'string' ? cleanGroceryText(item.title, SNAPSHOT_LIMITS.title) : '';
+    if (line === null && title === '') {
+      skipped += 1;
+      return;
+    }
+    const completedAt = parseCompletionDate(item.completedAt, now);
+    const completed = parseCompleted(item.completed);
+    items.push({
+      line: line ?? `x:${index}`,
+      title,
+      completed,
+      completedAt: completed === false ? null : completedAt,
+    });
+  });
+
+  return { items, ignored, skipped };
+}

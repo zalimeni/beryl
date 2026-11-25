@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { BERYL_MARKER } from './combine';
 import {
+  lineIdFromUrl,
+  MARKER,
   normalizeGroceryTitle,
   parseCompleted,
   parseCompletionDate,
@@ -181,5 +184,27 @@ describe('prepareSnapshot', () => {
   it('gives the same entries for the same input', () => {
     const input = [{ title: 'Milk' }, { title: 'Eggs', completed: true }];
     expect(prepareSnapshot(input, NOW)).toEqual(prepareSnapshot(structuredClone(input), NOW));
+  });
+});
+
+const LINE = '6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b';
+
+describe('v2 push helpers', () => {
+  it('uses the same marker as combine.ts', () => {
+    expect(MARKER).toBe(BERYL_MARKER);
+  });
+
+  it.each<[unknown, string | null]>([
+    [`https://app.example.test/plan?line=${LINE}`, LINE],
+    [`/recipes/abc?x=1&line=${LINE.toUpperCase()}`, LINE],
+    [`/plan?line=${LINE}#top`, LINE],
+    ['/plan?line=not-a-uuid', null],
+    ['/plan', null],
+    ['', null],
+    [undefined, null],
+    [42, null],
+    [`/plan?line=${LINE}&pad=${'x'.repeat(500)}`, null],
+  ])('lineIdFromUrl(%j) is %j', (url, expected) => {
+    expect(lineIdFromUrl(url)).toBe(expected);
   });
 });

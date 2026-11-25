@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   createGrocerySyncHandler,
+  buildUrl,
   parseDelivered,
+  parseDeliveredV2,
   REQUEST_LIMITS,
   type RpcResult,
   type SyncFunction,
@@ -30,7 +32,10 @@ interface Call {
   args: Record<string, unknown>;
 }
 
-function setup(answer: (fn: SyncFunction) => RpcResult = defaultAnswer) {
+function setup(
+  answer: (fn: SyncFunction) => RpcResult = defaultAnswer,
+  options: { appUrl?: string | null } = {},
+) {
   const calls: Call[] = [];
   const logs: unknown[] = [];
   const handler = createGrocerySyncHandler({
@@ -39,12 +44,35 @@ function setup(answer: (fn: SyncFunction) => RpcResult = defaultAnswer) {
       return answer(fn);
     },
     now: () => new Date('2026-11-15T12:00:00Z'),
+    appUrl: 'appUrl' in options ? options.appUrl : APP_URL,
     logError: (event, fields) => logs.push({ event, fields }),
   });
   return { handler, calls, logs };
 }
 
+const APP_URL = 'https://app.example.test';
+
+const V2_COUNTS = {
+  list: 'Groceries',
+  listChanged: false,
+  seen: 2,
+  delivered: 1,
+  bought: 1,
+  removed: 0,
+  unknown: 0,
+  open: 4,
+};
+
+const V2_ITEM = {
+  id: ID_1,
+  title: 'Onions · 3',
+  notes: 'via Beryl · Chilli',
+  urlPath: `/plan?line=${ID_1}`,
+};
+
 function defaultAnswer(fn: SyncFunction): RpcResult {
+  if (fn === 'grocery_sync_pull_v2') return { ok: true, data: { items: [V2_ITEM], more: false } };
+  if (fn === 'grocery_sync_push_v2') return { ok: true, data: V2_COUNTS };
   return fn === 'grocery_sync_pull'
     ? { ok: true, data: { items: [{ id: ID_1, title: 'Milk' }], more: false } }
     : { ok: true, data: COUNTS };
@@ -149,7 +177,7 @@ describe('push', () => {
 
 describe('errors', () => {
   it.each<[string, () => Request, number, string]>([
-    ['unknown path', () => post('/v2/push', {}), 404, 'not_found'],
+    ['unknown path', () => post('/v3/push', {}), 404, 'not_found'],
     ['bare function path', () => post('', {}), 404, 'not_found'],
     ['GET', () => new Request(`${BASE}/v1/pull`), 405, 'method_not_allowed'],
     ['no token', () => post('/v1/pull', {}, { authorization: '' }), 401, 'unauthorized'],
@@ -252,5 +280,368 @@ describe('parseDelivered', () => {
     [['not-an-id', 7, null, ID_1], [ID_1]],
   ])('%j gives %j', (input, expected) => {
     expect(parseDelivered(input)).toEqual(expected);
+  });
+});
+
+const LIST = 'Groceries';
+const MARKED = { title: 'Onions', notes: 'via Beryl', url: `${APP_URL}/plan?line=${ID_1}` };
+
+describe('v2 pull', () => {
+  it('returns full URLs built from the app URL', async () => {
+    const { handler, calls } = setup();
+    const { status, body } = await read(await handler(post('/v2/pull')));
+    const url = `${APP_URL}/plan?line=${ID_1}`;
+    expect(status).toBe(200);
+    expect(body).toEqual({
+      version: 2,
+      ok: true,
+      summary: 'Beryl: 1 to add.',
+      count: 1,
+      more: false,
+      items: [{ id: ID_1, title: 'Onions · 3', notes: 'via Beryl · Chilli', url }],
+      ids: [ID_1],
+      titles: ['Onions · 3'],
+      notes: ['via Beryl · Chilli'],
+      urls: [url],
+    });
+    expect(calls).toEqual([
+      {
+        fn: 'grocery_sync_pull_v2',
+        args: { p_token_hash: await hashDeviceToken(TOKEN), p_max_items: REQUEST_LIMITS.pull },
+      },
+    ]);
+  });
+
+  it.each<[string, string | null | undefined, string]>([
+    ['a base URL', 'https://app.example.test', `https://app.example.test/plan?line=${ID_1}`],
+    [
+      'a base URL with a slash',
+      'https://app.example.test/',
+      `https://app.example.test/plan?line=${ID_1}`,
+    ],
+    ['no base URL', undefined, `/plan?line=${ID_1}`],
+    ['a null base URL', null, `/plan?line=${ID_1}`],
+    ['an empty base URL', '', `/plan?line=${ID_1}`],
+  ])('with %s the url is %s', async (_name, appUrl, expected) => {
+    const { handler } = setup(defaultAnswer, { appUrl });
+    const { status, body } = await read(await handler(post('/v2/pull')));
+    expect(status).toBe(200);
+    expect(body.urls).toEqual([expected]);
+    expect((body.items as { url: string }[])[0]?.url).toBe(expected);
+  });
+
+  it.each([
+    [0, false, 'Beryl: nothing to add.'],
+    [1, true, 'Beryl: 1 to add, and more waiting.'],
+  ])('summary for %i items, more %s', async (n, more, summary) => {
+    const items = Array.from({ length: n }, () => V2_ITEM);
+    const { handler } = setup(() => ({ ok: true, data: { items, more } }));
+    expect((await read(await handler(post('/v2/pull')))).body.summary).toBe(summary);
+  });
+
+  it.each<[string, string, string]>([
+    ['a path', '/recipes/abc?line=x', 'https://app.example.test/recipes/abc?line=x'],
+    ['a path with no slash', 'recipes', 'https://app.example.test/plan'],
+    ['a protocol-relative path', '//evil.test/x', 'https://app.example.test/plan'],
+  ])('buildUrl with %s', (_name, path, expected) => {
+    expect(buildUrl(APP_URL, path)).toBe(expected);
+  });
+
+  it('gives 500 for an item with no path', async () => {
+    const { handler } = setup(() => ({
+      ok: true,
+      data: { items: [{ id: ID_1, title: 'x', notes: null }], more: false },
+    }));
+    expect((await handler(post('/v2/pull'))).status).toBe(500);
+  });
+
+  it('leaves v1 alone when there is no app URL', async () => {
+    const { handler } = setup(defaultAnswer, { appUrl: undefined });
+    const { status, body } = await read(await handler(post('/v1/pull')));
+    expect(status).toBe(200);
+    expect(body.version).toBe(1);
+  });
+});
+
+describe('v2 pull: bodies a Shortcut may send', () => {
+  it.each<[string, Record<string, string>, unknown]>([
+    ['no body', {}, undefined],
+    ['an empty body with a JSON content type', { 'content-type': 'application/json' }, ''],
+    ['{} with a JSON content type', { 'content-type': 'application/json' }, '{}'],
+    ['whitespace with a JSON content type', { 'content-type': 'application/json' }, ' \n'],
+  ])('accepts %s', async (_name, headers, body) => {
+    const { handler } = setup();
+    const { status, body: got } = await read(await handler(post('/v2/pull', body, headers)));
+    expect(status).toBe(200);
+    expect(got.ok).toBe(true);
+  });
+});
+
+describe('v2 push: refusals', () => {
+  it.each<[string, unknown, string]>([
+    ['neither items nor delivered', { list: LIST }, '"items" is required.'],
+    ['an empty body', {}, '"list" is required.'],
+    [
+      'empty items',
+      { list: LIST, scope: 'marked', items: [] },
+      'Send "allowEmpty": true to clear the list.',
+    ],
+    [
+      'empty items and allowEmpty false',
+      { list: LIST, scope: 'marked', items: [], allowEmpty: false },
+      'Send "allowEmpty": true to clear the list.',
+    ],
+    [
+      'items that scope "all" dropped',
+      { list: LIST, scope: 'all', items: [{ title: 'Hand added' }] },
+      'Send "allowEmpty": true to clear the list.',
+    ],
+    ['a missing list, with items', { scope: 'marked', items: [MARKED] }, '"list" is required.'],
+    ['a missing list, ack only', { delivered: [ID_1] }, '"list" is required.'],
+    ['a blank list', { list: '  ', delivered: [] }, '"list" is required.'],
+    [
+      'a long list',
+      { list: 'x'.repeat(101), delivered: [] },
+      '"list" must be at most 100 characters.',
+    ],
+    ['no scope', { list: LIST, items: [MARKED] }, '"scope" must be "marked" or "all".'],
+    [
+      'a bad scope',
+      { list: LIST, scope: 'some', items: [MARKED] },
+      '"scope" must be "marked" or "all".',
+    ],
+    ['items not a list', { list: LIST, scope: 'marked', items: 'Milk' }, '"items" must be a list.'],
+    ['delivered a number', { list: LIST, delivered: 7 }, '"delivered" must be a list or text.'],
+    [
+      'too many delivered ids',
+      {
+        list: LIST,
+        delivered: Array.from(
+          { length: 101 },
+          (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`,
+        ),
+      },
+      'Acknowledge at most 100 items at once.',
+    ],
+  ])('%s gives 400 and never reaches the database', async (_name, request, detail) => {
+    const { handler, calls } = setup();
+    const { status, body } = await read(await handler(post('/v2/push', request)));
+    expect(status).toBe(400);
+    expect(body).toMatchObject({ version: 2, ok: false, error: 'bad_request', detail });
+    expect(calls).toEqual([]);
+  });
+
+  it('gives 413 for too many items', async () => {
+    const { handler } = setup();
+    const items = Array.from({ length: 501 }, () => MARKED);
+    expect((await handler(post('/v2/push', { list: LIST, scope: 'marked', items }))).status).toBe(
+      413,
+    );
+  });
+});
+
+describe('v2 push: full form', () => {
+  it('passes cleaned items and returns the counts', async () => {
+    const { handler, calls } = setup();
+    const { status, body } = await read(
+      await handler(
+        post('/v2/push', {
+          list: ` ${LIST} `,
+          scope: 'marked',
+          items: [
+            { ...MARKED, title: ' Onions  · 3 ' },
+            {
+              title: 'Milk',
+              url: `/recipes/r?line=${ID_2.toUpperCase()}`,
+              completed: 'Yes',
+              completedAt: '2026-11-14T09:00:00Z',
+            },
+          ],
+          delivered: [{ line: ID_1, reminderId: 'abc' }],
+        }),
+      ),
+    );
+    expect(status).toBe(200);
+    expect(body).toEqual({
+      version: 2,
+      ok: true,
+      summary: 'Beryl: 1 bought, 1 added. 4 on the list.',
+      ...V2_COUNTS,
+      ignored: 0,
+      skipped: 0,
+    });
+    expect(calls).toEqual([
+      {
+        fn: 'grocery_sync_push_v2',
+        args: {
+          p_token_hash: await hashDeviceToken(TOKEN),
+          p_list: LIST,
+          p_items: [
+            { line: ID_1, title: 'Onions · 3', completed: null, completedAt: null },
+            { line: ID_2, title: 'Milk', completed: true, completedAt: '2026-11-14T09:00:00.000Z' },
+          ],
+          p_delivered: [ID_1],
+        },
+      },
+    ]);
+  });
+
+  it('reaches the database with empty items and allowEmpty', async () => {
+    const { handler, calls } = setup();
+    const request = { list: LIST, scope: 'marked', items: [], allowEmpty: true };
+    expect((await handler(post('/v2/push', request))).status).toBe(200);
+    expect(calls[0]?.args).toMatchObject({ p_items: [], p_delivered: [] });
+  });
+
+  it('with scope "all" drops unmarked items and counts them as ignored', async () => {
+    const { handler, calls, logs } = setup();
+    const { body } = await read(
+      await handler(
+        post('/v2/push', {
+          list: LIST,
+          scope: 'all',
+          items: [
+            { title: 'Secret hand-added thing', notes: 'my own note' },
+            { title: 'Another one' },
+            MARKED,
+            { title: 'By notes only', notes: 'via Beryl · Dal' },
+          ],
+        }),
+      ),
+    );
+    expect(body.ignored).toBe(2);
+    const sent = calls[0]?.args.p_items as { line: string; title: string }[];
+    expect(sent.map((item) => item.title)).toEqual(['Onions', 'By notes only']);
+    expect(JSON.stringify(calls)).not.toMatch(/Secret|Another|my own note/);
+    expect(JSON.stringify(logs)).not.toMatch(/Secret|Another|my own note/);
+  });
+
+  it('passes a marked item with no line id as unknown, and keeps a blank title with a line id', async () => {
+    const { handler, calls } = setup();
+    await handler(
+      post('/v2/push', {
+        list: LIST,
+        scope: 'all',
+        items: [
+          { title: 'Hand edited', notes: 'via Beryl' },
+          { title: '  ', url: `/plan?line=${ID_2}` },
+          { title: '', notes: 'via Beryl' },
+        ],
+      }),
+    );
+    expect(calls[0]?.args.p_items).toEqual([
+      { line: 'x:0', title: 'Hand edited', completed: null, completedAt: null },
+      { line: ID_2, title: '', completed: null, completedAt: null },
+    ]);
+  });
+
+  it('retries once on a deadlock, then answers 500', async () => {
+    let n = 0;
+    const once = setup((fn) =>
+      fn === 'grocery_sync_push_v2' && n++ === 0 ? { ok: false, code: '40P01' } : defaultAnswer(fn),
+    );
+    expect((await once.handler(post('/v2/push', { list: LIST, delivered: [] }))).status).toBe(200);
+    expect(once.calls).toHaveLength(2);
+    const always = setup(() => ({ ok: false, code: '40P01' }));
+    expect((await always.handler(post('/v2/push', { list: LIST, delivered: [] }))).status).toBe(
+      500,
+    );
+    expect(always.calls).toHaveLength(2);
+  });
+});
+
+describe('v2 push: acknowledge only', () => {
+  it.each<[string, unknown, string[]]>([
+    ['an array of ids', [ID_1, ID_2], [ID_1, ID_2]],
+    ['an array of objects', [{ line: ID_1, reminderId: 'r' }, { line: ID_2 }], [ID_1, ID_2]],
+    ['a newline string', `${ID_1}\n${ID_2}`, [ID_1, ID_2]],
+    ['a CRLF string', `${ID_1}\r\n${ID_2}\r\n`, [ID_1, ID_2]],
+    ['a comma string', `${ID_1},${ID_2}`, [ID_1, ID_2]],
+    ['a space string', `${ID_1} ${ID_2}`, [ID_1, ID_2]],
+    ['a string with junk', `${ID_1}\nhello, 12 ${ID_2.toUpperCase()} nope`, [ID_1, ID_2]],
+    ['duplicates', `${ID_1}\n${ID_1.toUpperCase()}\n${ID_2}\n${ID_1}`, [ID_1, ID_2]],
+    ['array duplicates and junk', [ID_1, ID_1, 'x', 4, null, {}], [ID_1]],
+    ['an empty array', [], []],
+    ['an empty string', '', []],
+    ['a blank string', ' \n ', []],
+    ['null', null, []],
+  ])('delivered as %s calls the database with null items', async (_name, delivered, ids) => {
+    const { handler, calls } = setup();
+    const { status, body } = await read(await handler(post('/v2/push', { list: LIST, delivered })));
+    expect(status).toBe(200);
+    expect(body).toMatchObject({
+      version: 2,
+      ok: true,
+      summary: 'Beryl: 4 on the list.',
+      ignored: 0,
+    });
+    expect(calls).toEqual([
+      {
+        fn: 'grocery_sync_push_v2',
+        args: {
+          p_token_hash: await hashDeviceToken(TOKEN),
+          p_list: LIST,
+          p_items: null,
+          p_delivered: ids,
+        },
+      },
+    ]);
+  });
+
+  it('needs no scope', async () => {
+    const { handler } = setup();
+    expect((await handler(post('/v2/push', { list: LIST, delivered: [ID_1] }))).status).toBe(200);
+  });
+
+  it('applies the limit after parsing', async () => {
+    const ids = Array.from(
+      { length: 100 },
+      (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`,
+    );
+    const { handler } = setup();
+    const junk = `${ids.join('\n')}\n${'junk\n'.repeat(50)}`;
+    expect((await handler(post('/v2/push', { list: LIST, delivered: junk }))).status).toBe(200);
+    expect(
+      (await handler(post('/v2/push', { list: LIST, delivered: `${junk}${ID_1}` }))).status,
+    ).toBe(400);
+  });
+
+  it('parseDeliveredV2 reads missing as none', () => {
+    expect(parseDeliveredV2(undefined)).toEqual([]);
+  });
+});
+
+describe('v2 errors', () => {
+  it.each<[string, RpcResult, number, string]>([
+    [
+      'an unknown, revoked, or non-sync device (28000)',
+      { ok: false, code: '28000' },
+      401,
+      'unauthorized',
+    ],
+    ['bad input (22023)', { ok: false, code: '22023' }, 400, 'bad_request'],
+    ['another database error', { ok: false, code: '57014' }, 500, 'server_error'],
+    ['unexpected data', { ok: true, data: 'surprise' }, 500, 'server_error'],
+  ])('%s gives %i', async (_name, result, status, error) => {
+    for (const [path, body] of [
+      ['/v2/pull', {}],
+      ['/v2/push', { list: LIST, delivered: [] }],
+    ] as const) {
+      const { handler } = setup(() => result);
+      const got = await read(await handler(post(path, body)));
+      expect(got.status).toBe(status);
+      expect(got.body).toMatchObject({ version: 2, ok: false, error });
+    }
+  });
+
+  it.each<[string, () => Request, number]>([
+    ['GET', () => new Request(`${BASE}/v2/pull`), 405],
+    ['no token', () => post('/v2/push', {}, { authorization: '' }), 401],
+  ])('%s gives %i with version 2', async (_name, request, status) => {
+    const { handler, calls } = setup();
+    const got = await read(await handler(request()));
+    expect(got.status).toBe(status);
+    expect(got.body.version).toBe(2);
+    expect(calls).toEqual([]);
   });
 });

@@ -114,3 +114,97 @@ Deno.test('the pull happy path returns ids and titles', async () => {
   );
   assertEquals(body.titles, ['Rice', 'Lentils']);
 });
+
+const LINE = '6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b';
+const V2_PULL = {
+  items: [{ id: LINE, title: 'Rice', notes: null, urlPath: `/plan?line=${LINE}` }],
+  more: false,
+};
+
+const v2Request = (path: string, body: unknown) =>
+  new Request(`${URL_BASE}/functions/v1/grocery-sync/v2/${path}`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${TOKEN}` },
+    body: JSON.stringify(body),
+  });
+
+for (const [name, appUrl, expected] of [
+  [
+    'a set app URL gives full URLs',
+    'https://app.example.test/',
+    `https://app.example.test/plan?line=${LINE}`,
+  ],
+  ['an unset app URL gives paths', undefined, `/plan?line=${LINE}`],
+  ['an invalid app URL gives paths', 'not a url', `/plan?line=${LINE}`],
+] as const) {
+  Deno.test(`the v2 pull with ${name}`, async () => {
+    const seen: Seen[] = [];
+    const warn = console.warn;
+    const warnings: unknown[][] = [];
+    console.warn = (...args) => warnings.push(args);
+    try {
+      const values: Record<string, string> = {
+        SUPABASE_URL: URL_BASE,
+        SUPABASE_SECRET_KEYS: JSON.stringify({ default: 'sb_secret_test' }),
+      };
+      if (appUrl !== undefined) values.BERYL_APP_URL = appUrl;
+      const app = createApp(env(values), fakeFetch(200, V2_PULL, seen));
+      const response = await app(v2Request('pull', {}));
+      assertEquals(response.status, 200);
+      const body = await response.json();
+      assertEquals(body.version, 2);
+      assertEquals(body.urls, [expected]);
+      assertEquals(seen[0]?.url, `${URL_BASE}/rest/v1/rpc/grocery_sync_pull_v2`);
+      // One warning at start, with no value in it; none when the URL is good.
+      assertEquals(warnings.length, expected.startsWith('/') ? 1 : 0);
+      assertEquals(JSON.stringify(warnings).includes('not a url'), false);
+    } finally {
+      console.warn = warn;
+    }
+  });
+}
+
+Deno.test('the v1 pull works with no app URL', async () => {
+  const warn = console.warn;
+  console.warn = () => {};
+  try {
+    const response = await createApp(newStyle, fakeFetch(200, EMPTY_PULL))(pullRequest());
+    assertEquals(response.status, 200);
+    await response.body?.cancel();
+  } finally {
+    console.warn = warn;
+  }
+});
+
+Deno.test('the v2 push sends the v2 parameters, and 28000 gives 401', async () => {
+  const warn = console.warn;
+  console.warn = () => {};
+  try {
+    const seen: { body: unknown }[] = [];
+    const counts = { list: 'Groceries', listChanged: false, delivered: 1, open: 1 };
+    const spy: typeof fetch = (_input, init) => {
+      seen.push({ body: JSON.parse(String(init?.body)) });
+      return Promise.resolve(new Response(JSON.stringify(counts), { status: 200 }));
+    };
+    const ok = await createApp(
+      newStyle,
+      spy,
+    )(v2Request('push', { list: 'Groceries', delivered: LINE }));
+    assertEquals(ok.status, 200);
+    assertEquals((await ok.json()).summary, 'Beryl: 1 on the list.');
+    assertEquals(seen[0]?.body, {
+      p_token_hash: (seen[0]?.body as { p_token_hash: string }).p_token_hash,
+      p_list: 'Groceries',
+      p_items: null,
+      p_delivered: [LINE],
+    });
+    const denied = await createApp(
+      newStyle,
+      fakeFetch(400, { code: '28000' }),
+    )(v2Request('push', { list: 'Groceries', delivered: [] }));
+    assertEquals(denied.status, 401);
+    await denied.body?.cancel();
+  } finally {
+    console.warn = warn;
+  }
+});

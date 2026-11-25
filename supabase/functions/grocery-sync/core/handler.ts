@@ -6,19 +6,28 @@
 // the same in Deno (the Edge Function) and in Node (the tests). The database
 // call is passed in, so this file does no I/O of its own.
 //
-// Contract v1, in short (docs/grocery-sync.md has the full text):
+// Contract v1 (removed by #300) and v2, in short (docs/grocery-sync.md has
+// the full text):
 //
 //   POST .../v1/pull   body: {} or empty
 //   POST .../v1/push   body: {"items": [...], "delivered": ["<id>", ...]}
+//   POST .../v2/pull   body: {} or empty
+//   POST .../v2/push   body: {"list", "scope", "items", "delivered"}
+//                      or, to acknowledge only: {"list", "delivered"}
 //   Authorization: Bearer <device token>
 //
 // Every response is JSON with `ok`, `version`, and a one-line `summary`.
 
-import { prepareSnapshot, SNAPSHOT_LIMITS } from './snapshot.ts';
+import { cleanTextLine } from './html-text.ts';
+import { prepareSnapshot, preparePush, SNAPSHOT_LIMITS } from './snapshot.ts';
 import { pullSummary, pushSummary, type PushCounts } from './summary.ts';
+import { pullSummaryV2, pushSummaryV2 } from './summary.ts';
 import { bearerToken, hashDeviceToken } from './token.ts';
 
 export const SYNC_VERSION = 1;
+
+/** The version that the v2 routes report. */
+export const SYNC_VERSION_V2 = 2;
 
 /** Limits on one request. */
 export const REQUEST_LIMITS = {
@@ -26,11 +35,14 @@ export const REQUEST_LIMITS = {
   bodyBytes: 256 * 1024,
   /** Most queue ids acknowledged in one push. */
   delivered: 100,
+  /** Longest `list` name, after cleaning. */
+  list: 100,
   /** Most queue items returned by one pull. */
   pull: 100,
 } as const;
 
-export type SyncFunction = 'grocery_sync_pull' | 'grocery_sync_push';
+export type SyncFunction =
+  'grocery_sync_pull' | 'grocery_sync_push' | 'grocery_sync_pull_v2' | 'grocery_sync_push_v2';
 
 /** What the database call returns: data, or an error with a Postgres code. */
 export type RpcResult =
@@ -40,6 +52,11 @@ export type RpcResult =
 export interface SyncDeps {
   rpc(fn: SyncFunction, args: Record<string, unknown>): Promise<RpcResult>;
   now(): Date;
+  /**
+   * The web app's base URL, with no trailing slash. The v2 pull builds full
+   * URLs from it. When it is missing, the v2 pull returns paths instead.
+   */
+  appUrl?: string | null;
   /** Log an unexpected failure. Never pass a token or item text. */
   logError(event: string, fields: Record<string, string | number | null>): void;
 }
@@ -79,14 +96,15 @@ function json(
   status: number,
   body: Record<string, unknown>,
   extra: Record<string, string> = {},
+  version = SYNC_VERSION,
 ): Response {
-  return new Response(JSON.stringify({ version: SYNC_VERSION, ...body }), {
+  return new Response(JSON.stringify({ version, ...body }), {
     status,
     headers: { ...JSON_HEADERS, ...extra },
   });
 }
 
-function fail(code: ErrorCode, detail?: string): Response {
+function fail(code: ErrorCode, detail?: string, version = SYNC_VERSION): Response {
   const extra: Record<string, string> = {};
   if (code === 'method_not_allowed') extra.allow = 'POST';
   if (code === 'unauthorized') extra['www-authenticate'] = 'Bearer';
@@ -94,6 +112,7 @@ function fail(code: ErrorCode, detail?: string): Response {
     ERROR_STATUS[code],
     { ok: false, error: code, summary: ERROR_SUMMARY[code], ...(detail ? { detail } : {}) },
     extra,
+    version,
   );
 }
 
@@ -255,30 +274,244 @@ async function push(
   return json(200, { ok: true, summary: pushSummary(counts, skipped), ...picked, skipped });
 }
 
-const ROUTE = /\/v1\/(pull|push)\/?$/;
+const V2_DETAIL_ITEMS = '"items" is required.';
+const V2_DETAIL_EMPTY = 'Send "allowEmpty": true to clear the list.';
+
+/** A text value is split on newlines, commas, and spaces (a Shortcuts list in a text field). */
+const DELIVERED_SEPARATORS = /[\s,]+/;
+
+function lineIdOf(entry: unknown): string | null {
+  const value =
+    typeof entry === 'object' && entry !== null && !Array.isArray(entry)
+      ? (entry as Record<string, unknown>).line
+      : entry;
+  if (typeof value !== 'string') return null;
+  const id = value.trim().toLowerCase();
+  return UUID.test(id) ? id : null;
+}
+
+/**
+ * Read `delivered` for v2. It is a list or one text. A list holds line ids as
+ * text, or `{ "line", "reminderId" }`. A text is split on newlines, commas,
+ * and spaces. Only uuids are kept, in lowercase, with no repeats. The limit
+ * applies after this.
+ */
+export function parseDeliveredV2(value: unknown): string[] {
+  if (value === undefined || value === null) return [];
+  let entries: unknown[];
+  if (typeof value === 'string') entries = value.split(DELIVERED_SEPARATORS);
+  else if (Array.isArray(value)) entries = value;
+  else throw new RequestError('bad_request', '"delivered" must be a list or text.');
+
+  const ids = [...new Set(entries.map(lineIdOf).filter((id): id is string => id !== null))];
+  if (ids.length > REQUEST_LIMITS.delivered) {
+    throw new RequestError(
+      'bad_request',
+      `Acknowledge at most ${REQUEST_LIMITS.delivered} items at once.`,
+    );
+  }
+  return ids;
+}
+
+/** Turn a stored path into a full URL, or leave it as a path when there is no base. */
+export function buildUrl(appUrl: string | null | undefined, urlPath: string): string {
+  const path = urlPath.startsWith('/') && !urlPath.startsWith('//') ? urlPath : '/plan';
+  const base = (appUrl ?? '').replace(/\/+$/, '');
+  return `${base}${path}`;
+}
+
+interface PulledItemV2 {
+  id: string;
+  title: string;
+  notes: string | null;
+  urlPath: string;
+}
+
+function isPullDataV2(data: unknown): data is { items: PulledItemV2[]; more: boolean } {
+  if (!isPullData(data)) return false;
+  return data.items.every((raw) => {
+    const item = raw as unknown as Record<string, unknown>;
+    return (
+      typeof item.id === 'string' &&
+      typeof item.title === 'string' &&
+      (item.notes === null || typeof item.notes === 'string') &&
+      typeof item.urlPath === 'string'
+    );
+  });
+}
+
+async function pullV2(hash: string, deps: SyncDeps): Promise<Response> {
+  const result = await deps.rpc('grocery_sync_pull_v2', {
+    p_token_hash: hash,
+    p_max_items: REQUEST_LIMITS.pull,
+  });
+  if (!result.ok) rpcFailure('grocery_sync_pull_v2', result, deps);
+  if (!isPullDataV2(result.data)) {
+    deps.logError('grocery-sync pull returned an unexpected shape', {});
+    throw new RequestError('server_error');
+  }
+  const { more } = result.data;
+  const items = result.data.items.map((item) => ({
+    id: item.id,
+    title: item.title,
+    notes: item.notes ?? '',
+    url: buildUrl(deps.appUrl, item.urlPath),
+  }));
+  return json(
+    200,
+    {
+      ok: true,
+      summary: pullSummaryV2(items.length, more),
+      count: items.length,
+      more,
+      items,
+      ids: items.map((item) => item.id),
+      titles: items.map((item) => item.title),
+      notes: items.map((item) => item.notes),
+      urls: items.map((item) => item.url),
+    },
+    {},
+    SYNC_VERSION_V2,
+  );
+}
+
+function count(record: Record<string, unknown>, key: string): number {
+  const value = record[key];
+  return typeof value === 'number' ? value : 0;
+}
+
+/** Read the v2 push result. Only `list`, `listChanged`, `delivered`, and `open` must be there. */
+function readPushResultV2(data: unknown): Record<string, unknown> | null {
+  if (typeof data !== 'object' || data === null) return null;
+  const record = data as Record<string, unknown>;
+  const ok =
+    typeof record.list === 'string' &&
+    typeof record.listChanged === 'boolean' &&
+    typeof record.delivered === 'number' &&
+    typeof record.open === 'number';
+  return ok ? record : null;
+}
+
+/** Read `list`: required text, cleaned, 1 to 100 characters. */
+function parseList(value: unknown): string {
+  const list = typeof value === 'string' ? cleanTextLine(value) : '';
+  if (list === '') throw new RequestError('bad_request', '"list" is required.');
+  if (Array.from(list).length > REQUEST_LIMITS.list) {
+    throw new RequestError(
+      'bad_request',
+      `"list" must be at most ${REQUEST_LIMITS.list} characters.`,
+    );
+  }
+  return list;
+}
+
+interface PushPlan {
+  /** Null for the acknowledge-only form. */
+  items: unknown[] | null;
+  ignored: number;
+  skipped: number;
+}
+
+/** Check and clean `items` and `scope`. A body with no `items` and a `delivered` only acknowledges. */
+function planPush(body: Record<string, unknown>, deps: SyncDeps): PushPlan {
+  if (body.items === undefined) {
+    if (body.delivered === undefined) throw new RequestError('bad_request', V2_DETAIL_ITEMS);
+    return { items: null, ignored: 0, skipped: 0 };
+  }
+  if (body.scope !== 'marked' && body.scope !== 'all') {
+    throw new RequestError('bad_request', '"scope" must be "marked" or "all".');
+  }
+  if (!Array.isArray(body.items)) {
+    throw new RequestError('bad_request', '"items" must be a list.');
+  }
+  if (body.items.length > SNAPSHOT_LIMITS.items) {
+    throw new RequestError('too_large', `Send at most ${SNAPSHOT_LIMITS.items} items.`);
+  }
+  const prepared = preparePush(body.items, body.scope, deps.now());
+  // An empty list marks every Beryl line on this list as removed, so it needs
+  // a sign that the phone meant it. This covers a list that scope "all"
+  // emptied, too.
+  if (prepared.items.length === 0 && body.allowEmpty !== true) {
+    throw new RequestError('bad_request', V2_DETAIL_EMPTY);
+  }
+  return { items: prepared.items, ignored: prepared.ignored, skipped: prepared.skipped };
+}
+
+async function pushV2(
+  hash: string,
+  body: Record<string, unknown>,
+  deps: SyncDeps,
+): Promise<Response> {
+  const list = parseList(body.list);
+  const plan = planPush(body, deps);
+  const delivered = parseDeliveredV2(body.delivered);
+  const args = { p_token_hash: hash, p_list: list, p_items: plan.items, p_delivered: delivered };
+
+  let result = await deps.rpc('grocery_sync_push_v2', args);
+  // A rare deadlock with an admin deleting a catalog ingredient: try once more.
+  if (!result.ok && result.code === '40P01') result = await deps.rpc('grocery_sync_push_v2', args);
+  if (!result.ok) rpcFailure('grocery_sync_push_v2', result, deps);
+  const data = readPushResultV2(result.data);
+  if (data === null) {
+    deps.logError('grocery-sync push returned an unexpected shape', {});
+    throw new RequestError('server_error');
+  }
+  const counts = {
+    delivered: count(data, 'delivered'),
+    bought: count(data, 'bought'),
+    removed: count(data, 'removed'),
+    open: count(data, 'open'),
+  };
+  return json(
+    200,
+    {
+      ok: true,
+      summary: pushSummaryV2(counts, plan.items === null, plan.skipped),
+      list: data.list,
+      listChanged: data.listChanged,
+      seen: count(data, 'seen'),
+      delivered: counts.delivered,
+      bought: counts.bought,
+      removed: counts.removed,
+      unknown: count(data, 'unknown'),
+      ignored: plan.ignored,
+      skipped: plan.skipped,
+      open: counts.open,
+    },
+    {},
+    SYNC_VERSION_V2,
+  );
+}
+
+const ROUTE = /\/v([12])\/(pull|push)\/?$/;
 
 /** Build the request handler. */
 export function createGrocerySyncHandler(deps: SyncDeps): (request: Request) => Promise<Response> {
   return async (request) => {
+    let version = SYNC_VERSION;
     try {
-      const route = ROUTE.exec(new URL(request.url).pathname)?.[1];
-      if (route === undefined) return fail('not_found');
-      if (request.method !== 'POST') return fail('method_not_allowed');
+      const match = ROUTE.exec(new URL(request.url).pathname);
+      if (match === null) return fail('not_found');
+      const v2 = match[1] === '2';
+      const route = match[2];
+      if (v2) version = SYNC_VERSION_V2;
+      if (request.method !== 'POST') return fail('method_not_allowed', undefined, version);
 
       // Check the token's shape before reading the body. The database check
       // comes later, with the call itself. Every failure looks the same.
       const token = bearerToken(request.headers.get('authorization'));
-      if (token === null) return fail('unauthorized');
+      if (token === null) return fail('unauthorized', undefined, version);
 
       const body = parseObject(await readBody(request));
       const hash = await hashDeviceToken(token);
+      if (v2) return route === 'pull' ? await pullV2(hash, deps) : await pushV2(hash, body, deps);
       return route === 'pull' ? await pull(hash, deps) : await push(hash, body, deps);
     } catch (error) {
-      if (error instanceof RequestError) return fail(error.code, error.detail);
+      if (error instanceof RequestError) return fail(error.code, error.detail, version);
       deps.logError('grocery-sync failed', {
         error: error instanceof Error ? error.name : 'unknown',
       });
-      return fail('server_error');
+      return fail('server_error', undefined, version);
     }
   };
 }
