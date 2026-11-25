@@ -1,7 +1,7 @@
-import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { firstLetter, swatchNumber } from '../../lib/ui/swatch';
 import { Card } from './card';
+import { PickBox, PickTitle, type Pick } from './pick-box';
 
 interface ListCardProps {
   href: string;
@@ -14,14 +14,18 @@ interface ListCardProps {
   note?: ReactNode;
   /** A signed address for a small picture. It replaces the letter tile. */
   imageSrc?: string | null;
+  /** Make the card selectable. See `Pick`. Leave it out for a plain link card. */
+  pick?: Pick;
 }
 
 /**
  * The roomy list item: a swatch tile with the first letter of the title,
  * then the title, a meta line, and pills. The whole card is one link. Render
- * it inside a `ul` of class `card-list`.
+ * it inside a `ul` of class `card-list`. With `pick`, the card also holds a tick
+ * box over the tile's corner, and in select mode (`pick.active`) the title is
+ * its label and the link pauses. The tile, text, and size do not change.
  */
-export function ListCard({ href, title, meta, pills, note, imageSrc }: ListCardProps) {
+export function ListCard({ href, title, meta, pills, note, imageSrc, pick }: ListCardProps) {
   return (
     <Card as="li" className="list-card">
       {imageSrc ? (
@@ -45,11 +49,12 @@ export function ListCard({ href, title, meta, pills, note, imageSrc }: ListCardP
           {firstLetter(title)}
         </span>
       )}
+      {pick ? <PickBox pick={pick} /> : null}
       <div className="list-card-text">
         <h2 className="card-title">
-          <Link href={href} className="stretched">
+          <PickTitle pick={pick} href={href} className="stretched">
             {title}
-          </Link>
+          </PickTitle>
         </h2>
         {meta ? <p className="list-card-meta">{meta}</p> : null}
         {pills ? <div className="pill-row">{pills}</div> : null}

@@ -175,7 +175,7 @@ The reasons, in plain words:
 
 The database stores only a yes or no for each line (`needs_review`). The recipe page works out the reasons again from the original text when it shows them.
 
-To fix a flagged line, use the [needs-attention list](needs-attention.md), which is the "To fix" section of the Import tab. A flagged line on a recipe page links to it. Each line there has a quiet action to keep it, fix its reading, match it to a known ingredient, or add a new ingredient. You can also edit the line's text.
+To fix a flagged line, use the [needs-attention list](needs-attention.md), which is the To fix sub tab of Recipes. A flagged line on a recipe page links to it. Each line there has a quiet action to keep it, fix its reading, match it to a known ingredient, or add a new ingredient. You can also edit the line's text.
 
 ### The Check control
 
@@ -254,13 +254,13 @@ A recipe is reviewed once a person saves it in the editor. Changing its status, 
 Select mode sets the status of many recipes in one step, for example after a large import.
 
 1. Optionally choose **Review: Not reviewed yet**, and press **Load more** until the recipes you want are shown.
-2. Press **Select** above the list. Each row becomes a checkbox. A tap anywhere on a row ticks it.
+2. Press **Select** above the list. A tick box comes in on each row, and the row links pause. A tap anywhere on a row ticks it.
 3. Press **Select all shown**, or tick rows one by one. The bar at the bottom says how many are selected.
 4. Press **Keep**, or **To try** or **Retire**.
 
 The list refreshes in place and the ticks clear. The bar says how many changed, such as "Marked 50 recipes as keep." A status change does not mark a recipe reviewed, so with "Not reviewed yet" chosen the changed recipes stay in the list. Press **Done** to leave select mode. After an error the ticks stay.
 
-Select mode always shows compact rows, whatever the density. Without JavaScript it is a plain form: the buttons still work, but there is no count and no "Select all shown".
+The list is the same list in both modes, in either density. It is one markup, inside the bulk form (`BulkStatusForm`): each row holds a tick box (`PickBox`) that is disabled and hidden until select mode, and its title is a link until select mode, then the box's label (`PickTitle`). Select mode adds only the tick boxes and the bulk bar, so every row keeps its order, its picture, and its height, and the page keeps its scroll position (the Select link does not scroll). A roomy card shows the box over the corner of its tile. A compact row makes room for it at the start, so a long title may wrap a line sooner. The box comes in with a short fade and the bar slides up. Both are off with `prefers-reduced-motion`. Leaving select mode clears the ticks. The compact row is drawn in `recipe-results.tsx` with the same classes as `ListRow`, because `ListRow` has no tick box. Without JavaScript it is a plain form: the buttons still work, but there is no count and no "Select all shown".
 
 The change is one call per 200 selected recipes to `public.set_recipes_status(recipe_ids uuid[], new_status recipe_status)`, which returns the number changed. You can select up to 1,000 recipes, the most the list shows. The app sends them in batches of 200 and adds up the counts. If a batch fails, the error says how many were changed before it, and the earlier batches stay changed.
 
@@ -389,7 +389,7 @@ The form keeps what you typed and shows a plain message:
 | No recipe data      | This page has no recipe data we can read. A link offers to add the recipe by hand.      |
 | Paywalled page      | This recipe is behind a paywall, so we cannot read it. A link offers to add it by hand. |
 
-A failed import, a paywalled page, or a page with no recipe data, is also added to the [needs-attention list](needs-attention.md) (the "To fix" section of the Import page) as "Import did not finish". It holds the address (without any password) and a short reason. If adding it fails, you see no change.
+A failed import, a paywalled page, or a page with no recipe data, is also added to the [needs-attention list](needs-attention.md) (the To fix sub tab of Recipes) as "Import did not finish". It holds the address (without any password) and a short reason. If adding it fails, you see no change.
 
 ### Paywalled and preview-only pages
 
@@ -467,7 +467,7 @@ A picture that cannot be kept never stops the save. The recipe is saved without 
 
 ### Showing it
 
-- **List.** A roomy card shows the thumbnail in place of the letter tile. A recipe with no picture keeps the letter. The compact rows and select mode show neither.
+- **List.** A roomy card shows the thumbnail in place of the letter tile. A recipe with no picture keeps the letter. The compact rows show neither. Select mode keeps the pictures.
 - **Recipe page.** The picture is at the top, under the title, in a 3 by 2 frame with the card outline.
 - Both use plain `img` elements with an empty `alt`, because the title already names the dish. They do not use `next/image`: the address is signed and changes on every load, so an image proxy would add a way to fetch any host and a cache that never hits.
 - The server makes a signed address for each picture on each page load, with `createSignedUrls`. It is valid for one hour. The server uses the signed-in member's own client, so the storage policy decides who gets one.
@@ -676,7 +676,7 @@ Admins and editors can bring the recipes in one Instagram Saved collection into 
 1. In Instagram, open Accounts Center, then Your information and permissions, then Export your information. Choose Create export, then Export to device.
 2. Choose Customise information and pick Saved only. Set the date range to All time and the format to JSON. Media quality does not matter: we never read photos.
 3. Instagram emails when the export is ready. Download the `.zip`. It stays available for a few days.
-4. Open the Import tab and find "From Instagram". Choose the `.zip`, or the `saved_collections.json` file from inside it. Type the collection name as it shows in Instagram. Case does not matter.
+4. Open the Import tab and find "From Instagram". Choose the `.zip`, or the `saved_collections.json` file from inside it. Type the collection name as it shows in Instagram. Case does not matter. When no collection has that name, the page says "No saved collection named ..." and lists the names found in the file.
 5. Press "Import posts". The page reads up to 50 posts, one at a time, so it takes a minute or two.
 6. The report shows three lists: imported (each links to its recipe), no recipe found, and failed (with a reason).
 7. If the collection has more posts, the report says where it stopped, and "Start from post" is filled in. Choose the file again and press "Import posts" to carry on.
@@ -691,6 +691,7 @@ Checked on 2026-11-18 against open-source readers of the export (see [Sources](#
 - It holds `{"saved_saved_collections": [row, ...]}`. Each row has `title` and `string_map_data`, an object of labelled entries. Each entry has some of `value`, `href`, and `timestamp`.
 - Rows are in order. A header row has no `href`. It names a collection in its `Name` entry (`name` in older exports), with `Creation Time` and `Update Time`. The rows after it, up to the next header, are that collection's posts. A post row has an entry with the post's `href` (labelled `Name`, or `shared by` in older exports) and an `Added Time`.
 - Labels are in the export's language, so a header is told from a post by whether it has an `href`.
+- **New shape (seen 2026-11-22, issue #337).** The file is a top-level array, one entry per collection: `{"timestamp", "media", "label_values"}`. `label_values` holds `{label, value}` entries (`Name` is the collection name, then `Type`, `Privacy`, and `Update time` as `timestamp_value`) and one `{title, dict}` entry. Its `dict` nests the posts, a few levels down, and each post has a `URL` entry with `value` and `href` set to the post link. We read the collection name from the `Name` entry (else the first entry with text), then take every `href` and `value` string inside the `dict` nesting (to 12 levels) that is an Instagram post link. An array with no `label_values` is not an export. The reader picks the shape by whether the file is an array or an object.
 - `saved_posts.json` (`{"saved_saved_media": [...]}`) lists every saved post with no collection. It cannot narrow the import to one collection, so the page asks for the collections file instead.
 - Only `/p/<code>/` and `/reel/<code>/` links on `instagram.com` are kept, written as `https://www.instagram.com/p/<code>/`. Other links in the file are ignored. A post saved twice is read once.
 

@@ -15,6 +15,12 @@
 //     entry with the post's `href`.
 //   - The labels are in the export's language, so a header is told from a
 //     post by whether it has an `href`, not by its labels.
+//   - Newer exports (seen 2026-11) hold a top-level array instead. Each entry is
+//     one collection: `{ timestamp, media, label_values }`. `label_values`
+//     holds `{ label, value }` entries (the one labelled "Name" is the
+//     collection name) and one `{ title, dict }` entry whose `dict` nests the
+//     posts. Post links are `href` (or `value`) strings anywhere inside that
+//     nesting, so every nested level is walked, to a capped depth.
 //   - `saved_posts.json` (`saved_saved_media`) lists every saved post with no
 //     collection. It cannot narrow to one collection, so it is refused with
 //     its own reason.
@@ -141,8 +147,75 @@ function headerName(entries: readonly Record<string, unknown>[], row: unknown): 
   return null;
 }
 
+/** Nesting levels walked inside one new-shape collection. */
+const NEW_SHAPE_DEPTH = 12;
+
+/** The name of a new-shape collection: its "Name" entry, else its first text entry. */
+function newShapeName(labelValues: readonly unknown[]): string | null {
+  const entries = labelValues.filter(isObject);
+  const named = entries.find((e) => e['label'] === 'Name' || e['label'] === 'name');
+  for (const entry of named === undefined ? entries : [named, ...entries]) {
+    const value = stringField(entry, 'value');
+    if (value !== null) return cleanName(value);
+  }
+  return null;
+}
+
+/** Every `href` and `value` string under a node, to a capped depth, in order. */
+function collectLinks(node: unknown, depth: number, out: string[]): void {
+  if (depth > NEW_SHAPE_DEPTH || out.length >= INSTAGRAM_EXPORT_LIMITS.rows) return;
+  if (Array.isArray(node)) {
+    for (const item of node) collectLinks(item, depth + 1, out);
+    return;
+  }
+  if (!isObject(node)) return;
+  for (const key of ['href', 'value']) {
+    const text = stringField(node, key);
+    if (text !== null && text.length <= INSTAGRAM_EXPORT_LIMITS.href) out.push(text);
+  }
+  collectLinks(node['dict'], depth + 1, out);
+}
+
+/** Read the new shape: a top-level array, one entry per collection. */
+function readNewShape(rows: readonly unknown[]): InstagramCollection[] {
+  const collections: InstagramCollection[] = [];
+  for (const row of rows.slice(0, INSTAGRAM_EXPORT_LIMITS.rows)) {
+    if (!isObject(row) || !Array.isArray(row['label_values'])) continue;
+    const labelValues: unknown[] = row['label_values'];
+    const name = newShapeName(labelValues);
+    if (name === null || name === '') continue;
+    if (collections.length >= INSTAGRAM_EXPORT_LIMITS.collections) break;
+    const hrefs: string[] = [];
+    collectLinks(
+      labelValues.filter((entry) => isObject(entry) && 'dict' in entry),
+      0,
+      hrefs,
+    );
+    const seen = new Set<string>();
+    const posts: InstagramPostLink[] = [];
+    for (const href of hrefs) {
+      const link = parseInstagramPostUrl(href);
+      if (link === null || seen.has(link.code)) continue;
+      seen.add(link.code);
+      posts.push(link);
+    }
+    collections.push({ name, posts });
+  }
+  return collections;
+}
+
+/** True when a top-level array looks like new-shape collections. */
+function looksNewShape(rows: readonly unknown[]): boolean {
+  return rows.some((row) => isObject(row) && Array.isArray(row['label_values']));
+}
+
 /** Read a parsed saved-collections file. Never throws. */
 export function readInstagramExport(json: unknown): InstagramExportRead {
+  if (Array.isArray(json)) {
+    return looksNewShape(json)
+      ? { kind: 'collections', collections: readNewShape(json) }
+      : { kind: 'unknown' };
+  }
   if (!isObject(json)) return { kind: 'unknown' };
   const rows = json['saved_saved_collections'];
   if (!Array.isArray(rows)) {

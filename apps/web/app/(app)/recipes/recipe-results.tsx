@@ -1,8 +1,8 @@
 import Link from 'next/link';
 import { Card } from '../../../components/ui/card';
 import { ListCard } from '../../../components/ui/list-card';
-import { ListRow } from '../../../components/ui/list-row';
 import { CookPicture, LogoBust } from '../../../components/ui/logo';
+import { PickBox, PickTitle } from '../../../components/ui/pick-box';
 import { RolePill, StatusPill } from '../../../components/ui/pill';
 import { getAppearance } from '../../../lib/appearance/server';
 import {
@@ -30,18 +30,19 @@ function detailParts(recipe: RecipeListItem): string[] {
 }
 
 /**
- * One row in select mode. The whole row is the checkbox's label, so a tap
- * anywhere on it ticks the recipe. The title is the label's text.
+ * One compact row. It is the same row in select mode: the tick box is always
+ * in the markup, and select mode only turns it on and makes the title its
+ * label. `ListRow` has no tick box, so the row is drawn here with its classes.
  */
-function SelectRow({ recipe }: { recipe: RecipeListItem }) {
-  const inputId = `pick-${recipe.id}`;
+function CompactRow({ recipe, selecting }: { recipe: RecipeListItem; selecting: boolean }) {
+  const pick = { name: 'id', value: recipe.id, active: selecting };
   return (
-    <li className="list-row select-row">
-      <input type="checkbox" id={inputId} name="id" value={recipe.id} />
+    <li className="list-row">
+      <PickBox pick={pick} />
       <div className="list-row-text">
-        <label htmlFor={inputId} className="stretched list-row-title">
+        <PickTitle pick={pick} href={`/recipes/${recipe.id}`} className="stretched list-row-title">
           {recipe.title}
-        </label>
+        </PickTitle>
         <p className="list-row-summary">
           {[ROLE_LABELS[recipe.role], ...detailParts(recipe)].join(' · ')}
         </p>
@@ -91,9 +92,11 @@ function ListPaging({ filters, hasMore }: { filters: RecipeFilters; hasMore: boo
 
 /**
  * The recipes that match `filters`: cards or rows by density, an empty note,
- * and "Load more". In select mode the rows are checkboxes in a form that sets
- * the status of many recipes at once. It loads its own data, so the page can show the search form
- * at once and put this behind a `Suspense` boundary with a loading state. The
+ * and "Load more". The list has one markup in both modes, inside the bulk form.
+ * Select mode (`filters.select`) turns on each row's tick box, makes the title
+ * its label, and adds the bulk bar, so the rows keep their size, order, and
+ * pictures. It loads its own data, so the page can show the search form at
+ * once and put this behind a `Suspense` boundary with a loading state. The
  * page has already checked the role, and row-level security guards the query.
  */
 export async function RecipeResults({ filters }: { filters: RecipeFilters }) {
@@ -102,9 +105,9 @@ export async function RecipeResults({ filters }: { filters: RecipeFilters }) {
     listRecipes(filters),
   ]);
   const filtered = hasActiveFilters(filters);
-  // Only the roomy cards show a picture. Signing makes one call for the page.
+  // Only the roomy cards show a picture, in select mode too. Signing makes one call for the page.
   const thumbs =
-    items.length > 0 && !filters.select && density !== 'compact'
+    items.length > 0 && density !== 'compact'
       ? await signRecipeImages(await createRecipesClient(), items, 'thumb')
       : new Map<string, string>();
 
@@ -119,50 +122,38 @@ export async function RecipeResults({ filters }: { filters: RecipeFilters }) {
             Add recipe
           </Link>
         </div>
-      ) : filters.select ? (
-        <BulkStatusForm>
-          <Card flush>
-            <ul className="row-list" aria-label="Recipes to select">
+      ) : (
+        <BulkStatusForm selecting={filters.select}>
+          {density === 'compact' ? (
+            <Card flush>
+              <ul className="row-list" data-select={filters.select ? '' : undefined}>
+                {items.map((recipe) => (
+                  <CompactRow key={recipe.id} recipe={recipe} selecting={filters.select} />
+                ))}
+              </ul>
+            </Card>
+          ) : (
+            <ul className="card-list" data-select={filters.select ? '' : undefined}>
               {items.map((recipe) => (
-                <SelectRow key={recipe.id} recipe={recipe} />
+                <ListCard
+                  key={recipe.id}
+                  href={`/recipes/${recipe.id}`}
+                  title={recipe.title}
+                  meta={detailParts(recipe).join(' · ') || undefined}
+                  pills={
+                    <>
+                      <StatusPill status={recipe.status} />
+                      <RolePill role={recipe.role} />
+                    </>
+                  }
+                  note={recipe.needs_review ? REVIEW_NOTE : undefined}
+                  imageSrc={thumbs.get(recipe.id)}
+                  pick={{ name: 'id', value: recipe.id, active: filters.select }}
+                />
               ))}
             </ul>
-          </Card>
+          )}
         </BulkStatusForm>
-      ) : density === 'compact' ? (
-        <Card flush>
-          <ul className="row-list">
-            {items.map((recipe) => (
-              <ListRow
-                key={recipe.id}
-                href={`/recipes/${recipe.id}`}
-                title={recipe.title}
-                summary={[ROLE_LABELS[recipe.role], ...detailParts(recipe)].join(' · ')}
-                trailing={<StatusPill status={recipe.status} />}
-                note={recipe.needs_review ? REVIEW_NOTE : undefined}
-              />
-            ))}
-          </ul>
-        </Card>
-      ) : (
-        <ul className="card-list">
-          {items.map((recipe) => (
-            <ListCard
-              key={recipe.id}
-              href={`/recipes/${recipe.id}`}
-              title={recipe.title}
-              meta={detailParts(recipe).join(' · ') || undefined}
-              pills={
-                <>
-                  <StatusPill status={recipe.status} />
-                  <RolePill role={recipe.role} />
-                </>
-              }
-              note={recipe.needs_review ? REVIEW_NOTE : undefined}
-              imageSrc={thumbs.get(recipe.id)}
-            />
-          ))}
-        </ul>
       )}
 
       <ListPaging filters={filters} hasMore={hasMore} />

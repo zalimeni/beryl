@@ -249,6 +249,103 @@
   transform: rotate(45deg);
 }
 
+/* Select mode ------------------------------------------------------------ */
+
+/* The tick box is in a selectable row in both modes (see `pick-box.tsx`), so
+   select mode changes the row's controls and nothing else. Off, it is hidden,
+   which also takes it out of the tab order and the accessibility tree. On a
+   `ul[data-select]` it shows. */
+.pick {
+  display: grid;
+  place-items: center;
+  flex: none;
+  visibility: hidden;
+  opacity: 0;
+}
+
+[data-select] .pick {
+  visibility: visible;
+  opacity: 1;
+}
+
+/* A compact row: the box comes in at the start of the row. Its width grows
+   from nothing, and the negative margin cancels the row's gap until then. */
+.list-row > .pick {
+  width: 0;
+  margin-right: calc(var(--space-3) * -1);
+}
+
+[data-select] .list-row > .pick {
+  width: 1.5rem;
+  margin-right: 0;
+}
+
+/* A roomy card: the box sits over the tile's corner, so the card, the tile,
+   and the text stay exactly where they were. */
+.list-card > .pick {
+  position: absolute;
+  z-index: 1;
+  top: calc(var(--space-4) + var(--space-1));
+  left: calc(var(--space-4) + var(--space-1));
+}
+
+/* The box sits above the stretched title, so a tap on it still lands. */
+.pick input {
+  position: relative;
+  z-index: 1;
+}
+
+label.stretched {
+  cursor: pointer;
+}
+
+/* A ticked row has a heavier accent edge as well as its ticked box, so the
+   state is never shown by colour alone. */
+.list-row:has(.pick input:checked) {
+  box-shadow: inset 4px 0 0 var(--accent);
+}
+
+.list-card:has(.pick input:checked) {
+  box-shadow:
+    inset 4px 0 0 var(--accent),
+    var(--shadow);
+}
+
+.list-row:has(.pick input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: -4px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pick {
+    transition:
+      opacity 0.18s ease,
+      visibility 0s linear 0.18s;
+  }
+
+  [data-select] .pick {
+    transition:
+      opacity 0.18s ease,
+      visibility 0s;
+  }
+
+  .list-row > .pick {
+    transition:
+      width 0.18s ease,
+      margin-right 0.18s ease,
+      opacity 0.18s ease,
+      visibility 0s linear 0.18s;
+  }
+
+  [data-select] .list-row > .pick {
+    transition:
+      width 0.18s ease,
+      margin-right 0.18s ease,
+      opacity 0.18s ease,
+      visibility 0s;
+  }
+}
+
 /* Pill ------------------------------------------------------------------- */
 
 .pill {
