@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { Card } from '../../../components/ui/card';
 import { CookPicture } from '../../../components/ui/logo';
 import { Page } from '../../../components/ui/page';
@@ -32,7 +33,16 @@ export default async function GroceriesPage() {
         {view.open.length === 0 ? (
           <div className="empty">
             <CookPicture pose="thumbs-up" size={120} />
-            <p>Nothing on the list just now.</p>
+            <p>Nothing on the list just now. Here is how to fill it.</p>
+            <ol className="grocery-steps">
+              <li>
+                Plan some meals on <Link href="/plan">Plan</Link>, or open a recipe.
+              </li>
+              <li>Press &quot;Add to groceries&quot;.</li>
+              <li>Check the list.</li>
+              <li>Press &quot;Send to list&quot;.</li>
+              <li>On your iPhone, run the &quot;Beryl to Groceries&quot; Shortcut.</li>
+            </ol>
           </div>
         ) : (
           <Card>
