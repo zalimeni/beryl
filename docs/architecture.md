@@ -338,7 +338,7 @@ Supabase deploys only `supabase/functions/`. A function cannot import `@beryl/co
 
 ### 6.5 `grocery-sync`
 
-Contract: [Grocery sync](grocery-sync.md). Planned (#291): `POST .../v2/pull` and `POST .../v2/push`. The function also checks the marker and reads the `BERYL_APP_URL` setting.
+Contract: [Grocery sync](grocery-sync.md). Routes: `POST .../v2/pull` and `POST .../v2/push` (#127). The v1 routes stay until #300 removes them. The push refuses an empty snapshot unless the body says `allowEmpty: true`, and has an acknowledge-only form that sends `delivered` and no `items`. With `scope: "all"` it drops every item that is not marked before the database call. `app.ts` reads the `BERYL_APP_URL` setting and passes it in. When the setting is missing, the v2 pull still works and returns paths instead of full URLs, and the function logs one warning at start.
 
 Authentication and data access:
 
