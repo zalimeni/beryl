@@ -61,3 +61,10 @@
 .settings-item > .pill {
   align-self: flex-start;
 }
+
+/* Sign out is the last thing on the More page. The page already clears the
+   tab bar; this keeps it off the edge of the card above and the bottom. */
+.more-sign-out {
+  margin-top: var(--space-4);
+  margin-bottom: var(--space-4);
+}
