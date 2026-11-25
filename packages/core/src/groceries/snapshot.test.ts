@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { readdirSync, readFileSync } from 'node:fs';
 import { BERYL_MARKER } from './combine';
 import {
   lineIdFromUrl,
@@ -6,6 +7,8 @@ import {
   normalizeGroceryTitle,
   parseCompleted,
   parseCompletionDate,
+  PUSH_ISO_DATE_TIME,
+  preparePush,
   prepareSnapshot,
   SNAPSHOT_LIMITS,
   type SnapshotEntry,
@@ -206,5 +209,28 @@ describe('v2 push helpers', () => {
     [`/plan?line=${LINE}&pad=${'x'.repeat(500)}`, null],
   ])('lineIdFromUrl(%j) is %j', (url, expected) => {
     expect(lineIdFromUrl(url)).toBe(expected);
+  });
+});
+
+describe('the push date rule', () => {
+  it('is the pattern in the push migration', () => {
+    const dir = new URL('../../../../supabase/migrations/', import.meta.url);
+    const file = readdirSync(dir).find((name) => name.endsWith('_grocery_sync_push_v2.sql'));
+    const sql = readFileSync(new URL(file ?? 'missing', dir), 'utf8');
+    const pattern = /c_iso constant text :=\s*'([^']+)'/.exec(sql)?.[1];
+    expect(pattern).toBe(PUSH_ISO_DATE_TIME.source.replace(/\\\./g, '\\.'));
+  });
+
+  it.each<[string, string | null]>([
+    ['2026-11-14T09:30:00-08:00', '2026-11-14T17:30:00.000Z'],
+    ['2026-11-14 09:30:00Z', '2026-11-14T09:30:00.000Z'],
+    ['2026-11-14t09:30:00z', '2026-11-14T09:30:00.000Z'],
+    ['2026-11-14T09:30:00', null],
+    ['yesterday', null],
+  ])('sends %j as %j', (completedAt, expected) => {
+    const url = `/plan?line=${LINE}`;
+    const { items } = preparePush([{ title: 'x', url, completedAt }], 'marked', NOW);
+    expect(items[0]?.completedAt).toBe(expected);
+    if (expected !== null) expect(PUSH_ISO_DATE_TIME.test(expected)).toBe(true);
   });
 });

@@ -190,6 +190,14 @@ export function prepareSnapshot(rawItems: readonly unknown[], now: Date): Prepar
  */
 export const MARKER = 'via Beryl';
 
+/**
+ * The date rule of `grocery_sync_push_v2` (`c_iso` in its migration). A
+ * `completedAt` that fails it makes the whole push fail with 22023, so a
+ * date is sent only when it passes. A test keeps this equal to the SQL.
+ */
+export const PUSH_ISO_DATE_TIME =
+  /^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(:[0-9]{2}(\.[0-9]{1,9})?)?(Z|[+-][0-9]{2}(:?[0-9]{2})?)$/;
+
 /** Longest URL that is read. A longer one is ignored. */
 const URL_LIMIT = 500;
 
@@ -264,7 +272,8 @@ export function preparePush(
       skipped += 1;
       return;
     }
-    const completedAt = parseCompletionDate(item.completedAt, now);
+    const parsedAt = parseCompletionDate(item.completedAt, now);
+    const completedAt = parsedAt !== null && PUSH_ISO_DATE_TIME.test(parsedAt) ? parsedAt : null;
     const completed = parseCompleted(item.completed);
     items.push({
       line: line ?? `x:${index}`,

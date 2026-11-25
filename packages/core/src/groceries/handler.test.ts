@@ -611,6 +611,27 @@ describe('v2 push: acknowledge only', () => {
   });
 });
 
+describe('v2 push: the rpc body', () => {
+  // PostgREST finds a function with no defaults only when every argument is
+  // in the body. JSON.stringify drops undefined, so each key must hold a
+  // value or null.
+  it.each<[string, unknown]>([
+    ['the full form', { list: LIST, scope: 'marked', items: [MARKED] }],
+    [
+      'the full form, empty with allowEmpty',
+      { list: LIST, scope: 'all', items: [], allowEmpty: true },
+    ],
+    ['acknowledge only', { list: LIST, delivered: [ID_1] }],
+    ['acknowledge only, empty', { list: LIST, delivered: '' }],
+    ['acknowledge only, null', { list: LIST, delivered: null }],
+  ])('has all four keys in %s', async (_name, request) => {
+    const { handler, calls } = setup();
+    expect((await handler(post('/v2/push', request))).status).toBe(200);
+    const sent = JSON.parse(JSON.stringify(calls[0]?.args)) as Record<string, unknown>;
+    expect(Object.keys(sent).sort()).toEqual(['p_delivered', 'p_items', 'p_list', 'p_token_hash']);
+  });
+});
+
 describe('v2 errors', () => {
   it.each<[string, RpcResult, number, string]>([
     [
