@@ -55,7 +55,7 @@ beforeAll(async () => {
 // Runs as the owner, which bypasses RLS.
 beforeEach(async () => {
   await db.exec(`
-    truncate public.members, public.grocery_devices, public.capture_rate_limits,
+    truncate public.members, public.grocery_devices, public.recipes_rate_limits,
       public.recipes, public.attention_items, public.canonical_ingredients cascade;
   `);
   // Every issuer starts as a member. Then the former issuer leaves, and
@@ -67,11 +67,11 @@ beforeEach(async () => {
   );
   await db.query(
     `insert into public.grocery_devices (id, name, token_hash, created_by, purpose, revoked_at) values
-       ($1, 'Admin phone', $2, $3, 'capture', null),
-       ($4, 'Editor phone', $5, $6, 'capture', null),
-       ($7, 'Former phone', $8, $9, 'capture', null),
-       ($10, 'Orphan phone', $11, $3, 'capture', null),
-       ($12, 'Old phone', $13, $3, 'capture', now()),
+       ($1, 'Admin phone', $2, $3, 'recipes', null),
+       ($4, 'Editor phone', $5, $6, 'recipes', null),
+       ($7, 'Former phone', $8, $9, 'recipes', null),
+       ($10, 'Orphan phone', $11, $3, 'recipes', null),
+       ($12, 'Old phone', $13, $3, 'recipes', now()),
        ($14, 'Shop phone', $15, $3, 'sync', null)`,
     [
       ids.adminDevice,
@@ -131,7 +131,7 @@ const failed = (code: string) => ({ status: 'error', code });
 const begin = (token: TokenName, urls: string[] = [URL_A]) =>
   run<{ existing: { id: string; title: string } | null }>(
     service,
-    'select public.capture_begin($1, $2) as v',
+    'select public.recipes_begin($1, $2) as v',
     [hashes[token], urls],
   );
 
@@ -168,7 +168,7 @@ const save = (
 ) =>
   run<{ id: string; title: string; already: boolean }>(
     service,
-    'select public.capture_save_recipe($1, $2, $3, $4) as v',
+    'select public.recipes_save_recipe($1, $2, $3, $4) as v',
     [hashes[token], JSON.stringify(recipe), JSON.stringify(rows), partial],
   );
 
@@ -180,7 +180,7 @@ const recordFailure = (
 ) =>
   run<{ recorded: boolean }>(
     service,
-    'select public.capture_record_failure($1, $2, $3, $4, $5) as v',
+    'select public.recipes_record_failure($1, $2, $3, $4, $5) as v',
     [hashes[token], url, reason, 'A shared link had no recipe we could read.', text],
   );
 
@@ -193,11 +193,11 @@ async function scalar<T>(sql: string, params: unknown[] = []): Promise<T> {
 // Shape and grants
 // ---------------------------------------------------------------------
 
-describe('capture_rate_limits', () => {
+describe('recipes_rate_limits', () => {
   it('has row-level security on', async () => {
     expect(
       await scalar<boolean>(
-        `select relrowsecurity as v from pg_class where oid = 'public.capture_rate_limits'::regclass`,
+        `select relrowsecurity as v from pg_class where oid = 'public.recipes_rate_limits'::regclass`,
       ),
     ).toBe(true);
   });
@@ -207,22 +207,22 @@ describe('capture_rate_limits', () => {
     ['authenticated', user(ids.admin)],
     ['service_role', service],
   ])('%s cannot read it', async (_name, actor) => {
-    expect(await run(actor, 'select count(*) as v from public.capture_rate_limits')).toEqual(
+    expect(await run(actor, 'select count(*) as v from public.recipes_rate_limits')).toEqual(
       failed(INSUFFICIENT_PRIVILEGE),
     );
   });
 });
 
 const FUNCTIONS = [
-  ['capture_begin', `select public.capture_begin('${'0'.repeat(64)}', '{}') as v`],
-  ['capture_catalog', `select public.capture_catalog('${'0'.repeat(64)}') as v`],
+  ['recipes_begin', `select public.recipes_begin('${'0'.repeat(64)}', '{}') as v`],
+  ['recipes_catalog', `select public.recipes_catalog('${'0'.repeat(64)}') as v`],
   [
-    'capture_save_recipe',
-    `select public.capture_save_recipe('${'0'.repeat(64)}', '{}', '[]') as v`,
+    'recipes_save_recipe',
+    `select public.recipes_save_recipe('${'0'.repeat(64)}', '{}', '[]') as v`,
   ],
   [
-    'capture_record_failure',
-    `select public.capture_record_failure('${'0'.repeat(64)}', 'https://a.example', 'x', 'y') as v`,
+    'recipes_record_failure',
+    `select public.recipes_record_failure('${'0'.repeat(64)}', 'https://a.example', 'x', 'y') as v`,
   ],
 ] as const;
 
@@ -240,9 +240,9 @@ describe('function grants', () => {
   });
 
   it.each([anon, user(ids.admin), service])(
-    'nobody can run capture_device directly',
+    'nobody can run recipes_device directly',
     async (actor) => {
-      expect(await run(actor, `select public.capture_device('${'0'.repeat(64)}') as v`)).toEqual(
+      expect(await run(actor, `select public.recipes_device('${'0'.repeat(64)}') as v`)).toEqual(
         failed(INSUFFICIENT_PRIVILEGE),
       );
     },
@@ -253,11 +253,11 @@ describe('function grants', () => {
 // The device check
 // ---------------------------------------------------------------------
 
-describe('which devices may capture', () => {
+describe('which devices may add recipes', () => {
   it.each([
     ['an admin', 'admin'],
     ['an editor', 'editor'],
-  ] as const)('a capture device issued by %s may', async (_name, token) => {
+  ] as const)('a recipes device issued by %s may', async (_name, token) => {
     expect(await begin(token)).toEqual({ status: 'ok', value: { existing: null } });
   });
 
@@ -287,13 +287,13 @@ describe('which devices may capture', () => {
 
   it('keeps a sync device refused when its issuer is an admin', async () => {
     expect(await begin('shop')).toEqual(failed(ROLE_REFUSED));
-    expect(await run(service, 'select public.capture_catalog($1) as v', [hashes.shop])).toEqual(
+    expect(await run(service, 'select public.recipes_catalog($1) as v', [hashes.shop])).toEqual(
       failed(ROLE_REFUSED),
     );
   });
 
   it.each(['admin', 'editor'] as const)(
-    'refuses a capture device from %s on grocery sync, like an unknown token',
+    'refuses a recipes device from %s on grocery sync, like an unknown token',
     async (token) => {
       expect(
         await run(service, 'select public.grocery_sync_pull($1) as v', [hashes[token]]),
@@ -303,6 +303,44 @@ describe('which devices may capture', () => {
       ).toEqual(failed(INVALID_AUTHORIZATION));
     },
   );
+
+  it('no longer has capture as a device purpose', async () => {
+    await expect(
+      db.query(
+        `insert into public.grocery_devices (name, token_hash, purpose)
+         values ('Old name', '${'e'.repeat(64)}', 'capture')`,
+      ),
+    ).rejects.toThrow(/invalid input value for enum device_purpose/);
+    expect(
+      await scalar<string>(
+        `select string_agg(e::text, ',' order by e::text) as v from unnest(enum_range(null::public.device_purpose)) as e`,
+      ),
+    ).toBe('recipes,sync');
+  });
+
+  it('has dropped the capture_ functions and renamed the rate-limit table', async () => {
+    expect(
+      await scalar<number>(
+        `select count(*)::int as v from pg_proc
+         where pronamespace = 'public'::regnamespace and proname like 'capture\\_%'`,
+      ),
+    ).toBe(0);
+    expect(
+      await scalar<boolean>(`select to_regclass('public.capture_rate_limits') is null as v`),
+    ).toBe(true);
+  });
+
+  it('keeps recipes_device closed to public, anon, and the API roles', async () => {
+    expect(
+      await scalar<boolean>(
+        `select not (
+           has_function_privilege('anon', 'public.recipes_device(text)', 'execute')
+           or has_function_privilege('authenticated', 'public.recipes_device(text)', 'execute')
+           or has_function_privilege('service_role', 'public.recipes_device(text)', 'execute')
+         ) as v`,
+      ),
+    ).toBe(true);
+  });
 
   it('records when the device was last used', async () => {
     await begin('admin');
@@ -327,7 +365,7 @@ describe('rate limit', () => {
     // The count stops at the limit, and other devices are not affected.
     expect(
       await scalar<number>(
-        'select request_count as v from public.capture_rate_limits where device_id = $1',
+        'select request_count as v from public.recipes_rate_limits where device_id = $1',
         [ids.adminDevice],
       ),
     ).toBe(30);
@@ -337,12 +375,12 @@ describe('rate limit', () => {
   it('starts a new window after an hour', async () => {
     for (let i = 0; i < 30; i += 1) await begin('admin');
     await db.query(
-      `update public.capture_rate_limits set window_start = now() - interval '61 minutes'`,
+      `update public.recipes_rate_limits set window_start = now() - interval '61 minutes'`,
     );
     expect((await begin('admin')).status).toBe('ok');
     expect(
       await scalar<number>(
-        'select request_count as v from public.capture_rate_limits where device_id = $1',
+        'select request_count as v from public.recipes_rate_limits where device_id = $1',
         [ids.adminDevice],
       ),
     ).toBe(1);
@@ -353,7 +391,7 @@ describe('rate limit', () => {
 // Begin, catalog, save
 // ---------------------------------------------------------------------
 
-describe('capture_begin', () => {
+describe('recipes_begin', () => {
   it('returns a saved recipe that has one of the links', async () => {
     const saved = await save('admin');
     expect(saved.status).toBe('ok');
@@ -372,16 +410,16 @@ describe('capture_begin', () => {
   });
 });
 
-describe('capture_catalog', () => {
+describe('recipes_catalog', () => {
   it('returns the ingredients with their aliases', async () => {
-    expect(await run(service, 'select public.capture_catalog($1) as v', [hashes.editor])).toEqual({
+    expect(await run(service, 'select public.recipes_catalog($1) as v', [hashes.editor])).toEqual({
       status: 'ok',
       value: [{ id: ids.onion, name: 'onion', aliases: ['onions'] }],
     });
   });
 });
 
-describe('capture_save_recipe', () => {
+describe('recipes_save_recipe', () => {
   it('saves a recipe as To try, not reviewed, with its lines', async () => {
     const saved = await save('editor');
     expect(saved).toMatchObject({ status: 'ok', value: { title: 'Lentil soup', already: false } });
@@ -445,14 +483,14 @@ describe('capture_save_recipe', () => {
     expect(await scalar<number>('select count(*)::int as v from public.recipes')).toBe(1);
   });
 
-  it('adds a capture_incomplete item for a preview-only page', async () => {
+  it('adds a recipe_incomplete item for a preview-only page', async () => {
     const saved = await save('admin', RECIPE, ROWS, true);
     const { rows } = await db.query<Record<string, unknown>>(
       `select kind, recipe_id, detail from public.attention_items`,
     );
     expect(rows).toEqual([
       {
-        kind: 'capture_incomplete',
+        kind: 'recipe_incomplete',
         recipe_id: saved.status === 'ok' ? saved.value.id : '',
         detail: { reason: 'preview-only', url: URL_A },
       },
@@ -480,7 +518,7 @@ describe('capture_save_recipe', () => {
 // To fix
 // ---------------------------------------------------------------------
 
-describe('capture_record_failure', () => {
+describe('recipes_record_failure', () => {
   it('adds an open import_failed item with the link and text', async () => {
     expect(await recordFailure('editor')).toEqual({ status: 'ok', value: { recorded: true } });
     const { rows } = await db.query<Record<string, unknown>>(

@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { FetchResult } from '../recipe-import/fetch-page';
 import {
-  CAPTURE_LIMITS,
-  createCaptureHandler,
-  parseCaptureRequest,
-  type CaptureFunction,
+  RECIPES_LIMITS,
+  createRecipesHandler,
+  parseRecipesRequest,
+  type RecipesFunction,
   type RpcResult,
 } from './handler';
 
 // Made-up values. Not real tokens, sites, or posts.
-const BASE = 'https://project.example.test/functions/v1/capture';
+const BASE = 'https://project.example.test/functions/v1/recipes';
 const TOKEN = `bgs_${'A'.repeat(43)}`;
 const RECIPE_ID = '00000000-0000-4000-8000-000000000001';
 const PAGE_URL = 'https://recipes.example/lentil-soup';
@@ -49,24 +49,24 @@ const instagramPage = (caption: string) =>
 const page = (html: string, finalUrl = PAGE_URL): FetchResult => ({ ok: true, html, finalUrl });
 
 interface Call {
-  fn: CaptureFunction;
+  fn: RecipesFunction;
   args: Record<string, unknown>;
 }
 
-type Answers = Partial<Record<CaptureFunction, RpcResult>>;
+type Answers = Partial<Record<RecipesFunction, RpcResult>>;
 
 const DEFAULT_ANSWERS: Required<Answers> = {
-  capture_begin: { ok: true, data: { existing: null } },
-  capture_catalog: { ok: true, data: [{ id: RECIPE_ID, name: 'onion', aliases: ['onions'] }] },
-  capture_save_recipe: { ok: true, data: { id: RECIPE_ID, title: 'Lentil soup', already: false } },
-  capture_record_failure: { ok: true, data: { recorded: true } },
+  recipes_begin: { ok: true, data: { existing: null } },
+  recipes_catalog: { ok: true, data: [{ id: RECIPE_ID, name: 'onion', aliases: ['onions'] }] },
+  recipes_save_recipe: { ok: true, data: { id: RECIPE_ID, title: 'Lentil soup', already: false } },
+  recipes_record_failure: { ok: true, data: { recorded: true } },
 };
 
 function setup(fetched: FetchResult | ((url: string) => FetchResult), answers: Answers = {}) {
   const calls: Call[] = [];
   const fetchedUrls: string[] = [];
   const logs: unknown[] = [];
-  const handler = createCaptureHandler({
+  const handler = createRecipesHandler({
     rpc: async (fn, args) => {
       calls.push({ fn, args });
       return answers[fn] ?? DEFAULT_ANSWERS[fn];
@@ -80,7 +80,7 @@ function setup(fetched: FetchResult | ((url: string) => FetchResult), answers: A
   return { handler, calls, fetchedUrls, logs };
 }
 
-function post(body: unknown, headers: Record<string, string> = {}, path = '/v1/capture'): Request {
+function post(body: unknown, headers: Record<string, string> = {}, path = '/v1/recipes'): Request {
   return new Request(`${BASE}${path}`, {
     method: 'POST',
     headers: { authorization: `Bearer ${TOKEN}`, ...headers },
@@ -93,7 +93,7 @@ async function read(response: Response): Promise<Record<string, unknown>> {
 }
 
 const fnsOf = (calls: Call[]) => calls.map((call) => call.fn);
-const argsOf = (calls: Call[], fn: CaptureFunction) => calls.find((call) => call.fn === fn)?.args;
+const argsOf = (calls: Call[], fn: RecipesFunction) => calls.find((call) => call.fn === fn)?.args;
 
 describe('a recipe link', () => {
   it('saves the recipe and returns its title', async () => {
@@ -108,9 +108,9 @@ describe('a recipe link', () => {
       summary: 'Beryl: saved "Lentil soup" to try.',
     });
     expect(fetchedUrls).toEqual([PAGE_URL]);
-    expect(fnsOf(calls)).toEqual(['capture_begin', 'capture_catalog', 'capture_save_recipe']);
+    expect(fnsOf(calls)).toEqual(['recipes_begin', 'recipes_catalog', 'recipes_save_recipe']);
 
-    const save = argsOf(calls, 'capture_save_recipe')!;
+    const save = argsOf(calls, 'recipes_save_recipe')!;
     expect(save.recipe).toMatchObject({
       title: 'Lentil soup',
       source_url: PAGE_URL,
@@ -130,14 +130,14 @@ describe('a recipe link', () => {
   it('checks the token, role, and rate limit before fetching', async () => {
     const { handler, calls } = setup(page(RECIPE_PAGE));
     await handler(post({ url: PAGE_URL }));
-    const begin = argsOf(calls, 'capture_begin')!;
+    const begin = argsOf(calls, 'recipes_begin')!;
     expect(begin.device_token_hash).toMatch(/^[0-9a-f]{64}$/);
     expect(begin.source_urls).toEqual([PAGE_URL, `${PAGE_URL}/`]);
   });
 
   it('answers "already saved" without fetching when the link is saved', async () => {
     const { handler, fetchedUrls } = setup(page(RECIPE_PAGE), {
-      capture_begin: { ok: true, data: { existing: { id: RECIPE_ID, title: 'Lentil soup' } } },
+      recipes_begin: { ok: true, data: { existing: { id: RECIPE_ID, title: 'Lentil soup' } } },
     });
     const body = await read(await handler(post({ url: PAGE_URL })));
     expect(body).toMatchObject({ result: 'already_saved', recipe_id: RECIPE_ID });
@@ -147,7 +147,7 @@ describe('a recipe link', () => {
 
   it('reports a recipe the save found by its page address', async () => {
     const { handler } = setup(page(RECIPE_PAGE), {
-      capture_save_recipe: { ok: true, data: { id: RECIPE_ID, title: 'Old soup', already: true } },
+      recipes_save_recipe: { ok: true, data: { id: RECIPE_ID, title: 'Old soup', already: true } },
     });
     const body = await read(await handler(post({ url: PAGE_URL })));
     expect(body.result).toBe('already_saved');
@@ -173,13 +173,13 @@ describe('an Instagram post', () => {
     const { handler, calls } = setup(page(instagramPage(CAPTION), POST_URL));
     const body = await read(await handler(post({ url: `${POST_URL}?igsh=abc` })));
     expect(body.result).toBe('saved');
-    const save = argsOf(calls, 'capture_save_recipe')!;
+    const save = argsOf(calls, 'recipes_save_recipe')!;
     expect(save.recipe).toMatchObject({
       title: 'Tomato pasta',
       source_name: '@cook.example on Instagram',
       source_url: POST_URL,
     });
-    expect(argsOf(calls, 'capture_begin')?.source_urls).toEqual([
+    expect(argsOf(calls, 'recipes_begin')?.source_urls).toEqual([
       'https://www.instagram.com/p/AbCdE12345/',
       'https://www.instagram.com/reel/AbCdE12345/',
     ]);
@@ -191,7 +191,7 @@ describe('an Instagram post', () => {
       await handler(post({ url: POST_URL, text: `${CAPTION}\n${POST_URL}?igsh=abc` })),
     );
     expect(body.result).toBe('saved');
-    const save = argsOf(calls, 'capture_save_recipe')!;
+    const save = argsOf(calls, 'recipes_save_recipe')!;
     expect(save.recipe).toMatchObject({
       title: 'Tomato pasta',
       source_name: 'Instagram',
@@ -227,8 +227,8 @@ describe('an Instagram post', () => {
     const { handler, calls } = setup(page(LOGIN_PAGE, 'https://www.instagram.com/accounts/login/'));
     const body = await read(await handler(post({ url: POST_URL, text, text_source: 'clipboard' })));
     expect(body.result).toBe('to_fix');
-    expect(fnsOf(calls)).toEqual(['capture_begin', 'capture_record_failure']);
-    expect(argsOf(calls, 'capture_record_failure')).toMatchObject({
+    expect(fnsOf(calls)).toEqual(['recipes_begin', 'recipes_record_failure']);
+    expect(argsOf(calls, 'recipes_record_failure')).toMatchObject({
       url: POST_URL,
       reason: 'login-wall',
       shared_text: text,
@@ -248,7 +248,7 @@ describe('an Instagram post', () => {
       result: 'to_fix',
       summary: 'Beryl: no recipe found. The link is in To fix.',
     });
-    expect(argsOf(calls, 'capture_record_failure')).toMatchObject({
+    expect(argsOf(calls, 'recipes_record_failure')).toMatchObject({
       url: POST_URL,
       reason: 'login-wall',
       shared_text: null,
@@ -269,8 +269,8 @@ describe('no recipe', () => {
     const { handler, calls } = setup(fetched);
     const body = await read(await handler(post({ url: PAGE_URL, text: 'Gran said try this' })));
     expect(body.result).toBe('to_fix');
-    expect(fnsOf(calls)).toEqual(['capture_begin', 'capture_record_failure']);
-    expect(argsOf(calls, 'capture_record_failure')).toMatchObject({
+    expect(fnsOf(calls)).toEqual(['recipes_begin', 'recipes_record_failure']);
+    expect(argsOf(calls, 'recipes_record_failure')).toMatchObject({
       url: PAGE_URL,
       reason,
       summary: 'A shared link had no recipe we could read.',
@@ -287,8 +287,8 @@ describe('no recipe', () => {
     const { handler, calls } = setup(page(PLAIN_PAGE));
     const body = await read(await handler(post({ url: PAGE_URL, text, text_source: source })));
     expect(body.result).toBe('to_fix');
-    expect(fnsOf(calls)).toEqual(['capture_begin', 'capture_record_failure']);
-    expect(argsOf(calls, 'capture_record_failure')).toMatchObject({
+    expect(fnsOf(calls)).toEqual(['recipes_begin', 'recipes_record_failure']);
+    expect(argsOf(calls, 'recipes_record_failure')).toMatchObject({
       url: PAGE_URL,
       reason: 'no-recipe',
       shared_text: text,
@@ -299,16 +299,16 @@ describe('no recipe', () => {
     const { handler, calls } = setup({ ok: false, failure: { kind: 'timeout' } });
     const body = await read(await handler(post({ url: PAGE_URL, text: CAPTION })));
     expect(body.result).toBe('to_fix');
-    expect(fnsOf(calls)).toEqual(['capture_begin', 'capture_record_failure']);
+    expect(fnsOf(calls)).toEqual(['recipes_begin', 'recipes_record_failure']);
   });
 
   it('keeps the link when the database refuses a recipe as outside its limits', async () => {
     const { handler, calls } = setup(page(RECIPE_PAGE), {
-      capture_save_recipe: { ok: false, code: '22023' },
+      recipes_save_recipe: { ok: false, code: '22023' },
     });
     const body = await read(await handler(post({ url: PAGE_URL })));
     expect(body.result).toBe('to_fix');
-    expect(argsOf(calls, 'capture_record_failure')).toMatchObject({
+    expect(argsOf(calls, 'recipes_record_failure')).toMatchObject({
       url: PAGE_URL,
       reason: 'invalid-recipe',
     });
@@ -316,15 +316,15 @@ describe('no recipe', () => {
 
   it('keeps at most the stored-text limit', async () => {
     const { handler, calls } = setup(page(PLAIN_PAGE));
-    await handler(post({ url: PAGE_URL, text: 'x'.repeat(CAPTURE_LIMITS.text + 50) }));
-    const text = argsOf(calls, 'capture_record_failure')?.shared_text as string;
-    expect(text.length).toBe(CAPTURE_LIMITS.storedText);
+    await handler(post({ url: PAGE_URL, text: 'x'.repeat(RECIPES_LIMITS.text + 50) }));
+    const text = argsOf(calls, 'recipes_record_failure')?.shared_text as string;
+    expect(text.length).toBe(RECIPES_LIMITS.storedText);
   });
 
   it('drops credentials and the fragment from the stored link', async () => {
     const { handler, calls } = setup(page(PLAIN_PAGE));
     await handler(post({ url: 'https://recipes.example/soup#step-2' }));
-    expect(argsOf(calls, 'capture_record_failure')?.url).toBe('https://recipes.example/soup');
+    expect(argsOf(calls, 'recipes_record_failure')?.url).toBe('https://recipes.example/soup');
   });
 });
 
@@ -337,7 +337,7 @@ describe('refusals', () => {
     ['XX000', 500, 'server_error'],
   ])('a begin error %s gives %i and fetches nothing', async (code, status, error) => {
     const { handler, fetchedUrls } = setup(page(RECIPE_PAGE), {
-      capture_begin: { ok: false, code },
+      recipes_begin: { ok: false, code },
     });
     const response = await handler(post({ url: PAGE_URL }));
     expect(response.status).toBe(status);
@@ -347,7 +347,7 @@ describe('refusals', () => {
 
   it('sends retry-after with a rate limit', async () => {
     const { handler } = setup(page(RECIPE_PAGE), {
-      capture_begin: { ok: false, code: '53400' },
+      recipes_begin: { ok: false, code: '53400' },
     });
     const response = await handler(post({ url: PAGE_URL }));
     expect(response.headers.get('retry-after')).toBe('3600');
@@ -359,7 +359,7 @@ describe('refusals', () => {
     ['a bad token shape', { authorization: 'Bearer nope' }],
   ])('%s gives 401 before any call', async (_name, headers) => {
     const { handler, calls } = setup(page(RECIPE_PAGE));
-    const request = new Request(`${BASE}/v1/capture`, {
+    const request = new Request(`${BASE}/v1/recipes`, {
       method: 'POST',
       headers,
       body: JSON.stringify({ url: PAGE_URL }),
@@ -388,7 +388,7 @@ describe('refusals', () => {
   it('refuses a body over the limit', async () => {
     const { handler, calls } = setup(page(RECIPE_PAGE));
     const response = await handler(
-      post({ url: PAGE_URL, text: 'x'.repeat(CAPTURE_LIMITS.bodyBytes) }),
+      post({ url: PAGE_URL, text: 'x'.repeat(RECIPES_LIMITS.bodyBytes) }),
     );
     expect(response.status).toBe(413);
     expect(calls).toEqual([]);
@@ -397,13 +397,13 @@ describe('refusals', () => {
   it('refuses a declared length over the limit without reading', async () => {
     const { handler } = setup(page(RECIPE_PAGE));
     const response = await handler(
-      post({ url: PAGE_URL }, { 'content-length': String(CAPTURE_LIMITS.bodyBytes + 1) }),
+      post({ url: PAGE_URL }, { 'content-length': String(RECIPES_LIMITS.bodyBytes + 1) }),
     );
     expect(response.status).toBe(413);
   });
 
   it.each([
-    ['GET', '/v1/capture', 405],
+    ['GET', '/v1/recipes', 405],
     ['POST', '/v1/other', 404],
   ])('%s %s gives %i', async (method, path, status) => {
     const { handler } = setup(page(RECIPE_PAGE));
@@ -415,7 +415,7 @@ describe('refusals', () => {
 
   it('logs only the function and code when a save fails', async () => {
     const { handler, logs } = setup(page(RECIPE_PAGE), {
-      capture_save_recipe: { ok: false, code: '23514' },
+      recipes_save_recipe: { ok: false, code: '23514' },
     });
     const response = await handler(post({ url: PAGE_URL, text: 'secret words' }));
     expect(response.status).toBe(500);
@@ -427,13 +427,13 @@ describe('refusals', () => {
 
   it('refuses an unexpected catalog shape', async () => {
     const { handler } = setup(page(RECIPE_PAGE), {
-      capture_catalog: { ok: true, data: { not: 'a list' } },
+      recipes_catalog: { ok: true, data: { not: 'a list' } },
     });
     expect((await handler(post({ url: PAGE_URL }))).status).toBe(500);
   });
 });
 
-describe('parseCaptureRequest', () => {
+describe('parseRecipesRequest', () => {
   it.each([
     [{ url: PAGE_URL }, { url: PAGE_URL, text: '', textSource: 'clipboard' }],
     [
@@ -466,6 +466,6 @@ describe('parseCaptureRequest', () => {
     [{ text: 7 }, null],
     ['a string', null],
   ])('%j reads as %j', (body, expected) => {
-    expect(parseCaptureRequest(body)).toEqual(expected);
+    expect(parseRecipesRequest(body)).toEqual(expected);
   });
 });

@@ -1,4 +1,4 @@
-// GENERATED from packages/core/src/capture/summary.ts. Do not edit.
+// GENERATED from packages/core/src/add-recipes/summary.ts. Do not edit.
 // Run `pnpm --filter @beryl/core vendor:functions` after changing the source.
 
 // The one-line results the share Shortcut shows in a notification, and the
@@ -34,7 +34,7 @@ export function alreadySavedSummary(title: string): string {
 export const TO_FIX_SUMMARY = 'Beryl: no recipe found. The link is in To fix.';
 
 /** Reason codes kept on a To fix item. Codes only, never page or clipboard text. */
-export type CaptureFailReason =
+export type RecipesFailReason =
   | 'blocked'
   | 'timeout'
   | 'too-large'
@@ -51,7 +51,7 @@ export type CaptureFailReason =
   | 'invalid-recipe';
 
 /** The To fix summary for a shared link that gave no recipe. */
-export function failureItemSummary(reason: CaptureFailReason, instagram: boolean): string {
+export function failureItemSummary(reason: RecipesFailReason, instagram: boolean): string {
   if (reason === 'recipe-not-parsed') {
     return 'A shared post mentions a recipe, but we could not read one.';
   }

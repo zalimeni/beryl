@@ -1,7 +1,7 @@
 // Rules for which web addresses the import may fetch. Pure, so it is unit
 // tested without a network, and it runs the same in Node and in Deno.
 //
-// Ported from apps/web/lib/recipes/import/url-guard.ts for the capture
+// Ported from apps/web/lib/recipes/import/url-guard.ts for the recipes
 // Edge Function, with one change: IP literals are recognised by the pure
 // `ipVersion` below instead of `node:net`. The web copy's tests run here
 // too, unchanged, so the two agree.

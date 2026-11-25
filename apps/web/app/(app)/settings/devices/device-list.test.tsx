@@ -34,7 +34,7 @@ function device(
 
 const DEVICES = [
   device('70000000-0000-4000-8000-000000000001', 'Kitchen phone', 'sync', ADMIN),
-  device('70000000-0000-4000-8000-000000000002', 'Share phone', 'capture', EDITOR),
+  device('70000000-0000-4000-8000-000000000002', 'Share phone', 'recipes', EDITOR),
   device(
     '70000000-0000-4000-8000-000000000003',
     'Old phone',
@@ -89,7 +89,7 @@ describe('IssueDeviceForm', () => {
     );
     expect(options).toEqual([
       ['sync', 'Grocery sync', true],
-      ['capture', 'Add recipes', false],
+      ['recipes', 'Add recipes', false],
     ]);
     expect(markup).toContain('Syncs the grocery list. Cannot add recipes.');
     expect(markup).not.toMatch(/name="role"/);

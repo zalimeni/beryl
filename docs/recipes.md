@@ -409,7 +409,7 @@ Some sites show a preview and keep the rest behind a paywall. After the recipe i
 A full recipe with no `isAccessibleForFree: false` is never flagged, whatever else the page says. When a page is flagged:
 
 - With no ingredients, the import fails as before, but the reason is "paywalled" and the message says the recipe is behind a paywall. The To fix item reads "Import found a recipe behind a paywall."
-- With some ingredients, the editor opens with what was read, and a note says the recipe may be incomplete. When you save it, the recipe is saved as To try and not reviewed, and a To fix item ("Capture is missing something") links to it. The recipe page shows "This recipe may be incomplete: the site shows only a preview." until you resolve that item in To fix.
+- With some ingredients, the editor opens with what was read, and a note says the recipe may be incomplete. When you save it, the recipe is saved as To try and not reviewed, and a To fix item ("Recipe is missing something") links to it. The recipe page shows "This recipe may be incomplete: the site shows only a preview." until you resolve that item in To fix.
 
 Detection is a guess from the page. It can miss a paywall that gives no signal, and it can flag a page that is whole. Resolve the To fix item once you have checked the recipe.
 
@@ -511,7 +511,7 @@ Deleting a recipe removes its picture files too. The app does this through the S
 
 ### Not done yet
 
-- **Send to Beryl** (`capture`). It needs a function the `service_role` can call to store the file and set `image_path`. That is a separate piece of work.
+- **Add recipes** (`capture`). It needs a function the `service_role` can call to store the file and set `image_path`. That is a separate piece of work.
 - **Changing or removing a picture** on the edit page.
 - **A backfill** for recipes saved before this. It is a separate issue.
 
@@ -616,7 +616,7 @@ The server does this with a few queries for the whole batch, not one per recipe.
 
 ### Re-importing replaces
 
-Issue: #334. Owner decision, 22 November: importing a recipe that is already saved replaces it, so that fixes to the import (parser, catalog, pictures) reach recipes imported earlier. This holds for Paprika and for a link. Instagram and Send to Beryl are not done yet.
+Issue: #334. Owner decision, 22 November: importing a recipe that is already saved replaces it, so that fixes to the import (parser, catalog, pictures) reach recipes imported earlier. This holds for Paprika and for a link. Instagram and Add recipes are not done yet.
 
 **How "edited" is decided.** From data already stored, with no extra column. A recipe is edited when any of these is true:
 

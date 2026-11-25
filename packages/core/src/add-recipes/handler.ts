@@ -1,15 +1,12 @@
-// GENERATED from packages/core/src/capture/handler.ts. Do not edit.
-// Run `pnpm --filter @beryl/core vendor:functions` after changing the source.
-
-// The HTTP side of the capture Edge Function, as a plain
+// The HTTP side of the recipes Edge Function, as a plain
 // `Request -> Response` function. It uses only web-standard APIs, so it runs
 // the same in Deno (the Edge Function) and in Node (the tests). The database
 // calls and the guarded page fetch are passed in, so this file does no I/O of
 // its own.
 //
-// Contract v1 (docs/share-to-beryl.md has the full text):
+// Contract v1 (docs/add-recipes.md has the full text):
 //
-//   POST .../v1/capture   body: {"url": "<link>", "text": "<text>",
+//   POST .../v1/recipes   body: {"url": "<link>", "text": "<text>",
 //                                "text_source": "share" | "clipboard"}
 //   Authorization: Bearer <device token>
 //
@@ -17,7 +14,7 @@
 // the notification.
 //
 // Order of checks: route, method, token shape, body size, then one database
-// call that checks the token hash, that the device is a capture device
+// call that checks the token hash, that the device is a recipes device
 // whose issuer is still a member, and the per-device rate limit. Only then is any page fetched.
 //
 // The text is read only for an Instagram post, and only when it belongs to
@@ -27,36 +24,36 @@
 // Page and clipboard text is untrusted. Only the fields read from it are
 // kept. It is never logged and never put in an error.
 
-import { buildCatalogIndex, type CatalogEntry } from './match.ts';
-import type { FetchResult } from './fetch-page.ts';
-import { detectPartialRecipe } from './detect-partial.ts';
-import { extractRecipeFromHtml } from './extract.ts';
-import { captionFromInstagramHtml, captionToRecipe } from './instagram-caption.ts';
+import { buildCatalogIndex, type CatalogEntry } from '../ingredients/match';
+import type { FetchResult } from '../recipe-import/fetch-page';
+import { detectPartialRecipe } from '../recipe-import/detect-partial';
+import { extractRecipeFromHtml } from '../recipe-import/extract';
+import { captionFromInstagramHtml, captionToRecipe } from '../recipe-import/instagram-caption';
 import {
   instagramPostUrlVariants,
   parseInstagramPostUrl,
   type InstagramPostLink,
-} from './instagram-export.ts';
-import { bearerToken, hashDeviceToken } from './token.ts';
-import { validateImportUrl } from './url-guard.ts';
+} from '../recipe-import/instagram-export';
+import { bearerToken, hashDeviceToken } from '../groceries/token';
+import { validateImportUrl } from '../recipe-import/url-guard';
 import {
   checkDraft,
   DRAFT_LIMITS,
   ingredientRows,
   sourceUrlVariants,
   type RecipeDraft,
-} from './draft.ts';
+} from './draft';
 import {
   alreadySavedSummary,
   failureItemSummary,
   savedSummary,
   TO_FIX_SUMMARY,
-  type CaptureFailReason,
-} from './summary.ts';
+  type RecipesFailReason,
+} from './summary';
 
-export const CAPTURE_VERSION = 1;
+export const RECIPES_VERSION = 1;
 
-export const CAPTURE_LIMITS = {
+export const RECIPES_LIMITS = {
   /** Largest request body, in bytes. */
   bodyBytes: 64 * 1024,
   /** Longest shared link, in characters. */
@@ -67,16 +64,16 @@ export const CAPTURE_LIMITS = {
   storedText: 10_000,
 } as const;
 
-export type CaptureFunction =
-  'capture_begin' | 'capture_catalog' | 'capture_save_recipe' | 'capture_record_failure';
+export type RecipesFunction =
+  'recipes_begin' | 'recipes_catalog' | 'recipes_save_recipe' | 'recipes_record_failure';
 
 /** What the database call returns: data, or an error with a Postgres code. */
 export type RpcResult =
   | { readonly ok: true; readonly data: unknown }
   | { readonly ok: false; readonly code: string | null };
 
-export interface CaptureDeps {
-  rpc(fn: CaptureFunction, args: Record<string, unknown>): Promise<RpcResult>;
+export interface RecipesDeps {
+  rpc(fn: RecipesFunction, args: Record<string, unknown>): Promise<RpcResult>;
   /** The guarded page fetch: SSRF checks, time and size limits. Never throws. */
   fetchPage(url: string): Promise<FetchResult>;
   /** Log an unexpected failure. Never pass a token, a link, or shared text. */
@@ -109,17 +106,17 @@ const ERROR_SUMMARY: Readonly<Record<ErrorCode, string>> = {
   forbidden:
     'Beryl: this device cannot add recipes. Ask an admin or editor for a new device token.',
   bad_request: 'Beryl: share a link to a recipe page.',
-  not_found: 'Beryl: unknown address. Check the URL ends in /v1/capture.',
+  not_found: 'Beryl: unknown address. Check the URL ends in /v1/recipes.',
   method_not_allowed: 'Beryl: use POST to share.',
   too_large: 'Beryl: that is too much to share at once.',
   rate_limited: 'Beryl: too many shares from this device. Try again in an hour.',
   server_error: 'Beryl: sharing failed. Try again later.',
 };
 
-/** Postgres error codes the capture functions raise on purpose. */
+/** Postgres error codes the recipes functions raise on purpose. */
 const SQLSTATE = {
   deviceNotRecognised: '28000',
-  /** Custom code raised by capture_device(). Not 42501, which is any missing grant. */
+  /** Custom code raised by recipes_device(). Not 42501, which is any missing grant. */
   roleNotAllowed: 'BR403',
   rateLimited: '53400',
   /** A recipe or failure outside the SQL limits. */
@@ -136,7 +133,7 @@ function json(
   body: Record<string, unknown>,
   extra: Record<string, string> = {},
 ): Response {
-  return new Response(JSON.stringify({ version: CAPTURE_VERSION, ...body }), {
+  return new Response(JSON.stringify({ version: RECIPES_VERSION, ...body }), {
     status,
     headers: { ...JSON_HEADERS, ...extra },
   });
@@ -159,7 +156,7 @@ class RequestError extends Error {
 /** Read the body as text, refusing anything over the byte limit. */
 async function readBody(request: Request): Promise<string> {
   const declared = Number(request.headers.get('content-length') ?? '0');
-  if (declared > CAPTURE_LIMITS.bodyBytes) throw new RequestError('too_large');
+  if (declared > RECIPES_LIMITS.bodyBytes) throw new RequestError('too_large');
   if (request.body === null) return '';
 
   const reader = request.body.getReader();
@@ -169,7 +166,7 @@ async function readBody(request: Request): Promise<string> {
     const { done, value } = await reader.read();
     if (done) break;
     size += value.byteLength;
-    if (size > CAPTURE_LIMITS.bodyBytes) {
+    if (size > RECIPES_LIMITS.bodyBytes) {
       await reader.cancel();
       throw new RequestError('too_large');
     }
@@ -184,7 +181,7 @@ async function readBody(request: Request): Promise<string> {
   return new TextDecoder('utf-8', { fatal: false }).decode(all);
 }
 
-export interface CaptureRequest {
+export interface RecipesRequest {
   /** The shared link, checked by the URL guard's rules. */
   url: string;
   /** Shared or clipboard text, trimmed and cut to the limit. Empty when none. */
@@ -207,7 +204,7 @@ const LINKS_IN_TEXT = /(?:https?:\/\/)?(?:[\w-]+\.)?instagram\.com\/[^\s<>"']{1,
  * in `text` is used, since the share sheet sometimes passes the link as
  * text. Null when there is no acceptable link.
  */
-export function parseCaptureRequest(body: unknown): CaptureRequest | null {
+export function parseRecipesRequest(body: unknown): RecipesRequest | null {
   if (typeof body !== 'object' || body === null || Array.isArray(body)) return null;
   const {
     url,
@@ -220,7 +217,7 @@ export function parseCaptureRequest(body: unknown): CaptureRequest | null {
   };
   if (url !== undefined && url !== null && typeof url !== 'string') return null;
   if (text !== undefined && text !== null && typeof text !== 'string') return null;
-  const cleanText = (text ?? '').trim().slice(0, CAPTURE_LIMITS.text);
+  const cleanText = (text ?? '').trim().slice(0, RECIPES_LIMITS.text);
   const typed = (url ?? '').trim();
   const link = validShareLink(typed !== '' ? typed : (LINK_IN_TEXT.exec(cleanText)?.[0] ?? ''));
   if (link === null) return null;
@@ -237,7 +234,7 @@ function validShareLink(candidate: string): string | null {
   if (candidate === '') return null;
   const tries = [candidate, LINK_IN_TEXT.exec(candidate)?.[0] ?? ''];
   for (const attempt of tries) {
-    if (attempt === '' || attempt.length > CAPTURE_LIMITS.url) continue;
+    if (attempt === '' || attempt.length > RECIPES_LIMITS.url) continue;
     const check = validateImportUrl(attempt);
     if (check.ok) return check.url.href;
   }
@@ -263,18 +260,18 @@ function parseJsonObject(text: string): unknown {
 }
 
 /** Map a database error to a response, logging only the function and code. */
-function rpcFailure(fn: CaptureFunction, code: string | null, deps: CaptureDeps): never {
+function rpcFailure(fn: RecipesFunction, code: string | null, deps: RecipesDeps): never {
   if (code === SQLSTATE.deviceNotRecognised) throw new RequestError('unauthorized');
   if (code === SQLSTATE.roleNotAllowed) throw new RequestError('forbidden');
   if (code === SQLSTATE.rateLimited) throw new RequestError('rate_limited');
-  deps.logError('capture rpc failed', { fn, code });
+  deps.logError('recipes rpc failed', { fn, code });
   throw new RequestError('server_error');
 }
 
 async function call(
-  fn: CaptureFunction,
+  fn: RecipesFunction,
   args: Record<string, unknown>,
-  deps: CaptureDeps,
+  deps: RecipesDeps,
 ): Promise<unknown> {
   const result = await deps.rpc(fn, args);
   if (!result.ok) rpcFailure(fn, result.code, deps);
@@ -310,9 +307,9 @@ function isCatalog(data: unknown): data is CatalogEntry[] {
 /** What reading the link gave: a recipe, or the reason there is none. */
 type Reading =
   | { readonly kind: 'recipe'; readonly draft: RecipeDraft; readonly partial: boolean }
-  | { readonly kind: 'none'; readonly reason: CaptureFailReason };
+  | { readonly kind: 'none'; readonly reason: RecipesFailReason };
 
-function fetchReason(fetched: FetchResult & { ok: false }): CaptureFailReason {
+function fetchReason(fetched: FetchResult & { ok: false }): RecipesFailReason {
   const { failure } = fetched;
   return failure.kind === 'http-error' ? `http-${failure.status}` : failure.kind;
 }
@@ -322,7 +319,7 @@ function fromText(
   text: string,
   sourceUrl: string,
   sourceName: string | null,
-  otherwise: CaptureFailReason,
+  otherwise: RecipesFailReason,
 ): Reading {
   if (text === '') return { kind: 'none', reason: otherwise };
   const reading = captionToRecipe(text);
@@ -352,12 +349,12 @@ function fromText(
  */
 async function readInstagram(
   link: InstagramPostLink,
-  request: CaptureRequest,
-  deps: CaptureDeps,
+  request: RecipesRequest,
+  deps: RecipesDeps,
 ): Promise<Reading> {
   const { text } = request;
   const fetched = await deps.fetchPage(link.url);
-  let reason: CaptureFailReason;
+  let reason: RecipesFailReason;
   let author: string | null = null;
   if (!fetched.ok) {
     reason = fetchReason(fetched);
@@ -386,7 +383,7 @@ function instagramSource(author: string | null): string {
 }
 
 /** Read the page's own recipe data. Text is never used for a page that is not Instagram. */
-async function readPage(url: string, deps: CaptureDeps): Promise<Reading> {
+async function readPage(url: string, deps: RecipesDeps): Promise<Reading> {
   const fetched = await deps.fetchPage(url);
   if (!fetched.ok) return { kind: 'none', reason: fetchReason(fetched) };
   const recipe = extractRecipeFromHtml(fetched.html, fetched.finalUrl);
@@ -413,24 +410,24 @@ function storedAddress(url: string): string {
   parsed.username = '';
   parsed.password = '';
   parsed.hash = '';
-  return parsed.href.slice(0, CAPTURE_LIMITS.url);
+  return parsed.href.slice(0, RECIPES_LIMITS.url);
 }
 
 async function toFix(
   hash: string,
-  request: CaptureRequest,
-  reason: CaptureFailReason,
+  request: RecipesRequest,
+  reason: RecipesFailReason,
   instagram: boolean,
-  deps: CaptureDeps,
+  deps: RecipesDeps,
 ): Promise<Response> {
   await call(
-    'capture_record_failure',
+    'recipes_record_failure',
     {
       device_token_hash: hash,
       url: storedAddress(request.url),
       reason,
       summary: failureItemSummary(reason, instagram),
-      shared_text: request.text === '' ? null : request.text.slice(0, CAPTURE_LIMITS.storedText),
+      shared_text: request.text === '' ? null : request.text.slice(0, RECIPES_LIMITS.storedText),
     },
     deps,
   );
@@ -446,10 +443,10 @@ function savedResponse(saved: SavedRecipe): Response {
   });
 }
 
-async function capture(
+async function saveShared(
   hash: string,
-  request: CaptureRequest,
-  deps: CaptureDeps,
+  request: RecipesRequest,
+  deps: RecipesDeps,
 ): Promise<Response> {
   const link = parseInstagramPostUrl(request.url);
   const variants =
@@ -457,7 +454,7 @@ async function capture(
 
   // Token, role, and rate limit, before any page is fetched.
   const begun = await call(
-    'capture_begin',
+    'recipes_begin',
     { device_token_hash: hash, source_urls: variants },
     deps,
   );
@@ -465,7 +462,7 @@ async function capture(
   if (existing !== null) {
     const found: unknown = typeof existing === 'object' ? { ...existing, already: true } : existing;
     if (!isSavedRecipe(found)) {
-      deps.logError('capture begin returned an unexpected shape', {});
+      deps.logError('recipes begin returned an unexpected shape', {});
       throw new RequestError('server_error');
     }
     return savedResponse(found);
@@ -478,16 +475,16 @@ async function capture(
   const checked = checkDraft(reading.draft);
   if (!checked.ok) return toFix(hash, request, 'invalid-recipe', link !== null, deps);
 
-  const catalog = await call('capture_catalog', { device_token_hash: hash }, deps);
+  const catalog = await call('recipes_catalog', { device_token_hash: hash }, deps);
   if (!isCatalog(catalog)) {
-    deps.logError('capture catalog returned an unexpected shape', {});
+    deps.logError('recipes catalog returned an unexpected shape', {});
     throw new RequestError('server_error');
   }
   const rows = ingredientRows(checked.ingredientsText, buildCatalogIndex(catalog));
   if (rows.length > DRAFT_LIMITS.ingredientLines) {
     return toFix(hash, request, 'invalid-recipe', link !== null, deps);
   }
-  const result = await deps.rpc('capture_save_recipe', {
+  const result = await deps.rpc('recipes_save_recipe', {
     device_token_hash: hash,
     recipe: checked.recipe,
     ingredients: rows,
@@ -497,19 +494,19 @@ async function capture(
   if (!result.ok && result.code === SQLSTATE.outsideLimits) {
     return toFix(hash, request, 'invalid-recipe', link !== null, deps);
   }
-  if (!result.ok) rpcFailure('capture_save_recipe', result.code, deps);
+  if (!result.ok) rpcFailure('recipes_save_recipe', result.code, deps);
   const saved = result.data;
   if (!isSavedRecipe(saved)) {
-    deps.logError('capture save returned an unexpected shape', {});
+    deps.logError('recipes save returned an unexpected shape', {});
     throw new RequestError('server_error');
   }
   return savedResponse(saved);
 }
 
-const ROUTE = /\/v1\/capture\/?$/;
+const ROUTE = /\/v1\/recipes\/?$/;
 
 /** Build the request handler. */
-export function createCaptureHandler(deps: CaptureDeps): (request: Request) => Promise<Response> {
+export function createRecipesHandler(deps: RecipesDeps): (request: Request) => Promise<Response> {
   return async (request) => {
     try {
       if (!ROUTE.test(new URL(request.url).pathname)) return fail('not_found');
@@ -520,12 +517,12 @@ export function createCaptureHandler(deps: CaptureDeps): (request: Request) => P
       const token = bearerToken(request.headers.get('authorization'));
       if (token === null) return fail('unauthorized');
 
-      const parsed = parseCaptureRequest(parseJsonObject(await readBody(request)));
+      const parsed = parseRecipesRequest(parseJsonObject(await readBody(request)));
       if (parsed === null) return fail('bad_request');
-      return await capture(await hashDeviceToken(token), parsed, deps);
+      return await saveShared(await hashDeviceToken(token), parsed, deps);
     } catch (error) {
       if (error instanceof RequestError) return fail(error.code);
-      deps.logError('capture failed', { error: error instanceof Error ? error.name : 'unknown' });
+      deps.logError('recipes failed', { error: error instanceof Error ? error.name : 'unknown' });
       return fail('server_error');
     }
   };

@@ -657,13 +657,13 @@ describe('claim_first_admin()', () => {
 // The secret key maps to service_role, which bypasses RLS on the platform.
 // It holds no right on any table, view, or sequence in public. It reaches
 // data only through the security definer functions of grocery-sync and
-// capture (issue #152). grocery-sync.test.ts and capture.test.ts check
+// Add recipes (issue #152). grocery-sync.test.ts and add-recipes.test.ts check
 // those paths.
 const SERVICE_FUNCTIONS = [
-  'capture_begin',
-  'capture_catalog',
-  'capture_record_failure',
-  'capture_save_recipe',
+  'recipes_begin',
+  'recipes_catalog',
+  'recipes_record_failure',
+  'recipes_save_recipe',
   'grocery_sync_pull',
   'grocery_sync_pull_v2',
   'grocery_sync_push',

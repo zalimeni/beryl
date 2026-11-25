@@ -217,7 +217,7 @@ Send no body, an empty body, or `{}`, with or without `Content-Type: application
 - The pull **claims** each line it returns, in one statement (`update ... returning`): state `claimed`, this device, now. Another phone that pulls within 10 minutes does not get the line. A pull that finds a line locked by another pull skips it. The pull claims only the lines it returns, never the extra one that shows `more`. This is #126.
 - The database function `grocery_sync_pull_v2` returns `{ items, more }`, and each item is `{ id, title, notes, urlPath }`. The Edge Function adds the app URL (`BERYL_APP_URL`) to `urlPath`, builds the flat lists, `count`, and `summary` (#127). If `BERYL_APP_URL` is not set, `url` and `urls` hold the path as it is, for example `/plan?line=<id>`. A line with no stored path gets `/plan` as its path, so `urlPath` is never null. If a path does not start with a single `/`, the function uses `/plan?line=<id>` instead.
 - `title` is the line title, then `·` and the amount when the line has one. `notes` is `via Beryl`, then `·` and the recipe titles in alphabetical order, cut on a whole title with `…` to fit 500 characters. These are the same texts as `formatLineTitle` and `formatLineNotes` in `packages/core`. `urlPath` is the stored path plus `?line=<id>`.
-- Only a `sync` device can pull. A `capture` token, a revoked one, or an unknown one gets the same 401.
+- Only a `sync` device can pull. A `recipes` token, a revoked one, or an unknown one gets the same 401.
 - `ids`, `titles`, `notes`, and `urls` hold the same values as flat lists, in the same order. They are easier to use in Shortcuts.
 - `more` is `true` when more lines wait. The next run gets them.
 - The Shortcut adds each item as a new reminder in the device's list, with the title, the notes, and the URL.
@@ -416,7 +416,7 @@ This section is the data plan. The #295 changes are built (`supabase/migrations/
 
 | Enum                  | Values                                               | Issue        |
 | --------------------- | ---------------------------------------------------- | ------------ |
-| `device_purpose`      | `sync`, `capture` (replaces the device role)         | #303         |
+| `device_purpose`      | `sync`, `recipes` (replaces the device role)         | #303         |
 | `grocery_buy_as`      | `pantry`, `whole`, `measured`                        | #293         |
 | `grocery_line_status` | `pending`, `claimed`, `on_list`, `bought`, `removed` | #295 (built) |
 
@@ -495,7 +495,7 @@ The owner decided these on 21 Nov. The full question list, with the options, is 
 - **Line identity.** The line id is in the reminder URL (`?line=`).
 - **Filter.** The phone filters on notes that start with `via Beryl`. The spike (#124) also tries a `#Beryl` tag. Beryl switches only if the tag is clearly more reliable.
 - **No old contract.** The v2 build removes `v1` (#300). Production has no devices, so there is no fallback.
-- **No groceries role.** Members are admin or editor. A device token has a purpose, `sync` or `capture`, picked when the device is added, never both (#303). The owner confirmed this, and that editors may add devices too: an editor sees and revokes the devices they added, and an admin sees and revokes every device.
+- **No groceries role.** Members are admin or editor. A device token has a purpose, `sync` or `recipes`, picked when the device is added, never both (#303). The owner confirmed this, and that editors may add devices too: an editor sees and revokes the devices they added, and an admin sees and revokes every device.
 
 ## Build order
 
@@ -525,7 +525,7 @@ Beryl stores only the SHA-256 hash of the token. A slow password hash is not nec
 
 ### Life cycle
 
-1. **Issue.** An admin or an editor opens More, then Devices, enters a name, picks a purpose, and presses "Issue token". The purpose is `sync` (grocery sync only; selected first) or `capture` (Add recipes only; see [Share to Beryl](share-to-beryl.md)). A token works only for its purpose, so a token in a grocery Shortcut on a shared phone cannot add recipes. The purpose cannot change later: revoke the device and add a new one. A device also stops working when the member who issued it is no longer a member: a sync token then gets 401, the same as an unknown token, and a capture token gets 403. The web server makes the token with `crypto.randomBytes`, stores the hash, and shows the token once, with a copy button. Beryl does not store or log the token. If they lose it, they issue a new device. (The purpose replaces the device role of #268; see #303. A `capture` token gets 401 from `grocery-sync`, the same as an unknown token. A `sync` token gets 403 from `capture`.)
+1. **Issue.** An admin or an editor opens More, then Devices, enters a name, picks a purpose, and presses "Issue token". The purpose is `sync` (grocery sync only; selected first) or `recipes` (Add recipes only; see [Add recipes](add-recipes.md)). A token works only for its purpose, so a token in a grocery Shortcut on a shared phone cannot add recipes. The purpose cannot change later: revoke the device and add a new one. A device also stops working when the member who issued it is no longer a member: a sync token then gets 401, the same as an unknown token, and a recipes token gets 403. The web server makes the token with `crypto.randomBytes`, stores the hash, and shows the token once, with a copy button. Beryl does not store or log the token. If they lose it, they issue a new device. (The purpose replaces the device role of #268; see #303. A `recipes` token gets 401 from `grocery-sync`, the same as an unknown token. A `sync` token gets 403 from `recipes`.)
 2. **Use.** The Shortcut sends the token in the `Authorization` header. The Edge Function checks its shape, hashes it, and passes the hash to the database. The database finds the active device with that hash, or refuses the call. Each accepted call records `last_used_at`, and `last_pull_at` or `last_push_at`.
 3. **Revoke.** An admin, or the editor who added the device, presses Revoke. The token stops working at once. A revoked device stays in the list for reference. It cannot be restored. Issue a new device instead.
 
@@ -616,5 +616,5 @@ Use a test device, and delete its token from your shell history after. These ste
 
 4. Push the same item with `"completed": true`. Expect `"bought": 1`. Send it again and expect `"bought": 0`.
 5. Push `{"list": "Groceries", "scope": "marked", "items": []}` and expect status 400. Push `{"delivered": []}` with no `list` and expect status 400. Push the empty `items` request again with `"allowEmpty": true` and expect status 200.
-6. Revoke the test device. Send the pull again and expect status 401. A token with the purpose `capture` also gets 401.
+6. Revoke the test device. Send the pull again and expect status 401. A token with the purpose `recipes` also gets 401.
 7. Look at the function logs. Confirm they hold no token and no item text.

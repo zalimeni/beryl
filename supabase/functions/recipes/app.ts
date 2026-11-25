@@ -1,6 +1,6 @@
 // Supabase Edge Function: share a recipe link to Beryl (Deno).
 //
-// The contract and the setup steps are in docs/share-to-beryl.md. All
+// The contract and the setup steps are in docs/add-recipes.md. All
 // request handling is in core/handler.ts, a copy of packages/core (see its
 // header). This file builds the handler from an environment, a fetch
 // function, and a name lookup, so app.test.ts can run it with fakes.
@@ -9,16 +9,16 @@
 // Two different uses of fetch, kept apart:
 //
 // - Database calls go to SUPABASE_URL with the secret key, and only to the
-//   four capture functions through PostgREST. service_role can do nothing
+//   four recipes functions through PostgREST. service_role can do nothing
 //   else through them: each function checks the device token hash, that
-//   the device is a capture device whose issuer is still a member, and the
+//   the device is a recipes device whose issuer is still a member, and the
 //   rate limit.
 // - Recipe pages go through core/fetch-page.ts, the URL import's SSRF
 //   guard: https only, public names only, every resolved address checked,
 //   at most 3 redirects each checked again, 8 seconds, 2 MB, no
 //   credentials. The secret key is never sent there.
 
-import { createCaptureHandler, type CaptureFunction, type RpcResult } from './core/handler.ts';
+import { createRecipesHandler, type RecipesFunction, type RpcResult } from './core/handler.ts';
 import { fetchRecipePage } from './core/fetch-page.ts';
 
 /** The part of `Deno.env` this function reads. */
@@ -79,7 +79,7 @@ export function createApp(
     ? { apikey: key }
     : { apikey: key, authorization: `Bearer ${key}` };
 
-  async function rpc(fn: CaptureFunction, args: Record<string, unknown>): Promise<RpcResult> {
+  async function rpc(fn: RecipesFunction, args: Record<string, unknown>): Promise<RpcResult> {
     const response = await fetchFn(`${baseUrl}/rest/v1/rpc/${fn}`, {
       method: 'POST',
       headers: { ...authHeaders, 'content-type': 'application/json', accept: 'application/json' },
@@ -99,7 +99,7 @@ export function createApp(
     return { ok: false, code };
   }
 
-  return createCaptureHandler({
+  return createRecipesHandler({
     rpc,
     fetchPage: (url) => fetchRecipePage(url, { fetch: fetchFn, resolve }),
     // Only event names, function names, and error codes. Never a token,
