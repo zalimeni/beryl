@@ -2,7 +2,7 @@
 
 This page explains the meal plan: the week view, how meals are added, swapped, and removed, and how the data is stored.
 
-Issues: #23, #25, #307. The code is in `apps/web/app/(app)/plan/`, `apps/web/lib/plan/`, and `packages/core/src/plan/`. The table is in `supabase/migrations/20261118120000_meal_plan.sql`. Sides and desserts (#307) are in `supabase/migrations/20261122190000_plan_meals.sql`.
+Issues: #23, #25, #307, #338, #341. The code is in `apps/web/app/(app)/plan/`, `apps/web/lib/plan/`, and `packages/core/src/plan/`. The table is in `supabase/migrations/20261118120000_meal_plan.sql`. Sides and desserts (#307) are in `supabase/migrations/20261122190000_plan_meals.sql`.
 
 ## Who can use it
 
@@ -26,6 +26,20 @@ A planned meal is one main, with any number of sides and desserts under it (#307
 - **Plan versus actual.** A meal counts once, by its main.
 
 After an add or a swap, the app goes back to the week, scrolled to the day.
+
+## Meal kinds
+
+Adding a meal asks for its kind: Weeknight meal (the default), Prep session, or Leftovers. The kind is the `slot` column and a label on the planned meal. Nothing in the code treats the kinds differently:
+
+- **Plan versus actual.** Every main counts once as a planned meal, whatever its kind (`planVersusActual`). "Cooked" on it counts it as cooked, the same as any other meal.
+- **Suggestions.** The ranking reads `recipe_cook_stats`, which counts every cooked row. A cooked prep session or leftover is a cook of its recipe, so that recipe moves down the suggestions for the recency window. The ranking never looks at the kind.
+- **Link to a dinner.** There is none. A leftover has no link to the dinner it came from, and a prep session has none to the meals made from it. They are separate planned meals. Cooking, swapping, or removing one does not change the other. The only check is that one recipe cannot be in the same kind on the same day twice.
+
+The picker says this on screen. Each of Prep session and Leftovers has one plain line and an "i" button (`InfoHelp`, a `details` that opens in place) with the longer text. The words are in `apps/web/lib/plan/help.ts`, and a test checks that they say how the kind counts and that it is not linked. The leftovers sheet has one voiced line, "Waste not, want not." Weeknight meal has no button. A swap does not ask for the kind.
+
+## Picker sections
+
+With no search, the picker shows two sections, each with its own `h2` and the normal section spacing: "Suggestions", then "All recipes". A suggested recipe is left out of "All recipes", so no recipe shows twice. A search shows only "Search results". If every recipe is already a suggestion, there is no "All recipes" section.
 
 ## The week
 
@@ -63,7 +77,7 @@ The option count and recency window are on Settings, Household (see [preferences
 
 ## Not done yet
 
-- Linking leftovers to the prep session they come from is its own issue (split from #23 in review).
+- Linking leftovers to the prep session or dinner they come from is its own issue (split from #23 in review). Until then the picker says there is no link (see Meal kinds).
 - Marking favourites automatically from cook frequency is a follow-up issue (split from #25 in review).
 - Sending the week's ingredients to the grocery list is #22. It must include a meal's extras.
 - The connector's planning context (#26) must return meals with their extras.
