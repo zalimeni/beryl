@@ -26,7 +26,7 @@ export type NoteResult =
   { readonly ok: true; readonly note: string } | { readonly ok: false; readonly message: string };
 
 // Control characters, which a text field cannot send but a forged form can.
-const CONTROL = /[\u0000-\u001f\u007f]/;
+const CONTROL = /\p{Cc}/u;
 
 /** Trim and check the text of a note. */
 export function cleanNote(raw: string): NoteResult {
