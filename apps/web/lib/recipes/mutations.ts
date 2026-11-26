@@ -1,5 +1,6 @@
 import 'server-only';
 import type { RecipeIngredientRow } from '@beryl/core';
+import type { RecipeRowInput } from './build-rows';
 import type { RecipeStatus } from './types';
 import { buildLineEdits, type LineEdit } from '../corrections/line-edits';
 import { toJson } from '../supabase/args';
@@ -49,11 +50,14 @@ async function loadLineEdits(
  * as `line_edited` in the same transaction as the save. An import that
  * replaces a recipe passes `recordEdits: false`: its new lines are not a
  * person's edits, and recording them would mark the recipe as edited.
+ *
+ * A row may carry `buyAs` (the editor does; see `buildIngredientRows`). A row
+ * without the key keeps the override its line had.
  */
 export async function saveRecipe(
   id: string | null,
   input: RecipeInput,
-  rows: readonly RecipeIngredientRow[],
+  rows: readonly RecipeRowInput[],
   options: { reviewed?: boolean; recordEdits?: boolean } = {},
 ): Promise<MutationResult<string>> {
   let edits: LineEdit[] = [];
