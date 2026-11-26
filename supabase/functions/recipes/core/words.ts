@@ -82,6 +82,7 @@ export const AFTER_ADVERBS: ReadonlySet<string> = new Set([
   'roughly',
   'small',
   'well',
+  'dry',
 ]);
 
 /**
@@ -164,6 +165,8 @@ export const PREPARATION_WORDS: ReadonlySet<string> = new Set([
   'charred',
   'spiralized',
   'segmented',
+  'patted',
+  'slivered',
 ]);
 
 /**

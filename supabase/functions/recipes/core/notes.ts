@@ -146,6 +146,12 @@ function trailingPrepStart(words: readonly string[]): number {
   return endsRight && hasPrep ? start : words.length;
 }
 
+/** True when the word before a final "and" is a preparation word: "scrubbed and". */
+function prepBeforeAnd(text: string): boolean {
+  const words = text.split(' ').filter(Boolean);
+  return PREPARATION_WORDS.has(lower(words[words.length - 2]));
+}
+
 /**
  * Move closing phrases ("to taste", "for serving", "at room temperature")
  * and preparation words ("2 cloves garlic minced") out of the item text.
@@ -154,17 +160,23 @@ function trailingPrepStart(words: readonly string[]): number {
 export function takeTrailingNotes(itemText: string, draft: Draft): string {
   const found: string[] = [];
   let text = itemText;
+  let joinNext = false;
   for (let guard = 0; guard < 6; guard += 1) {
     const phrase = TRAILING_NOTE.exec(text);
     if (phrase) {
       found.unshift(phrase[1] as string);
       text = text.slice(0, phrase.index);
+      joinNext = /\sand$/i.test(text) && prepBeforeAnd(text);
+      if (joinNext) text = text.replace(/\s+and$/i, '');
       continue;
     }
     const words = text.split(' ').filter(Boolean);
     const start = trailingPrepStart(words);
     if (start === words.length) break;
-    found.unshift(words.slice(start).join(' '));
+    const run = words.slice(start).join(' ');
+    if (joinNext && found.length) found[0] = `${run} and ${found[0] as string}`;
+    else found.unshift(run);
+    joinNext = false;
     text = words.slice(0, start).join(' ');
   }
   draft.notes.push(...found);
