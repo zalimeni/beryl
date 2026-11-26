@@ -34,6 +34,8 @@ function recipe(n: number, overrides: Partial<RecipeListItem> = {}): RecipeListI
     image_path: `r/${n}.webp`,
     needs_review: n === 2,
     unmatched_only: false,
+    missing_ingredients: false,
+    missing_steps: false,
     ...overrides,
   } as RecipeListItem;
 }
@@ -133,6 +135,18 @@ describe('the review marker', () => {
       'Some ingredients need a check',
     ],
     ['only new wordings', { needs_review: true, unmatched_only: true }, 'New ingredients to match'],
+    ['no ingredients', { needs_review: true, missing_ingredients: true }, 'No ingredients yet'],
+    ['no method', { needs_review: true, missing_steps: true }, 'No method yet'],
+    [
+      'no method and a flagged line',
+      { needs_review: true, missing_steps: true, unmatched_only: false },
+      'No method yet',
+    ],
+    [
+      'neither',
+      { needs_review: true, missing_ingredients: true, missing_steps: true },
+      'No ingredients or method yet',
+    ],
   ])('%s', (_label, flags, note) => {
     expect(reviewNote(recipe(1, flags))).toBe(note);
   });

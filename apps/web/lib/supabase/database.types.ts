@@ -173,7 +173,6 @@ export type Database = {
           purpose: Database['public']['Enums']['device_purpose'];
           reported_list_name: string | null;
           reported_list_name_at: string | null;
-          revoked_at: string | null;
           token_hash: string;
           updated_at: string;
         };
@@ -189,7 +188,6 @@ export type Database = {
           purpose: Database['public']['Enums']['device_purpose'];
           reported_list_name?: string | null;
           reported_list_name_at?: string | null;
-          revoked_at?: string | null;
           token_hash: string;
           updated_at?: string;
         };
@@ -205,7 +203,6 @@ export type Database = {
           purpose?: Database['public']['Enums']['device_purpose'];
           reported_list_name?: string | null;
           reported_list_name_at?: string | null;
-          revoked_at?: string | null;
           token_hash?: string;
           updated_at?: string;
         };
@@ -1188,6 +1185,8 @@ export type Database = {
         Row: {
           flagged_lines: number | null;
           open_items: number | null;
+          recipes_missing_parts: number | null;
+          recipes_needing_check: number | null;
           recipes_with_flagged_lines: number | null;
           recipes_with_lines_to_fix: number | null;
           unmatched_wordings: number | null;
@@ -1331,6 +1330,8 @@ export type Database = {
           courses: Database['public']['Enums']['recipe_course'][] | null;
           id: string | null;
           image_path: string | null;
+          missing_ingredients: boolean | null;
+          missing_steps: boolean | null;
           needs_review: boolean | null;
           reviewed_at: string | null;
           role: Database['public']['Enums']['recipe_role'] | null;
@@ -1347,6 +1348,8 @@ export type Database = {
           courses?: Database['public']['Enums']['recipe_course'][] | null;
           id?: string | null;
           image_path?: string | null;
+          missing_ingredients?: never;
+          missing_steps?: never;
           needs_review?: never;
           reviewed_at?: string | null;
           role?: Database['public']['Enums']['recipe_role'] | null;
@@ -1363,6 +1366,8 @@ export type Database = {
           courses?: Database['public']['Enums']['recipe_course'][] | null;
           id?: string | null;
           image_path?: string | null;
+          missing_ingredients?: never;
+          missing_steps?: never;
           needs_review?: never;
           reviewed_at?: string | null;
           role?: Database['public']['Enums']['recipe_role'] | null;

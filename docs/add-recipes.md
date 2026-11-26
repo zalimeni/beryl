@@ -47,7 +47,7 @@ In the Shortcuts app, make a new Shortcut named **Add recipes**:
 5. Add **Get Dictionary Value**: get the value for `summary` in **Contents of URL**.
 6. Add **Show Notification** with **Dictionary Value**.
 
-Replace `<your-supabase-url>` with the project URL and `<device token>` with the token. Never put either in the repo, an issue, or a chat. The token is a secret: anyone who has it can add recipes until the device is revoked.
+Replace `<your-supabase-url>` with the project URL and `<device token>` with the token. Never put either in the repo, an issue, or a chat. The token is a secret: anyone who has it can add recipes until the device is revoked (revoking deletes it).
 
 From Instagram: if the post may be behind a sign-in wall, first press **...**, then copy the caption. Then press **Copy link** and paste it under the caption, so the copied text has the post's link. Then press Share, then **Add recipes**. Beryl saves from the copied text only when it has this post's link (or the request has `text_source` = `share`, see the contract), so old clipboard text is never saved as the wrong recipe. When it does not, the post goes to To fix with the text, and you can fix it there.
 
@@ -101,7 +101,7 @@ Every response is JSON with `version`, `ok`, and a one-line `summary`. A success
 | Status | `error`              | When                                                                                                                               |
 | ------ | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
 | 400    | `bad_request`        | The body is not a JSON object, or it has no acceptable link.                                                                       |
-| 401    | `unauthorized`       | No token, a token of the wrong shape, an unknown token, or a revoked device.                                                       |
+| 401    | `unauthorized`       | No token, a token of the wrong shape, an unknown token, or a revoked (deleted) device.                                             |
 | 403    | `forbidden`          | The device is not a `recipes` device, or its issuer is no longer a member (SQLSTATE `BR403`). Any other permission error is a 500. |
 | 404    | `not_found`          | The path does not end in `/v1/recipes`.                                                                                            |
 | 405    | `method_not_allowed` | Not `POST`.                                                                                                                        |

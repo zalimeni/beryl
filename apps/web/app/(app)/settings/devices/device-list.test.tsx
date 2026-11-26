@@ -17,7 +17,6 @@ function device(
   name: string,
   purpose: GroceryDeviceRow['purpose'],
   createdBy: string | null,
-  revokedAt: string | null = null,
 ): GroceryDeviceRow {
   return {
     id,
@@ -28,20 +27,12 @@ function device(
     last_used_at: null,
     last_pull_at: null,
     last_push_at: null,
-    revoked_at: revokedAt,
   };
 }
 
 const DEVICES = [
   device('70000000-0000-4000-8000-000000000001', 'Kitchen phone', 'sync', ADMIN),
   device('70000000-0000-4000-8000-000000000002', 'Share phone', 'recipes', EDITOR),
-  device(
-    '70000000-0000-4000-8000-000000000003',
-    'Old phone',
-    'sync',
-    EDITOR,
-    '2026-11-21T10:00:00Z',
-  ),
 ];
 
 function render(role: MemberRole, userId: string) {

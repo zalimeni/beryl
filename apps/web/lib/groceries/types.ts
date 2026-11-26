@@ -30,7 +30,6 @@ export type GroceryDeviceRow = Pick<
   | 'last_used_at'
   | 'last_pull_at'
   | 'last_push_at'
-  | 'revoked_at'
 >;
 
 type LastSyncReturn = Database['public']['Functions']['grocery_last_sync']['Returns'][number];

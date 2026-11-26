@@ -235,6 +235,16 @@ Every ingredient line on a recipe page has a small, muted "Check" control at its
 
 Both record a correction for the parser. See [corrections.md](corrections.md).
 
+## Missing ingredients or method
+
+Issue: #401. A recipe can come in, or be saved, with no ingredient lines or no steps. It must not look complete.
+
+- **What counts as missing.** No ingredients: the recipe has no ingredient line with text. No method: `steps` has no step with text. An empty list, a list of blank steps, and blank (null) steps all count. A line cannot be blank, so only a missing line counts.
+- **One part missing.** The recipe stays in the list with a marker, "No ingredients yet" or "No method yet". Its page shows a plain notice with the same words and an Edit link. It counts in the To fix badge.
+- **Both missing.** The recipe is left out of the recipe list, search, the plan picker, and connector search. It shows in the To fix tab, in "Recipes with no ingredients or method", with Edit and Delete (see [Needs attention](needs-attention.md#recipes-with-no-ingredients-or-method)).
+
+The view `recipe_list` has two last columns, `missing_ingredients` and `missing_steps`, and its `needs_review` is also true for a recipe with a missing part. The view does not hide anything, because To fix reads the hidden recipes from it. The hiding is one rule, `VISIBLE_RECIPES_OR` in `packages/core/src/recipes/search.ts`: a PostgREST `or` list that keeps a recipe when `missing_ingredients` or `missing_steps` is false. The list query (`listQuery` in `apps/web/lib/recipes/queries.ts`, which the plan picker also uses) and the connector search (`searchParams` in `packages/core/src/connector/tools.ts`) both apply it. A new reader of `recipe_list` that lists recipes must apply it too. The recipe page itself still opens a hidden recipe by its address.
+
 ## Typing steps
 
 Type one step per line. Do not number them. The page numbers them for you. If you paste numbered steps such as `1. Chop`, `2) Stir`, `10 - Rest`, or `Step 2: Simmer`, the number at the start of each line is removed.
@@ -294,7 +304,7 @@ The tag filter has no field. It comes from a tag pill on a recipe page. While it
 
 At 1000, with more recipes left, "Load more" gives way to "Showing the first 1000. Search or filter to see others."
 
-The list is one query, except at 1000: that page needs 1001 rows, one more than PostgREST returns per request, so it takes two requests. The order is newest updated first, then by id, so a longer page always starts with the shorter one. It reads the view `recipe_list`, which has the columns the list shows and a `needs_review` marker that is true when any ingredient line of the recipe is flagged, and `unmatched_only`, the last column, which is true when every flagged line is only a new wording. It also has `search_text`, the lowercase title, source name, notes, and ingredient lines in order, joined by spaces; the list filters on it but does not read it. Its other later columns are `tags`, for the tag filter, `courses`, for the course filter, and `image_path`. The view is `security_invoker`, so it runs with the caller's rights and row-level security on `recipes` and `recipe_ingredients` applies. Only `authenticated` can read it.
+The list is one query, except at 1000: that page needs 1001 rows, one more than PostgREST returns per request, so it takes two requests. The order is newest updated first, then by id, so a longer page always starts with the shorter one. It reads the view `recipe_list`, which has the columns the list shows and a `needs_review` marker that is true when any ingredient line of the recipe is flagged or a part is missing, and `unmatched_only`, the last column, which is true when every flagged line is only a new wording. It also has `search_text`, the lowercase title, source name, notes, and ingredient lines in order, joined by spaces; the list filters on it but does not read it. Its last columns, `missing_ingredients` and `missing_steps`, are described under [Missing ingredients or method](#missing-ingredients-or-method). Its other later columns are `tags`, for the tag filter, `courses`, for the course filter, and `image_path`. The view is `security_invoker`, so it runs with the caller's rights and row-level security on `recipes` and `recipe_ingredients` applies. Only `authenticated` can read it.
 
 A recipe is reviewed once a person saves it in the editor. Changing its status, on the recipe page or in select mode, does not mark it reviewed. A recipe from a Paprika import starts not reviewed.
 

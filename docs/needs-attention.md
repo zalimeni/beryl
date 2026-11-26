@@ -2,7 +2,7 @@
 
 This page explains the needs-attention list. It shows problems that a person should look at. It shows them quietly.
 
-Issues: #16, #12, #57, #69, #82, #84, #95, #129, #222, #223, #352. The list is the To fix sub tab of Recipes, at `/recipes/to-fix`. The page is `apps/web/app/(app)/recipes/to-fix/`. The list itself is in `apps/web/app/(app)/import/to-fix/`, and the queries are in `apps/web/lib/attention/`.
+Issues: #16, #12, #57, #69, #82, #84, #95, #129, #222, #223, #352, #401. The list is the To fix sub tab of Recipes, at `/recipes/to-fix`. The page is `apps/web/app/(app)/recipes/to-fix/`. The list itself is in `apps/web/app/(app)/import/to-fix/`, and the queries are in `apps/web/lib/attention/`.
 
 ## The rule: visible but quiet
 
@@ -20,7 +20,7 @@ Admins and editors can see and change the list. Nobody else can. The database en
 
 ## What appears in the list
 
-The list is the To fix sub tab of Recipes, at `/recipes/to-fix`. The Recipes page has two sub tabs at the top, "Recipes" and "To fix". Each has its own address, so the back button and links work. The To fix tab shows the open count as a badge (see [The count](#the-tab-and-its-count)). The old addresses redirect there and keep a `?recipe=` pin and a `?limit=` value: `/attention` (a page redirect), and `/import?recipe=` and `/import?limit=` (redirects in `next.config.ts`). The Import page has no To fix section. Every link to the list in the app goes to `/recipes/to-fix` (`toFixHref()`). The list has three parts under the "To fix" heading.
+The list is the To fix sub tab of Recipes, at `/recipes/to-fix`. The Recipes page has two sub tabs at the top, "Recipes" and "To fix". Each has its own address, so the back button and links work. The To fix tab shows the open count as a badge (see [The count](#the-tab-and-its-count)). The old addresses redirect there and keep a `?recipe=` pin and a `?limit=` value: `/attention` (a page redirect), and `/import?recipe=` and `/import?limit=` (redirects in `next.config.ts`). The Import page has no To fix section. Every link to the list in the app goes to `/recipes/to-fix` (`toFixHref()`). The list has these parts under the "To fix" heading.
 
 ### Ingredient lines to check
 
@@ -59,14 +59,18 @@ Every flagged line is in exactly one of the two lists.
 
 ### One rule for the marker and the badge
 
-A recipe needs a check when it has at least one flagged line (`recipe_ingredients.needs_review`), whether the line is a line to fix or a new wording. Every recipe whose page shows a "Check:" line has the marker in the recipe list (#386). Two things use that one rule, so they always agree:
+A recipe needs a check when it has at least one flagged line (`recipe_ingredients.needs_review`), whether the line is a line to fix or a new wording, or when it has no ingredient lines or no steps (#401). Every recipe whose page shows a "Check:" line has the marker in the recipe list (#386). Two things use that one rule, so they always agree:
 
-- the count on the Recipes tab and the To fix sub tab: recipes with a flagged line (`attention_summary.recipes_with_flagged_lines`), plus open items
+- the count on the Recipes tab and the To fix sub tab: recipes that need a check (`attention_summary.recipes_needing_check`: a flagged line or a missing part, each recipe once), plus open items
 - the marker on the recipe list (`recipe_list.needs_review`)
 
-The marker has two texts, told apart by `recipe_list.unmatched_only`. It is true when every flagged line is only a new wording (none is in `lines_to_fix`). Then the marker reads "New ingredients to match". When any flagged line needs a person to read it, the marker reads "Some ingredients need a check".
+A recipe with a missing part has its own marker text, "No ingredients yet", "No method yet", or "No ingredients or method yet", which comes before the two texts below. `recipe_list.missing_ingredients` and `missing_steps` say which. `attention_summary.recipes_missing_parts` counts those recipes. Otherwise the marker has two texts, told apart by `recipe_list.unmatched_only`. It is true when every flagged line is only a new wording (none is in `lines_to_fix`). Then the marker reads "New ingredients to match". When any flagged line needs a person to read it, the marker reads "Some ingredients need a check".
 
 The "To fix" list still splits the lines: lines to fix in one part, new wordings in the other. The sentence at the top counts the lines to fix (`flagged_lines`) and the recipes that have them (`recipes_with_lines_to_fix`), and the wordings are counted as new ingredients. A recipe with only new wordings is in the badge and has a marker, but has no lines in "Ingredient lines to check". On the recipe page, a line in `lines_to_fix` links to "Fix this line", which opens the [Fix line sheet](#fix-line) for that line on the same page. A flagged line that is a new wording links to "Match the ingredient", which opens the same sheet with the cursor in the ingredient field. Both links are `/recipes/<id>?fix=<line>` (see `fixLineHref` in `lib/nav/redirects.ts`), so a link from another page, a notification, or the connector lands on the line. If the page cannot read `lines_to_fix`, every flagged line gets the first link, as before.
+
+### Recipes with no ingredients or method
+
+Issue: #401. A recipe that has no ingredient lines, or no steps, is listed here, apart from the flagged lines. A recipe with neither is left out of the recipe list, search, the plan picker, and connector search, so this is where it shows (the failed imports below are separate). Each row has the title, what is missing ("No ingredients yet", "No method yet", or "No ingredients or method yet"), an Edit link to the recipe editor, and Delete, which asks twice. The list reads the view `recipe_list` (`missing_ingredients`, `missing_steps`), by title, up to 50. See [Recipes](recipes.md#missing-ingredients-or-method) for what counts as missing and where the hiding rule lives.
 
 ### Other items
 
@@ -200,7 +204,7 @@ Each item in "Recently resolved" has a "Reopen" button. It clears who resolved i
 
 ## The tab and its count
 
-The count is on the Recipes tab in the main bar, and on the To fix sub tab inside it. The Import tab has none: the list it once showed now lives under Recipes (#357). See [Navigation](navigation.md) for how the tabs work. The tabs are for admins and editors. Each shows a small count: recipes with a flagged line, plus open items. A recipe counts once, whatever its lines. The new wordings themselves are not counted, only the recipes that use them (see [One rule for the marker and the badge](#one-rule-for-the-marker-and-the-badge)). There is no count when it is zero. The count has hidden text for screen readers, such as "3 items". It is not shown by colour alone.
+The count is on the Recipes tab in the main bar, and on the To fix sub tab inside it. The Import tab has none: the list it once showed now lives under Recipes (#357). See [Navigation](navigation.md) for how the tabs work. The tabs are for admins and editors. Each shows a small count: recipes that need a check (a flagged line or a missing part), plus open items. A recipe counts once, whatever its lines. The new wordings themselves are not counted, only the recipes that use them (see [One rule for the marker and the badge](#one-rule-for-the-marker-and-the-badge)). There is no count when it is zero. The count has hidden text for screen readers, such as "3 items". It is not shown by colour alone.
 
 The count loads behind `Suspense`, so it never holds up a page. It is in the shared layout, so it does not load again when you change tabs. An action that changes the count, such as saving or deleting a recipe, a failed import, or fixing a line, refreshes the layout. The count then updates. If the query fails, the tab shows no count and the page still loads.
 

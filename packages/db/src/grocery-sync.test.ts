@@ -70,10 +70,10 @@ beforeEach(async () => {
     [ids.admin, ids.editor, ids.editor2],
   );
   await db.query(
-    `insert into public.grocery_devices (id, name, token_hash, created_by, purpose, revoked_at)
-     values ($1, 'Test phone', $2, $5, 'sync', null),
-            ($3, 'Old phone', $4, $5, 'sync', now()),
-            ($6, 'Editor phone', $7, $8, 'recipes', null)`,
+    `insert into public.grocery_devices (id, name, token_hash, created_by, purpose)
+     values ($1, 'Test phone', $2, $5, 'sync'),
+            ($3, 'Old phone', $4, $5, 'sync'),
+            ($6, 'Editor phone', $7, $8, 'recipes')`,
     [
       ids.device,
       hash,
@@ -85,6 +85,8 @@ beforeEach(async () => {
       ids.editor,
     ],
   );
+  // Revoking deletes the row: the token is unknown from then on.
+  await db.query(`delete from public.grocery_devices where id = $1`, [ids.revokedDevice]);
   // The v1 functions know nothing of `status`, so a line they deliver keeps
   // status 'pending'. The seed sets the delivered row to 'on_list' by hand,
   // as the v2 functions will. See 'keeps status pending on a v1 delivery'.
@@ -203,9 +205,9 @@ const readers = (rows: number): Access => ({
 const policyCases: [string, string, Access][] = [
   [
     'read devices (an editor sees only their own)',
-    'select id, name, last_used_at, revoked_at from public.grocery_devices',
+    'select id, name, last_used_at from public.grocery_devices',
     {
-      admin: ok(3),
+      admin: ok(2),
       editor: ok(1),
       editor2: ok(0),
       outsider: ok(0),
@@ -217,7 +219,7 @@ const policyCases: [string, string, Access][] = [
     'read device purposes',
     'select id, purpose from public.grocery_devices',
     {
-      admin: ok(3),
+      admin: ok(2),
       editor: ok(1),
       editor2: ok(0),
       outsider: ok(0),
@@ -310,8 +312,8 @@ const policyCases: [string, string, Access][] = [
     },
   ],
   [
-    'revoke an admin device',
-    `update public.grocery_devices set revoked_at = now() where id = '${ids.device}'`,
+    'revoke (delete) an admin device',
+    `delete from public.grocery_devices where id = '${ids.device}'`,
     {
       admin: ok(1),
       editor: ok(0),
@@ -322,8 +324,8 @@ const policyCases: [string, string, Access][] = [
     },
   ],
   [
-    'revoke the editor device',
-    `update public.grocery_devices set revoked_at = now() where id = '${ids.editorDevice}'`,
+    'revoke (delete) the editor device',
+    `delete from public.grocery_devices where id = '${ids.editorDevice}'`,
     {
       admin: ok(1),
       editor: ok(1),
@@ -358,13 +360,13 @@ const policyCases: [string, string, Access][] = [
     },
   ],
   [
-    'delete a device',
+    'delete every device (revoke; an editor reaches only their own)',
     'delete from public.grocery_devices',
     {
-      admin: denied,
-      editor: denied,
-      editor2: denied,
-      outsider: denied,
+      admin: ok(2),
+      editor: ok(1),
+      editor2: ok(0),
+      outsider: ok(0),
       anon: denied,
       service: denied,
     },
@@ -471,21 +473,39 @@ describe('grocery policies', () => {
     expect(outcome).toEqual(expected);
   });
 
-  it('keeps a revoked device revoked', async () => {
-    for (const value of ['null', 'now()']) {
-      expect(
-        await attempt(
-          actors.admin,
-          `update public.grocery_devices set revoked_at = ${value} where id = '${ids.revokedDevice}'`,
-        ),
-      ).toEqual(denied);
-    }
+  it('has no revoked_at column, and no keep-revoked trigger', async () => {
+    const cols = await db.query(
+      `select 1 from information_schema.columns
+       where table_schema = 'public' and table_name = 'grocery_devices' and column_name = 'revoked_at'`,
+    );
+    expect(cols.rows).toEqual([]);
+    const fns = await db.query(
+      `select 1 from pg_proc where proname = 'grocery_devices_keep_revoked'`,
+    );
+    expect(fns.rows).toEqual([]);
+  });
+
+  it('keeps queue and purchase rows, with no device, when a device is deleted', async () => {
+    await db.query(
+      `insert into public.grocery_purchases (item_key, title, completed_at, completed_at_source, device_id)
+       values ('rice', 'Rice', now(), 'reminders', $1)`,
+      [ids.device],
+    );
     expect(
-      await attempt(
-        actors.admin,
-        `update public.grocery_devices set name = 'Renamed' where id = '${ids.revokedDevice}'`,
-      ),
+      await attempt(actors.admin, `delete from public.grocery_devices where id = '${ids.device}'`),
     ).toEqual(ok(1));
+    const queue = await db.query(
+      `select title, delivered_device_id from public.grocery_queue where id = $1`,
+      [ids.delivered],
+    );
+    expect(queue.rows).toEqual([{ title: 'Beans', delivered_device_id: null }]);
+    const purchases = await db.query(
+      `select title, device_id from public.grocery_purchases order by title`,
+    );
+    expect(purchases.rows).toEqual([
+      { title: 'Milk', device_id: null },
+      { title: 'Rice', device_id: null },
+    ]);
   });
 });
 
@@ -498,7 +518,6 @@ describe('grocery function privileges', () => {
     ['grocery_sync_pull(text, integer)', { service: true }],
     ['grocery_sync_push(text, jsonb, uuid[])', { service: true }],
     ['grocery_sync_device(text)', {}],
-    ['grocery_devices_keep_revoked()', {}],
     ['grocery_last_sync()', { admin: true }],
   ])('%s', async (signature, allowed) => {
     const roles: Record<string, boolean> = {

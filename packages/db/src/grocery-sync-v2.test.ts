@@ -124,9 +124,9 @@ beforeEach(async () => {
   `);
   await db.query(`insert into public.members (user_id, role) values ($1, 'admin')`, [ids.admin]);
   await db.query(
-    `insert into public.grocery_devices (id, name, token_hash, created_by, purpose, revoked_at)
-     values ($1, 'Phone A', $2, $5, 'sync', null),
-            ($3, 'Phone B', $4, $5, 'sync', null)`,
+    `insert into public.grocery_devices (id, name, token_hash, created_by, purpose)
+     values ($1, 'Phone A', $2, $5, 'sync'),
+            ($3, 'Phone B', $4, $5, 'sync')`,
     [ids.deviceA, hashes.a, ids.deviceB, hashes.b, ids.admin],
   );
   await db.query(
@@ -135,10 +135,12 @@ beforeEach(async () => {
     [ids.recipes, hashes.recipes, ids.admin],
   );
   await db.query(
-    `insert into public.grocery_devices (id, name, token_hash, created_by, purpose, revoked_at)
-     values ($1, 'Old phone', $2, $3, 'sync', now())`,
+    `insert into public.grocery_devices (id, name, token_hash, created_by, purpose)
+     values ($1, 'Old phone', $2, $3, 'sync')`,
     [ids.revoked, hashes.revoked, ids.admin],
   );
+  // Revoking deletes the row: the token is unknown from then on.
+  await db.query(`delete from public.grocery_devices where id = $1`, [ids.revoked]);
   await db.query(`insert into public.recipes (id, title) values ($1, 'Dal'), ($2, 'Chilli')`, [
     ids.recipe1,
     ids.recipe2,
@@ -198,6 +200,20 @@ describe('pull', () => {
           await rows(`select claimed_device_id from public.grocery_queue where id = $1`, [id]),
         ).toEqual([{ claimed_device_id: ids.deviceB }]);
       }
+    });
+
+    it('frees a fresh claim at once when its device is deleted (revoked)', async () => {
+      const id = await addLine(1, { status: 'claimed', device: ids.deviceA, claimedMinutesAgo: 1 });
+      expect(await pull(hashes.b)).toEqual({ items: [], more: false });
+      await db.query(`delete from public.grocery_devices where id = $1`, [ids.deviceA]);
+      expect(
+        await rows(
+          `select status::text, claimed_device_id from public.grocery_queue where id = $1`,
+          [id],
+        ),
+      ).toEqual([{ status: 'claimed', claimed_device_id: null }]);
+      expect((await pull(hashes.b)).items.map((i) => i.id)).toEqual([id]);
+      expect(await errorCode(pull(hashes.a))).toBe(INVALID_AUTHORIZATION);
     });
 
     it('lets A take the line back only after the claim expires', async () => {
@@ -435,7 +451,7 @@ describe('pull', () => {
 
     it.each([
       ['a recipes device', hashes.recipes],
-      ['a revoked device', hashes.revoked],
+      ['a deleted device', hashes.revoked],
       ['an unknown token', hashes.unknown],
       ['a malformed hash', 'not-a-hash'],
     ])('refuses %s', async (_name, hash) => {
@@ -1265,7 +1281,7 @@ describe('push', () => {
 
     it.each([
       ['a recipes device', hashes.recipes],
-      ['a revoked device', hashes.revoked],
+      ['a deleted device', hashes.revoked],
       ['an unknown token', hashes.unknown],
       ['a malformed hash', 'not-a-hash'],
     ])('refuses %s and writes nothing', async (_name, hash) => {
