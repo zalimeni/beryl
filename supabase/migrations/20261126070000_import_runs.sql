@@ -521,3 +521,116 @@ comment on function public.recipes_record_import(text, uuid) is
 revoke execute on function public.recipes_record_import(text, uuid)
   from public, anon, authenticated;
 grant execute on function public.recipes_record_import(text, uuid) to service_role;
+
+-- ---------------------------------------------------------------------
+-- reset_household_data: also delete the import log
+-- ---------------------------------------------------------------------
+
+-- The definition of 20261126060000_reset_household_data.sql, unchanged
+-- except for three deletes (children first) and one more key in the result,
+-- "import_runs". The log describes recipes that a reset deletes, so it goes
+-- too. Signature, security definer, search_path, the admin check first, the
+-- two advisory locks, and the grants are as in that migration.
+create or replace function public.reset_household_data()
+returns jsonb
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
+declare
+  v_recipes integer;
+  v_lines integer;
+  v_plan integer;
+  v_cooked integer;
+  v_queue integer;
+  v_purchases integer;
+  v_mirror integer;
+  v_attention integer;
+  v_failed integer;
+  v_corrections integer;
+  v_pictures integer;
+  v_runs integer;
+begin
+  -- Admin check first. A null role (no member row) is not 'admin'.
+  if public.current_member_role() is distinct from 'admin'::public.member_role then
+    raise exception 'only an admin can reset household data'
+      using errcode = '42501';
+  end if;
+
+  -- The same locks, in the same order, as grocery_sync_push_v2() and
+  -- grocery_queue_send(), so a push or a send in flight finishes first and
+  -- none sees half a reset. A recipe saved at the same moment takes no
+  -- lock and may survive.
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended('public.grocery_sync_push_v2', 0));
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended('public.grocery_queue_send', 0));
+
+  select pg_catalog.count(*) into v_pictures
+  from public.recipes as r
+  where r.image_path is not null;
+
+  select pg_catalog.count(*) into v_failed
+  from public.attention_items as a
+  where a.kind = 'import_failed';
+
+  delete from public.parse_corrections where true;
+  get diagnostics v_corrections = row_count;
+
+  delete from public.grocery_purchases where true;
+  get diagnostics v_purchases = row_count;
+
+  delete from public.grocery_queue_recipes where true;
+
+  delete from public.grocery_queue where true;
+  get diagnostics v_queue = row_count;
+
+  delete from public.grocery_list_items where true;
+  get diagnostics v_mirror = row_count;
+
+  delete from public.cooked_meals where true;
+  get diagnostics v_cooked = row_count;
+
+  -- Extras point at their main with on delete cascade; one statement
+  -- removes every row, so the order inside the table does not matter.
+  delete from public.plan_entries where true;
+  get diagnostics v_plan = row_count;
+
+  delete from public.attention_items where true;
+  get diagnostics v_attention = row_count;
+
+  -- The import log, children first.
+  delete from public.import_run_ingredients where true;
+  delete from public.import_run_recipes where true;
+  delete from public.import_runs where true;
+  get diagnostics v_runs = row_count;
+
+  delete from public.recipe_ingredients where true;
+  get diagnostics v_lines = row_count;
+
+  delete from public.recipes where true;
+  get diagnostics v_recipes = row_count;
+
+  return pg_catalog.jsonb_build_object(
+    'recipes', v_recipes,
+    'recipe_lines', v_lines,
+    'plan_entries', v_plan,
+    'cooked_meals', v_cooked,
+    'grocery_lines', v_queue,
+    'grocery_purchases', v_purchases,
+    'grocery_mirror_items', v_mirror,
+    'to_fix_items', v_attention,
+    'failed_imports', v_failed,
+    'corrections', v_corrections,
+    'pictures', v_pictures,
+    'import_runs', v_runs
+  );
+end;
+$$;
+
+comment on function public.reset_household_data() is
+  'Deletes the household''s recipes, ingredient lines, plan, cooked log, grocery lines and purchases, To fix items, corrections, and the import log, in one transaction (#377, #378). Admins only. Keeps members, devices, settings, preferences, and the ingredient catalog. Returns the number of rows deleted for each kind.';
+
+revoke execute on function public.reset_household_data() from public, anon, service_role;
+grant execute on function public.reset_household_data() to authenticated;

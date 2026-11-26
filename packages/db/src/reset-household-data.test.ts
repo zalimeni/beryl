@@ -20,6 +20,7 @@ const ids = {
   main: 'c0000000-0000-4000-8000-000000000001',
   extra: 'c0000000-0000-4000-8000-000000000002',
   queue: 'd0000000-0000-4000-8000-000000000001',
+  run: 'e0000000-0000-4000-8000-000000000001',
 };
 
 let db: PGlite;
@@ -39,7 +40,7 @@ beforeEach(async () => {
     truncate public.members, public.grocery_devices, public.recipes, public.plan_entries,
       public.attention_items, public.grocery_queue, public.grocery_list_items,
       public.grocery_purchases, public.preferences, public.preference_notes,
-      public.canonical_ingredients, public.parse_corrections cascade;
+      public.canonical_ingredients, public.parse_corrections, public.import_runs cascade;
   `);
   await db.query(
     `insert into public.members (user_id, role) values ($1, 'admin'), ($2, 'editor')`,
@@ -72,6 +73,18 @@ beforeEach(async () => {
     `insert into public.parse_corrections (recipe_ingredient_id, parser_version, parsed, corrected, kind)
      values ($1, '2', '{}', '{}', 'fixed_reading')`,
     [ids.lineA],
+  );
+  // One import run that created recipe A and recorded one catalog entry.
+  await db.query(`insert into public.import_runs (id, source) values ($1, 'paprika')`, [ids.run]);
+  await db.query(
+    `insert into public.import_run_recipes (run_id, recipe_id, kind, last_run_id)
+     values ($1, $2, 'created', $1)`,
+    [ids.run, ids.recipeA],
+  );
+  await db.query(
+    `insert into public.import_run_ingredients (run_id, ingredient_id)
+     values ($1, $2)`,
+    [ids.run, ids.onion],
   );
   await db.query(
     `insert into public.plan_entries (id, planned_on, slot, recipe_id)
@@ -138,6 +151,9 @@ const DELETED = [
   'public.grocery_queue_recipes',
   'public.grocery_list_items',
   'public.grocery_purchases',
+  'public.import_runs',
+  'public.import_run_recipes',
+  'public.import_run_ingredients',
 ] as const;
 
 const KEPT = [
@@ -225,6 +241,7 @@ describe('an admin resets', () => {
       failed_imports: 1,
       corrections: 1,
       pictures: 1,
+      import_runs: 1,
     });
     for (const table of DELETED) expect(await count(table), table).toBe(0);
     for (const table of KEPT) expect(await count(table), table).toBeGreaterThan(0);
