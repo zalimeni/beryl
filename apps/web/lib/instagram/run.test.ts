@@ -395,6 +395,16 @@ describe('parseRunRequest', () => {
   });
 
   it.each([
+    ['a run id', '90000000-0000-4000-8000-000000000001', true],
+    ['text that is not an id', 'abc', false],
+    ['a number', 7, false],
+  ])('checks the run id: %s', (_label, runId, accepted) => {
+    const parsed = parseRunRequest({ links: [RECIPE], start: 0, runId });
+    expect(parsed === null).toBe(!accepted);
+    if (accepted) expect(parsed?.runId).toBe(runId);
+  });
+
+  it.each([
     ['nothing', null],
     ['no links', { links: [], start: 0 }],
     ['a link to another site', { links: ['https://example.com/p/AAAAA11111/'], start: 0 }],

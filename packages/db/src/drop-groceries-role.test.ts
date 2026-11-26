@@ -174,6 +174,7 @@ describe('after the migration', () => {
         'recipes_begin(text,text[])',
         'recipes_catalog(text)',
         'recipes_record_failure(text,text,text,text,text)',
+        'recipes_record_import(text,uuid)',
         'recipes_save_recipe(text,jsonb,jsonb,boolean)',
       ].map((fn) => ({ fn })),
     );

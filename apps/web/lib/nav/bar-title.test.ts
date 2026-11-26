@@ -21,6 +21,7 @@ const PAGES: readonly (readonly [route: string, expected: Expected])[] = [
   ['/groceries', 'H:Groceries'],
   ['/groceries/review', 'H:Review groceries'],
   ['/import', 'H:Import'],
+  ['/import/log', 'H:Import log'],
   ['/plan', 'H:Plan'],
   ['/plan/add', 'H:Add a meal'],
   ['/recipes', 'H:Recipes'],

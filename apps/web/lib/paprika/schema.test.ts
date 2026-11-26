@@ -27,6 +27,13 @@ describe('parsePaprikaBatch', () => {
     ).not.toBeNull();
   });
 
+  it.each([
+    ['a run id', '90000000-0000-4000-8000-000000000001', true],
+    ['text that is not an id', 'abc', false],
+  ])('checks the run id: %s', (_label, runId, accepted) => {
+    expect(parsePaprikaBatch({ ...good, runId }) !== null).toBe(accepted);
+  });
+
   it.each<[string, string[] | null]>([
     ['no categories', null],
     ['an empty list', []],

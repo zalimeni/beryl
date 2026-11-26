@@ -44,6 +44,7 @@ const RPC_OK: Record<string, RpcAnswer> = {
     status: 200,
     body: { id: RECIPE_ID, title: 'Lentil soup', already: false },
   },
+  recipes_record_import: { status: 200, body: null },
   recipes_record_failure: { status: 200, body: { recorded: true } },
 };
 
@@ -92,7 +93,7 @@ Deno.test('a shared recipe link is saved and its title returned', async () => {
   assertEquals(body.summary, 'Beryl: saved "Lentil soup" to try.');
   assertEquals(
     rpcCalls(seen).map((call) => call.url.slice(`${URL_BASE}/rest/v1/rpc/`.length)),
-    ['recipes_begin', 'recipes_catalog', 'recipes_save_recipe'],
+    ['recipes_begin', 'recipes_catalog', 'recipes_save_recipe', 'recipes_record_import'],
   );
   assertEquals(
     pageCalls(seen).map((call) => call.url),
