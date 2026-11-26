@@ -69,6 +69,18 @@ describe('collectChoices and sendBlockedReason', () => {
   });
 
   it.each([
+    ['"Need it" kept: ticked', {}, true, true],
+    ['"Have it" kept: unticked', {}, false, false],
+    ['no kept answer: the pantry default', {}, undefined, false],
+    ['the person ticks over a kept "Have it"', { ticked: true }, false, true],
+    ['the person unticks over a kept "Need it"', { ticked: false }, true, false],
+  ])('a stock answer: %s', (_n, edit, stockTick, expected) => {
+    const id = groupId(pantry[0]!);
+    const c = collectChoices(pantry, { [id]: edit }, { [id]: stockTick })[id];
+    expect(c?.ticked).toBe(expected);
+  });
+
+  it.each([
     ['a ticked "Not sure" blocks the send', notSure, {}, /Pick a kind/],
     ['nothing ticked blocks the send', pantry, {}, /Tick at least one/],
     [

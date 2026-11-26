@@ -33,11 +33,13 @@ export function existingNote(g: Pick<DraftGroup, 'existing'>): string | null {
 
 /**
  * What the form sends for each group: the tick, "include amount", and the
- * amount text only when the person changed it.
+ * amount text only when the person changed it. `stockTicks` holds the tick
+ * that a kept stock answer gives a group (#376); the person's own tick wins.
  */
 export function collectChoices(
   draft: readonly DraftGroup[],
   edits: Readonly<Record<string, Partial<GroupChoice> | undefined>>,
+  stockTicks: Readonly<Record<string, boolean | undefined>> = {},
 ): Record<string, GroupChoice> {
   const out: Record<string, GroupChoice> = {};
   for (const g of draft) {
@@ -45,7 +47,7 @@ export function collectChoices(
     const e = edits[id];
     const text = e?.amountText;
     out[id] = {
-      ticked: e?.ticked ?? g.ticked,
+      ticked: e?.ticked ?? stockTicks[id] ?? g.ticked,
       includeAmount: e?.includeAmount ?? false,
       amountText: typeof text === 'string' && text !== (g.amountText ?? '') ? text : null,
     };

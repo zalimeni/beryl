@@ -82,6 +82,20 @@
   align-items: center;
 }
 
+/* Have it / Need it for one item (#376). */
+.review-stock {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.review-stock > legend {
+  padding: 0;
+  font-weight: 600;
+}
+
 /* The box after a send. A card has its own padding, so its first heading
    starts at the top, not after the page's section gap. */
 .review-done > h2 {
