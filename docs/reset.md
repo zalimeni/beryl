@@ -15,7 +15,7 @@ An admin can wipe the household's data for a clean start, for example while test
 
 Every delete is `where true`, because there is one household today. Before multi-tenancy (#283), scope each delete by household.
 
-The migration is `supabase/migrations/20261126060000_reset_household_data.sql`. Tests are in `packages/db/src/reset-household-data.test.ts`.
+The migration is `supabase/migrations/20261126060000_reset_household_data.sql`. `20261126070000_import_runs.sql` added the import log to it, and `20261126140000_recipe_sources.sql` added one more delete, of `recipe_sources`, before the recipes. The result keys did not change. Tests are in `packages/db/src/reset-household-data.test.ts`.
 
 ## What is deleted and what is kept
 
@@ -23,6 +23,7 @@ The migration is `supabase/migrations/20261126060000_reset_household_data.sql`. 
 | ------------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | `recipes`                                                     | Deleted | The point of the reset.                                                                                                        |
 | `recipe_ingredients`                                          | Deleted | Ingredient lines belong to recipes.                                                                                            |
+| `recipe_sources`                                              | Deleted | The source data of imported recipes (#326). It goes with the recipes.                                                          |
 | `plan_entries`                                                | Deleted | Plan rows, including notes and extras.                                                                                         |
 | `cooked_meals`                                                | Deleted | The cooked log.                                                                                                                |
 | `attention_items`                                             | Deleted | To fix items. Failed imports are items of kind `import_failed`.                                                                |
