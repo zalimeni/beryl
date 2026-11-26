@@ -19,6 +19,8 @@ interface SheetProps {
   onClose: () => void;
   focus?: FixFocus | null;
   onSaved?: (message: string) => void;
+  /** The recipe to show the "Source data" link for, or null when it has no source. */
+  sourceRecipeId?: string | null;
 }
 
 /** The Fix line sheet for one stored line, opened and closed by its parent. */
@@ -30,6 +32,7 @@ export function LineFixSheet({
   onClose,
   focus = null,
   onSaved,
+  sourceRecipeId = null,
 }: SheetProps) {
   const notify = useNotify();
   return (
@@ -40,6 +43,7 @@ export function LineFixSheet({
       lineId={lineId}
       initial={sheetValues(fixValues, null)}
       showBuyAs
+      sourceRecipeId={sourceRecipeId}
       focus={focus}
       save={(values, includeBuyAs) => saveSheetAction({ line: lineId, values, includeBuyAs })}
       split={(first, second) => splitSheetAction({ line: lineId, first, second })}
@@ -83,10 +87,18 @@ interface LineFixerProps {
   fixValues: FixFormValues;
   /** The button's text. */
   label?: string;
+  /** The recipe to show the "Source data" link for, or null when it has no source. */
+  sourceRecipeId?: string | null;
 }
 
 /** The "Fix line" button of a stored line and the sheet it opens, for To fix. */
-export function LineFixer({ lineId, text, fixValues, label = 'Fix line' }: LineFixerProps) {
+export function LineFixer({
+  lineId,
+  text,
+  fixValues,
+  label = 'Fix line',
+  sourceRecipeId = null,
+}: LineFixerProps) {
   const { open, setOpen, close } = useLinkedSheet(false);
   const [done, setDone] = useState('');
   return (
@@ -106,6 +118,7 @@ export function LineFixer({ lineId, text, fixValues, label = 'Fix line' }: LineF
         open={open}
         onClose={close}
         onSaved={setDone}
+        sourceRecipeId={sourceRecipeId}
       />
     </>
   );

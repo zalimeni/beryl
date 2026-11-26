@@ -43,6 +43,8 @@ export type ImportFormState =
       readonly imageUrl: string | null;
       /** The id of this import in the log. The saved recipe is logged under it. */
       readonly runId: string;
+      /** The reader view of the page, kept as the recipe's source data when it is saved. */
+      readonly source: string;
     };
 
 export const idleImportForm: ImportFormState = { status: 'idle' };

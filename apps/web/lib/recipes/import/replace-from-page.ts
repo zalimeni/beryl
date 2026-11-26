@@ -29,7 +29,14 @@ export interface ReplaceFromPageDeps {
   attachPicture(recipeId: string, imageUrl: string): Promise<void>;
 }
 
-export type ReplaceFromPageResult = { ok: true; id: string } | { ok: false; message: string };
+export type ReplaceFromPageResult =
+  | {
+      ok: true;
+      id: string;
+      /** The reader view of the page that replaced the recipe, for its source data. */
+      source: string;
+    }
+  | { ok: false; message: string };
 
 /**
  * Replace the saved recipe `recipeId` with what the page at `url` says now.
@@ -63,5 +70,5 @@ export async function replaceFromPage(
       console.error('recipe image step failed');
     }
   }
-  return { ok: true, id: existing.id };
+  return { ok: true, id: existing.id, source: page.source };
 }

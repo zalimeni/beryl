@@ -10,6 +10,8 @@ vi.mock('../corrections/sheet-actions', () => ({
   sheetHintsAction: vi.fn(),
 }));
 
+vi.mock('./source-actions', () => ({ loadSourceDataAction: vi.fn() }));
+
 function render(values: Partial<RecipeFormValues> = {}) {
   return renderToStaticMarkup(
     <RecipeForm
@@ -99,6 +101,38 @@ describe('the picture address from an import', () => {
   it('escapes the address, so a hostile value cannot break out of the attribute', () => {
     const markup = form({ recipeId: null, imageUrl: 'https://a.example/"><script>x</script>' });
     expect(markup).not.toContain('<script>x');
+  });
+});
+
+describe('the source data from an import', () => {
+  const field = (markup: string) => /<input[^>]*name="source_data"[^>]*>/.exec(markup)?.[0];
+  const form = (recipeId: string | null, sourceData?: string | null) =>
+    renderToStaticMarkup(
+      <RecipeForm
+        recipeId={recipeId}
+        initialValues={emptyValues}
+        cancelHref="/recipes"
+        sourceData={sourceData}
+      />,
+    );
+
+  it('is carried as a hidden field on a new recipe', () => {
+    const input = field(form(null, '# Soup'));
+    expect(input).toContain('type="hidden"');
+    expect(input).toContain('value="# Soup"');
+  });
+
+  it.each<[string, string | null, string | null | undefined]>([
+    ['there is none', null, null],
+    ['it is empty', null, ''],
+    ['the form has no such prop', null, undefined],
+    ['an existing recipe is edited', 'r1', '# Soup'],
+  ])('is not sent when %s', (_name, recipeId, sourceData) => {
+    expect(field(form(recipeId, sourceData))).toBeUndefined();
+  });
+
+  it('escapes the text, so hostile markup cannot break out of the attribute', () => {
+    expect(form(null, '"><script>x</script>')).not.toContain('<script>x');
   });
 });
 

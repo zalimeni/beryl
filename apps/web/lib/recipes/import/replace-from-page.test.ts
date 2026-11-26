@@ -32,6 +32,7 @@ const page = (over: Partial<Extract<ImportOutcome, { ok: true }>> = {}): ImportO
   host: 'recipes.example',
   lookupUrls: ['https://recipes.example/soup'],
   imageUrl: 'https://recipes.example/soup.jpg',
+  source: '# Soup',
   ...over,
 });
 
@@ -60,6 +61,7 @@ describe('replaceFromPage', () => {
     expect(await replaceFromPage('https://recipes.example/soup', 'r1', full)).toEqual({
       ok: true,
       id: 'r1',
+      source: '# Soup',
     });
     expect(replaced).toEqual([{ id: 'r1', notes: 'Mine', status: 'keep', tags: ['kids'] }]);
   });

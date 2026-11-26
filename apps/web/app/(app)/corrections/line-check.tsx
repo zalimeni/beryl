@@ -18,6 +18,8 @@ interface LineCheckProps {
   /** Open the Fix line sheet on load, for a link to this line (`?fix=`). */
   autoOpen?: boolean;
   focus?: FixFocus | null;
+  /** The recipe to show the "Source data" link for in the sheet, or null when it has no source. */
+  sourceRecipeId?: string | null;
 }
 
 /**
@@ -33,6 +35,7 @@ export function LineCheck({
   flagged,
   autoOpen = false,
   focus = null,
+  sourceRecipeId = null,
 }: LineCheckProps) {
   const sheet = useLinkedSheet(autoOpen);
   const [report, reportAction, reportPending] = useActionState(reportWrongAction, idleReport);
@@ -65,6 +68,7 @@ export function LineCheck({
         open={sheet.open}
         onClose={sheet.close}
         focus={focus}
+        sourceRecipeId={sourceRecipeId}
       />
     </>
   );

@@ -39,6 +39,10 @@ Undoing a run while it is still importing is not safe to rely on: undo stamps th
 
 Today no importer creates a catalog entry: they only match. Entries come from "New ingredient" in To fix. So a run's list is usually empty. The log records an entry when it was created at or after the recipe that uses it (per recipe, not per run). Entries a person adds later in To fix are not recorded. The catalog cleanup page (part 2) is for those.
 
+## Source data
+
+A recipe's source data (`recipe_sources`, see [Recipes](recipes.md#source-data)) has a foreign key to `recipes` that cascades on delete. Undo deletes recipes, so it removes their source rows with them, and `undo_import_run` did not change. A changed recipe that undo keeps keeps its source.
+
 ## Tables
 
 | Table                    | Holds                                                                                                                                   |

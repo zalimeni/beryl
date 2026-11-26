@@ -515,6 +515,50 @@ A fetched page is untrusted. Imported text is data, not instructions.
 - A recipe page link is shown only for `http` and `https` addresses, with `rel="noopener noreferrer"`.
 - Anything that reads a recipe later must treat its text as data, never as instructions. This includes an AI assistant. An ingredient line that says "ignore your instructions" is just an ingredient line.
 
+## Source data
+
+Issue: #326. The code is in `apps/web/lib/recipe-sources/`, `apps/web/app/(app)/recipes/source-*`, `packages/core/src/recipe-import/reader-view.ts`, and the migration `20261126140000_recipe_sources.sql`.
+
+Every imported recipe keeps what it was imported from, so a person can read it when debugging or fixing the recipe. A recipe from before this, and one typed by hand, has no source, and the link does not show.
+
+### What each importer keeps
+
+| Importer                       | Kind        | Content                                                                                                                                                      |
+| ------------------------------ | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Link (Import, then the editor) | `link`      | The reader view of the fetched page. It travels from the import step to the save in a hidden form field.                                                     |
+| Replace from the saved panel   | `link`      | The reader view of the page, read again on the server.                                                                                                       |
+| Paprika file                   | `paprika`   | The recipe's export fields as readable text: name, source, address, servings, times, categories, description, ingredients, directions, notes. No photo data. |
+| Instagram collection           | `instagram` | The caption and the post link. A post whose caption links to a blog keeps the caption, not the blog page.                                                    |
+| Add recipes, Send to Beryl     | `shared`    | The reader view of the shared page, or the shared text of an Instagram post. Stored by `recipes_save_source`.                                                |
+
+A re-import that saves or replaces a recipe writes the row again and moves `captured_at`. A recipe left alone because it was edited keeps its old source. The content is cut at 100,000 characters, and a line says so.
+
+### The reader view
+
+`readerView(html, pageUrl)` in `packages/core` turns a page into minimal Markdown. It is a small scanner, not an HTML parser, and its work is linear in the size of the page.
+
+- It keeps the title, then the recipe's own data from the page's JSON-LD (servings, time, ingredients, steps), then the main text as headings, paragraphs, and lists. The text comes from the first `main` element, else the first `article`, else the page. A paragraph that repeats a recipe line or the title is left out.
+- It drops scripts, styles, `noscript`, templates, frames, vector drawings, canvas, media, forms and their controls, navigation, footers, asides, dialogs, and the `head`. It drops elements marked hidden, with `aria-hidden`, with `display: none`, with a role of navigation, banner, complementary, or search, or with a class or id word for advertising, comments, sharing, newsletters, cookies, related links, sidebars, or menus. It drops HTML comments, images, link addresses, every attribute, `data:` addresses, and long runs of base64 text.
+- Text is decoded once, and markup that decoding reveals is removed. Control, zero-width, and direction-changing characters are removed. A star or a backslash in the text is escaped, and a line that starts like a heading or a list item is escaped, so the page cannot shape the result.
+- `plainTextToMarkdown(text)` does the same escaping for text that is not a page: one line for each line, nothing read as structure.
+
+### The sheet
+
+The recipe page shows a small "Source data" link near the bottom, below the notes. It also shows in the Fix line sheet and on To fix items whose recipe has a source. It opens a sheet (`components/ui/sheet.tsx`) with the kind, the address as a plain link with `rel="noopener noreferrer nofollow"` (only for `http` and `https`), the capture date, and the content. The content loads when the sheet opens, so a recipe page does not carry it.
+
+The content is untrusted. `parseMarkdown` reads it into data (headings, paragraphs, lists, strong, emphasis) and `SourceMarkdown` draws that data as React elements. There is no `dangerouslySetInnerHTML`, no link made from the content, and no image. React escapes every string, so markup in the content shows as text.
+
+### Storage
+
+`public.recipe_sources` has one row for each recipe. The key is `recipe_id`, with a foreign key that cascades on delete. It holds `source_kind` (`link`, `paprika`, `instagram`, `shared`), `source_url` (`http` or `https`, at most 2,000 characters, or null), `content` (1 to 100,000 characters), and `captured_at`. Row-level security is on. Admins and editors read, as for recipes. No API role writes the table. Two definer functions write it, and each revokes execute from `public` and `anon`:
+
+- `save_recipe_source(recipe, kind, url, content)`: `authenticated` only. Admin or editor, checked first. Called by the importers' server actions, best effort. It inserts or replaces the row.
+- `recipes_save_source(device_token_hash, recipe, url, content)`: `service_role` only, for the `recipes` Edge Function. It checks the device as the other `recipes_*` functions do, writes kind `shared`, and only for a recipe made in the last ten minutes that has no source.
+
+A recipe's source goes with the recipe: deleting a recipe, and so an import undo (see [Import log](import-log.md)), removes it by cascade. A reset of household data deletes the rows by name (see [Reset household data](reset.md)).
+
+The link import sends its source through the browser, like the rest of the editor form. A member can post other text for their own recipe, as they can write any recipe text. The source is a debugging aid, not proof. The connector does not return source data.
+
 ## Recipe pictures
 
 Issue: #325. The code is in `apps/web/lib/recipes/images/`, `packages/core/src/recipe-import/` (`find-image.ts`, `fetch-image.ts`, `sniff-image.ts`), and the migration `20261122220000_recipe_images.sql`.

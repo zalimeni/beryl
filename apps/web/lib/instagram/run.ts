@@ -26,12 +26,14 @@ import {
   captionToRecipe,
   findCaptionLinks,
   instagramPostUrlVariants,
+  plainTextToMarkdown,
   parseInstagramPostUrl,
   type CaptionRecipe,
   type CatalogIndex,
   type InstagramPostLink,
 } from '@beryl/core';
 import { isRunId } from '../import-log/ids';
+import type { SourceInput } from '../recipe-sources/kinds';
 import type { AttentionInput } from '../attention/validate';
 import { buildIngredientRows, type RecipeIngredientRow } from '../recipes/build-rows';
 import type { FetchResult } from '@beryl/core';
@@ -185,26 +187,31 @@ export interface RunDeps {
   attachImage?(recipeId: string, imageUrl: string): Promise<unknown>;
   /** True when an open To fix item already names this link. */
   hasOpenFailure(url: string): Promise<boolean>;
+  /**
+   * Keep the post's caption and link as the recipe's source data, after the
+   * recipe is saved or replaced. Best effort: it never throws.
+   */
+  saveSource?(recipeId: string, source: SourceInput): Promise<void>;
   recordFailure(item: AttentionInput): Promise<void>;
   sleep(ms: number): Promise<void>;
   now(): number;
 }
 
 type PostOutcome =
-  | { kind: 'recipe'; recipe: CaptionRecipe; author: string | null }
-  | { kind: 'linked'; outcome: Extract<ImportOutcome, { ok: true }> }
+  | { kind: 'recipe'; recipe: CaptionRecipe; author: string | null; caption: string }
+  | { kind: 'linked'; outcome: Extract<ImportOutcome, { ok: true }>; caption: string }
   | { kind: 'no-recipe' }
   | { kind: 'failed'; reason: FailReason };
 
 /** Import the one page a caption links to. Never throws. */
-async function readLinkedPage(url: string, deps: RunDeps): Promise<PostOutcome> {
+async function readLinkedPage(url: string, caption: string, deps: RunDeps): Promise<PostOutcome> {
   let outcome: ImportOutcome;
   try {
     outcome = await deps.importLinked(url);
   } catch {
     return { kind: 'failed', reason: 'linked-page-failed' };
   }
-  if (outcome.ok) return { kind: 'linked', outcome };
+  if (outcome.ok) return { kind: 'linked', outcome, caption };
   return {
     kind: 'failed',
     reason: outcome.noRecipe ? 'linked-page-no-recipe' : 'linked-page-failed',
@@ -232,14 +239,19 @@ async function readPost(link: InstagramPostLink, deps: RunDeps): Promise<PostOut
   }
   const reading = captionToRecipe(caption.text);
   if (reading.kind === 'recipe') {
-    return { kind: 'recipe', recipe: reading.recipe, author: caption.author };
+    return {
+      kind: 'recipe',
+      recipe: reading.recipe,
+      author: caption.author,
+      caption: caption.text,
+    };
   }
   if (reading.kind === 'no-recipe') return reading;
   const links = findCaptionLinks(caption.text);
   if (links.length === 0) return { kind: 'failed', reason: reading.reason };
   const [only] = links;
   if (links.length > 1 || only === undefined) return { kind: 'failed', reason: 'several-links' };
-  return readLinkedPage(only, deps);
+  return readLinkedPage(only, caption.text, deps);
 }
 
 /** The editor's values for a linked page's recipe: the blog is the source, the post a note. */
@@ -294,6 +306,25 @@ function onlyRecipe(found: readonly ExistingRecipe[]): ExistingRecipe | null | '
   if (byId.size === 0) return null;
   if (byId.size > 1) return 'many';
   return [...byId.values()][0] ?? null;
+}
+
+/** Keep a post's caption and link as a saved recipe's source data. Never throws. */
+async function keepSource(
+  deps: RunDeps,
+  recipeId: string,
+  postUrl: string,
+  caption: string,
+): Promise<void> {
+  if (deps.saveSource === undefined) return;
+  try {
+    await deps.saveSource(recipeId, {
+      kind: 'instagram',
+      url: postUrl,
+      content: plainTextToMarkdown(caption).markdown,
+    });
+  } catch {
+    console.error('keep instagram source failed');
+  }
 }
 
 /** Import posts from `request.start`. One post failing never stops the others. */
@@ -426,6 +457,7 @@ export async function runInstagramImport(request: RunRequest, deps: RunDeps): Pr
       else await fail(link.url, 'replace-failed');
       continue;
     }
+    await keepSource(deps, result.value, link.url, outcome.caption);
     // A picture is wanted for a new recipe, and for a saved one that has none.
     if (imageUrl !== null && deps.attachImage && (saved === null || wantsPicture(saved))) {
       try {

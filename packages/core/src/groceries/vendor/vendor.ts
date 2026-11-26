@@ -93,6 +93,7 @@ const ADD_RECIPES: VendorTarget = {
     { source: 'recipe-import/json.ts', copy: 'json.ts' },
     { source: 'recipe-import/limits.ts', copy: 'limits.ts' },
     { source: 'recipe-import/lines.ts', copy: 'lines.ts' },
+    { source: 'recipe-import/reader-view.ts', copy: 'reader-view.ts' },
     { source: 'recipe-import/servings.ts', copy: 'servings.ts' },
     { source: 'recipe-import/split-steps.ts', copy: 'split-steps.ts' },
     { source: 'recipe-import/types.ts', copy: 'import-types.ts' },
