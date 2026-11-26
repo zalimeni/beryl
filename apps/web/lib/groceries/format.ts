@@ -38,8 +38,8 @@ export interface LineDisplay {
 }
 
 const STATE_LABELS: Record<GroceryLineStatus, string> = {
-  pending: 'Waiting for the phone',
-  claimed: 'Waiting for the phone',
+  pending: 'Pending sync',
+  claimed: 'Pending sync',
   on_list: 'On the list',
   bought: 'Bought',
 };

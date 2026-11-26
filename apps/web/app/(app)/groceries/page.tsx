@@ -18,6 +18,10 @@ export const metadata: Metadata = { title: 'Groceries · Beryl' };
 
 const HAND_ITEMS_NOTE = 'Items added by hand in Reminders do not show here.';
 
+function recipeParts(line: GroceryLineRow): string[] {
+  return line.recipeTitles.length > 0 ? [line.recipeTitles.join(', ')] : [];
+}
+
 function LineList({
   lines,
   now,
@@ -30,25 +34,26 @@ function LineList({
   canRemove?: boolean;
 }) {
   return (
-    <ul className="grocery-list grocery-queue">
-      {lines.map((line) => {
-        const { text, label } = formatLine(line);
-        const when = showWhen ? formatSince(line.status_at, now) : null;
-        return (
-          <li key={line.id}>
-            <span>
-              {text} <span className="hint">{when ? `${label}, ${when}` : label}</span>
-              {line.recipeTitles.length > 0 ? (
-                <span className="hint"> · {line.recipeTitles.join(', ')}</span>
+    <Card flush className="grocery-card">
+      <ul className="grocery-list">
+        {lines.map((line) => {
+          const { text, label } = formatLine(line);
+          const when = showWhen ? formatSince(line.status_at, now) : null;
+          const sub = [when ? `${label}, ${when}` : label, ...recipeParts(line)].join(' · ');
+          return (
+            <li key={line.id} className="grocery-row">
+              <div className="grocery-row-text">
+                <p className="grocery-row-title">{text}</p>
+                <p className="hint grocery-row-sub">{sub}</p>
+              </div>
+              {canRemove && line.status === 'pending' ? (
+                <RemoveQueuedButton id={line.id} title={text} />
               ) : null}
-            </span>
-            {canRemove && line.status === 'pending' ? (
-              <RemoveQueuedButton id={line.id} title={text} />
-            ) : null}
-          </li>
-        );
-      })}
-    </ul>
+            </li>
+          );
+        })}
+      </ul>
+    </Card>
   );
 }
 
@@ -112,9 +117,7 @@ export default async function GroceriesPage() {
             {view.onList.length === 0 ? (
               <p>{VOICE.nothingHereYet}</p>
             ) : (
-              <Card>
-                <LineList lines={view.onList} now={now} />
-              </Card>
+              <LineList lines={view.onList} now={now} />
             )}
           </section>
 

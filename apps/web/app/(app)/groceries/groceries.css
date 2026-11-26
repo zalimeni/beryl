@@ -9,20 +9,57 @@
   list-style: none;
 }
 
-.grocery-list > li {
-  overflow-wrap: anywhere;
-}
-
-.grocery-queue {
+.grocery-card {
   margin-top: var(--space-4);
 }
 
-.grocery-queue > li {
+.grocery-row {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-2);
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  overflow-wrap: anywhere;
+}
+
+.grocery-row + .grocery-row {
+  border-top: var(--outline-width) solid var(--hairline);
+}
+
+.grocery-row-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.grocery-row-text > p {
+  margin: 0;
+}
+
+.grocery-row-title {
+  font-weight: 700;
+}
+
+.grocery-row-sub {
+  margin-top: var(--space-1);
+  font-size: var(--text-small);
+}
+
+/* Remove sits at the right end of the row. It keeps the 44px tap target
+   but is not full width. */
+.grocery-row > form {
+  flex: 0 0 auto;
+}
+
+.grocery-row .btn {
+  min-height: var(--tap-min);
+  min-width: var(--tap-min);
+  padding-inline: var(--space-3);
+  font-size: 0.875rem;
+}
+
+/* The standard section gap above "Send now". */
+.send-now {
+  margin-top: var(--space-5);
 }
 
 /* The review step (#22). */
