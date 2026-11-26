@@ -110,6 +110,6 @@ describe('the grocery list', () => {
     const page = source('app/(app)/groceries/page.tsx');
     expect(page).not.toContain('PageIntro');
     expect(page.match(/CookPicture pose/g)).toHaveLength(1);
-    expect(page).toMatch(/view\.open\.length === 0 \? \(\s*<div className="empty">\s*<CookPicture/);
+    expect(page).toMatch(/empty \? \(\s*<div className="empty">\s*<CookPicture/);
   });
 });

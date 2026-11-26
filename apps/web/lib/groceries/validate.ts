@@ -1,6 +1,6 @@
 // Check form input for the grocery pages. Pure.
 
-import { cleanGroceryText, SNAPSHOT_LIMITS } from '@beryl/core';
+import { cleanGroceryText } from '@beryl/core';
 
 /** Longest device name. The database checks it too. */
 export const DEVICE_NAME_MAX = 60;
@@ -16,11 +16,6 @@ function parseLine(value: FormDataEntryValue | null, max: number, what: string):
     return { ok: false, message: `Keep ${what} to ${max} characters or fewer.` };
   }
   return { ok: true, value: cleaned };
-}
-
-/** An item to queue for the Reminders list. */
-export function parseQueueTitle(value: FormDataEntryValue | null): Parsed {
-  return parseLine(value, SNAPSHOT_LIMITS.title, 'an item');
 }
 
 /** A name for a sync device. */

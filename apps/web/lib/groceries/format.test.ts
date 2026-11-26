@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatSince } from './format';
+import { formatLine, formatSince } from './format';
 
 const NOW = new Date('2026-11-15T12:00:00Z');
 
@@ -17,5 +17,29 @@ describe('formatSince', () => {
     ['2026-11-01T12:00:00Z', '14 days ago'],
   ])('%j reads %j', (iso, expected) => {
     expect(formatSince(iso, NOW)).toBe(expected);
+  });
+});
+
+describe('formatLine', () => {
+  it.each([
+    [
+      { title: 'Onions', amount_text: '3', status: 'pending' },
+      'Onions · 3',
+      'Waiting for the phone',
+    ],
+    [{ title: 'Milk', amount_text: null, status: 'claimed' }, 'Milk', 'Waiting for the phone'],
+    [{ title: 'Milk', amount_text: '   ', status: 'on_list' }, 'Milk', 'On the list'],
+    [
+      { title: 'Coriander', amount_text: ' 2 bunches ', status: 'on_list' },
+      'Coriander · 2 bunches',
+      'On the list',
+    ],
+    [
+      { title: 'Butter', amount_text: '200 g + 2 tbsp', status: 'bought' },
+      'Butter · 200 g + 2 tbsp',
+      'Bought',
+    ],
+  ] as const)('%j', (line, text, label) => {
+    expect(formatLine(line)).toEqual({ text, label });
   });
 });
