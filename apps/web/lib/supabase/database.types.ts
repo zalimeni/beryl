@@ -493,6 +493,146 @@ export type Database = {
         };
         Relationships: [];
       };
+      import_run_ingredients: {
+        Row: {
+          ingredient_id: string;
+          run_id: string;
+        };
+        Insert: {
+          ingredient_id: string;
+          run_id: string;
+        };
+        Update: {
+          ingredient_id?: string;
+          run_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'import_run_ingredients_ingredient_id_fkey';
+            columns: ['ingredient_id'];
+            isOneToOne: false;
+            referencedRelation: 'canonical_ingredients';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'import_run_ingredients_run_id_fkey';
+            columns: ['run_id'];
+            isOneToOne: false;
+            referencedRelation: 'import_runs';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      import_run_recipes: {
+        Row: {
+          created_at: string;
+          id: string;
+          kind: string;
+          last_run_id: string;
+          recipe_id: string | null;
+          run_id: string;
+        };
+        Insert: {
+          created_at?: string;
+          id?: string;
+          kind: string;
+          last_run_id: string;
+          recipe_id?: string | null;
+          run_id: string;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          kind?: string;
+          last_run_id?: string;
+          recipe_id?: string | null;
+          run_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'import_run_recipes_last_run_id_fkey';
+            columns: ['last_run_id'];
+            isOneToOne: false;
+            referencedRelation: 'import_runs';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'import_run_recipes_recipe_id_fkey';
+            columns: ['recipe_id'];
+            isOneToOne: false;
+            referencedRelation: 'recipe_list';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'import_run_recipes_recipe_id_fkey';
+            columns: ['recipe_id'];
+            isOneToOne: false;
+            referencedRelation: 'recipes';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'import_run_recipes_run_id_fkey';
+            columns: ['run_id'];
+            isOneToOne: false;
+            referencedRelation: 'import_runs';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      import_runs: {
+        Row: {
+          created_at: string;
+          created_by: string | null;
+          id: string;
+          kept_count: number | null;
+          label: string | null;
+          removed_count: number | null;
+          removed_ingredients: number | null;
+          source: string;
+          undone_at: string | null;
+          undone_by: string | null;
+        };
+        Insert: {
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          kept_count?: number | null;
+          label?: string | null;
+          removed_count?: number | null;
+          removed_ingredients?: number | null;
+          source: string;
+          undone_at?: string | null;
+          undone_by?: string | null;
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          kept_count?: number | null;
+          label?: string | null;
+          removed_count?: number | null;
+          removed_ingredients?: number | null;
+          source?: string;
+          undone_at?: string | null;
+          undone_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'import_runs_created_by_fkey';
+            columns: ['created_by'];
+            isOneToOne: false;
+            referencedRelation: 'users';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'import_runs_undone_by_fkey';
+            columns: ['undone_by'];
+            isOneToOne: false;
+            referencedRelation: 'users';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       ingredient_aliases: {
         Row: {
           alias: string;
@@ -1266,6 +1406,26 @@ export type Database = {
         Returns: Json;
       };
       household_today: { Args: never; Returns: string };
+      import_run_preview: {
+        Args: {
+          p_include?: string[];
+          p_run_id: string;
+        };
+        Returns: Json;
+      };
+      import_run_removable_ingredients: {
+        Args: {
+          p_delete: string[];
+          p_run_id: string;
+        };
+        Returns: string[];
+      };
+      import_run_state: {
+        Args: {
+          p_run_id: string;
+        };
+        Returns: { recipe_id: string; state: string; title: string }[];
+      };
       is_course_set: {
         Args: {
           courses: Database['public']['Enums']['recipe_course'][];
@@ -1323,6 +1483,13 @@ export type Database = {
         };
         Returns: Json;
       };
+      recipes_record_import: {
+        Args: {
+          device_token_hash: string;
+          recipe_id: string;
+        };
+        Returns: undefined;
+      };
       recipes_save_recipe: {
         Args: {
           device_token_hash: string;
@@ -1331,6 +1498,16 @@ export type Database = {
           recipe: Json;
         };
         Returns: Json;
+      };
+      record_import_batch: {
+        Args: {
+          p_created: string[];
+          p_label: string;
+          p_replaced: string[];
+          p_run_id: string;
+          p_source: string;
+        };
+        Returns: undefined;
       };
       record_line_correction: {
         Args: {
@@ -1372,6 +1549,13 @@ export type Database = {
           recipe_ids: string[];
         };
         Returns: number;
+      };
+      undo_import_run: {
+        Args: {
+          p_include?: string[];
+          p_run_id: string;
+        };
+        Returns: Json;
       };
     };
     Enums: {
