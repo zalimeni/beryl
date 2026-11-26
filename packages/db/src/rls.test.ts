@@ -665,6 +665,7 @@ const SERVICE_FUNCTIONS = [
   'recipes_record_failure',
   'recipes_record_import',
   'recipes_save_recipe',
+  'recipes_save_source',
   'grocery_sync_pull',
   'grocery_sync_pull_v2',
   'grocery_sync_push',
