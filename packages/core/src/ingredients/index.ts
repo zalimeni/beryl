@@ -2,6 +2,7 @@ export { cleanLine } from './normalize';
 export { parseIngredientBlock, parseIngredientLine } from './parse';
 export { flagReasons, needsReview, type FlagInput } from './flag';
 export { isEquipmentItem } from './equipment';
+export { componentParts, findComponent, NO_PARTS, type ComponentParts } from './component';
 export { singularize, singularizePhrase } from './singular';
 export {
   UNIT_TABLE,
@@ -26,7 +27,12 @@ export {
   type CatalogIndex,
   type MatchMethod,
 } from './match';
-export { reviewReasonsWithMatch, toRecipeIngredientRows, type RecipeIngredientRow } from './rows';
+export {
+  flagging,
+  reviewReasonsWithMatch,
+  toRecipeIngredientRows,
+  type RecipeIngredientRow,
+} from './rows';
 export type {
   FlagReason,
   PackageSize,

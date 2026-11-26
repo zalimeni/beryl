@@ -66,6 +66,7 @@ const ADD_RECIPES: VendorTarget = {
     { source: 'ingredients/alternatives.ts', copy: 'alternatives.ts' },
     { source: 'ingredients/amount-last.ts', copy: 'amount-last.ts' },
     { source: 'ingredients/commas.ts', copy: 'commas.ts' },
+    { source: 'ingredients/component.ts', copy: 'component.ts' },
     { source: 'ingredients/equipment.ts', copy: 'equipment.ts' },
     { source: 'ingredients/flag.ts', copy: 'flag.ts' },
     { source: 'ingredients/label.ts', copy: 'label.ts' },

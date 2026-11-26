@@ -59,7 +59,10 @@ A person opens the review step from a recipe ("Add to groceries") or from the we
 Beryl reads the recipe lines (`recipe_ingredients`) of each chosen recipe. It skips a line when:
 
 - the line is equipment (review reason `equipment`, or `isEquipmentItem(item)` from `packages/core/src/ingredients/equipment.ts` is true);
+- the line names a part that the recipe makes itself ("all of the sauce" under "For the sauce", "pastry (see below)"), or a component recipe (course `component`) that a step of the method names. The rule is `findComponent` in `packages/core/src/ingredients/component.ts`, applied at review time by `markMadeInRecipe` (#375, see [Ingredient parsing](ingredient-parsing.md#component-lines-made-in-the-recipe)). "1 jar pasta sauce" is not a reference and is still sent;
 - the line is a section heading with no item.
+
+Skipped component lines show in a collapsed "Made in the recipe" list under the review. **Buy this instead** on one of them puts it back in the draft for this send only ("Leave it out" undoes it). The choice is sent as `buyInstead` (recipe id and position) and the server applies it again on its fresh read.
 
 ### 2. Combine
 

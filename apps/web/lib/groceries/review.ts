@@ -1,5 +1,11 @@
 import 'server-only';
-import type { GroceryBuyAs, OpenLineWithText, RecipeLineInput } from '@beryl/core';
+import {
+  markMadeInRecipe,
+  type GroceryBuyAs,
+  type OpenLineWithText,
+  type RecipeLineInput,
+  type RecipeParts,
+} from '@beryl/core';
 import { createGroceriesClient } from './db';
 import type { CatalogSave } from './review-input';
 
@@ -26,15 +32,15 @@ const OPEN_STATES = ['pending', 'claimed', 'on_list'] as const;
  */
 export async function loadReview(recipeIds: readonly string[]): Promise<ReviewData> {
   const supabase = await createGroceriesClient();
-  const [recipes, ingredients, open] = await Promise.all([
+  const [recipes, ingredients, open, components] = await Promise.all([
     supabase
       .from('recipes')
-      .select('id, title')
+      .select('id, title, steps')
       .in('id', [...recipeIds]),
     supabase
       .from('recipe_ingredients')
       .select(
-        'recipe_id, position, canonical_ingredient_id, item, original_text, quantity, quantity_max, unit, canonical_ingredients(name, buy_as)',
+        'recipe_id, position, section, canonical_ingredient_id, item, original_text, quantity, quantity_max, unit, canonical_ingredients(name, buy_as)',
       )
       .in('recipe_id', [...recipeIds])
       .order('position'),
@@ -43,11 +49,14 @@ export async function loadReview(recipeIds: readonly string[]): Promise<ReviewDa
       .select('id, status, canonical_ingredient_id, item_norm, buy_as, amounts, amount_text')
       .in('status', [...OPEN_STATES])
       .order('created_at'),
+    // Titles of component recipes: a line may name one that the method links.
+    supabase.from('recipes').select('id, title').contains('courses', ['component']),
   ]);
   for (const [name, result] of [
     ['recipes', recipes],
     ['recipe lines', ingredients],
     ['open lines', open],
+    ['component recipes', components],
   ] as const) {
     if (result.error) throw new Error(`load review ${name}`, { cause: result.error });
   }
@@ -58,13 +67,13 @@ export async function loadReview(recipeIds: readonly string[]): Promise<ReviewDa
     .map((id) => ({ id, title: found.get(id) as string }));
   const rank = new Map(ordered.map((r, i) => [r.id, i]));
 
-  const lines: RecipeLineInput[] = (ingredients.data ?? [])
+  const ownLines = (ingredients.data ?? [])
     .filter((row) => rank.has(row.recipe_id))
     .sort(
       (a, b) =>
         (rank.get(a.recipe_id) ?? 0) - (rank.get(b.recipe_id) ?? 0) || a.position - b.position,
     )
-    .map((row) => ({
+    .map((row): RecipeLineInput => ({
       recipeId: row.recipe_id,
       recipeTitle: found.get(row.recipe_id) as string,
       position: row.position,
@@ -78,6 +87,20 @@ export async function loadReview(recipeIds: readonly string[]): Promise<ReviewDa
       buyAs: row.canonical_ingredients?.buy_as ?? null,
       reviewReason: null,
     }));
+
+  // Lines that name a part made in the recipe are worked out here, not stored.
+  const parts = new Map<string, RecipeParts>(
+    (recipes.data ?? []).map((r) => [
+      r.id,
+      {
+        sectionNames: (ingredients.data ?? [])
+          .filter((row) => row.recipe_id === r.id)
+          .map((row) => row.section),
+        steps: r.steps,
+      },
+    ]),
+  );
+  const lines = markMadeInRecipe(ownLines, parts, components.data ?? []);
 
   const openLines: OpenLineWithText[] = (open.data ?? [])
     .filter(
