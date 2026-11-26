@@ -11,6 +11,7 @@ export {
 } from './json-ld';
 export { LIMITS as RECIPE_IMPORT_LIMITS, type LimitedList } from './limits';
 export { flattenInstructions, ingredientLines } from './lines';
+export { READER_VIEW_MAX_CHARS, readerView, type ReaderView } from './reader-view';
 export { MAX_SERVINGS, parseServings } from './servings';
 export { splitSteps } from './split-steps';
 export type { ExtractedRecipe } from './types';
