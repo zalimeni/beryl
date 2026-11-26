@@ -8,6 +8,7 @@ import { TAB_ROLES } from '../../../lib/nav/tabs';
 import {
   parseAddExtraInput,
   parseAddInput,
+  parseBatchInput,
   parseRemoveInput,
   parseSwapInput,
 } from '../../../lib/plan/input';
@@ -15,6 +16,7 @@ import {
   addExtraEntry,
   addPlanEntry,
   removePlanEntry,
+  setPlanBatch,
   swapPlanEntry,
   type MutationResult,
 } from '../../../lib/plan/mutations';
@@ -66,6 +68,17 @@ export async function removeMealAction(
   const parsed = parseRemoveInput(formData);
   if (!parsed.ok) return failure(parsed.message);
   const result = await removePlanEntry(parsed.value.entryId);
+  if (!result.ok) return failure(result.message);
+  revalidatePath('/plan');
+  return { status: 'idle' };
+}
+
+/** Set the batch of one planned meal. Its sides and dessert follow. */
+export async function setBatchAction(_previous: FormState, formData: FormData): Promise<FormState> {
+  await requireRole(TAB_ROLES.plan);
+  const parsed = parseBatchInput(formData);
+  if (!parsed.ok) return failure(parsed.message);
+  const result = await setPlanBatch(parsed.value);
   if (!result.ok) return failure(result.message);
   revalidatePath('/plan');
   return { status: 'idle' };

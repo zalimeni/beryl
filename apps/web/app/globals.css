@@ -157,6 +157,13 @@ button:disabled {
   cursor: progress;
 }
 
+/* A button that is off but stays in the tab order, so a screen reader still
+   finds it. It does nothing when pressed. */
+button[aria-disabled='true'] {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 input:where(:not([type='checkbox'], [type='radio'], [type='hidden'], [type='submit'])),
 select,
 textarea {

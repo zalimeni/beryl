@@ -28,7 +28,9 @@ The recipe page has a row of batch chips above the ingredients: ×½, ×1, ×2, 
 - Units are not converted (see #292).
 - When the recipe has servings, the page shows "Serves 4", and at another batch "Serves 4 · ×2 = 8". With no servings, only the chips show.
 
-The scaling is `scaleLineText` in `packages/core/src/ingredients/scale.ts`. "Add to groceries" does not use the batch yet (#381, part 2).
+The scaling is `scaleLineText` in `packages/core/src/ingredients/scale.ts`.
+
+"Add to groceries" sends the batch on the chip. It opens `/groceries/review?recipes=<id>&batch=<id>:2`, and the review scales the amounts (see [Grocery sync](grocery-sync.md#batch-size)). At ×1 the address has no `batch`. The chip is still not stored. To keep a batch, set it on a planned meal (see [Meal plan](plan.md#batch-size)).
 
 ### Ticking steps and timers
 

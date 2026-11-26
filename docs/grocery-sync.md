@@ -77,6 +77,15 @@ Skipped component lines show in a collapsed "Made in the recipe" list under the 
 7. **Recipes.** The group keeps the list of recipes it serves.
 8. **Pantry total.** A `pantry` group keeps its combined amount, so the review step can show it. The line carries it only when the person ticks "include amount".
 
+### Batch size
+
+A batch (#381) is a factor of ½, 1, 2, 3, or 4 for a recipe. It comes from the review address (`?batch=<recipe id>:<n>,...`), which the recipe page sets from its chip and the plan sets from each planned meal. The page and the send action read it the same way, and the server checks every value against the five sizes.
+
+- **Scale, then combine.** Each recipe line's amount is multiplied by its recipe's batch before lines are grouped and summed (`lineAmount` in `combine.ts`). So two recipes with the same measured ingredient combine after scaling: 200 g at ×½ and 300 g at ×2 give 700 g. Safe unit conversions happen after scaling. Scaled amounts round with `scaleAmount` (the same steps as the recipe page); at ×1 the amount is untouched.
+- **Kinds.** `measured` and `whole` groups carry the scaled amounts. A `pantry` group sends no amount unless "include amount" is ticked, and then it is the scaled amount. Nothing about the kind rules changes.
+- **Flagged lines.** A flagged line (`needs_review`) that has an amount cannot be scaled safely. At a batch other than 1 it is held out of the draft, and the review shows it under "Cannot scale" with two actions. **Fix line** opens the Fix line sheet on the recipe page (`fixLineHref`). **Add as written** sends the line's text with the batch appended, such as `bunch of asparagus • x2` (`x½` for a half), as a `whole` item with no amount. A line that is not chosen is not sent, and the page says so. The choice is sent as `asWritten` (recipe id and position), and the server checks again that the line is still held. A flagged line with no amount ("salt to taste") has nothing to scale and is sent as before. Equipment and made-in-recipe lines are never held.
+- **Send function.** `grocery_queue_send` is unchanged: it stores the amounts it is given.
+
 ### 3. Compare with open Beryl lines
 
 Beryl looks only at its own open lines (states `pending`, `claimed`, `on_list`). It never looks at hand-added items.
@@ -104,7 +113,7 @@ The review step is a checklist (#22):
   - **Remove from recipe** takes the line out of its recipe through the normal recipe save (`saveRecipe`), the same as deleting the line in the editor. It asks first, and the notice offers Undo, which saves the ingredients text from before. The editor records no correction for a line that is only removed, so this records none. The save does not count as a review.
   - Every fix reloads the page, so the draft is built again from fresh data. Picks for this send that no longer fit are dropped.
   - **Buy as, "Just this recipe"** saves the picked kind as the line's own override (`recipe_ingredients.buy_as`, #304), on every line of that ingredient in that recipe. Other recipes keep the catalog kind.
-- One button: "Send to list". After the send, Beryl offers a link that runs the Shortcut on the phone.
+- One button: "Send to list". After the send, Beryl shows "Sync Groceries with Reminders" with a "Send now" button that hands the lines to the "Beryl to Groceries" Shortcut through the iOS share sheet. See [The share payload](#the-share-payload).
 
 Labels in the review step stay plain. Any intro line follows [Voice](voice.md).
 
@@ -128,7 +137,8 @@ The review page and its action (#22) keep to these rules:
 - **One send at a time.** The button is disabled while a send runs, and the action refuses a second call from the same person while one runs (within one server instance; the database takes its own lock). Sending the same measured amount again after a send finished adds it again, because the amounts of a repeat cannot be told apart from new ones.
 - **Limits.** `title` and `itemNorm` are cut to 200 characters. A group with an empty name is not sent. Every ticked "Not sure" group needs a kind first: the action refuses otherwise, and so does the button.
 - **Saving a kind.** A kind picked under "Not sure" for a catalog ingredient is saved with `update canonical_ingredients set buy_as = ... where buy_as is null`, after the send succeeds. A save that fails does not undo the send; the page says the kind was not saved. A line with no catalog ingredient saves nothing.
-- **After the send** the page shows the counts and a link that runs the Shortcut. The Groceries page uses an x-callback-url (`shortcuts://x-callback-url/run-shortcut?name=...&x-success=<Groceries page URL>&x-cancel=<same>&x-error=<same>`), so iOS returns to Beryl when the Shortcut ends. The page URL is absolute and comes from the request headers (`shortcutCallbackUrl` and `requestOrigin`), never a fixed domain. The review page still uses the plain `shortcuts://run-shortcut?name=...` link (`shortcutRunUrl`). The Shortcut is named "Beryl to Groceries"; the name is set in `apps/web/lib/groceries/shortcut.ts`.
+- **After the send** the page shows the counts in a box headed "Sync Groceries with Reminders". The box lists the queued lines (`pending` and `claimed`) and the lines on the list, and has a primary button, "Send now". It calls `navigator.share({ text })` with the [share payload](#the-share-payload). The send action builds the text (`loadSharePayload` in `apps/web/lib/groceries/share.ts`) and returns it with the lists, so the press itself starts the share, as iOS requires. Where `navigator.share` is missing (desktop), the button reads "Copy for Shortcut" and copies the same text. "Send now" is disabled (`aria-disabled`, no action) when no line is `pending`. A plain hint says to pick "Beryl to Groceries" in the share sheet. A cancelled share does nothing.
+- **The Groceries page** has the same "Send now" button in its "Waiting" section. The "Beryl Groceries Pull" Shortcut is not started from Beryl; a person runs it on the phone.
 
 A member can send (admin or editor). Anyone else gets `42501`. Bad input gets `22023`, and a recipe or catalog ingredient that does not exist gets `23503`. Either way nothing is written.
 
@@ -153,7 +163,7 @@ The Shortcut finds the reminders to send with "Find Reminders":
 
 - **Filter on the phone (preferred).** List is the device's list, and Notes begins with (or contains) `via Beryl`. Only Beryl's reminders leave the phone. The push says `"scope": "marked"`.
 - **Server fallback.** If the spike shows that the notes filter is not simple or not reliable, the Shortcut sends every reminder of the list, and the push says `"scope": "all"`. The Edge Function keeps an item only when its URL has a `line` parameter or its notes start with `via Beryl`. It drops every other item before the RPC. It stores nothing about a dropped item and logs nothing about it. The response gives only the count, `ignored`.
-- The filter is the notes text `via Beryl`. The spike (#124) also tries a Reminders tag (`#Beryl`). Beryl switches to a tag only if the spike shows it is clearly more reliable.
+- The filter is the notes text `via Beryl`. Reminders are not tagged (owner decision, 26 Nov).
 
 The Shortcut includes completed reminders from the last few days. The spike (#124) decides how many days.
 
@@ -187,6 +197,27 @@ Replace `<your-supabase-url>` with the project URL. Never put the real URL in th
 | `Content-Type`  | `application/json`      | No       |
 
 The token must belong to a device with the purpose `sync`. The function does not need a Supabase key. Do not send one.
+
+### The share payload
+
+After "Send to list", Beryl hands the waiting lines to the "Beryl to Groceries" Shortcut (share sheet, Text input) as text. The Shortcut adds each item to Reminders, then calls `/v2/push` with the ids in the [acknowledge-only form](#push-request). A second Shortcut, "Beryl Groceries Pull", uses `/v2/pull` for runs outside Beryl.
+
+```json
+{
+  "ids": ["6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b", "7a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d"],
+  "items": [
+    { "title": "Onions · 3", "notes": "via Beryl · Chilli" },
+    { "title": "Milk", "notes": "via Beryl · Dal" }
+  ]
+}
+```
+
+- `buildSharePayload` in `packages/core/src/groceries/share-payload.ts` builds the text. `ids[n]` is the id of `items[n]`.
+- It holds every `pending` line, oldest first (`created_at`, then `id`), like the pull. The web app reads them as the signed-in member, under RLS.
+- `title` and `notes` are the pull's `title` and `notes` for the same line: `formatLineTitle` and `formatLineNotes`, which match `grocery_sync_pull_v2` and `grocery_format_notes`. The recipe titles go in the pull's order (cleaned title in code point order, then recipe id).
+- At most 100 lines go in, the most that a push accepts. If more wait, the first 100 go, and the page says how many are left. They go the next time.
+- A shared line is not claimed. It stays `pending` until the Shortcut's push lists its id in `delivered`.
+- The share carries no `urlPath`, so the reminders from a share have no link back to Beryl.
 
 ### Pull request
 
@@ -506,7 +537,7 @@ The owner decided these on 21 Nov. The full question list, with the options, is 
 - **Not sure.** A kind picked for an ingredient with no catalog row counts for this send only. The line stays in To fix.
 - **No typed items.** People do not type items on Beryl's Groceries page. They add hand items in Reminders.
 - **Line identity.** The line id is in the reminder URL (`?line=`).
-- **Filter.** The phone filters on notes that start with `via Beryl`. The spike (#124) also tries a `#Beryl` tag. Beryl switches only if the tag is clearly more reliable.
+- **Filter.** The phone filters on notes that start with `via Beryl`. Reminders are not tagged (owner decision, 26 Nov).
 - **No old contract.** The v2 build removes `v1` (#300). Production has no devices, so there is no fallback.
 - **No groceries role.** Members are admin or editor. A device token has a purpose, `sync` or `recipes`, picked when the device is added, never both (#303). The owner confirmed this, and that editors may add devices too: an editor sees and revokes the devices they added, and an admin sees and revokes every device.
 

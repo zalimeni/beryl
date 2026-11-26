@@ -2,7 +2,7 @@
 
 This page explains the meal plan: the week view, how meals are added, swapped, and removed, and how the data is stored.
 
-Issues: #23, #25, #307, #338, #341, #349, #350, #351. The code is in `apps/web/app/(app)/plan/`, `apps/web/lib/plan/`, and `packages/core/src/plan/`. The table is in `supabase/migrations/20261118120000_meal_plan.sql`. Sides and desserts (#307) are in `supabase/migrations/20261122190000_plan_meals.sql`. Notes and the Frozen kind (#351) are in `supabase/migrations/20261125190000_plan_notes_frozen.sql`.
+Issues: #23, #25, #307, #338, #341, #349, #350, #351, #381. The code is in `apps/web/app/(app)/plan/`, `apps/web/lib/plan/`, and `packages/core/src/plan/`. The table is in `supabase/migrations/20261118120000_meal_plan.sql`. Sides and desserts (#307) are in `supabase/migrations/20261122190000_plan_meals.sql`. Notes and the Frozen kind (#351) are in `supabase/migrations/20261125190000_plan_notes_frozen.sql`. The batch (#381) is in `supabase/migrations/20261126080000_plan_batch.sql`.
 
 ## Who can use it
 
@@ -51,6 +51,18 @@ A plan entry holds a recipe or a note, never both and never neither. A note is t
 - **No near-same notes.** The text field suggests earlier notes while typing (a native `datalist`: distinct, newest first, Day off left to its button, up to 20). There is no table for this: the suggestions are read from `plan_entries.note`. On save, a note that equals an earlier one after trimming, collapsing spaces, and ignoring case is stored as the earlier note's exact text (an exact match first, then the newest). The pure helpers are `suggestNotes`, `canonicalNote`, and `noteKey` in `apps/web/lib/plan/notes.ts`.
 - **Counts.** A note is neither planned nor missed cooking. The plan versus actual line counts only recipe mains (`isCountedMeal` in `apps/web/lib/plan/meals.ts`). No cooked row can point at a note (`markPlannedCooked` refuses), so a note never reaches `recipe_cook_stats` or the suggestions. Notes are not offered as leftovers either. A Leftovers entry is left out of the counts too (above). A Frozen recipe entry counts as a cook and a planned meal. Notes are listed after recipes within a kind on a day.
 - **The connector.** `get_week_plan` lists a note as a planned meal with no recipe and no title. Showing the note text there is #26.
+
+## Batch size
+
+A planned meal has a batch (#381): how many times the recipe is made. The choices are ×½, ×1, ×2, ×3, and ×4, and the default is ×1. The batch multiplies the ingredient amounts that "Add the week to groceries" sends. It is stored in `plan_entries.batch` (numeric, `not null default 1`, a check for those five values).
+
+- **Where to set it.** Each meal that is not cooked has a "Batch" select and a "Set batch" button under it. The card shows a ×2 label when the batch is not 1. A swap keeps the batch.
+- **Sides and dessert follow.** Setting the batch on a main sets it on its sides and dessert in one write, and a side or dessert added later takes the main's batch. An extra has no control of its own.
+- **Which meals have one.** A recipe main cooked as a Weeknight meal or a Prep session, not yet cooked. A note, Leftovers, and Frozen are always ×1, and the database refuses another value (`plan_entries_batch_only_cooked`). A cooked meal keeps the batch it had.
+- **The week's groceries.** The button passes each recipe's batch in the address (`&batch=<id>:2`). A recipe planned more than once still counts once, at the largest of its batches.
+- **No function changes.** No SQL function reads or writes `plan_entries`, so the migration adds only the column, its checks, and the column grants (`insert` and `update` on `batch` for `authenticated`). The connector's `get_week_plan` does not show the batch yet.
+
+The pure rule for which meals can have a batch is `canHaveBatch` in `apps/web/lib/plan/meals.ts`, and the address is built by `reviewHref` and `weekBatches` in `apps/web/lib/plan/week-groceries.ts`.
 
 ## Picker sections
 

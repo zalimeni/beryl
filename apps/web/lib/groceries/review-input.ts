@@ -5,8 +5,11 @@
 // amounts or open lines is trusted (#22).
 
 import {
+  BATCHES,
+  buildAsWrittenEntries,
   buildGroceryDraft,
   buildSendEntries,
+  heldLines,
   SEND_LINES_LIMIT,
   SEND_RECIPES_LIMIT,
   type GroceryBuyAs,
@@ -14,6 +17,7 @@ import {
   type OpenLineWithText,
   type RecipeLineInput,
   type SendBuild,
+  type SendEntry,
 } from '@beryl/core';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -31,6 +35,44 @@ export function parseRecipeIds(value: string | string[] | undefined | null): str
     .map((s) => s.trim().toLowerCase())
     .filter((s) => UUID.test(s));
   return [...new Set(ids)].slice(0, SEND_RECIPES_LIMIT);
+}
+
+/**
+ * The batch for each recipe, from `?batch=<id>:<n>,<id>:<n>` (#381). Only
+ * the five batch sizes are kept, only for ids in `recipeIds`, and a batch of
+ * 1 is left out because it is the default. Anything else is dropped.
+ */
+export function parseBatches(
+  value: string | string[] | undefined | null,
+  recipeIds: readonly string[],
+): Record<string, number> {
+  const raw = Array.isArray(value) ? value.join(',') : (value ?? '');
+  const out: Record<string, number> = Object.create(null);
+  for (const part of raw.split(',')) {
+    const [id, n, ...extra] = part.split(':');
+    if (id === undefined || n === undefined || extra.length > 0) continue;
+    const key = id.trim().toLowerCase();
+    const batch = Number(n);
+    if (!recipeIds.includes(key) || !BATCHES.includes(batch) || batch === 1) continue;
+    out[key] = batch;
+  }
+  return out;
+}
+
+/** The `batch` value for an address: `id:2,id:0.5`. Empty when every batch is 1. */
+export function batchParam(batches: Readonly<Record<string, number>>): string {
+  return Object.entries(batches)
+    .filter(([, batch]) => batch !== 1)
+    .map(([id, batch]) => `${id}:${batch}`)
+    .join(',');
+}
+
+/** Set each line's batch from its recipe's batch. */
+export function applyBatches(
+  lines: readonly RecipeLineInput[],
+  batches: Readonly<Record<string, number>>,
+): RecipeLineInput[] {
+  return lines.map((l) => ({ ...l, batch: batches[l.recipeId] ?? 1 }));
 }
 
 /** A kind picked for one recipe line, for this send. */
@@ -51,6 +93,10 @@ export interface ReviewInput {
   picks: KindPick[];
   /** Lines made in the recipe that the person wants on the list anyway. */
   buyInstead: BuyInstead[];
+  /** The batch of each recipe that is not 1 (#381). */
+  batches: Record<string, number>;
+  /** Flagged lines in a batch that the person chose to add as written. */
+  asWritten: BuyInstead[];
   choices: Record<string, GroupChoice>;
 }
 
@@ -94,6 +140,26 @@ export function parseReviewInput(raw: unknown): ParsedInput {
     buyInstead.push({ recipeId: recipeId.toLowerCase(), position });
   }
 
+  const batches: Record<string, number> = Object.create(null);
+  const rawBatches = raw.batches ?? {};
+  if (!isObject(rawBatches)) return BAD;
+  for (const [id, batch] of Object.entries(rawBatches)) {
+    if (!recipeIds.includes(id.toLowerCase())) return BAD;
+    if (typeof batch !== 'number' || !BATCHES.includes(batch)) return BAD;
+    if (batch !== 1) batches[id.toLowerCase()] = batch;
+  }
+
+  const asWritten: BuyInstead[] = [];
+  const rawWritten = raw.asWritten ?? [];
+  if (!Array.isArray(rawWritten) || rawWritten.length > MAX_PICKS) return BAD;
+  for (const b of rawWritten) {
+    if (!isObject(b)) return BAD;
+    const { recipeId, position } = b;
+    if (typeof recipeId !== 'string' || !recipeIds.includes(recipeId.toLowerCase())) return BAD;
+    if (typeof position !== 'number' || !Number.isInteger(position)) return BAD;
+    asWritten.push({ recipeId: recipeId.toLowerCase(), position });
+  }
+
   // No prototype, so a "__proto__" key is only a key.
   const choices: Record<string, GroupChoice> = Object.create(null);
   if (!isObject(raw.choices)) return BAD;
@@ -110,7 +176,7 @@ export function parseReviewInput(raw: unknown): ParsedInput {
     }
     choices[id] = { ticked: c.ticked, includeAmount: c.includeAmount, amountText: text };
   }
-  return { ok: true, value: { recipeIds, picks, buyInstead, choices } };
+  return { ok: true, value: { recipeIds, picks, buyInstead, batches, asWritten, choices } };
 }
 
 /** Set the picked kind on the lines, for this send only. */
@@ -155,9 +221,13 @@ export interface SendPlan {
 export function planSend(
   lines: readonly RecipeLineInput[],
   openLines: readonly OpenLineWithText[],
-  input: Pick<ReviewInput, 'picks' | 'choices'> & { buyInstead?: readonly BuyInstead[] },
+  input: Pick<ReviewInput, 'picks' | 'choices'> & {
+    buyInstead?: readonly BuyInstead[];
+    batches?: Readonly<Record<string, number>>;
+    asWritten?: readonly BuyInstead[];
+  },
 ): SendPlan {
-  const marked = applyBuyInstead(lines, input.buyInstead ?? []);
+  const marked = applyBuyInstead(applyBatches(lines, input.batches ?? {}), input.buyInstead ?? []);
   const baseline = buildGroceryDraft(marked, openLines);
   const picked = new Map(input.picks.map((p) => [`${p.recipeId}:${p.position}`, p.kind]));
   const catalogSaves: CatalogSave[] = [];
@@ -170,6 +240,25 @@ export function planSend(
     }
   }
   const draft = buildGroceryDraft(applyPicks(marked, input.picks), openLines);
-  const build = buildSendEntries(draft, input.choices, openLines);
+  const built = buildSendEntries(draft, input.choices, openLines);
+  const build = built.ok ? withAsWritten(built, marked, input.asWritten ?? []) : built;
   return { build, catalogSaves };
+}
+
+/**
+ * Add the flagged lines that the person chose to add as written (#381). Only
+ * a line that a batch really holds back counts, so a stale choice for a line
+ * that was fixed since is ignored.
+ */
+function withAsWritten(
+  built: Extract<SendBuild, { ok: true }>,
+  lines: readonly RecipeLineInput[],
+  chosen: readonly BuyInstead[],
+): SendBuild {
+  const keys = new Set(chosen.map((c) => `${c.recipeId}:${c.position}`));
+  const picked = heldLines(lines).filter((l) => keys.has(`${l.recipeId}:${l.position}`));
+  const extra: SendEntry[] = buildAsWrittenEntries(picked);
+  const entries = [...built.entries, ...extra];
+  if (entries.length > SEND_LINES_LIMIT) return { ok: false, reason: 'too-many' };
+  return { ...built, entries };
 }

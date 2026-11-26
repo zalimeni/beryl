@@ -117,3 +117,27 @@ export function canBeCooked(entry: {
 }): boolean {
   return entry.recipeId !== null && entry.slot !== 'leftovers';
 }
+
+/**
+ * The reason a planned meal cannot have a batch (#381), or null when it can: a recipe main that is
+ * cooked as a prep session or a weeknight meal. A note, Leftovers, and Frozen
+ * stay at 1, and the database refuses anything else.
+ */
+export function batchRefusal(entry: {
+  readonly recipeId: string | null;
+  readonly mealId: string | null;
+  readonly slot: string;
+  readonly cookedId: string | null;
+}): string | null {
+  if (entry.recipeId === null) return 'A note has no batch.';
+  if (entry.mealId !== null) return 'A side or dessert takes the batch of its meal.';
+  if (entry.slot !== 'prep_session' && entry.slot !== 'weeknight_meal') {
+    return 'Leftovers and frozen meals have no batch.';
+  }
+  if (entry.cookedId !== null) return 'That meal is already cooked. Undo cooked to change it.';
+  return null;
+}
+
+export function canHaveBatch(entry: Parameters<typeof batchRefusal>[0]): boolean {
+  return batchRefusal(entry) === null;
+}

@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import {
   BATCHES,
@@ -61,4 +62,20 @@ export function BatchProvider({
 export function ScaledLine({ line, flagged }: { line: ScalableLine; flagged: boolean }) {
   const batch = useContext(BatchContext);
   return <>{flagged ? line.originalText : scaleLineText(line, batch)}</>;
+}
+
+/** The grocery review address for one recipe at a batch. Batch 1 adds nothing. */
+export function groceriesHref(recipeId: string, batch: number): string {
+  const base = `/groceries/review?recipes=${recipeId}`;
+  return batch === DEFAULT_BATCH ? base : `${base}&batch=${recipeId}:${batch}`;
+}
+
+/** "Add to groceries" for the batch picked on this page. */
+export function AddToGroceriesLink({ recipeId }: { recipeId: string }) {
+  const batch = useContext(BatchContext);
+  return (
+    <Link href={groceriesHref(recipeId, batch)} className="btn btn-secondary">
+      Add to groceries
+    </Link>
+  );
 }

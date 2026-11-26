@@ -1,7 +1,9 @@
 'use client';
 
 import { useMemo, useState, useTransition } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { fixLineHref } from '../../../../lib/nav/redirects';
 import {
   applyBuyInstead,
   applyPicks,
@@ -9,8 +11,11 @@ import {
   type KindPick,
 } from '../../../../lib/groceries/review-input';
 import {
+  batchSuffix,
+  batchTimes,
   buildGroceryDraft,
   groupId,
+  heldLines,
   type DraftGroup,
   type GroceryBuyAs,
   type GroupChoice,
@@ -25,7 +30,6 @@ import {
   pantryNeeded,
   sendBlockedReason,
 } from '../../../../lib/groceries/review-view';
-import { shortcutRunUrl } from '../../../../lib/groceries/shortcut';
 import {
   removeConfirmText,
   catalogIdOf,
@@ -39,9 +43,13 @@ import {
   undoRemoveLine,
   type SendReviewResult,
 } from '../actions';
+import { SendNow } from '../send-now';
+import { formatLine } from '../../../../lib/groceries/format';
 
 interface Props {
   recipeIds: string[];
+  /** The batch of each recipe that is not 1. */
+  batches: Record<string, number>;
   lines: RecipeLineInput[];
   openLines: OpenLineWithText[];
   backHref: string;
@@ -50,10 +58,11 @@ interface Props {
 
 const KINDS = Object.keys(KIND_LABELS) as GroceryBuyAs[];
 
-export function ReviewForm({ recipeIds, lines, openLines, backHref, backLabel }: Props) {
+export function ReviewForm({ recipeIds, batches, lines, openLines, backHref, backLabel }: Props) {
   const router = useRouter();
   const [picks, setPicks] = useState<KindPick[]>([]);
   const [buyInstead, setBuyInstead] = useState<BuyInstead[]>([]);
+  const [asWritten, setAsWritten] = useState<BuyInstead[]>([]);
   const [edits, setEdits] = useState<Record<string, Partial<GroupChoice>>>({});
   const [result, setResult] = useState<SendReviewResult | null>(null);
   const [pending, startTransition] = useTransition();
@@ -71,6 +80,16 @@ export function ReviewForm({ recipeIds, lines, openLines, backHref, backLabel }:
   const toggleBuyInstead = (l: RecipeLineInput) =>
     setBuyInstead((prev) =>
       isBuyInstead(l)
+        ? prev.filter((b) => !(b.recipeId === l.recipeId && b.position === l.position))
+        : [...prev, { recipeId: l.recipeId, position: l.position }],
+    );
+  // Flagged lines that a batch holds back: fix them, or add them as written.
+  const held = useMemo(() => heldLines(lines), [lines]);
+  const isAsWritten = (l: RecipeLineInput) =>
+    asWritten.some((b) => b.recipeId === l.recipeId && b.position === l.position);
+  const toggleAsWritten = (l: RecipeLineInput) =>
+    setAsWritten((prev) =>
+      isAsWritten(l)
         ? prev.filter((b) => !(b.recipeId === l.recipeId && b.position === l.position))
         : [...prev, { recipeId: l.recipeId, position: l.position }],
     );
@@ -122,6 +141,7 @@ export function ReviewForm({ recipeIds, lines, openLines, backHref, backLabel }:
         const gone = after.recipeId;
         const own = after.sources ?? [];
         setBuyInstead((prev) => prev.filter((b) => b.recipeId !== gone));
+        setAsWritten((prev) => prev.filter((b) => b.recipeId !== gone));
         setPicks((prev) =>
           prev.filter(
             (p) =>
@@ -147,7 +167,7 @@ export function ReviewForm({ recipeIds, lines, openLines, backHref, backLabel }:
     startTransition(async () => {
       let res: SendReviewResult;
       try {
-        res = await sendReview({ recipeIds, picks, buyInstead, choices });
+        res = await sendReview({ recipeIds, picks, buyInstead, batches, asWritten, choices });
       } catch {
         res = {
           status: 'error',
@@ -163,7 +183,7 @@ export function ReviewForm({ recipeIds, lines, openLines, backHref, backLabel }:
   if (result?.status === 'sent') {
     return (
       <section aria-labelledby="sent-heading" className="card review-done">
-        <h2 id="sent-heading">Sent to the list</h2>
+        <h2 id="sent-heading">Sync Groceries with Reminders</h2>
         <p role="status">
           {result.queued} queued, {result.merged} merged, {result.skipped} skipped.
         </p>
@@ -172,11 +192,35 @@ export function ReviewForm({ recipeIds, lines, openLines, backHref, backLabel }:
             A kind you picked could not be saved for next time.
           </p>
         ) : null}
-        <p>
-          <a className="btn btn-primary" href={shortcutRunUrl()}>
-            Run the Shortcut
-          </a>
-        </p>
+        {result.sync === null ? null : (
+          <>
+            <h3>Queued ({result.sync.queued.length})</h3>
+            {result.sync.queued.length === 0 ? (
+              <p className="hint">Nothing queued.</p>
+            ) : (
+              <ul className="grocery-list">
+                {result.sync.queued.map((line) => (
+                  <li key={line.id}>{formatLine(line).text}</li>
+                ))}
+              </ul>
+            )}
+            <h3>On the list ({result.sync.onList.length})</h3>
+            {result.sync.onList.length === 0 ? (
+              <p className="hint">Nothing on the list yet.</p>
+            ) : (
+              <ul className="grocery-list">
+                {result.sync.onList.map((line) => (
+                  <li key={line.id}>{formatLine(line).text}</li>
+                ))}
+              </ul>
+            )}
+          </>
+        )}
+        <SendNow
+          text={result.share?.text ?? null}
+          count={result.share?.count ?? 0}
+          rest={result.share?.rest ?? 0}
+        />
         <p>
           <a className="btn btn-secondary" href={backHref}>
             {backLabel}
@@ -449,6 +493,46 @@ export function ReviewForm({ recipeIds, lines, openLines, backHref, backLabel }:
         {rest.length === 0 ? <p className="hint">Nothing to buy for these recipes.</p> : null}
         <ul className="review-list">{rest.map(row)}</ul>
       </section>
+      {held.length > 0 ? (
+        <section aria-labelledby="held-heading">
+          <h2 id="held-heading">Cannot scale</h2>
+          <p className="hint">
+            These lines cannot be scaled for the batch. Fix the line, or add it as written. A line
+            left alone is not sent.
+          </p>
+          <ul className="review-list">
+            {held.map((l) => (
+              <li key={`${l.recipeId}:${l.position}`} className="review-row">
+                <p>
+                  {l.originalText}
+                  {isAsWritten(l) ? batchSuffix(l.batch ?? 1) : ''}
+                </p>
+                <p className="hint">
+                  {l.recipeTitle}, {batchTimes(l.batch ?? 1)}.
+                  {isAsWritten(l) ? ' Will be sent as written.' : ''}
+                </p>
+                <Link
+                  href={l.lineId ? fixLineHref(l.recipeId, l.lineId) : `/recipes/${l.recipeId}`}
+                  className="btn btn-secondary"
+                >
+                  Fix line
+                  <span className="visually-hidden"> {l.originalText}</span>
+                </Link>{' '}
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  aria-pressed={isAsWritten(l)}
+                  disabled={pending}
+                  onClick={() => toggleAsWritten(l)}
+                >
+                  Add as written
+                  <span className="visually-hidden"> {l.originalText}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       {madeLines.length > 0 ? (
         <details className="review-made">
           <summary>Made in the recipe ({madeLines.length})</summary>

@@ -1,12 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { weekGroceriesHref, weekRecipes, type WeekEntry } from './week-groceries';
+import {
+  reviewHref,
+  weekBatches,
+  weekGroceriesHref,
+  weekRecipes,
+  type WeekEntry,
+} from './week-groceries';
 
 const e = (
   id: string,
   recipeId: string | null,
   mealId: string | null = null,
   cookedId: string | null = null,
-): WeekEntry => ({ id, mealId, recipeId, cookedId });
+  batch?: number,
+): WeekEntry => ({ id, mealId, recipeId, cookedId, ...(batch === undefined ? {} : { batch }) });
 
 describe('weekRecipes', () => {
   it.each([
@@ -50,5 +57,37 @@ describe('weekGroceriesHref', () => {
     [[e('m1', 'a'), e('x1', 'b', 'm1')], '/groceries/review?recipes=a,b'],
   ])('%j', (entries, expected) => {
     expect(weekGroceriesHref(entries)).toBe(expected);
+  });
+});
+
+describe('batches in the week', () => {
+  it.each([
+    ['none', [e('m1', 'a'), e('m2', 'b')], {}],
+    ['one batched meal', [e('m1', 'a', null, null, 2), e('m2', 'b')], { a: 2 }],
+    [
+      'an extra at its main batch',
+      [e('m1', 'a', null, null, 3), e('x1', 'b', 'm1', null, 3)],
+      { a: 3, b: 3 },
+    ],
+    ['half is kept', [e('m1', 'a', null, null, 0.5)], { a: 0.5 }],
+    [
+      'a recipe planned twice takes the larger batch',
+      [e('m1', 'a', null, null, 2), e('m2', 'a', null, null, 4)],
+      { a: 4 },
+    ],
+    ['a cooked meal is left out', [e('m1', 'a', null, 'c1', 2)], {}],
+  ])('%s', (_name, entries, expected) => {
+    expect(weekBatches(entries, ['a', 'b'])).toEqual(expected);
+  });
+
+  it('puts the batches on the review address', () => {
+    expect(weekGroceriesHref([e('m1', 'a', null, null, 2), e('m2', 'b')])).toBe(
+      '/groceries/review?recipes=a,b&batch=a:2',
+    );
+  });
+
+  it('adds nothing at batch 1', () => {
+    expect(reviewHref(['a'], {})).toBe('/groceries/review?recipes=a');
+    expect(reviewHref(['a'], { a: 1 })).toBe('/groceries/review?recipes=a');
   });
 });

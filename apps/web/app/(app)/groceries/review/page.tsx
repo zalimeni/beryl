@@ -1,10 +1,11 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { batchTimes } from '@beryl/core';
 import { Notice } from '../../../../components/ui/notice';
 import { Page } from '../../../../components/ui/page';
 import { requireRole } from '../../../../lib/auth/session';
 import { loadReview } from '../../../../lib/groceries/review';
-import { parseRecipeIds } from '../../../../lib/groceries/review-input';
+import { applyBatches, parseBatches, parseRecipeIds } from '../../../../lib/groceries/review-input';
 import { TAB_ROLES } from '../../../../lib/nav/tabs';
 import { ReviewForm } from './review-form';
 import '../groceries.css';
@@ -42,14 +43,24 @@ export default async function ReviewPage({
     );
   }
 
+  const recipeIds = data.recipes.map((r) => r.id);
+  const batches = parseBatches(query.batch, recipeIds);
+  const batched = data.recipes.filter((r) => batches[r.id] !== undefined);
   return (
     <Page back={back}>
       <p className="hint">
         Have a look over the list before it goes. {data.recipes.map((r) => r.title).join(', ')}.
       </p>
+      {batched.length > 0 ? (
+        <p className="hint">
+          Batch size:{' '}
+          {batched.map((r) => `${r.title} ${batchTimes(batches[r.id] as number)}`).join(', ')}.
+        </p>
+      ) : null}
       <ReviewForm
-        recipeIds={data.recipes.map((r) => r.id)}
-        lines={data.lines}
+        recipeIds={recipeIds}
+        batches={batches}
+        lines={applyBatches(data.lines, batches)}
         openLines={data.openLines}
         backHref={back.href}
         backLabel={back.label}
