@@ -148,11 +148,12 @@ Until 21 Nov a device had a member role instead (`groceries` or `editor`, #268).
 - **Residual risk: DNS rebinding.** As in the URL import, the name is resolved, checked, and then resolved again by `fetch`. Accepted for the same reason: only devices that a member issued can reach the fetch.
 - **Name lookup.** The function resolves names with `Deno.resolveDns` (A and AAAA). If the lookup fails, the page is refused and the link goes to To fix. That `Deno.resolveDns` works on the hosted Edge Runtime is **Not confirmed**.
 - **Untrusted text.** Page and clipboard text is read as data. Only the recipe fields read from it are saved. To fix keeps the copied text as a JSON string, which the To fix page shows as plain text. A title in a notification is cleaned of control and direction characters and cut to 80 characters.
-- **Least privilege.** The secret key can call only the four recipes functions and the grocery-sync functions for this purpose. Each takes the token hash and refuses without a valid device. The save function reads only six recipe keys, always saves as To try and not reviewed, and repeats the editor's limits.
+- **Least privilege.** The secret key can call only the six recipes functions and the grocery-sync functions for this purpose. Each takes the token hash and refuses without a valid device. The save function reads only six recipe keys, always saves as To try and not reviewed, and repeats the editor's limits.
 
 ## What Beryl stores
 
 - A recipe, through `save_recipe`, the same save path as every import. With it, a `recipe_incomplete` To fix item when the page shows only a preview.
+- With it, the recipe's source data (`recipes_save_source`): the reader view of the shared page, or the shared text of an Instagram post. Best effort, and a failure never changes the answer. See [Recipes](recipes.md#source-data).
 - Or an `import_failed` To fix item with `detail` = `{url, reason, source: "share", text}`. The link has no user name, password, or fragment.
 - `grocery_devices.last_used_at` on each accepted call.
 - `recipes_rate_limits`: one row per device with the window start and the count. No API role can read it.

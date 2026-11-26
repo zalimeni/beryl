@@ -149,6 +149,17 @@ describe('pantry_checks access', () => {
     expect(rows).toHaveLength(0);
   });
 
+  it('keeps the answer but forgets the member when the member is deleted', async () => {
+    await answer(actors.editor);
+    await db.query('delete from public.members where user_id = $1', [ids.editor]);
+    await db.query('delete from auth.users where id = $1', [ids.editor]);
+    const { rows } = await db.query<{ have: boolean; checked_by: string | null }>(
+      'select have, checked_by from public.pantry_checks',
+    );
+    expect(rows).toEqual([{ have: true, checked_by: null }]);
+    await createAuthUser(db, ids.editor);
+  });
+
   it('has row-level security on and a uuid key', async () => {
     const { rows } = await db.query<{ rls: boolean; type: string }>(
       `select c.relrowsecurity as rls, a.atttypid::regtype::text as type

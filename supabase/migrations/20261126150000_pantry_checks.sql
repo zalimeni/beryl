@@ -96,11 +96,11 @@ grant update (stock_check_days) on table public.household_settings to authentica
 -- reset_household_data: also delete the stock answers
 -- ---------------------------------------------------------------------
 
--- The definition of 20261126070000_import_runs.sql, unchanged except for
--- one delete of pantry_checks. The answers describe the household's
--- larder, which a reset clears along with the recipes. The catalog stays.
--- Signature, security definer, search_path, the admin check first, the two
--- advisory locks, the result, and the grants are as in that migration.
+-- The definition of 20261126140000_recipe_sources.sql, unchanged except for
+-- one delete of pantry_checks. The answers describe the household's larder,
+-- which a reset clears along with the recipes. The catalog stays. Signature,
+-- security definer, search_path, the admin check first, the two advisory
+-- locks, the result, and the grants are as in that migration.
 create or replace function public.reset_household_data()
 returns jsonb
 language plpgsql
@@ -170,15 +170,18 @@ begin
   delete from public.attention_items where true;
   get diagnostics v_attention = row_count;
 
-  -- The stock answers (#376). No count in the result: the body and the
-  -- result keys stay as they were.
-  delete from public.pantry_checks where true;
-
   -- The import log, children first.
   delete from public.import_run_ingredients where true;
   delete from public.import_run_recipes where true;
   delete from public.import_runs where true;
   get diagnostics v_runs = row_count;
+
+  -- The stock answers (#376). No count in the result: the body and the
+  -- result keys stay as they were.
+  delete from public.pantry_checks where true;
+
+  -- The source data of imported recipes.
+  delete from public.recipe_sources where true;
 
   delete from public.recipe_ingredients where true;
   get diagnostics v_lines = row_count;
@@ -204,7 +207,7 @@ end;
 $$;
 
 comment on function public.reset_household_data() is
-  'Deletes the household''s recipes, ingredient lines, plan, cooked log, grocery lines and purchases, To fix items, corrections, the import log, and the stock answers, in one transaction (#377, #378, #376). Admins only. Keeps members, devices, settings, preferences, and the ingredient catalog. Returns the number of rows deleted for each kind.';
+  'Deletes the household''s recipes, their source data, ingredient lines, plan, cooked log, grocery lines and purchases, To fix items, corrections, the import log, and the stock answers, in one transaction (#377, #378, #326, #376). Admins only. Keeps members, devices, settings, preferences, and the ingredient catalog. Returns the number of rows deleted for each kind.';
 
 revoke execute on function public.reset_household_data() from public, anon, service_role;
 grant execute on function public.reset_household_data() to authenticated;

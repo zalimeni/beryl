@@ -13,6 +13,7 @@ import {
 } from '../../../lib/corrections/line-sheet';
 import { BUY_AS_CHOICES } from '../../../lib/recipes/buy-as-overrides';
 import type { FixFocus } from '../../../lib/nav/redirects';
+import { SourceDataLink } from '../recipes/source-data';
 import { searchIngredientsAction, sheetHintsAction, type SheetResult } from './sheet-actions';
 import './fix-line-sheet.css';
 
@@ -37,6 +38,11 @@ export interface FixLineSheetProps {
   /** Replace the line with two lines. */
   split: (first: string, second: string) => Promise<SheetResult>;
   onSaved: (message: string) => void;
+  /**
+   * The recipe whose "Source data" link shows at the bottom, or null for none.
+   * Pass it only for a recipe that has a source.
+   */
+  sourceRecipeId?: string | null;
 }
 
 /** The label of a unit in the list: "can (tin)" where the display word differs. */
@@ -68,6 +74,7 @@ function SheetForm({
   save,
   split,
   onSaved,
+  sourceRecipeId = null,
 }: FixLineSheetProps) {
   const ids = useId();
   const id = (name: string) => `${ids}-${name}`;
@@ -363,6 +370,7 @@ function SheetForm({
           Cancel
         </button>
       </div>
+      {sourceRecipeId !== null ? <SourceDataLink recipeId={sourceRecipeId} /> : null}
     </div>
   );
 }

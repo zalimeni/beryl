@@ -12,7 +12,7 @@ Project documentation. Put investigation notes in `docs/spikes/`. The top-level 
 - [Connector](connector.md): the read-only MCP server for Claude (endpoint, tools, limits, how to add it), the OAuth consent page at `/oauth/consent`, who may approve, the safety checks, and the Supabase Auth settings the owner must set.
 - [Connector threat model](connector-threats.md): untrusted stored text, which tools return it, what an injected instruction could do, and the mitigations.
 - [Ingredient parsing](ingredient-parsing.md): what the parser returns, the flag reasons, how to extend it, and the measured accuracy.
-- [Ingredient catalog](ingredient-catalog.md): the starter catalog migration, the naming and alias rules, the planned buy-as kinds, why it is safe on a database with rows, and its effect on flagged lines.
+- [Ingredient catalog](ingredient-catalog.md): the starter catalog migration, the naming and alias rules, the buy-as kinds, why it is safe on a database with rows, the cleanup page under More (Ingredients), and its effect on flagged lines.
 - [Settings, preferences, and notes](preferences.md): the household data the planner reads, who can edit it, and when notes expire.
 - [Recipes](recipes.md): the recipe pages and fields, how ingredient lines are typed and read, flagged lines, and how saving works.
 - [Reset household data](reset.md): the admin-only Reset data button, what it deletes and keeps, and how pictures are removed.

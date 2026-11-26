@@ -38,6 +38,7 @@ import {
   type InstagramPostLink,
 } from './instagram-export.ts';
 import { bearerToken, hashDeviceToken } from './token.ts';
+import { plainTextToMarkdown, readerView } from './reader-view.ts';
 import { validateImportUrl } from './url-guard.ts';
 import {
   checkDraft,
@@ -65,6 +66,8 @@ export const RECIPES_LIMITS = {
   text: 20_000,
   /** Clipboard text kept on a To fix item, in characters. */
   storedText: 10_000,
+  /** Source data kept for a saved recipe, in characters. The database limit is the same. */
+  source: 100_000,
 } as const;
 
 export type RecipesFunction =
@@ -72,6 +75,7 @@ export type RecipesFunction =
   | 'recipes_catalog'
   | 'recipes_save_recipe'
   | 'recipes_record_import'
+  | 'recipes_save_source'
   | 'recipes_record_failure';
 
 /** What the database call returns: data, or an error with a Postgres code. */
@@ -313,7 +317,17 @@ function isCatalog(data: unknown): data is CatalogEntry[] {
 
 /** What reading the link gave: a recipe, or the reason there is none. */
 type Reading =
-  | { readonly kind: 'recipe'; readonly draft: RecipeDraft; readonly partial: boolean }
+  | {
+      readonly kind: 'recipe';
+      readonly draft: RecipeDraft;
+      readonly partial: boolean;
+      /**
+       * What the recipe was read from, as text: the reader view of a page, or
+       * the shared text. A function, so the work runs only after the recipe is
+       * saved and a failure there cannot block the save.
+       */
+      readonly source: () => string;
+    }
   | { readonly kind: 'none'; readonly reason: RecipesFailReason };
 
 function fetchReason(fetched: FetchResult & { ok: false }): RecipesFailReason {
@@ -337,6 +351,7 @@ function fromText(
   return {
     kind: 'recipe',
     partial: false,
+    source: () => plainTextToMarkdown(text.slice(0, RECIPES_LIMITS.text)).markdown,
     draft: {
       title: recipe.title,
       sourceName,
@@ -399,6 +414,7 @@ async function readPage(url: string, deps: RecipesDeps): Promise<Reading> {
   return {
     kind: 'recipe',
     partial,
+    source: () => readerView(fetched.html, fetched.finalUrl).markdown,
     draft: {
       title: recipe.title,
       sourceName: recipe.sourceName,
@@ -439,6 +455,50 @@ async function toFix(
     deps,
   );
   return json(200, { ok: true, result: 'to_fix', summary: TO_FIX_SUMMARY });
+}
+
+/**
+ * Store the source data of a new recipe, with `recipes_save_source`. The
+ * recipe is saved already, so a failure, even a thrown one, is logged by code
+ * or error name and never changes the answer. Nothing is stored for text
+ * that is empty.
+ */
+async function keepSource(
+  hash: string,
+  recipeId: string,
+  address: string,
+  makeContent: () => string,
+  deps: RecipesDeps,
+): Promise<void> {
+  let content: string;
+  try {
+    content = makeContent();
+  } catch (error) {
+    deps.logError('recipes read source threw', {
+      error: error instanceof Error ? error.name : 'unknown',
+    });
+    return;
+  }
+  if (content.trim() === '') return;
+  let url: string | null = null;
+  try {
+    url = storedAddress(address);
+  } catch {
+    // No usable address: the source is kept without one.
+  }
+  try {
+    const stored = await deps.rpc('recipes_save_source', {
+      device_token_hash: hash,
+      recipe_id: recipeId,
+      source_url: url,
+      content: content.slice(0, RECIPES_LIMITS.source),
+    });
+    if (!stored.ok) deps.logError('recipes save source failed', { code: stored.code });
+  } catch (error) {
+    deps.logError('recipes save source threw', {
+      error: error instanceof Error ? error.name : 'unknown',
+    });
+  }
 }
 
 function savedResponse(saved: SavedRecipe): Response {
@@ -522,6 +582,14 @@ async function saveShared(
         error: error instanceof Error ? error.name : 'unknown',
       });
     }
+    // Keep what the recipe was read from. Best effort in the same way.
+    await keepSource(
+      hash,
+      saved.id,
+      link?.url ?? reading.draft.sourceUrl ?? request.url,
+      reading.source,
+      deps,
+    );
   }
   return savedResponse(saved);
 }

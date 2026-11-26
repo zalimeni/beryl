@@ -13,6 +13,7 @@ import { recordImport } from '../../../lib/import-log/record';
 import { importPaprikaBatch } from '../../../lib/paprika/import-batch';
 import { parsePaprikaBatch } from '../../../lib/paprika/schema';
 import { findSavedRecipes } from '../../../lib/paprika/saved';
+import { saveRecipeSource } from '../../../lib/recipe-sources/save';
 import type { BatchResponse } from '../../../lib/paprika/run';
 
 // The browser reads the file and sends small batches. This action does not
@@ -52,6 +53,7 @@ export async function importPaprikaBatchAction(input: unknown): Promise<BatchRes
       recordFailure: async (item) => {
         await recordAttentionItem(item);
       },
+      saveSource: saveRecipeSource,
     });
     // Saved recipes and failed items change the count on the Import tab,
     // which sits in the shared layout.

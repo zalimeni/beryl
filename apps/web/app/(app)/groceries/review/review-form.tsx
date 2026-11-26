@@ -210,7 +210,8 @@ export function ReviewForm({
       let res: StockResult;
       try {
         res = await saveStockAnswer({ canonicalIngredientId: cid, have });
-      } catch {
+      } catch (error) {
+        console.error('review: save stock answer failed', error);
         res = { status: 'error', message: 'Something went wrong. Try again.' };
       }
       if (res.status === 'ok') {

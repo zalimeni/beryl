@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import { hasOpenImportFailure, recordAttentionItem } from '../../../lib/attention';
 import { requireRole } from '../../../lib/auth/session';
 import { hostLabel, recordImport } from '../../../lib/import-log/record';
+import { saveRecipeSource } from '../../../lib/recipe-sources/save';
 import { RECIPE_EDITOR_ROLES } from '../../../lib/recipes/access';
 import {
   importFailedItem,
@@ -81,6 +82,7 @@ export async function importRecipeAction(
     duplicates,
     imageUrl: outcome.imageUrl,
     runId: crypto.randomUUID(),
+    source: outcome.source,
   };
 }
 
@@ -118,6 +120,8 @@ export async function replaceRecipeAction(
     },
   });
   if (!result.ok) return { status: 'error', message: result.message };
+  // A replace from the page stores the page again as the recipe's source data.
+  await saveRecipeSource(result.id, { kind: 'link', url, content: result.source });
   if (wrote) {
     await recordImport(
       { id: crypto.randomUUID(), source: 'link', label: hostLabel(url) },

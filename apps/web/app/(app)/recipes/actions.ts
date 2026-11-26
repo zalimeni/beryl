@@ -24,6 +24,8 @@ import { attachRecipeImage } from '../../../lib/recipes/images/attach';
 import { IMAGE_SOURCE_FIELD } from '../../../lib/recipes/images/paths';
 import { IMPORT_RUN_FIELD, isRunId } from '../../../lib/import-log/ids';
 import { hostLabel, recordImport } from '../../../lib/import-log/record';
+import { SOURCE_DATA_FIELD } from '../../../lib/recipe-sources/kinds';
+import { saveRecipeSource } from '../../../lib/recipe-sources/save';
 import { isUuid, loadCatalog } from '../../../lib/recipes/queries';
 import type { RecipeFormState } from '../../../lib/recipes/state';
 import { parseRecipeForm, readFormValues } from '../../../lib/recipes/validate';
@@ -92,6 +94,18 @@ export async function saveRecipeAction(
     } catch {
       console.error('recipe image step failed');
     }
+  }
+
+  // A new recipe from a link keeps the page's reader view as its source data.
+  // It comes from the browser like the rest of the form, and is stored as text.
+  // Best effort: saveRecipeSource never throws and never changes the save.
+  const sourceData = formData.get(SOURCE_DATA_FIELD);
+  if (id === null && typeof sourceData === 'string' && sourceData !== '') {
+    await saveRecipeSource(saved.value, {
+      kind: 'link',
+      url: parsed.data.sourceUrl,
+      content: sourceData,
+    });
   }
 
   // A new recipe from the link import is logged under the import's run id.

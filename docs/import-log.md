@@ -2,7 +2,7 @@
 
 Every import run is logged, and a person can undo one run. This page covers the log, the undo rules, and the tables and functions behind them.
 
-Issue: #378 (part 1). The code is in `apps/web/lib/import-log/`, `apps/web/app/(app)/import/log/`, and the importers named below. The database is in `supabase/migrations/20261126070000_import_runs.sql`. The catalog cleanup page is part 2 and is not built yet.
+Issue: #378 (part 1). The code is in `apps/web/lib/import-log/`, `apps/web/app/(app)/import/log/`, and the importers named below. The database is in `supabase/migrations/20261126070000_import_runs.sql`. The catalog cleanup page is part 2; see [Ingredient catalog](ingredient-catalog.md#catalog-cleanup).
 
 ## The log page
 
@@ -38,6 +38,10 @@ Undoing a run while it is still importing is not safe to rely on: undo stamps th
 ### Catalog ingredients in the log
 
 Today no importer creates a catalog entry: they only match. Entries come from "New ingredient" in To fix. So a run's list is usually empty. The log records an entry when it was created at or after the recipe that uses it (per recipe, not per run). Entries a person adds later in To fix are not recorded. The catalog cleanup page (part 2) is for those.
+
+## Source data
+
+A recipe's source data (`recipe_sources`, see [Recipes](recipes.md#source-data)) has a foreign key to `recipes` that cascades on delete. Undo deletes recipes, so it removes their source rows with them, and `undo_import_run` did not change. A changed recipe that undo keeps keeps its source.
 
 ## Tables
 

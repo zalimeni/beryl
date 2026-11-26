@@ -92,6 +92,10 @@ beforeEach(async () => {
     [ids.run, ids.onion],
   );
   await db.query(
+    `insert into public.recipe_sources (recipe_id, source_kind, content) values ($1, 'paprika', 'x')`,
+    [ids.recipeA],
+  );
+  await db.query(
     `insert into public.plan_entries (id, planned_on, slot, recipe_id)
      values ($1, '2026-11-17', 'weeknight_meal', $2)`,
     [ids.main, ids.recipeA],
@@ -159,6 +163,7 @@ const DELETED = [
   'public.import_runs',
   'public.import_run_recipes',
   'public.import_run_ingredients',
+  'public.recipe_sources',
   'public.pantry_checks',
 ] as const;
 
