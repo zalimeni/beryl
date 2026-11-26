@@ -1,7 +1,7 @@
 'use client';
 
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import type { FixFormValues } from '../../../lib/corrections/fix-reading';
 import { sheetValues } from '../../../lib/corrections/line-sheet';
 import type { FixFocus } from '../../../lib/nav/redirects';
@@ -63,9 +63,13 @@ export function useLinkedSheet(autoOpen: boolean): {
   const [open, setOpen] = useState(autoOpen);
   const router = useRouter();
   const pathname = usePathname();
-  useEffect(() => {
+  // A link that arrives later (autoOpen turns true) opens the sheet. This is
+  // adjusting state while rendering, which React allows for a changed prop.
+  const [previous, setPrevious] = useState(autoOpen);
+  if (autoOpen !== previous) {
+    setPrevious(autoOpen);
     if (autoOpen) setOpen(true);
-  }, [autoOpen]);
+  }
   const close = () => {
     setOpen(false);
     if (autoOpen) router.replace(pathname, { scroll: false });

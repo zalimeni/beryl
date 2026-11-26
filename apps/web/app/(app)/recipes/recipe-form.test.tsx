@@ -5,6 +5,10 @@ import { RecipeForm } from './recipe-form';
 
 // The form posts to a server action. Markup tests never run it.
 vi.mock('./actions', () => ({ saveRecipeAction: vi.fn() }));
+vi.mock('../corrections/sheet-actions', () => ({
+  searchIngredientsAction: vi.fn(),
+  sheetHintsAction: vi.fn(),
+}));
 
 function render(values: Partial<RecipeFormValues> = {}) {
   return renderToStaticMarkup(
@@ -132,5 +136,14 @@ describe('the buy-as control (#304)', () => {
     const markup = render({ ingredients: '2 onions', buyAs: garlic });
     expect(markup).toContain('<input type="hidden" name="buyAs" value=""/>');
     expect(markup).not.toContain('(1 set)');
+  });
+});
+
+describe('RecipeForm fix a line', () => {
+  it('lists the ingredient lines with a Fix button each', () => {
+    const markup = render({ ingredients: 'Sauce:\n2 tbsp olive oil\n1 onion' });
+    expect(markup).toContain('Fix a line');
+    expect(markup).toContain('aria-label="Fix line: 2 tbsp olive oil"');
+    expect(markup).not.toContain('aria-label="Fix line: Sauce:"');
   });
 });
