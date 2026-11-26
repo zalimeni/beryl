@@ -10,7 +10,10 @@ export interface PackageSize {
 
 /**
  * Why a line needs review. The first nine come from the flag rule. The last
- * two are added by the caller when no canonical ingredient matched: `unmatched-item`, or `equipment` when the item is a kitchen tool.
+ * three are added by the caller when no canonical ingredient matched:
+ * `unmatched-item`, `equipment` when the item is a kitchen tool, or
+ * `component` when the line names a part made in the same recipe. A
+ * `component` line is not flagged for review on its own.
  */
 export type ReviewReason =
   | 'no-item'
@@ -23,10 +26,11 @@ export type ReviewReason =
   | 'compound-amount'
   | 'leftover-words'
   | 'unmatched-item'
-  | 'equipment';
+  | 'equipment'
+  | 'component';
 
 /** The reasons the flag rule itself can give. */
-export type FlagReason = Exclude<ReviewReason, 'unmatched-item' | 'equipment'>;
+export type FlagReason = Exclude<ReviewReason, 'unmatched-item' | 'equipment' | 'component'>;
 
 export interface ParsedIngredient {
   /** The line exactly as it was passed in. */

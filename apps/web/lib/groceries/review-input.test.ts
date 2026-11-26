@@ -91,7 +91,7 @@ describe('parseReviewInput', () => {
       picks: [{ recipeId: A, position: 1, kind: 'whole' }],
       choices: { g: { ticked: true, includeAmount: false, amountText: null } },
     };
-    expect(parseReviewInput(raw)).toEqual({ ok: true, value: raw });
+    expect(parseReviewInput(raw)).toEqual({ ok: true, value: { ...raw, buyInstead: [] } });
   });
 });
 
@@ -239,5 +239,24 @@ describe('parseReviewInput bounds', () => {
     if (!r.ok) return;
     expect(Object.getPrototypeOf(r.value.choices)).toBeNull();
     expect(Object.keys(r.value.choices)).toEqual(['__proto__']);
+  });
+});
+
+describe('buy instead', () => {
+  const A2 = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
+  const base = { recipeIds: [A2], picks: [], choices: {} };
+
+  it('accepts a list, and treats a missing list as empty', () => {
+    const ok = parseReviewInput({ ...base, buyInstead: [{ recipeId: A2, position: 2 }] });
+    expect(ok).toMatchObject({ ok: true, value: { buyInstead: [{ recipeId: A2, position: 2 }] } });
+    expect(parseReviewInput(base)).toMatchObject({ ok: true, value: { buyInstead: [] } });
+  });
+
+  it.each([
+    ['not a list', 'x'],
+    ['another recipe', [{ recipeId: 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', position: 0 }]],
+    ['a bad position', [{ recipeId: A2, position: 1.5 }]],
+  ])('refuses %s', (_name, buyInstead) => {
+    expect(parseReviewInput({ ...base, buyInstead }).ok).toBe(false);
   });
 });

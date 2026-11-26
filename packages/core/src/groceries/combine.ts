@@ -29,6 +29,13 @@ export interface RecipeLineInput {
   /** Per-line override from the recipe editor (#304). May be absent. */
   lineBuyAs?: GroceryBuyAs | null;
   reviewReason: string | null;
+  /**
+   * The part of the recipe this line refers to ("sauce"), when it names
+   * something made in the recipe. The line is not bought unless `buyInstead`.
+   */
+  madeInRecipe?: string | null;
+  /** "Buy this instead": the person chose to buy a line made in the recipe. */
+  buyInstead?: boolean;
 }
 
 export interface OpenLineInput {
@@ -158,8 +165,16 @@ function openKey(o: OpenLineInput): string {
   return `t:${singularizePhrase(clean(o.itemNorm ?? '').toLowerCase())}`;
 }
 
+/** A line that names a part made in the recipe, and that the person has not chosen to buy. */
+export function isMadeInRecipe(
+  l: Pick<RecipeLineInput, 'madeInRecipe' | 'reviewReason' | 'buyInstead'>,
+): boolean {
+  return (Boolean(l.madeInRecipe) || l.reviewReason === 'component') && !l.buyInstead;
+}
+
 function isSkipped(l: RecipeLineInput): boolean {
   if (l.reviewReason === 'equipment' || isEquipmentItem(l.item)) return true;
+  if (isMadeInRecipe(l)) return true;
   return !clean(l.item ?? '') && !l.canonicalIngredientId;
 }
 
