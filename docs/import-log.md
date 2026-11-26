@@ -26,7 +26,7 @@ Undoing a run while it is still importing is not safe to rely on: undo stamps th
 ## Undo rules
 
 - Undo deletes the recipes the run **created** and that nobody changed since. A recipe has one creating run.
-- A recipe is **changed since** when it was edited (the rule of #334, `isEdited`: a later editor save, a correction, or a fixed line), or when a later run replaced it. A status change, a rating, or a cooked log is not a change.
+- A recipe is **changed since** when it was edited (the rule of #334, `isEdited`: a later editor save, a correction, or a fixed line), or when a later run replaced it. A status change or a cooked log is not a change.
 - Changed recipes are listed and kept, unless the person ticks them.
 - Recipes the run **replaced** are never restored. The page says "replaced, cannot be undone". There are no snapshots.
 - Undo works on any run, in any order. `import_run_recipes.last_run_id` is the run that last wrote a recipe. A later replace moves it on the creating run's row, which is how undo sees it.
