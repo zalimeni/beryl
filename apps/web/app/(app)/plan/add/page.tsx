@@ -8,9 +8,12 @@ import { requireRole } from '../../../../lib/auth/session';
 import { TAB_ROLES } from '../../../../lib/nav/tabs';
 import { dayLabel } from '../../../../lib/plan/format';
 import { isUuid } from '../../../../lib/plan/input';
+import { loadEarlierNotes } from '../../../../lib/plan/notes-history';
+import { suggestNotes } from '../../../../lib/plan/notes';
 import { loadLeftoverRecipeIds } from '../../../../lib/plan/leftovers';
 import { weekHref } from '../../../../lib/plan/links';
 import { courseForKind, isExtraKind, orderByCourse } from '../../../../lib/plan/meals';
+import { canHoldNote } from '../../../../lib/plan/notes';
 import { SLOT_LABELS, isPlanSlot } from '../../../../lib/plan/options';
 import { loadRecipeCourses } from '../../../../lib/plan/courses';
 import { getPlanEntry, listExtras, loadHouseholdToday } from '../../../../lib/plan/queries';
@@ -49,10 +52,11 @@ export default async function AddMealPage({
   if (logging && !canLogCookedOn(first(params.on), await loadHouseholdToday())) notFound();
 
   const entry = swapping ? await getPlanEntry(swapId) : null;
-  if (swapping && entry === null) notFound();
+  // A note has no recipe to swap.
+  if (swapping && (entry === null || entry.recipeId === null)) notFound();
   const meal = addingExtra ? await getPlanEntry(mealId) : null;
   // A side goes on a main, never on another side.
-  if (addingExtra && (meal === null || meal.mealId !== null)) notFound();
+  if (addingExtra && (meal === null || meal.mealId !== null || meal.recipeId === null)) notFound();
   const day = entry?.plannedOn ?? meal?.plannedOn ?? first(params.on);
   if (!isPlanDate(day)) notFound();
 
@@ -69,24 +73,38 @@ export default async function AddMealPage({
   const slot = isPlanSlot(slotParam) ? slotParam : 'weeknight_meal';
   const leftoversOnly =
     slot === 'leftovers' && !swapping && !addingExtra && !logging && first(params.all) !== '1';
-  const taken = meal ? [meal.recipeId, ...(await listExtras(meal.id)).map((e) => e.recipeId)] : [];
+  const addingMeal = !swapping && !addingExtra && !logging;
+  // Frozen offers any recipe, with search and no suggestions: it is not a cook.
+  const frozen = slot === 'frozen' && addingMeal;
+  const showNote = addingMeal && canHoldNote(slot);
+  const noteSuggestions = showNote ? suggestNotes(await loadEarlierNotes(), '') : [];
+  const taken = meal?.recipeId
+    ? [meal.recipeId, ...(await listExtras(meal.id)).map((e) => e.recipeId)]
+    : [];
   const [recipes, courses, suggestions] = await Promise.all([
     listRecipes(filters),
     loadRecipeCourses(),
-    searched || leftoversOnly
+    searched || leftoversOnly || frozen
       ? Promise.resolve([])
       : loadHouseholdToday().then((today) =>
-          loadSuggestions(today, day, [...taken, ...(entry ? [entry.recipeId] : [])], course),
+          loadSuggestions(
+            today,
+            day,
+            [...taken, ...(entry?.recipeId ? [entry.recipeId] : [])],
+            course,
+          ),
         ),
   ]);
   const ordered = leftoversOnly
     ? offersInOrder(await loadLeftoverRecipeIds(day), recipes.items)
-    : orderByCourse(
-        recipes.items
-          .filter((recipe) => !taken.includes(recipe.id))
-          .map(({ id, title }) => ({ id, title, courses: courses.get(id) ?? [] })),
-        course,
-      );
+    : frozen
+      ? recipes.items.map(({ id, title }) => ({ id, title }))
+      : orderByCourse(
+          recipes.items
+            .filter((recipe) => !taken.includes(recipe.id))
+            .map(({ id, title }) => ({ id, title, courses: courses.get(id) ?? [] })),
+          course,
+        );
   const shown = ordered.slice(0, PICK_LIMIT);
 
   return (
@@ -126,6 +144,8 @@ export default async function AddMealPage({
         mealId={meal?.id ?? null}
         logging={logging}
         currentRecipeId={entry?.recipeId ?? null}
+        showNote={showNote}
+        noteSuggestions={noteSuggestions}
         recipes={shown.map(({ id, title }) => ({ id, title }))}
         hasMore={leftoversOnly ? false : recipes.hasMore || ordered.length > PICK_LIMIT}
         searched={searched}

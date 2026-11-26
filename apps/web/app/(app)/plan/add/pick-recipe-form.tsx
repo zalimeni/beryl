@@ -6,6 +6,7 @@ import { InfoHelp } from '../../../../components/ui/info-help';
 import { idle } from '../../../../lib/forms';
 import { KIND_HELP } from '../../../../lib/plan/help';
 import { kindHref } from '../../../../lib/plan/links';
+import { DAY_OFF, NOTE_MAX } from '../../../../lib/plan/notes';
 import { PLAN_SLOTS, SLOT_LABELS, type PlanSlot } from '../../../../lib/plan/options';
 import { logCookedAction, pickRecipeAction } from '../actions';
 
@@ -30,6 +31,10 @@ interface PickRecipeFormProps {
   query?: string;
   /** True when the list holds only food that will exist, for Leftovers. */
   leftoversOnly?: boolean;
+  /** True to offer a note with no recipe (Day off, free text) for this kind. */
+  showNote?: boolean;
+  /** Earlier notes, distinct, newest first, offered while typing a note. */
+  noteSuggestions?: readonly string[];
 }
 
 /**
@@ -50,11 +55,18 @@ export function PickRecipeForm({
   slot: chosenSlot = 'weeknight_meal',
   query = '',
   leftoversOnly = false,
+  showNote = false,
+  noteSuggestions = [],
 }: PickRecipeFormProps) {
   const [state, action, pending] = useActionState(
     logging ? logCookedAction : pickRecipeAction,
     idle,
   );
+  // The note controls sit inside the list form but belong to this form, by
+  // their `form` attribute, so Enter in the text field adds the note and
+  // never picks a recipe.
+  const [noteState, noteAction, notePending] = useActionState(pickRecipeAction, idle);
+  const noteFormId = 'plan-note-form';
   // A suggested recipe shows once, in Suggestions, and not again in the list.
   const suggested = new Set(suggestions.map((recipe) => recipe.id));
   const choices = recipes.filter(
@@ -68,117 +80,198 @@ export function PickRecipeForm({
     </button>
   );
 
+  const noteSection = (kind: PlanSlot) => (
+    <section aria-labelledby="plan-note-heading" className="plan-note-section">
+      <h2 id="plan-note-heading">
+        {kind === 'weeknight_meal'
+          ? 'Not cooking'
+          : kind === 'leftovers'
+            ? 'Not cooked at home'
+            : 'Not a recipe'}
+      </h2>
+      {kind === 'weeknight_meal' ? (
+        <div>
+          <button
+            type="submit"
+            form={noteFormId}
+            name="day_off"
+            value="1"
+            formNoValidate
+            className="btn btn-secondary"
+            disabled={notePending}
+          >
+            {DAY_OFF}
+          </button>
+        </div>
+      ) : null}
+      <div className="field">
+        <label htmlFor="plan-note">
+          {kind === 'weeknight_meal'
+            ? 'Or write what is planned'
+            : kind === 'leftovers'
+              ? 'Leftovers of something not cooked at home'
+              : 'Or write what it is'}
+        </label>
+        <input
+          id="plan-note"
+          name="note"
+          type="text"
+          form={noteFormId}
+          maxLength={NOTE_MAX}
+          autoComplete="off"
+          aria-describedby="plan-note-hint"
+          list={noteSuggestions.length > 0 ? 'plan-note-options' : undefined}
+        />
+        {noteSuggestions.length > 0 ? (
+          <datalist id="plan-note-options">
+            {noteSuggestions.map((suggestion) => (
+              <option key={suggestion} value={suggestion} />
+            ))}
+          </datalist>
+        ) : null}
+        <p id="plan-note-hint" className="hint">
+          {kind === 'weeknight_meal'
+            ? 'For example, Order in pizza. Up to 120 characters.'
+            : kind === 'leftovers'
+              ? 'For example, a restaurant meal. Up to 120 characters.'
+              : 'For example, soup from the freezer. Up to 120 characters.'}
+        </p>
+      </div>
+      <div>
+        <button type="submit" form={noteFormId} className="btn btn-primary" disabled={notePending}>
+          Add note
+        </button>
+      </div>
+      {noteState.status === 'error' ? (
+        <p role="alert" className="error">
+          {noteState.message}
+        </p>
+      ) : null}
+    </section>
+  );
+
   return (
-    <form action={action} className="form">
-      <input type="hidden" name="on" value={day} />
-      {swapId ? <input type="hidden" name="swap" value={swapId} /> : null}
-      {mealId ? <input type="hidden" name="meal" value={mealId} /> : null}
-      <fieldset disabled={pending}>
-        {swapId || mealId || logging ? null : (
-          <fieldset>
-            <legend>Kind of meal</legend>
-            <input type="hidden" name="slot" value={chosenSlot} />
-            <div className="plan-kinds">
-              {PLAN_SLOTS.map((slot) => {
-                const help = KIND_HELP[slot];
-                return (
-                  <div key={slot} className="plan-kind">
-                    <a
-                      className="plan-kind-link"
-                      href={kindHref(day, slot, query)}
-                      aria-current={slot === chosenSlot ? 'true' : undefined}
-                    >
-                      {SLOT_LABELS[slot]}
-                    </a>
-                    {help ? (
-                      <>
-                        <p className="hint plan-kind-hint">{help.hint}</p>
-                        <InfoHelp label={help.buttonLabel}>
-                          {help.sheet.map((line) => (
-                            <p key={line}>{line}</p>
-                          ))}
-                        </InfoHelp>
-                      </>
-                    ) : null}
-                  </div>
-                );
-              })}
-            </div>
-          </fieldset>
-        )}
+    <>
+      {showNote ? (
+        <form id={noteFormId} action={noteAction}>
+          <input type="hidden" name="on" value={day} />
+          <input type="hidden" name="slot" value={chosenSlot} />
+        </form>
+      ) : null}
+      <form action={action} className="form">
+        <input type="hidden" name="on" value={day} />
+        {swapId ? <input type="hidden" name="swap" value={swapId} /> : null}
+        {mealId ? <input type="hidden" name="meal" value={mealId} /> : null}
+        <fieldset disabled={pending}>
+          {swapId || mealId || logging ? null : (
+            <fieldset>
+              <legend>Kind of meal</legend>
+              <input type="hidden" name="slot" value={chosenSlot} />
+              <div className="plan-kinds">
+                {PLAN_SLOTS.map((slot) => {
+                  const help = KIND_HELP[slot];
+                  return (
+                    <div key={slot} className="plan-kind">
+                      <a
+                        className="plan-kind-link"
+                        href={kindHref(day, slot, query)}
+                        aria-current={slot === chosenSlot ? 'true' : undefined}
+                      >
+                        {SLOT_LABELS[slot]}
+                      </a>
+                      {help ? (
+                        <>
+                          <p className="hint plan-kind-hint">{help.hint}</p>
+                          <InfoHelp label={help.buttonLabel}>
+                            {help.sheet.map((line) => (
+                              <p key={line}>{line}</p>
+                            ))}
+                          </InfoHelp>
+                        </>
+                      ) : null}
+                    </div>
+                  );
+                })}
+              </div>
+            </fieldset>
+          )}
 
-        {state.status === 'error' ? (
-          <p role="alert" className="error">
-            {state.message}
-          </p>
-        ) : null}
+          {showNote && chosenSlot !== 'leftovers' ? noteSection(chosenSlot) : null}
 
-        {suggestions.length > 0 ? (
-          <section aria-labelledby="plan-suggestions">
-            <h2 id="plan-suggestions">Suggestions</h2>
-            <p className="hint">Not made for a while, so they come first.</p>
-            <div className="card card-flush">
-              <ul className="plan-picks">
-                {suggestions.map((recipe) => (
-                  <li key={recipe.id} className="plan-pick">
-                    <span>{recipe.title}</span>
-                    {pickButton(recipe)}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </section>
-        ) : null}
-
-        {choices.length === 0 && suggestions.length === 0 && leftoversOnly ? (
-          <div className="empty">
-            <p>
-              {searched
-                ? 'No planned or cooked recipes match that search.'
-                : 'Nothing planned earlier this week or cooked in the last seven days.'}
+          {state.status === 'error' ? (
+            <p role="alert" className="error">
+              {state.message}
             </p>
-            <p>
-              <a href={kindHref(day, chosenSlot, query, true)}>Show all recipes</a>
-            </p>
-          </div>
-        ) : null}
-        {choices.length === 0 && suggestions.length === 0 && !leftoversOnly ? (
-          <div className="empty">
-            {searched ? <LogoBust size={120} /> : <CookPicture pose="book" size={120} />}
-            <p>{searched ? 'No recipes match that search.' : 'No recipes in the book yet.'}</p>
-          </div>
-        ) : null}
-        {choices.length > 0 ? (
-          <section aria-labelledby="plan-all-recipes">
-            <h2 id="plan-all-recipes">
-              {searched
-                ? 'Search results'
-                : leftoversOnly
-                  ? 'Planned or cooked lately'
-                  : 'All recipes'}
-            </h2>
-            {leftoversOnly ? (
-              <p className="hint">
-                Only food that will exist.{' '}
+          ) : null}
+
+          {suggestions.length > 0 ? (
+            <section aria-labelledby="plan-suggestions">
+              <h2 id="plan-suggestions">Suggestions</h2>
+              <p className="hint">Not made for a while, so they come first.</p>
+              <div className="card card-flush">
+                <ul className="plan-picks">
+                  {suggestions.map((recipe) => (
+                    <li key={recipe.id} className="plan-pick">
+                      <span>{recipe.title}</span>
+                      {pickButton(recipe)}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </section>
+          ) : null}
+
+          {choices.length === 0 && suggestions.length === 0 && leftoversOnly ? (
+            <div className="empty">
+              <p>
+                {searched
+                  ? 'No planned or cooked recipes match that search.'
+                  : 'Nothing planned earlier this week or cooked in the last seven days.'}
+              </p>
+              <p>
                 <a href={kindHref(day, chosenSlot, query, true)}>Show all recipes</a>
               </p>
-            ) : null}
-            <div className="card card-flush">
-              <ul className="plan-picks">
-                {choices.map((recipe) => (
-                  <li key={recipe.id} className="plan-pick">
-                    <span>{recipe.title}</span>
-                    {pickButton(recipe)}
-                  </li>
-                ))}
-              </ul>
             </div>
-          </section>
-        ) : null}
-        {hasMore ? (
-          <p className="hint">Showing the newest recipes. Search to find others.</p>
-        ) : null}
-      </fieldset>
-    </form>
+          ) : null}
+          {choices.length === 0 && suggestions.length === 0 && !leftoversOnly ? (
+            <div className="empty">
+              {searched ? <LogoBust size={120} /> : <CookPicture pose="book" size={120} />}
+              <p>{searched ? 'No recipes match that search.' : 'No recipes in the book yet.'}</p>
+            </div>
+          ) : null}
+          {choices.length > 0 ? (
+            <section aria-labelledby="plan-all-recipes">
+              <h2 id="plan-all-recipes">
+                {searched
+                  ? 'Search results'
+                  : leftoversOnly
+                    ? 'Planned or cooked lately'
+                    : 'All recipes'}
+              </h2>
+              {leftoversOnly ? (
+                <p className="hint">
+                  Only food that will exist.{' '}
+                  <a href={kindHref(day, chosenSlot, query, true)}>Show all recipes</a>
+                </p>
+              ) : null}
+              <div className="card card-flush">
+                <ul className="plan-picks">
+                  {choices.map((recipe) => (
+                    <li key={recipe.id} className="plan-pick">
+                      <span>{recipe.title}</span>
+                      {pickButton(recipe)}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </section>
+          ) : null}
+          {hasMore ? (
+            <p className="hint">Showing the newest recipes. Search to find others.</p>
+          ) : null}
+          {showNote && chosenSlot === 'leftovers' ? noteSection('leftovers') : null}
+        </fieldset>
+      </form>
+    </>
   );
 }

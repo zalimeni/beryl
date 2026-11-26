@@ -4,14 +4,14 @@ import { revalidatePath } from 'next/cache';
 import { hasOpenImportFailure, recordAttentionItem } from '../../../lib/attention';
 import { requireRole } from '../../../lib/auth/session';
 import { parseRunRequest, runInstagramImport, type RunReport } from '../../../lib/instagram/run';
-import { findImportedSourceUrls } from '../../../lib/instagram/saved';
+import { findSavedBySourceUrls } from '../../../lib/instagram/saved';
 import { RECIPE_EDITOR_ROLES } from '../../../lib/recipes/access';
 import { buildIndex } from '../../../lib/recipes/build-rows';
 import { fetchRecipePage } from '@beryl/core';
 import { defaultDeps } from '../../../lib/recipes/import/node-deps';
 import { importRecipe } from '../../../lib/recipes/import/import-recipe';
 import { attachRecipeImage } from '../../../lib/recipes/images/attach';
-import { saveRecipe } from '../../../lib/recipes/mutations';
+import { replaceRecipe, saveRecipe } from '../../../lib/recipes/mutations';
 import { loadCatalog } from '../../../lib/recipes/queries';
 
 // The browser reads the export and sends only the post links of the chosen
@@ -33,12 +33,14 @@ export async function importInstagramPostsAction(input: unknown): Promise<Instag
 
   try {
     const report = await runInstagramImport(request, {
-      findImported: findImportedSourceUrls,
+      findExisting: findSavedBySourceUrls,
       fetchPage: (url) => fetchRecipePage(url, defaultDeps),
       importLinked: (url) => importRecipe(url, defaultDeps),
       loadIndex: async () => buildIndex(await loadCatalog()),
       save: (recipe, rows) => saveRecipe(null, recipe, rows, { reviewed: false }),
-      attachImage: (recipeId, imageUrl) => attachRecipeImage(recipeId, imageUrl),
+      replace: replaceRecipe,
+      attachImage: (recipeId, imageUrl) =>
+        attachRecipeImage(recipeId, imageUrl, undefined, { onlyIfNone: true }),
       hasOpenFailure: hasOpenImportFailure,
       recordFailure: async (item) => {
         await recordAttentionItem(item);
@@ -46,8 +48,9 @@ export async function importInstagramPostsAction(input: unknown): Promise<Instag
       sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
       now: () => Date.now(),
     });
-    // Saved recipes and failed items change the count on the Import tab.
-    if (report.imported.length > 0 || report.failed.length > 0) revalidatePath('/', 'layout');
+    // Saved recipes, replaced recipes, and failed items change the To fix count.
+    if (report.imported.length > 0 || report.replaced > 0 || report.failed.length > 0)
+      revalidatePath('/', 'layout');
     return { ok: true, report };
   } catch {
     console.error('instagram import failed');

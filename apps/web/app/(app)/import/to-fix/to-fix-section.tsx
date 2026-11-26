@@ -39,8 +39,8 @@ interface ToFixSectionProps {
 
 /**
  * The things to fix: ingredient lines that need a check, and other items such
- * as failed imports. It sits on the Import page behind `Suspense`, so the link
- * form shows at once and this fills in when its queries finish. The page has
+ * as failed imports. It sits on the To fix tab of Recipes behind `Suspense`, so
+ * the tabs show at once and this fills in when its queries finish. The page has
  * already checked the role, and RLS returns no rows to any other role.
  */
 export async function ToFixSection({ limit, pinnedRecipeId }: ToFixSectionProps) {

@@ -7,7 +7,7 @@ import { groupMeals } from './meals';
 export interface WeekEntry {
   readonly id: string;
   readonly mealId: string | null;
-  readonly recipeId: string;
+  readonly recipeId: string | null;
   readonly cookedId: string | null;
 }
 
@@ -29,7 +29,9 @@ export function weekRecipes(
   const all = new Set<string>();
   for (const meal of groupMeals(entries)) {
     if (meal.main.cookedId !== null) continue;
-    for (const row of [meal.main, ...meal.extras]) all.add(row.recipeId);
+    for (const row of [meal.main, ...meal.extras]) {
+      if (row.recipeId !== null) all.add(row.recipeId);
+    }
   }
   const ids = [...all];
   return { ids: ids.slice(0, limit), truncated: ids.length > limit };

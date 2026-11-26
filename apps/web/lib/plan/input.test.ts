@@ -29,6 +29,55 @@ describe('parseAddInput', () => {
   });
 });
 
+describe('parseAddInput with a note', () => {
+  const base = { on: '2026-11-18', slot: 'weeknight_meal' };
+
+  it.each([
+    ['text', { ...base, note: 'Order in pizza' }, 'Order in pizza', 'weeknight_meal'],
+    [
+      'padded text',
+      { ...base, note: '  Dinner at Allison ' },
+      'Dinner at Allison',
+      'weeknight_meal',
+    ],
+    ['the Day off button', { ...base, day_off: '1', note: '' }, 'Day off', 'weeknight_meal'],
+    ['120 characters', { ...base, note: 'a'.repeat(120) }, 'a'.repeat(120), 'weeknight_meal'],
+    [
+      'leftovers text',
+      { ...base, slot: 'leftovers', note: 'Takeaway curry' },
+      'Takeaway curry',
+      'leftovers',
+    ],
+    ['frozen text', { ...base, slot: 'frozen', note: 'Soup' }, 'Soup', 'frozen'],
+    ['markup, kept as typed', { ...base, note: '<b>x</b>' }, '<b>x</b>', 'weeknight_meal'],
+  ])('reads %s', (_name, fields, note, slot) => {
+    expect(parseAddInput(form(fields))).toEqual({
+      ok: true,
+      value: { plannedOn: '2026-11-18', slot, note },
+    });
+  });
+
+  it.each([
+    ['an empty note', { ...base, note: '' }],
+    ['a blank note', { ...base, note: '   ' }],
+    ['121 characters', { ...base, note: 'a'.repeat(121) }],
+    ['a line break', { ...base, note: 'a\nb' }],
+    ['a recipe as well', { ...base, note: 'x', recipe_id: RECIPE }],
+    ['a prep session', { ...base, slot: 'prep_session', note: 'x' }],
+    ['Day off outside a weeknight', { ...base, slot: 'frozen', day_off: '1' }],
+    ['an unknown kind', { ...base, slot: 'brunch', note: 'x' }],
+    ['no day', { slot: 'frozen', note: 'x' }],
+  ])('rejects %s', (_name, fields) => {
+    expect(parseAddInput(form(fields)).ok).toBe(false);
+  });
+
+  it('accepts a frozen recipe', () => {
+    expect(parseAddInput(form({ on: '2026-11-18', slot: 'frozen', recipe_id: RECIPE })).ok).toBe(
+      true,
+    );
+  });
+});
+
 describe('parseSwapInput', () => {
   it.each([
     [{ swap: ENTRY, recipe_id: RECIPE }, true],

@@ -1,6 +1,7 @@
 import 'server-only';
 import { canLogCookedOn, cookedOnFor } from '@beryl/core';
 import { cookedRowsFor, undoFilter, type CookedRow } from './rows';
+import { canBeCooked } from '../plan/meals';
 import { getPlanEntry, listExtras, loadHouseholdToday } from '../plan/queries';
 import { createClient } from '../supabase/server';
 
@@ -49,9 +50,19 @@ export async function markPlannedCooked(entryId: string): Promise<CookedResult> 
       message: 'That meal is no longer on the plan. Reload the page to see the latest.',
     };
   }
+  // A note (Day off, Order in pizza) is not a cook, and neither is Leftovers.
+  if (entry.recipeId === null) {
+    return { ok: false, message: 'A note cannot be marked cooked.' };
+  }
+  if (!canBeCooked(entry)) {
+    return { ok: false, message: 'Leftovers are not cooked. Remove them or plan a meal instead.' };
+  }
   const extras = entry.mealId === null ? await listExtras(entry.id) : [];
   const cookedOn = cookedOnFor(entry.plannedOn, today);
-  return insertCooked(cookedRowsFor(entry, extras, cookedOn), 'mark planned meal cooked');
+  return insertCooked(
+    cookedRowsFor({ ...entry, recipeId: entry.recipeId }, extras, cookedOn),
+    'mark planned meal cooked',
+  );
 }
 
 /** Log a meal that was not on the plan, on today or an earlier day. */
@@ -80,6 +91,8 @@ export async function logCookedToday(recipeId: string): Promise<CookedResult> {
     .select('id, meal_id, cooked_meals(id)')
     .eq('recipe_id', recipeId)
     .eq('planned_on', today)
+    // Leftovers are never cooked, so they are never the planned meal to mark.
+    .neq('slot', 'leftovers')
     .overrideTypes<
       { id: string; meal_id: string | null; cooked_meals: { id: string } | null }[],
       { merge: false }
