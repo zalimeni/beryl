@@ -348,7 +348,7 @@ Authentication and data access:
 2. It hashes the token with SHA-256.
 3. It calls one of two RPCs through PostgREST: `grocery_sync_pull_v2` or `grocery_sync_push_v2`. It passes the hash.
 4. The call uses the project secret key. `app.ts` reads `SUPABASE_SECRET_KEYS` (the `default` key) or the legacy `SUPABASE_SERVICE_ROLE_KEY`. Only this function and `recipes` use a secret key.
-5. The RPC functions are `security definer`. They look up an active device by hash. They raise SQLSTATE `28000` for an unknown or revoked device, or a device whose purpose is not `sync`, and the handler returns `401`.
+5. The RPC functions are `security definer`. They look up an active device by hash. They raise SQLSTATE `28000` for an unknown device (a revoked device is deleted, so it is unknown), or a device whose purpose is not `sync`, and the handler returns `401`.
 6. `service_role` has no rights on any table in `public`, the grocery tables included (section 4.2). It can run these two functions and the four `recipes` functions. A leaked hash alone cannot sync.
 
 What it reads and writes:
