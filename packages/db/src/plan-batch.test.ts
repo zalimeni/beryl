@@ -188,10 +188,11 @@ describe('column grants for the batch', () => {
     expect(await privilege(role, kind)).toBe(expected);
   });
 
-  it('has no function that reads or writes the batch', async () => {
+  it('has no function that reads or writes the batch of a plan entry', async () => {
     const { rows } = await db.query<{ proname: string }>(
       `select p.proname from pg_proc p join pg_namespace s on s.oid = p.pronamespace
-       where s.nspname = 'public' and p.prosrc ~* '\mbatch\M' order by 1`,
+       where s.nspname = 'public' and p.prosrc ilike '%plan_entries%'
+         and p.prosrc ~* '\\mbatch\\M' order by 1`,
     );
     expect(rows).toEqual([]);
   });
