@@ -66,8 +66,15 @@ export function serializeDraft(values: RecipeFormValues, edited = true): string 
  * or when it does not have every field as text. A draft in the first format
  * has no `edited` flag and counts as edited, the safe choice: it may hold
  * someone's typing, so it is never replaced without asking.
+ *
+ * A draft kept before buy-as overrides existed has no `buyAs`. With `loaded`
+ * (the values the form opened with) it takes the loaded recipe's overrides,
+ * so restoring it does not clear them. Without `loaded` it means none.
  */
-export function parseStoredDraft(raw: string | null): StoredDraft | null {
+export function parseStoredDraft(
+  raw: string | null,
+  loaded?: Pick<RecipeFormValues, 'buyAs'>,
+): StoredDraft | null {
   if (raw === null || raw === '') return null;
   let parsed: unknown;
   try {
@@ -85,10 +92,12 @@ export function parseStoredDraft(raw: string | null): StoredDraft | null {
   const stored = parsed.values;
   const values = {} as RecipeFormValues;
   for (const name of DRAFT_FIELDS) {
-    // A draft kept before courses or buy-as overrides existed has no such
-    // field: it means none.
-    const optional = name === 'courses' || name === 'buyAs';
-    const value = optional && stored[name] === undefined ? '' : stored[name];
+    // A draft kept before courses existed has no such field: it means none.
+    // One kept before buy-as overrides has no `buyAs`: the loaded recipe's
+    // overrides stay, so the editor does not send null for every line.
+    let value = stored[name];
+    if (value === undefined && name === 'courses') value = '';
+    if (value === undefined && name === 'buyAs') value = loaded?.buyAs ?? '';
     if (typeof value !== 'string') return null;
     values[name] = value;
   }
@@ -109,9 +118,13 @@ export type ReadResult =
   { readonly ok: true; readonly stored: StoredDraft | null } | { readonly ok: false };
 
 /** Read the draft kept for a form. `ok: false` means storage failed. */
-export function readStoredDraft(storage: DraftStorage, recipeId: string | null): ReadResult {
+export function readStoredDraft(
+  storage: DraftStorage,
+  recipeId: string | null,
+  loaded?: Pick<RecipeFormValues, 'buyAs'>,
+): ReadResult {
   try {
-    return { ok: true, stored: parseStoredDraft(storage.getItem(draftKey(recipeId))) };
+    return { ok: true, stored: parseStoredDraft(storage.getItem(draftKey(recipeId)), loaded) };
   } catch {
     return { ok: false };
   }

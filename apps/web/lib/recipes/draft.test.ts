@@ -102,6 +102,27 @@ describe('parseStoredDraft', () => {
     expect(parseDraft(v2(before))).toEqual({ ...typed, buyAs: '' });
   });
 
+  it('keeps the loaded recipe overrides for a draft that has no buyAs', () => {
+    const before: Partial<RecipeFormValues> = { ...typed };
+    delete before.buyAs;
+    const buyAs = JSON.stringify([['garlic', 1, 'pantry']]);
+    expect(parseStoredDraft(v2(before), { buyAs })?.values.buyAs).toBe(buyAs);
+  });
+
+  it('keeps the overrides when restoring an old draft through readStoredDraft', () => {
+    const before: Partial<RecipeFormValues> = { ...typed };
+    delete before.buyAs;
+    const buyAs = JSON.stringify([['garlic', 1, 'pantry']]);
+    const { storage } = memoryStorage({ [draftKey(ID)]: v2(before) });
+    const read = readStoredDraft(storage, ID, { buyAs });
+    expect(read).toMatchObject({ ok: true, stored: { values: { ...typed, buyAs } } });
+  });
+
+  it('does not replace a buyAs the draft has, even an empty one', () => {
+    const buyAs = JSON.stringify([['garlic', 1, 'pantry']]);
+    expect(parseStoredDraft(v2({ ...typed, buyAs: '' }), { buyAs })?.values.buyAs).toBe('');
+  });
+
   it('keeps the buy-as overrides of a draft', () => {
     const buyAs = JSON.stringify([['garlic', 1, 'pantry']]);
     expect(parseDraft(serializeDraft({ ...typed, buyAs }))?.buyAs).toBe(buyAs);
