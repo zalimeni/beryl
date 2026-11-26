@@ -63,6 +63,7 @@ describe('parseRecipeForm', () => {
         steps: '',
         tags: [],
         courses: [],
+        buyAs: [],
         excludeFromFixtures: false,
       },
     });
@@ -98,6 +99,7 @@ describe('parseRecipeForm', () => {
         steps: 'Chop.\nSimmer.',
         tags: [],
         courses: [],
+        buyAs: [],
         excludeFromFixtures: false,
       },
     });
@@ -324,5 +326,53 @@ describe('courses', () => {
   ])('applies the tag rule: %s', (_name, tags, courses, wantCourses, wantTags) => {
     const result = parseRecipeForm({ ...valid, tags, courses });
     expect(result.ok && [result.data.courses, result.data.tags]).toEqual([wantCourses, wantTags]);
+  });
+});
+
+describe('buyAs', () => {
+  const field = JSON.stringify([
+    ['garlic', 1, 'pantry'],
+    ['garlic', 2, 'whole'],
+  ]);
+
+  it('reads the hidden field from a form', () => {
+    expect(readFormValues(form({ buyAs: field })).buyAs).toBe(field);
+    expect(readFormValues(form({ title: 'Soup' })).buyAs).toBe('');
+  });
+
+  it.each([
+    ['blank', '', []],
+    [
+      'one kind',
+      JSON.stringify([['garlic', 1, 'pantry']]),
+      [{ text: 'garlic', occurrence: 1, kind: 'pantry' }],
+    ],
+    [
+      'the same line twice keeps the last',
+      JSON.stringify([
+        ['garlic', 1, 'pantry'],
+        ['garlic', 1, 'measured'],
+      ]),
+      [{ text: 'garlic', occurrence: 1, kind: 'measured' }],
+    ],
+  ])('accepts %s', (_name, text, expected) => {
+    const result = parseRecipeForm({ ...valid, buyAs: text });
+    expect(result.ok && result.data.buyAs).toEqual(expected);
+  });
+
+  it.each([
+    ['not JSON', 'pantry'],
+    ['not a list', '{"garlic":"pantry"}'],
+    ['an unknown kind', JSON.stringify([['garlic', 1, 'jar']])],
+    ['a kind in the wrong case', JSON.stringify([['garlic', 1, 'Pantry']])],
+    ['a place of zero', JSON.stringify([['garlic', 0, 'pantry']])],
+    ['a place that is text', JSON.stringify([['garlic', '1', 'pantry']])],
+    ['an empty line text', JSON.stringify([['', 1, 'pantry']])],
+    ['an entry of the wrong length', JSON.stringify([['garlic', 1]])],
+  ])('refuses %s without echoing it', (_name, text) => {
+    expect(parseRecipeForm({ ...valid, buyAs: text })).toEqual({
+      ok: false,
+      errors: { buyAs: 'Choose from the kinds listed.' },
+    });
   });
 });

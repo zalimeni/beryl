@@ -104,13 +104,14 @@ describe('recipe_list view', () => {
     ]);
   });
 
-  // A new wording is a flagged line whose only flag is the missing catalog
-  // match. The marker and the Import badge both leave it out, so they agree.
+  // A recipe with any flagged line has the marker, a new wording included.
+  // unmatched_only tells the two cases apart. The marker and the To fix
+  // badge (attention_summary.recipes_with_flagged_lines) use one rule.
   it.each([
-    ['a new wording', { onlyUnmatched: true, item: 'sumac' }, false],
-    ['a flagged line with no item to group by', { onlyUnmatched: true, item: null }, true],
-    ['a doubtful reading', { onlyUnmatched: false, item: 'sumac' }, true],
-  ])('marks %s as needs_review: %s', async (_label, line, marked) => {
+    ['a new wording', { onlyUnmatched: true, item: 'sumac' }, true, true],
+    ['a flagged line with no item to group by', { onlyUnmatched: true, item: null }, true, false],
+    ['a doubtful reading', { onlyUnmatched: false, item: 'sumac' }, true, false],
+  ])('marks %s: needs_review %s, unmatched_only %s', async (_label, line, marked, only) => {
     await db.query(`delete from public.recipe_ingredients`);
     await db.query(
       `insert into public.recipe_ingredients
@@ -118,13 +119,13 @@ describe('recipe_list view', () => {
        values ($1, 0, 'sumac', $2, $3, true)`,
       [ids.empty, line.item, line.onlyUnmatched],
     );
-    const { rows } = await queryAs<{ needs_review: boolean }>(
+    const { rows } = await queryAs<{ needs_review: boolean; unmatched_only: boolean }>(
       db,
       actors.editor,
-      'select needs_review from public.recipe_list where id = $1',
+      'select needs_review, unmatched_only from public.recipe_list where id = $1',
       [ids.empty],
     );
-    expect(rows).toEqual([{ needs_review: marked }]);
+    expect(rows).toEqual([{ needs_review: marked, unmatched_only: only }]);
     const { rows: counts } = await queryAs<{ marked: number; badge: number }>(
       db,
       actors.editor,
@@ -132,6 +133,54 @@ describe('recipe_list view', () => {
               (select recipes_with_flagged_lines from public.attention_summary) as badge`,
     );
     expect(counts[0]?.marked).toBe(counts[0]?.badge);
+  });
+
+  it('is not unmatched_only when a new wording sits beside a line to fix', async () => {
+    await db.query(
+      `insert into public.recipe_ingredients
+         (recipe_id, position, original_text, item, flag_only_unmatched, needs_review)
+       values ($1, 2, 'sumac', 'sumac', true, true)`,
+      [ids.flagged],
+    );
+    const { rows } = await queryAs(
+      db,
+      actors.editor,
+      'select needs_review, unmatched_only from public.recipe_list where id = $1',
+      [ids.flagged],
+    );
+    expect(rows).toEqual([{ needs_review: true, unmatched_only: false }]);
+  });
+
+  it('is not unmatched_only when a person reported the line wrong', async () => {
+    await db.query(`delete from public.recipe_ingredients`);
+    const { rows: lines } = await db.query<{ id: string }>(
+      `insert into public.recipe_ingredients
+         (recipe_id, position, original_text, item, flag_only_unmatched, needs_review)
+       values ($1, 0, 'sumac', 'sumac', true, true) returning id`,
+      [ids.empty],
+    );
+    await db.query(
+      `insert into public.parse_corrections (recipe_ingredient_id, parser_version, parsed, corrected, kind)
+       values ($1, '2', '{"item": "x"}'::jsonb, null, 'reported_wrong')`,
+      [lines[0]!.id],
+    );
+    const { rows } = await queryAs(
+      db,
+      actors.editor,
+      'select needs_review, unmatched_only from public.recipe_list where id = $1',
+      [ids.empty],
+    );
+    expect(rows).toEqual([{ needs_review: true, unmatched_only: false }]);
+  });
+
+  it('has unmatched_only false for a clean recipe', async () => {
+    const { rows } = await queryAs(
+      db,
+      actors.editor,
+      'select needs_review, unmatched_only from public.recipe_list where id = $1',
+      [ids.clean],
+    );
+    expect(rows).toEqual([{ needs_review: false, unmatched_only: false }]);
   });
 
   it.each([
@@ -200,7 +249,7 @@ describe('recipe_list search_text', () => {
     return rows.map((row) => row.id);
   }
 
-  it('keeps the earlier columns in order, then search_text, tags, courses, and image_path', async () => {
+  it('keeps the earlier columns in order, then search_text, tags, courses, image_path, and unmatched_only', async () => {
     const { rows } = await db.query<{ column_name: string }>(
       `select column_name from information_schema.columns
        where table_schema = 'public' and table_name = 'recipe_list' order by ordinal_position`,
@@ -220,6 +269,7 @@ describe('recipe_list search_text', () => {
       'tags',
       'courses',
       'image_path',
+      'unmatched_only',
     ]);
   });
 

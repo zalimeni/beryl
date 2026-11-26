@@ -26,7 +26,7 @@ describe('badgeLabel', () => {
 describe('toAttentionSummary', () => {
   it.each([
     [2, 9, 3, 0, 5],
-    [0, 0, 0, 40, 0],
+    [3, 0, 0, 40, 3],
     [1, 1, 0, 12, 1],
     [0, 0, 2, 7, 2],
   ])(
@@ -38,9 +38,11 @@ describe('toAttentionSummary', () => {
           flagged_lines: lines,
           open_items: items,
           unmatched_wordings: wordings,
+          recipes_with_lines_to_fix: Math.min(recipes, lines),
         }),
       ).toEqual({
         recipesWithFlaggedLines: recipes,
+        recipesWithLinesToFix: Math.min(recipes, lines),
         flaggedLines: lines,
         openItems: items,
         unmatchedWordings: wordings,
@@ -57,6 +59,7 @@ describe('summarySentence', () => {
       flagged_lines: lines,
       open_items: items,
       unmatched_wordings: 0,
+      recipes_with_lines_to_fix: recipes,
     });
 
   it.each([

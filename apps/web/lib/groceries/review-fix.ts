@@ -1,7 +1,7 @@
 // Check the input of the review step's line fixes. Pure.
 //
-// Three fixes: set the kind in the catalog ("Buy as… Always" and "Have it"),
-// remove a line from its recipe, and put the lines back (Undo). The page sends
+// Four fixes: set the kind in the catalog ("Buy as… Always"), set it for one
+// recipe's lines ("Just this recipe"), remove a line from its recipe, and put the lines back (Undo). The page sends
 // only ids and the text it saw. The actions read the rest fresh.
 
 import type { GroceryBuyAs } from '@beryl/core';
@@ -38,6 +38,37 @@ export function parseSetKind(raw: unknown): Parsed<SetKindInput> {
   return {
     ok: true,
     value: { canonicalIngredientId: id.toLowerCase(), kind: kind as GroceryBuyAs },
+  };
+}
+
+/** The most lines of one recipe that one "Just this recipe" change names. */
+export const MAX_LINE_KINDS = 50;
+
+export interface LineKindInput {
+  recipeId: string;
+  /** The lines of that recipe in the group, with the text the page saw. */
+  lines: { position: number; originalText: string }[];
+  kind: GroceryBuyAs;
+}
+
+/** "Buy as… Just this recipe": the kind goes on the lines of one recipe (#304). */
+export function parseLineKind(raw: unknown): Parsed<LineKindInput> {
+  if (!isObject(raw)) return BAD;
+  const { recipeId, lines, kind } = raw;
+  if (typeof recipeId !== 'string' || !UUID.test(recipeId)) return BAD;
+  if (typeof kind !== 'string' || !KINDS.includes(kind as GroceryBuyAs)) return BAD;
+  if (!Array.isArray(lines) || lines.length === 0 || lines.length > MAX_LINE_KINDS) return BAD;
+  const parsed: LineKindInput['lines'] = [];
+  for (const l of lines) {
+    if (!isObject(l)) return BAD;
+    const { position, originalText } = l;
+    if (typeof position !== 'number' || !Number.isInteger(position) || position < 0) return BAD;
+    if (typeof originalText !== 'string' || originalText === '') return BAD;
+    parsed.push({ position, originalText });
+  }
+  return {
+    ok: true,
+    value: { recipeId: recipeId.toLowerCase(), lines: parsed, kind: kind as GroceryBuyAs },
   };
 }
 

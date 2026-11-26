@@ -64,6 +64,7 @@ The home page `/` sends every member (admin or editor) to `/recipes`.
 | Ingredients           | One ingredient per line. See [Typing ingredients](#typing-ingredients).                                                                                 |
 | Steps                 | One step per line. See [Typing steps](#typing-steps).                                                                                                   |
 | Notes                 | Free text. Optional.                                                                                                                                    |
+| How you buy it        | Optional, collapsed, under Ingredients. A kind for each ingredient line. See [How you buy it](#how-you-buy-it).                                         |
 | Courses               | Chips to tick, any number. Optional. See [Courses](#courses).                                                                                           |
 | Tags                  | Separated by commas, such as `soup, weeknight`. Optional. See [Tags](#tags).                                                                            |
 | Source name           | Where the recipe came from, such as a book or site name. Optional.                                                                                      |
@@ -138,6 +139,15 @@ The synonym map is in one place, `packages/core/src/recipes/courses.ts` (`COURSE
 
 `recipes.courses` is `public.recipe_course[] not null default '{}'`. The enum `public.recipe_course` has the eight values in the order above. The check constraint `recipes_courses_valid` uses `public.is_course_set(recipe_course[])`: one dimension, no null, no repeats. The list filters with `courses @> array[course]`. The `recipe_list` view has `courses` as its last column.
 
+## How you buy it
+
+Each catalog ingredient has a default buy-as kind (see [Grocery sync](grocery-sync.md#buy-as-kinds)). A few ingredients differ by recipe: garlic as a head or a jar, stock as cubes or a carton. A line can carry its own kind, and the grocery review then uses it for that recipe only.
+
+- **Editor.** A collapsed "How you buy it" control under the ingredients box. It never opens by itself and never asks. Inside, each ingredient line has a menu: "Catalog default" first, then pantry, whole, and measured in plain words. A line with a kind is named under the control while it is closed, and the summary counts them ("1 set").
+- **Keyed by the line's text.** The ingredients are one block of text, so a kind belongs to a line's exact text and its place among lines with the same text (the second "garlic"). Changing a line's text drops its kind. Typing the same text again brings it back while the form is open. The kinds travel in a hidden `buyAs` field (JSON), so the draft on the device keeps them. A draft kept before this existed has none.
+- **Storage.** `recipe_ingredients.buy_as` (`grocery_buy_as`, nullable; null means the catalog kind). The table's grants already cover it: admins and editors write it under the existing policies.
+- **`save_recipe`.** A line may carry `buyAs`. The key absent keeps the kind of the old line with the same text and place. Null clears it. A kind sets it. Anything else fails with `22023`. The editor always sends the key for every line. The importers, the capture function, and the review step's "Remove from recipe" never send it, so a re-import or a removal keeps the overrides on the other lines.
+
 ## Typing ingredients
 
 Type one ingredient per line. Write it the way a recipe would:
@@ -186,7 +196,7 @@ A flagged line:
 
 - still saves, always
 - shows a small quiet note on the recipe page, such as "Check: Gives more than one choice"
-- makes the recipe show "Some ingredients need a check" in the list
+- makes the recipe show a marker in the list: "Some ingredients need a check", or "New ingredients to match" when every flagged line is only a new wording (see [Needs attention](needs-attention.md#one-rule-for-the-marker-and-the-badge))
 
 The reasons, in plain words:
 
@@ -275,7 +285,7 @@ The tag filter has no field. It comes from a tag pill on a recipe page. While it
 
 At 1000, with more recipes left, "Load more" gives way to "Showing the first 1000. Search or filter to see others."
 
-The list is one query, except at 1000: that page needs 1001 rows, one more than PostgREST returns per request, so it takes two requests. The order is newest updated first, then by id, so a longer page always starts with the shorter one. It reads the view `recipe_list`, which has the columns the list shows and a `needs_review` marker that is true when any ingredient line of the recipe is flagged. It also has `search_text`, the lowercase title, source name, notes, and ingredient lines in order, joined by spaces; the list filters on it but does not read it. Its last columns are `tags`, for the tag filter, and `courses`, for the course filter. The view is `security_invoker`, so it runs with the caller's rights and row-level security on `recipes` and `recipe_ingredients` applies. Only `authenticated` can read it.
+The list is one query, except at 1000: that page needs 1001 rows, one more than PostgREST returns per request, so it takes two requests. The order is newest updated first, then by id, so a longer page always starts with the shorter one. It reads the view `recipe_list`, which has the columns the list shows and a `needs_review` marker that is true when any ingredient line of the recipe is flagged, and `unmatched_only`, the last column, which is true when every flagged line is only a new wording. It also has `search_text`, the lowercase title, source name, notes, and ingredient lines in order, joined by spaces; the list filters on it but does not read it. Its other later columns are `tags`, for the tag filter, `courses`, for the course filter, and `image_path`. The view is `security_invoker`, so it runs with the caller's rights and row-level security on `recipes` and `recipe_ingredients` applies. Only `authenticated` can read it.
 
 A recipe is reviewed once a person saves it in the editor. Changing its status, on the recipe page or in select mode, does not mark it reviewed. A recipe from a Paprika import starts not reviewed.
 
