@@ -47,7 +47,7 @@ Each catalog ingredient gets a nullable column `buy_as` of the new enum `grocery
 | `measured` | Bought by the amount the recipes need.                  | Coriander, chicken thigh, carrot |
 | Null       | Not decided. The review step shows it under "Not sure". | A new ingredient a person adds   |
 
-- The kind is data, not code. Admins and editors change it in the review step ("Not sure" picker). The table grant and the admin and editor policies on `canonical_ingredients` already allow this.
+- The kind is data, not code. Admins and editors change it in the review step ("Not sure" picker). The table grant and the admin and editor update policy on `canonical_ingredients` already allow this.
 - A kind for one recipe line, different from the catalog, is an optional override on `recipe_ingredients.buy_as`, set in the recipe editor and never prompted (#304). The catalog stays the default. See [Grocery sync](grocery-sync.md#buy-as-kinds).
 
 ### Starter values
@@ -96,7 +96,7 @@ An entry is unused when no recipe line, no alias the entry owns, no preference, 
 
 Hiding the button is not the guard. The foreign keys from recipe lines, preferences and grocery rows are `on delete set null`, so a bare `delete` of a used entry would succeed and quietly unlink the recipes. The row-level policy alone cannot see those tables' use of the entry. So the web code never deletes with a table call. It calls `delete_unused_catalog_entry(p_id)`:
 
-**Known gap.** The table-level `delete` grant on `canonical_ingredients` still exists for admins and editors, with its row-level policy. The page does not use it, but a crafted API call by an admin or editor can still delete a used entry and unlink its recipe lines. A follow-up will remove that grant and policy so the function is the only way to delete.
+No role can delete from the table directly (#416). The migration `20261126160000_catalog_no_direct_delete.sql` dropped the delete policy and revoked the table-level `delete` grant from `authenticated`, so a crafted API call by an admin or editor is refused with `42501`. `service_role` never held a table right. The function and `undo_import_run` are `security definer` and owned by `postgres`, so they still delete.
 
 - `security definer`, empty `search_path`, admin or editor checked inside (`42501` for anyone else).
 - Locks the entry row (`for update`), then checks the five uses, then deletes. A concurrent save of a recipe line, alias or grocery row that points at the entry holds a key-share lock through its foreign key, so it either finishes first and is seen, or waits and fails its foreign key. There is no gap between check and delete.
@@ -113,7 +113,7 @@ Hiding the button is not the guard. The foreign keys from recipe lines, preferen
 | `catalog_usage` (view)        | none   | `select`        | none           |
 | `delete_unused_catalog_entry` | none   | `execute`       | none           |
 
-The function revokes `execute` from `public`, `anon` and `service_role`, then grants `authenticated`, in the same migration. `packages/db/src/catalog-usage.test.ts` covers each kind of use (refused), the unused delete for admin and editor, a missing entry, and a person with no role, `anon` and `service_role` (all refused), and checks that the view and the function agree.
+Neither `authenticated` nor `service_role` holds `delete` on `canonical_ingredients`. The function revokes `execute` from `public`, `anon` and `service_role`, then grants `authenticated`, in the same migration. `packages/db/src/catalog-usage.test.ts` covers each kind of use (refused), the unused delete for admin and editor, a missing entry, and a person with no role, `anon` and `service_role` (all refused), and checks that the view and the function agree.
 
 ## Effect on flagged lines
 
