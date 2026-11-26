@@ -19,6 +19,15 @@ const sendGroceryLines = vi.fn();
 vi.mock('../../../lib/groceries/send', () => ({
   sendGroceryLines: (...a: unknown[]) => sendGroceryLines(...a),
 }));
+const loadSharePayload = vi.fn();
+vi.mock('../../../lib/groceries/share', () => ({
+  loadSharePayload: (...a: unknown[]) => loadSharePayload(...a),
+}));
+
+const loadGroceries = vi.fn();
+vi.mock('../../../lib/groceries/queries', () => ({
+  loadGroceries: (...a: unknown[]) => loadGroceries(...a),
+}));
 
 const { sendReview } = await import('./actions');
 
@@ -52,6 +61,8 @@ beforeEach(() => {
   loadReview.mockReset();
   saveCatalogKinds.mockReset().mockResolvedValue(0);
   sendGroceryLines.mockReset();
+  loadGroceries.mockReset().mockResolvedValue({ waiting: [], onList: [], bought: [] });
+  loadSharePayload.mockReset().mockResolvedValue({ text: '{}', count: 0, rest: 0 });
 });
 
 describe('sendReview', () => {
@@ -156,5 +167,36 @@ describe('sendReview', () => {
     saveCatalogKinds.mockRejectedValue(new Error('x'));
     const raw = { ...input, picks: [{ recipeId: A, position: 0, kind: 'whole' }] };
     expect(await sendReview(raw)).toMatchObject({ status: 'sent', kindNotSaved: true });
+  });
+
+  it('returns the share text after the send', async () => {
+    loadReview.mockResolvedValue({
+      recipes: [{ id: A, title: 'Chilli' }],
+      lines: [lineRow],
+      openLines: [],
+    });
+    sendGroceryLines.mockResolvedValue({ ok: true, queued: 1, merged: 0, skipped: 0 });
+    const share = { text: '{"ids":["a"],"items":[]}', count: 1, rest: 0 };
+    loadSharePayload.mockResolvedValue(share);
+    const waiting = [{ id: 'a', title: 'Onions' }];
+    const onList = [{ id: 'b', title: 'Milk' }];
+    loadGroceries.mockResolvedValue({ waiting, onList, bought: [] });
+    expect(await sendReview(input)).toMatchObject({
+      status: 'sent',
+      share,
+      sync: { queued: waiting, onList },
+    });
+  });
+
+  it('still reports the send when the share text cannot be read', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    loadReview.mockResolvedValue({
+      recipes: [{ id: A, title: 'Chilli' }],
+      lines: [lineRow],
+      openLines: [],
+    });
+    sendGroceryLines.mockResolvedValue({ ok: true, queued: 1, merged: 0, skipped: 0 });
+    loadSharePayload.mockRejectedValue(new Error('x'));
+    expect(await sendReview(input)).toMatchObject({ status: 'sent', share: null, sync: null });
   });
 });
