@@ -48,6 +48,7 @@ export async function saveHousehold(
       timezone: input.timezone,
       option_count: input.optionCount,
       recency_window_days: input.recencyWindowDays,
+      stock_check_days: input.stockCheckDays,
     })
     .eq('id', true)
     .select('id');

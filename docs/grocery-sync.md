@@ -103,13 +103,14 @@ Beryl looks only at its own open lines (states `pending`, `claimed`, `on_list`).
 The review step is a checklist (#22):
 
 - Groups in recipe order, or by catalog food group. "Not sure" comes first.
-- `pantry` groups are unticked. Each one shows the total amount that the recipes need, for example "Cumin, 1 tsp needed. Have it?", and a tick box "include amount". All other groups are ticked.
+- `pantry` groups are unticked until the person answers the stock question (below). Each one shows the total amount that the recipes need, for example "Cumin, 1 tsp needed. Have it?", and a tick box "include amount". All other groups are ticked.
+- **Stock check (#376).** Each `pantry` group with a catalog ingredient, and any group whose last answer is "Have it", shows **Have it** and **Need it**. The answer is saved when pressed. Within the household interval the review pre-selects the last answer and shows "Have it, checked 3 days ago."; "Have it" unticks the group and "Need it" ticks it. After the interval it asks again with nothing selected. See [Stock check](stock-check.md).
 - The amount of a `measured` group is a text field. The person can change it. Beryl sends the text as it is.
 - The kind of a group can be changed for this send.
 - Under "Not sure", each group has a kind picker. The pick is saved to the catalog ingredient when the group has one. For a line with no catalog ingredient, the pick counts for this send only, and the line stays in To fix.
 - Each group has a "Fix" menu (#374). Admins and editors only:
   - **Buy as, "Always"** saves the picked kind to the catalog ingredient, replacing the one it has. It needs a catalog ingredient.
-  - **Have it** only unticks the group for this send. It writes nothing and does not stick, because things run out. A remembered stock check is a separate issue.
+  - **Have it** saves "Have it" for the catalog ingredient (the stock check, #376) and unticks the group. The answer is kept for the household interval, not for good, because things run out. A group with no catalog ingredient is only unticked for this send.
   - **Remove from recipe** takes the line out of its recipe through the normal recipe save (`saveRecipe`), the same as deleting the line in the editor. It asks first, and the notice offers Undo, which saves the ingredients text from before. The editor records no correction for a line that is only removed, so this records none. The save does not count as a review.
   - Every fix reloads the page, so the draft is built again from fresh data. Picks for this send that no longer fit are dropped.
   - **Buy as, "Just this recipe"** saves the picked kind as the line's own override (`recipe_ingredients.buy_as`, #304), on every line of that ingredient in that recipe. Other recipes keep the catalog kind.

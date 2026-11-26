@@ -96,6 +96,7 @@ export function deletedLines(c: ResetCounts): string[] {
     plural(c.corrections, 'correction', 'corrections'),
     plural(c.pictures, 'picture', 'pictures'),
     'The import log',
+    'The stock answers (Have it and Need it)',
   ];
 }
 
@@ -108,6 +109,7 @@ export const UNCOUNTED_LINES: readonly string[] = [
   'Corrections',
   'Pictures',
   'The import log',
+  'The stock answers (Have it and Need it)',
 ];
 
 /** What stays. It does not change with the counts. */

@@ -69,6 +69,17 @@ export {
   type SendEntry,
 } from './merge-send';
 export {
+  asksStock,
+  checkedAgo,
+  DEFAULT_STOCK_CHECK_DAYS,
+  STOCK_CHECK_DAYS_MAX,
+  STOCK_CHECK_DAYS_MIN,
+  stockCheckInterval,
+  stockState,
+  type StockCheck,
+  type StockState,
+} from './stock-check';
+export {
   buildSharePayload,
   SHARE_LINES_LIMIT,
   type ShareLine,

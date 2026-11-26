@@ -19,26 +19,27 @@ The migration is `supabase/migrations/20261126060000_reset_household_data.sql`. 
 
 ## What is deleted and what is kept
 
-| Table                                                         | Result  | Why                                                                                                                            |
-| ------------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `recipes`                                                     | Deleted | The point of the reset.                                                                                                        |
-| `recipe_ingredients`                                          | Deleted | Ingredient lines belong to recipes.                                                                                            |
-| `recipe_sources`                                              | Deleted | The source data of imported recipes (#326). It goes with the recipes.                                                          |
-| `plan_entries`                                                | Deleted | Plan rows, including notes and extras.                                                                                         |
-| `cooked_meals`                                                | Deleted | The cooked log.                                                                                                                |
-| `attention_items`                                             | Deleted | To fix items. Failed imports are items of kind `import_failed`.                                                                |
-| `import_runs`, `import_run_recipes`, `import_run_ingredients` | Deleted | The import log (#378). It describes recipes that the reset deletes. The catalog entries it recorded stay, as the catalog does. |
-| `parse_corrections`                                           | Deleted | Corrections point at lines that no longer exist.                                                                               |
-| `grocery_queue`, `grocery_queue_recipes`                      | Deleted | Grocery lines and their recipe links.                                                                                          |
-| `grocery_purchases`                                           | Deleted | Purchase history.                                                                                                              |
-| `grocery_list_items`                                          | Deleted | The old mirror of the Reminders list. The next sync writes it again.                                                           |
-| Files in the `recipe-images` bucket                           | Deleted | Removed through the Storage API after the database step.                                                                       |
-| `members`                                                     | Kept    | People and roles. The last admin must stay.                                                                                    |
-| `grocery_devices`                                             | Kept    | Device tokens. Deleting them would break the phones' sync and the share Shortcut.                                              |
-| `recipes_rate_limits`                                         | Kept    | A per-device counter, not household data.                                                                                      |
-| `household_settings`, `preferences`, `preference_notes`       | Kept    | How the household cooks. These are data, and a reset is not a change of tastes.                                                |
-| `canonical_ingredients`, `ingredient_aliases`                 | Kept    | The ingredient catalog, including what the household added.                                                                    |
-| `auth.users`                                                  | Kept    | Never touched.                                                                                                                 |
+| Table                                                         | Result  | Why                                                                                                                                  |
+| ------------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `recipes`                                                     | Deleted | The point of the reset.                                                                                                              |
+| `recipe_ingredients`                                          | Deleted | Ingredient lines belong to recipes.                                                                                                  |
+| `recipe_sources`                                              | Deleted | The source data of imported recipes (#326). It goes with the recipes.                                                                |
+| `plan_entries`                                                | Deleted | Plan rows, including notes and extras.                                                                                               |
+| `cooked_meals`                                                | Deleted | The cooked log.                                                                                                                      |
+| `attention_items`                                             | Deleted | To fix items. Failed imports are items of kind `import_failed`.                                                                      |
+| `import_runs`, `import_run_recipes`, `import_run_ingredients` | Deleted | The import log (#378). It describes recipes that the reset deletes. The catalog entries it recorded stay, as the catalog does.       |
+| `pantry_checks`                                               | Deleted | The stock answers of the grocery review (#376). They describe the larder, not the catalog. The answers carry no count in the result. |
+| `parse_corrections`                                           | Deleted | Corrections point at lines that no longer exist.                                                                                     |
+| `grocery_queue`, `grocery_queue_recipes`                      | Deleted | Grocery lines and their recipe links.                                                                                                |
+| `grocery_purchases`                                           | Deleted | Purchase history.                                                                                                                    |
+| `grocery_list_items`                                          | Deleted | The old mirror of the Reminders list. The next sync writes it again.                                                                 |
+| Files in the `recipe-images` bucket                           | Deleted | Removed through the Storage API after the database step.                                                                             |
+| `members`                                                     | Kept    | People and roles. The last admin must stay.                                                                                          |
+| `grocery_devices`                                             | Kept    | Device tokens. Deleting them would break the phones' sync and the share Shortcut.                                                    |
+| `recipes_rate_limits`                                         | Kept    | A per-device counter, not household data.                                                                                            |
+| `household_settings`, `preferences`, `preference_notes`       | Kept    | How the household cooks. These are data, and a reset is not a change of tastes.                                                      |
+| `canonical_ingredients`, `ingredient_aliases`                 | Kept    | The ingredient catalog, including what the household added.                                                                          |
+| `auth.users`                                                  | Kept    | Never touched.                                                                                                                       |
 
 ## Before you reset
 
