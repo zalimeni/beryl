@@ -64,6 +64,49 @@ export function recipeFixHref(recipeId: string): string {
   return withQuery(TO_FIX_PATH, new URLSearchParams({ recipe: recipeId }), `recipe-${recipeId}`);
 }
 
+/** The query value that opens the Fix line sheet for one line of a recipe. */
+export const FIX_PARAM = 'fix';
+
+/** The query value that says which field of the sheet gets the focus. */
+export const FOCUS_PARAM = 'focus';
+
+/** The one field a link may ask the sheet to focus. */
+export type FixFocus = 'ingredient';
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * One line on its recipe page, with the Fix line sheet open for it. Links from
+ * other pages, notifications, and the connector land on the line itself. With
+ * `focus: 'ingredient'` the sheet puts the cursor in the ingredient field.
+ */
+export function fixLineHref(
+  recipeId: string,
+  lineId: string,
+  options: { focus?: FixFocus | null } = {},
+): string {
+  const query = new URLSearchParams({ [FIX_PARAM]: lineId });
+  if (options.focus) query.set(FOCUS_PARAM, options.focus);
+  return withQuery(`/recipes/${recipeId}`, query, `line-${lineId}`);
+}
+
+/** What a recipe page reads from its address: the line to fix and the field to focus. */
+export function readFixParams(params: Params): { lineId: string | null; focus: FixFocus | null } {
+  const line = first(params[FIX_PARAM]);
+  return {
+    lineId: line !== undefined && UUID.test(line) ? line : null,
+    focus: first(params[FOCUS_PARAM]) === 'ingredient' ? 'ingredient' : null,
+  };
+}
+
+/**
+ * Only one recipe's items in the To fix tab, with a "Show all" link back. The
+ * value is checked by `readImportParams`.
+ */
+export function recipeOnlyHref(recipeId: string): string {
+  return withQuery(TO_FIX_PATH, new URLSearchParams({ only: recipeId }));
+}
+
 /** The "New ingredients" section of the To fix tab, where a new wording is matched. */
 export function newIngredientsHref(): string {
   return `${TO_FIX_PATH}#${NEW_INGREDIENTS_ID}`;

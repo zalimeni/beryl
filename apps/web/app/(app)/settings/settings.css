@@ -68,3 +68,29 @@
   margin-top: var(--space-4);
   margin-bottom: var(--space-4);
 }
+
+/* Reset data dialog ------------------------------------------------------ */
+
+.reset-dialog {
+  width: min(32rem, calc(100vw - var(--space-6)));
+  padding: var(--space-5);
+  border: var(--outline-width) solid var(--hairline);
+  border-radius: var(--radius-card);
+  background: var(--ground);
+  color: var(--text);
+}
+
+.reset-dialog::backdrop {
+  background: rgb(0 0 0 / 0.5);
+}
+
+.reset-dialog .form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+
+.reset-section {
+  margin-top: var(--space-7);
+}

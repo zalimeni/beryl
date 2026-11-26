@@ -1,36 +1,37 @@
 'use client';
 
-import Link from 'next/link';
 import type { ReportState } from '../../../lib/corrections/fix-reading';
-import { recipeFixHref } from '../../../lib/nav/redirects';
 import './corrections.css';
 import { VOICE } from '../../../lib/voice/phrases';
 
 /**
  * "Report wrong reading" for a line that no flag caught. It sits inside a
  * disclosure, and the button says what it does, so a stray tap cannot report
- * a line. After the report it confirms and links to the fix. The parent owns
+ * a line. After the report it confirms and offers the Fix line sheet. The parent owns
  * the state, because the line becomes flagged after the report and the
  * confirmation must stay.
  */
 export function ReportWrongForm({
   lineId,
-  recipeId,
   state,
   action,
   pending,
+  onFix,
 }: {
   lineId: string;
-  recipeId: string;
   state: ReportState;
   action: (formData: FormData) => void;
   pending: boolean;
+  /** Open the Fix line sheet for this line, in place. */
+  onFix: () => void;
 }) {
   if (state.status === 'reported') {
     return (
       <p role="status" className="success">
         {VOICE.noted} The line is marked to check.{' '}
-        <Link href={recipeFixHref(recipeId)}>Fix it now in the Import tab</Link>
+        <button type="button" className="btn-link" onClick={onFix}>
+          Fix it now
+        </button>
       </p>
     );
   }

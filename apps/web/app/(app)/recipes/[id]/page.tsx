@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { Suspense } from 'react';
 import { Notice } from '../../../../components/ui/notice';
 import { PARTIAL_FLAG } from '../../../../lib/recipes/import/messages';
 import { Card } from '../../../../components/ui/card';
@@ -24,7 +23,7 @@ import { signRecipeImages } from '../../../../lib/recipes/images/storage';
 import { getRecipe } from '../../../../lib/recipes/queries';
 import { hasOpenPartialFlag, listLinesToFixIds } from '../../../../lib/attention/queries';
 import { describeFlag, fixLinkFor } from '../../../../lib/recipes/review';
-import { newIngredientsHref, recipeFixHref, toFixHref } from '../../../../lib/nav/redirects';
+import { fixLineHref, readFixParams, recipeOnlyHref } from '../../../../lib/nav/redirects';
 import { SAVED_PARAM } from '../../../../lib/recipes/draft';
 import { CoursePills } from '../course-pills';
 import { QuickActions } from '../quick-actions';
@@ -36,11 +35,8 @@ import { CookSteps } from './cook-steps';
 import { TimerBar } from './cook-timers';
 import { getCookStats } from '../../../../lib/cooked/queries';
 import { dateLabel } from '../../../../lib/plan/format';
-import { IngredientDatalist } from '../../corrections/ingredient-datalist';
 import { LineCheck } from '../../corrections/line-check';
 import { VOICE } from '../../../../lib/voice/phrases';
-
-const INGREDIENT_LIST_ID = 'line-check-ingredients';
 
 export async function generateMetadata({
   params,
@@ -73,6 +69,7 @@ export default async function RecipePage({
     createRecipesClient().then((client) => signRecipeImages(client, [found.recipe], 'main')),
   ]);
   const { recipe, ingredients } = found;
+  const linked = readFixParams(query);
 
   const source = sourceLabel(recipe.source_name, recipe.source_url);
   const groups = groupBySection(ingredients);
@@ -86,7 +83,7 @@ export default async function RecipePage({
         <Notice role="status">
           <p>{PARTIAL_FLAG}</p>
           <p>
-            <Link href={toFixHref()}>See it in To fix</Link>
+            <Link href={recipeOnlyHref(recipe.id)}>See it in To fix</Link>
           </p>
         </Notice>
       ) : null}
@@ -163,11 +160,6 @@ export default async function RecipePage({
           <h2 id="ingredients-heading">Ingredients</h2>
           {groups.length === 0 ? <p className="hint">{VOICE.noneWrittenDown}</p> : null}
           {groups.length > 0 ? (
-            <Suspense fallback={null}>
-              <IngredientDatalist id={INGREDIENT_LIST_ID} />
-            </Suspense>
-          ) : null}
-          {groups.length > 0 ? (
             <Card>
               {groups.map((group, index) => (
                 <div key={`${group.section ?? 'none'}-${index}`}>
@@ -177,7 +169,7 @@ export default async function RecipePage({
                       const flag = describeFlag(line);
                       const fix = fixLinkFor(line.id, linesToFix);
                       return (
-                        <li key={line.id}>
+                        <li key={line.id} id={`line-${line.id}`}>
                           <div className="line-row">
                             <span className="line-text">
                               <ScaledLine
@@ -193,22 +185,19 @@ export default async function RecipePage({
                             </span>
                             <LineCheck
                               lineId={line.id}
-                              recipeId={recipe.id}
                               text={line.original_text}
                               initial={valuesForLine(line)}
-                              listId={INGREDIENT_LIST_ID}
                               flagged={line.needs_review}
+                              autoOpen={linked.lineId === line.id}
+                              focus={linked.lineId === line.id ? linked.focus : null}
                             />
                           </div>
                           {flag ? (
                             <p className="flag">
                               Check: {flag}.{' '}
                               <Link
-                                href={
-                                  fix.target === 'to-fix'
-                                    ? recipeFixHref(recipe.id)
-                                    : newIngredientsHref()
-                                }
+                                href={fixLineHref(recipe.id, line.id, { focus: fix.focus })}
+                                scroll={false}
                               >
                                 {fix.label}
                               </Link>

@@ -66,7 +66,7 @@ A recipe needs a check when it has at least one flagged line (`recipe_ingredient
 
 The marker has two texts, told apart by `recipe_list.unmatched_only`. It is true when every flagged line is only a new wording (none is in `lines_to_fix`). Then the marker reads "New ingredients to match". When any flagged line needs a person to read it, the marker reads "Some ingredients need a check".
 
-The "To fix" list still splits the lines: lines to fix in one part, new wordings in the other. The sentence at the top counts the lines to fix (`flagged_lines`) and the recipes that have them (`recipes_with_lines_to_fix`), and the wordings are counted as new ingredients. A recipe with only new wordings is in the badge and has a marker, but has no lines in "Ingredient lines to check". On the recipe page, a line in `lines_to_fix` links to "Fix in the To fix tab", which opens that recipe in the list. A flagged line that is a new wording links to "Match it under New ingredients in the To fix tab", which opens `/recipes/to-fix#new-ingredients`. If the page cannot read `lines_to_fix`, every flagged line gets the first link, as before.
+The "To fix" list still splits the lines: lines to fix in one part, new wordings in the other. The sentence at the top counts the lines to fix (`flagged_lines`) and the recipes that have them (`recipes_with_lines_to_fix`), and the wordings are counted as new ingredients. A recipe with only new wordings is in the badge and has a marker, but has no lines in "Ingredient lines to check". On the recipe page, a line in `lines_to_fix` links to "Fix this line", which opens the [Fix line sheet](#fix-line) for that line on the same page. A flagged line that is a new wording links to "Match the ingredient", which opens the same sheet with the cursor in the ingredient field. Both links are `/recipes/<id>?fix=<line>` (see `fixLineHref` in `lib/nav/redirects.ts`), so a link from another page, a notification, or the connector lands on the line. If the page cannot read `lines_to_fix`, every flagged line gets the first link, as before.
 
 ### Other items
 
@@ -160,21 +160,35 @@ This calls `create_ingredient_for_line`. In one transaction it creates the ingre
 
 If the name already exists as an ingredient or an alias, nothing new is created. The line is matched to the one that exists. So it is safe to try again.
 
-### Fix reading
+### One recipe
 
-Use this when the amount, unit, ingredient, or note is wrong. The form starts with the stored values. You can change the amount, the upper amount for a range, the unit, the ingredient, and the note.
+"See it in To fix" on a recipe's partial-import notice goes to `/recipes/to-fix?only=<recipe id>`. The list then shows only that recipe's flagged lines and open items, with a "Show all" link. New ingredients and recently resolved items are left out. Other links to the tab (`toFixHref`) show the whole list. The Paprika and Instagram summaries still go to the whole list until #378 gives each import a run id.
 
-It calls `fix_ingredient_line`. In one transaction it updates the line, clears the flag, and records `fixed_reading`. If a value is not allowed, nothing changes. A bad field shows a message next to it, and your input stays.
+### Fix line
 
-The same form is on each line of a recipe page, behind the small "Check" control.
+One sheet fixes one line. It is a bottom sheet on a phone and a dialog on a wide screen (`components/ui/sheet.tsx`, a modal `<dialog>`). It opens from "Fix line" on a To fix item, from "Fix line" under the recipe page's "Check" control, from the flag links on the recipe page, and from "Fix a line" in the recipe editor (see [Recipes](recipes.md#fix-a-line-in-the-editor)).
+
+From the top:
+
+- **From the recipe.** The line as the recipe first had it, read only, drawn as text. For a line the sheet has fixed before, it is the text from the earliest `parse_corrections` record of that line.
+- **Amount.** One field: `2`, `1 1/2`, or a range such as `3-4`.
+- **Unit.** The units from the core unit table, plus "No unit". A key with a different display word shows both, such as "can (tin)".
+- **Ingredient.** Up to six pills of likely catalog matches (the current match first), found from the words of the line, and an "Other…" pill that goes to the field. The field searches the catalog as you type.
+- **Note.** Preparation and size, such as "drained".
+- **How you buy it.** The buy-as kind of #304. It is shown for a stored line and left out in the editor, where the editor's own "How you buy it" list sits below the ingredients.
+- **Will read as.** The line rebuilt from the fields with `buildLineText` in `packages/core`, live as you change a field. It shows "Check the fields above." while a field is not valid.
+
+Actions: **Save**, **Split into two lines** (two text fields, first guess from "and", each read again), and **Cancel**.
+
+**The rewrite rule.** On Save, the stored `original_text` is rebuilt from the fields (what "Will read as" showed), and the fields are stored as the reading. `fix_ingredient_line` updates the amount, unit, note, and ingredient, clears the flag, sets `fixed_at`, and records `fixed_reading` with the text the line had before. Then the line's text and `item` (and the buy-as kind, once its current value has loaded) are written. So the text and the reading agree, the line is kept by later recipe saves (the text is the key, see [Recipes](recipes.md#how-saving-works)), and the parser reads the new text back as the same fields. If the second step fails the reading is still saved and the sheet says so; saving again finishes it. No migration was needed: editors can already update their lines.
+
+**Split.** The recipe is saved through the editor's own save (`save_recipe`) with the line replaced by the two texts, in the same section. Both lines are read again. The recipe counts as reviewed, as for any editor save, and the rewritten line is recorded as `line_edited`. The person stays on the same page.
+
+The sheet is `app/(app)/corrections/fix-line-sheet.tsx`. The server actions are in `app/(app)/corrections/sheet-actions.ts`, and the pure rules (amount reading, preview, pills, split) in `lib/corrections/line-sheet.ts`.
 
 ### Report wrong reading
 
-A flag cannot catch every mistake. On a recipe page, open "Check" on a line with no flag, then open "Report wrong reading". It records `reported_wrong` and flags the line, so it shows up here. The page confirms and links to the fix.
-
-### Edit line
-
-This opens the recipe editor. Use it when the text itself is wrong. Saving records the rewritten line as `line_edited`. See [Edited lines](corrections.md#edited-lines).
+A flag cannot catch every mistake. On a recipe page, open "Check" on a line with no flag, then open "Report wrong reading". It records `reported_wrong` and flags the line, so it shows up here. The page confirms and offers "Fix it now", which opens the sheet in place.
 
 ### Resolve (other items)
 

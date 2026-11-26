@@ -111,9 +111,10 @@ describe('fixLinkFor', () => {
   });
 
   it('says where the new-wording link goes, in plain words', () => {
-    expect(fixLinkFor(wording, toFix).label).toBe(
-      'Match it under New ingredients in the Import tab',
-    );
-    expect(fixLinkFor(doubtful, toFix).label).toBe('Fix in the Import tab');
+    expect(fixLinkFor(wording, toFix)).toMatchObject({
+      label: 'Match the ingredient',
+      focus: 'ingredient',
+    });
+    expect(fixLinkFor(doubtful, toFix)).toMatchObject({ label: 'Fix this line', focus: null });
   });
 });
