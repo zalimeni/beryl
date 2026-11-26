@@ -50,7 +50,7 @@ export function SendNow({
   };
 
   return (
-    <>
+    <div className="send-now">
       <p>
         <button
           type="button"
@@ -73,6 +73,6 @@ export function SendNow({
         </p>
       ) : null}
       {note === null ? null : <p role="status">{note}</p>}
-    </>
+    </div>
   );
 }
