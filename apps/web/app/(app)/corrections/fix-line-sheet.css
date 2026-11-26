@@ -1,0 +1,65 @@
+/* The Fix line sheet. The shared look (fields, buttons, pills) is in
+   components/ui/ui.css, and the sheet itself in components/ui/sheet.css. */
+
+.fix-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.fix-original {
+  padding: var(--space-3);
+  border-radius: var(--radius-input);
+  border: var(--outline-width) solid var(--hairline);
+}
+
+.fix-label {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-small);
+  font-weight: 700;
+}
+
+.fix-original-text {
+  margin: var(--space-1) 0 0;
+  overflow-wrap: anywhere;
+}
+
+.fix-pills {
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  list-style: none;
+}
+
+.fix-pill {
+  min-block-size: var(--tap-min);
+  cursor: pointer;
+}
+
+.fix-pill[aria-pressed='true'] {
+  background: var(--accent-tint);
+  color: var(--accent-tint-text);
+  box-shadow: inset 0 0 0 2px var(--outline);
+}
+
+.fix-preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-input);
+  background: var(--accent-tint);
+  color: var(--accent-tint-text);
+  overflow-wrap: anywhere;
+}
+
+.fix-preview .fix-label {
+  color: inherit;
+}
+
+.fix-sheet .action-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}

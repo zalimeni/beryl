@@ -55,3 +55,4 @@ export {
   type ScalableLine,
 } from './scale';
 export { buildLineText, formatAmountRange, writtenAmount, type LineFields } from './line-text';
+export { displayUnit } from './units-display';

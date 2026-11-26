@@ -16,7 +16,7 @@ export const metadata: Metadata = { title: 'To fix · Beryl' };
 export const dynamic = 'force-dynamic';
 
 // The things to fix, as a sub tab of Recipes. `?recipe=` pins one recipe first
-// and `?limit=` sets how many recipes show. Both are checked by
+// and `?only=` limits the list to one recipe, with a "Show all" link, and `?limit=` sets how many recipes show. Both are checked by
 // `readImportParams`. The old `/attention` address, and `/import` with a
 // `?recipe=` or `?limit=` value, lead here (see next.config.ts and
 // lib/nav/redirects.ts).
@@ -28,7 +28,7 @@ export default async function ToFixPage({
   // Convenience check. The actions check the role again, and row-level
   // security guards the data.
   const [, params] = await Promise.all([requireRole(RECIPE_EDITOR_ROLES), searchParams]);
-  const { pinnedRecipeId, limit } = readImportParams(params);
+  const { pinnedRecipeId, onlyRecipeId, limit } = readImportParams(params);
 
   return (
     <Page>
@@ -43,7 +43,7 @@ export default async function ToFixPage({
       <section id={TO_FIX_ID} aria-labelledby="to-fix-heading" className="to-fix">
         <h2 id="to-fix-heading">To fix</h2>
         <Suspense fallback={<SkeletonCards count={2} lines={3} />}>
-          <ToFixSection limit={limit} pinnedRecipeId={pinnedRecipeId} />
+          <ToFixSection limit={limit} pinnedRecipeId={pinnedRecipeId} onlyRecipeId={onlyRecipeId} />
         </Suspense>
       </section>
     </Page>
