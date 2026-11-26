@@ -246,7 +246,7 @@ export async function hasOpenPartialFlag(recipeId: string): Promise<boolean> {
       .from('attention_items')
       .select('id')
       .eq('recipe_id', recipeId)
-      .eq('kind', 'capture_incomplete')
+      .eq('kind', 'recipe_incomplete')
       .is('resolved_at', null)
       .eq('detail->>reason', PARTIAL_DETAIL_REASON)
       .limit(1);

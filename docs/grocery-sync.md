@@ -6,7 +6,8 @@ Issues: #291 (design `v2`, owner decisions of 21 Nov). The build issues are list
 
 ## Status
 
-- **The contract is designed, not built.** This page is its specification. An earlier contract (`v1`) was deployed once, but no phone used it, and #300 removes it in the v2 build.
+- **The database functions and the routes are built.** The pull (#126), the push (#125), and the `/v2/pull` and `/v2/push` routes (#127) follow this page. An earlier contract (`v1`) was deployed once, but no phone used it, and #300 removes it. No Shortcut uses `v2` yet.
+- The first Shortcut is minimal: it pulls, adds each title to the Reminders list, then pushes in the [acknowledge-only form](#push-request). It sends no snapshot yet.
 - No part of the contract has run on a real phone. The phone spike (#124) confirms the Shortcuts details before the Shortcut is built (#19).
 - The owner decided every design question on 21 Nov. See [Decisions (21 Nov)](#decisions-21-nov).
 
@@ -46,7 +47,7 @@ Each catalog ingredient (`canonical_ingredients`) has a buy-as kind. The kind is
 - When the person picks a kind under "Not sure", Beryl saves it to the catalog ingredient for next time. Admins and editors can already update `canonical_ingredients` under RLS, so no new grant is needed.
 - A line that matches no catalog ingredient has no row to save the kind to. A kind picked for it counts for this send only. The line stays in To fix, so the question comes back until a person matches the line.
 - **Pantry items.** A `pantry` item goes to the list with no amount. The review step shows the total amount that the recipes need beside the item, for example "Cumin, 1 tsp needed. Have it?", so the person can judge. If the person ticks "include amount", the line carries the amount ("Cumin · 1 tsp"). A pantry line is skipped when an open line for the item exists, with or without the amount.
-- **Kind per recipe.** A few ingredients differ by recipe (garlic: a head or a jar; lemon juice: lemons or a bottle; stock: cubes or a carton). The catalog gives the default. The recipe editor has an optional **buy-as override** on each ingredient line. It is collapsed and never prompted (#304). It is stored in `recipe_ingredients.buy_as` (nullable; null means "use the catalog"). In the review step the person can still change the kind or the amount for one send. When lines of one group have different overrides, the first override in recipe order wins.
+- **Kind per recipe.** A few ingredients differ by recipe (garlic: a head or a jar; lemon juice: lemons or a bottle; stock: cubes or a carton). The catalog gives the default. The recipe editor has an optional **buy-as override** on each ingredient line. It is collapsed and never prompted (#304). It is stored in `recipe_ingredients.buy_as` (nullable; null means "use the catalog"). In the review step the person can still change the kind or the amount for one send. When lines of one ingredient have different kinds, they are not combined (see [Combine](#2-combine)).
 - **Starter values.** A migration (#293) sets a kind on the starter catalog rows from rules by catalog category, then a reviewed list of exceptions. See [Ingredient catalog](ingredient-catalog.md#buy-as-kinds).
 
 ## From a recipe to the list
@@ -65,7 +66,7 @@ Beryl reads the recipe lines (`recipe_ingredients`) of each chosen recipe. It sk
 `packages/core/src/groceries/combine.ts` (#294) builds the draft. It is pure and table-tested.
 
 1. **Group key.** Lines with the same catalog ingredient are one group. A line with no catalog ingredient is grouped by its normalised item text.
-2. **Kind.** The group takes the kind of its catalog ingredient. With no kind, the group goes under "Not sure".
+2. **Kind.** The effective kind of a line is its own override (#304) when it has one, else the catalog kind. With no kind, the group goes under "Not sure". When lines of one ingredient have different effective kinds, the ingredient is not combined: there is one line for each kind, each with its own recipes, and each part carries `conflict: true`. The review step flags it ("Lemons: two recipes buy this differently."). Lines of the same kind combine.
 3. **Amounts.** Inside a group, Beryl adds amounts with the same unit ("1 onion" and "2 onions" give "3"). A range ("2–3 onions") counts as its upper end, because it is a shopping amount.
 4. **Units.** Units convert only where the conversion is safe: the same dimension and the same ingredient. Other amounts are listed side by side: "Butter · 200 g + 2 tbsp". The safe conversions are g and kg, ml and l, and oz and lb. Spoons and cups are never converted: "2 tbsp + 1 tsp" stays as two parts. #292 widens this later, in one table.
 5. **Count units** (cloves, bunches, tins) never convert. "2 tins + 400 g" stays as written.
@@ -109,6 +110,16 @@ Each entry matches a group from `buildGroceryDraft`: `title` is the group name, 
 - Anything else: a new `pending` line. Its `url_path` is `/recipes/<id>` for one recipe and `/plan` for several.
 
 The function stores `amounts` as `[]` when the amount text is null, and keeps only `quantity` and `unit` of each amount.
+
+The review page and its action (#22) keep to these rules:
+
+- **The action rebuilds the draft.** The page sends only what the person decided: the ticks, "include amount", edited amount text, and kind picks. `sendReview` in `apps/web/app/(app)/groceries/actions.ts` reads the recipe lines and the open lines again and builds the draft from them. Nothing the page says about amounts or open lines is trusted. The page reads the open lines again after every response, including a failure or a timeout, so a retry carries a fresh `mergeInto`.
+- **Merge sends the combined amounts.** `mergeSendAmounts` in `packages/core/src/groceries/merge-send.ts` adds the open line's `amounts` to the group's through `sumAmounts` and gives the combined text. "Onions · 3" waiting, plus 2 more, is sent as "Onions · 5". If the person typed their own amount text, the numbers no longer describe it: the text is joined to the open line's text with " + ", and `amounts` is empty. The same applies when the open line has text but no amounts.
+- **A claimed or sent line is not merged.** The draft gives a new line with this send's amount only, and the function decides again.
+- **One send at a time.** The button is disabled while a send runs, and the action refuses a second call from the same person while one runs (within one server instance; the database takes its own lock). Sending the same measured amount again after a send finished adds it again, because the amounts of a repeat cannot be told apart from new ones.
+- **Limits.** `title` and `itemNorm` are cut to 200 characters. A group with an empty name is not sent. Every ticked "Not sure" group needs a kind first: the action refuses otherwise, and so does the button.
+- **Saving a kind.** A kind picked under "Not sure" for a catalog ingredient is saved with `update canonical_ingredients set buy_as = ... where buy_as is null`, after the send succeeds. A save that fails does not undo the send; the page says the kind was not saved. A line with no catalog ingredient saves nothing.
+- **After the send** the page shows the counts and a link that runs the Shortcut (`shortcuts://run-shortcut?name=...`; the Shortcut is named "Beryl to Groceries"; the name is set in `apps/web/lib/groceries/shortcut.ts`).
 
 A member can send (admin or editor). Anyone else gets `42501`. Bad input gets `22023`, and a recipe or catalog ingredient that does not exist gets `23503`. Either way nothing is written.
 
@@ -170,7 +181,7 @@ The token must belong to a device with the purpose `sync`. The function does not
 
 ### Pull request
 
-Send an empty body or `{}`. The function ignores other fields.
+Send no body, an empty body, or `{}`, with or without `Content-Type: application/json`. The function ignores other fields.
 
 ### Pull response
 
@@ -204,14 +215,24 @@ Send an empty body or `{}`. The function ignores other fields.
 
 - `items` holds lines in the state `pending`, oldest first, at most 100. It also holds lines claimed by this device, lines whose claiming device was deleted, and lines whose claim is older than 10 minutes.
 - The pull **claims** each line it returns, in one statement (`update ... returning`): state `claimed`, this device, now. Another phone that pulls within 10 minutes does not get the line. A pull that finds a line locked by another pull skips it. The pull claims only the lines it returns, never the extra one that shows `more`. This is #126.
-- The database function `grocery_sync_pull_v2` returns `{ items, more }`, and each item is `{ id, title, notes, urlPath }`. The Edge Function adds the app URL to `urlPath`, builds the flat lists, `count`, and `summary` (#127). A line with no stored path gets `/plan` as its path, so `urlPath` is never null.
+- The database function `grocery_sync_pull_v2` returns `{ items, more }`, and each item is `{ id, title, notes, urlPath }`. The Edge Function adds the app URL (`BERYL_APP_URL`) to `urlPath`, builds the flat lists, `count`, and `summary` (#127). If `BERYL_APP_URL` is not set, `url` and `urls` hold the path as it is, for example `/plan?line=<id>`. A line with no stored path gets `/plan` as its path, so `urlPath` is never null. If a path does not start with a single `/`, the function uses `/plan?line=<id>` instead.
 - `title` is the line title, then `·` and the amount when the line has one. `notes` is `via Beryl`, then `·` and the recipe titles in alphabetical order, cut on a whole title with `…` to fit 500 characters. These are the same texts as `formatLineTitle` and `formatLineNotes` in `packages/core`. `urlPath` is the stored path plus `?line=<id>`.
-- Only a `sync` device can pull. A `capture` token, a revoked one, or an unknown one gets the same 401.
+- Only a `sync` device can pull. A `recipes` token, a revoked one, or an unknown one gets the same 401.
 - `ids`, `titles`, `notes`, and `urls` hold the same values as flat lists, in the same order. They are easier to use in Shortcuts.
 - `more` is `true` when more lines wait. The next run gets them.
 - The Shortcut adds each item as a new reminder in the device's list, with the title, the notes, and the URL.
 
 ### Push request
+
+There are two forms. The **full push** sends `items` and a `scope`. The **acknowledge-only push** sends `delivered` and no `items`: the function calls the database with no items, so it records the delivered lines and the device's last use, and removes nothing and records no purchase. The first Shortcut uses this form. Its body is:
+
+```json
+{ "list": "Groceries", "delivered": "<line ids from the pull>" }
+```
+
+Omitting `items` means acknowledge only. Sending `"items": null` is not the same: it is refused (400). An empty `delivered` is valid. The pull returned nothing, and the push is a no-op that only updates the device's last-used time. iOS may drop an empty field, so a body with `list` and neither `items` nor `delivered` is the same acknowledge-only push with an empty list (200; the database gets `p_items: null` and `p_delivered: []`). This is safe because the acknowledge-only form never removes anything. A body with no `list` is refused (400).
+
+The full push:
 
 ```json
 {
@@ -235,13 +256,17 @@ Send an empty body or `{}`. The function ignores other fields.
 }
 ```
 
-| Field        | Type                  | Required | Notes                                                                                                                                                |
-| ------------ | --------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `list`       | text                  | Yes      | The name of the Reminders list. Up to 100 characters, cleaned like every text field.                                                                 |
-| `scope`      | `"marked"` or `"all"` | Yes      | `marked`: the phone sent only marked reminders. `all`: the phone sent every reminder; the server drops unmarked ones.                                |
-| `items`      | list                  | Yes      | The marked reminders that are open, and those completed in the lookback window. A missing `items` is refused (400).                                  |
-| `allowEmpty` | `true`                | No       | An empty `items` is refused unless this is `true`. The Shortcut sets it only after it counted zero marked reminders (#127).                          |
-| `delivered`  | list                  | No       | The lines from the pull that the Shortcut added. Each entry is a line id as text, or `{ "line", "reminderId" }`. Unknown ids are ignored. Up to 100. |
+| Field        | Type                  | Required                     | Notes                                                                                                                                                                                  |
+| ------------ | --------------------- | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `list`       | text                  | Yes                          | The name of the Reminders list. Up to 100 characters, cleaned like every text field.                                                                                                   |
+| `scope`      | `"marked"` or `"all"` | With `items`                 | `marked`: the phone sent only marked reminders. `all`: the phone sent every reminder; the server drops unmarked ones.                                                                  |
+| `items`      | list                  | Yes, unless acknowledge-only | The marked reminders that are open, and those completed in the lookback window. Without `items` the push only acknowledges.                                                            |
+| `allowEmpty` | `true`                | No                           | An empty `items` is refused unless this is `true`. The Shortcut sets it only after it counted zero marked reminders (#127). A full push needs it too when no item has a Beryl line id. |
+| `delivered`  | list or text          | No                           | The lines from the pull that the Shortcut added. See below. Up to 100 after parsing (more is a 400).                                                                                   |
+
+A full push is also refused (400, detail `No item has a Beryl line id.`) unless `allowEmpty` is `true` or at least one item carries a Beryl line id in its URL. Without any line id the Shortcut has probably not set the reminder URL, and every Beryl line on the list would look removed. The Shortcut must set the reminder URL (with the `line` parameter) when it adds a pulled item, before it uses the full form. Until then, use the acknowledge-only form.
+
+`delivered` is a list, where each entry is a line id as text or `{ "line", "reminderId" }`, or one text. In Shortcuts a list variable put into a text field is joined with newlines, so a text is split on newlines, commas, and spaces. Only values that are a uuid are kept (any case, sent in lowercase). The rest are dropped and repeats are removed. An empty text or list means none.
 
 Each item in `items`:
 
@@ -254,27 +279,51 @@ Each item in `items`:
 | `completedAt` | text, ISO 8601 with zone | No       | For example `2026-11-14T09:30:00-08:00` or `...Z`. In Shortcuts, format the date as "ISO 8601". A date with no zone is ignored.             |
 | `id`          | text                     | No       | A reminder identifier, if the spike shows that Shortcuts gives a stable one. Up to 200.                                                     |
 
-- An item whose line id is unknown, or whose line is in another state that the push cannot change, counts as `unknown`. A reminder that a person copied by hand, with the URL, is such a case.
-- Two items with the same line id are merged: open when any copy is open, with the latest completion date.
+- An item whose line id is not a uuid, or names no line, counts as `unknown`.
+- Two items with the same line id are merged: open when any copy is open, with the latest completion date. A reminder that a person copied by hand, with the URL, has the same line id as the original, so the two merge.
+
+The Edge Function (#127) passes the cleaned push to `grocery_sync_push_v2(p_token_hash, p_list, p_items, p_delivered)` (#125, built). A rare deadlock (`40P01`) is retried once. In the acknowledge-only form `p_items` is null:
+
+- `p_list` is `list`, 1 to 100 characters.
+- `p_items` is a list of at most 500 objects `{ line, title, completed, completedAt }`. `line` is the id from the URL's `line` parameter, as text. `title` is text; a blank title counts as no title and keeps the line's last seen title. `completed` is `true`, `false`, or null. `completedAt` is null or ISO 8601 text with a zone. Other fields are ignored.
+- `p_items` null means acknowledge only: only `p_delivered` is applied (pending or claimed lines become `on_list`); no sightings, purchases, removals, or claim release. `[]` is a snapshot of an empty list.
+- `p_delivered` is null or a list of at most 100 line ids as text. An id that is not a uuid, or names no line, is ignored.
+- The function checks the input again. A bad value raises SQLSTATE `22023` with a plain message, and nothing is written. A title over 200 characters is not refused, because matching is by line id: it is stored cut to 200 characters. A pulled title can be longer than 200 (the title, `·`, and the amount).
 
 ### Line states
 
-| State     | Meaning                                                 | Set by                                                                                      |
-| --------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `pending` | Queued. No phone has it yet.                            | `grocery_queue_send`.                                                                       |
-| `claimed` | A phone pulled it. It may be in Reminders.              | Pull. A claim older than 10 minutes can be taken by another phone.                          |
-| `on_list` | A phone saw it open in Reminders, or acknowledged it.   | Push: the item is open, or its id is in `delivered`.                                        |
-| `bought`  | A phone saw it completed. A purchase row exists.        | Push: the item is completed. One purchase per line, ever (#125).                            |
-| `removed` | It was on the list and is gone without being completed. | Push: an `on_list` line whose `list_name` is this push's list, and which is not in `items`. |
+Built: the pull (#126) and the push (#125).
+
+| State     | Meaning                                                 | Set by                                                                                                                                               |
+| --------- | ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pending` | Queued. No phone has it yet.                            | `grocery_queue_send`. Push: a `claimed` line that the pushing device holds, and which is in neither `items` nor `delivered`, goes back to `pending`. |
+| `claimed` | A phone pulled it. It may be in Reminders.              | Pull. A claim older than 10 minutes can be taken by another phone.                                                                                   |
+| `on_list` | A phone saw it open in Reminders, or acknowledged it.   | Push: the item is open, or its id is in `delivered` while the line is `pending` or `claimed`.                                                        |
+| `bought`  | A phone saw it completed. A purchase row exists.        | Push: the item is completed. One purchase per line, ever (#125).                                                                                     |
+| `removed` | It was on the list and is gone without being completed. | Push: an `on_list` line whose `list_name` is this push's list, and which is in neither `items` nor `delivered`.                                      |
+
+What a push does to a line, by its state before the push. "Same" means no change.
+
+| The line in this push | `pending`     | `claimed`                                  | `on_list`                          | `bought`  | `removed`     |
+| --------------------- | ------------- | ------------------------------------------ | ---------------------------------- | --------- | ------------- |
+| In `items`, open      | `on_list`     | `on_list`                                  | Same                               | `on_list` | `on_list`     |
+| In `items`, completed | `bought`, buy | `bought`, buy                              | `bought`, buy                      | Same      | `bought`, buy |
+| Only in `delivered`   | `on_list`     | `on_list`, whichever device holds it       | Same                               | Same      | Same          |
+| In neither            | Same          | `pending` if this device holds it, or same | `removed` if on this list, or same | Same      | Same          |
+
+"Buy" records a purchase row, unless the line already has one.
 
 Rules:
 
 - A claimed line whose device was deleted keeps its state with no device, and any device may claim it.
-- A `removed` line that shows up again goes back to `on_list`. A `bought` line that shows up open goes back to `on_list`. Its purchase row stays.
+- A `removed` line that shows up again goes back to `on_list`. A `bought` line that shows up open goes back to `on_list`. Its purchase row stays, and a later completion records no second purchase.
 - An absent `bought` line stays `bought`. Completed reminders leave the lookback window, and that is normal.
-- A push from list "B" never changes a line last seen on list "A".
-- A repeated push changes no line and no purchase. Only the device's last-used time changes. The `packages/db` tests check this for each row of the table.
-- The purchase time is `completedAt` when the item has one (`completed_at_source = 'reminders'`), else the push time (`'observed'`).
+- A push from list "B" never marks a line last seen on list "A" as removed. A line in B's `items` is on B now, and its `list_name` becomes B.
+- A `delivered` id counts even when another device now holds the claim: the reminder exists.
+- A phone that pulls but whose push fails would keep its claims. So the device's next push sends each line that it holds, but did not report, back to `pending`, and any phone can pull it again.
+- `status_at` moves only when the status changes. A line in `items` gets `list_name`, `last_seen_at`, and `last_seen_title`. A line that moves to `on_list` through `delivered` gets `list_name`. `claimed_device_id` and `claimed_at` stay as they are, except on the way back to `pending`, which clears both.
+- A repeated push changes no line state and no purchase. Only the times of the sighting move: `last_seen_at` of each line in `items`, and the device's `last_used_at`, `last_push_at`, and `reported_list_name_at`. The `packages/db` tests check this for each scenario.
+- A purchase row has `queue_id`, the line's `canonical_ingredient_id`, `item_key = 'q:' || queue_id`, the line's `title` (without the amount), and the device. The purchase time is `completedAt` when the item has one (`completed_at_source = 'reminders'`), else the push time (`'observed'`).
 
 ### Push response
 
@@ -282,7 +331,7 @@ Rules:
 {
   "version": 2,
   "ok": true,
-  "summary": "Beryl: 1 bought, 1 added. 4 of ours on the list.",
+  "summary": "Beryl: 1 bought, 1 added. 4 on the list.",
   "list": "Groceries",
   "listChanged": false,
   "seen": 2,
@@ -296,18 +345,22 @@ Rules:
 }
 ```
 
-| Field         | Meaning                                                                     |
-| ------------- | --------------------------------------------------------------------------- |
-| `list`        | The list name as stored for the device.                                     |
-| `listChanged` | `true` when the reported list name differs from the expected one.           |
-| `seen`        | Items matched to a Beryl line.                                              |
-| `delivered`   | Lines that moved from `pending` or `claimed` to `on_list`.                  |
-| `bought`      | Purchases recorded from this push.                                          |
-| `removed`     | Lines that moved to `removed`.                                              |
-| `unknown`     | Marked items with no known line.                                            |
-| `ignored`     | Unmarked items dropped by the server (`scope: "all"` only). Always a count. |
-| `skipped`     | Items with no usable title.                                                 |
-| `open`        | Beryl lines in `on_list` for this list after the push.                      |
+| Field         | Meaning                                                                                                  |
+| ------------- | -------------------------------------------------------------------------------------------------------- |
+| `list`        | The expected list name stored for the device. The first push sets it when it is empty.                   |
+| `listChanged` | `true` when the reported list name differs from the expected one.                                        |
+| `seen`        | Items matched to a Beryl line, after items with the same line id are merged.                             |
+| `delivered`   | Lines that moved from `pending` or `claimed` to `on_list`, through `items` or `delivered`.               |
+| `bought`      | Purchases recorded from this push. A line that already has a purchase records none.                      |
+| `removed`     | Lines that moved to `removed`.                                                                           |
+| `unknown`     | Marked items whose line id is not a uuid or names no line, after items with the same line id are merged. |
+| `ignored`     | Unmarked items dropped by the server (`scope: "all"` only). Always a count.                              |
+| `skipped`     | Items with no usable title.                                                                              |
+| `open`        | Beryl lines in `on_list` for this list after the push.                                                   |
+
+`grocery_sync_push_v2` returns `list`, `listChanged`, `seen`, `delivered`, `bought`, `removed`, `unknown`, and `open` (#125). The Edge Function adds `version`, `ok`, `summary`, `ignored`, and `skipped` (#127).
+
+The summary is one plain line for a notification. The acknowledge-only form says "Beryl: 3 added. 5 on the list." when lines were moved to `on_list`, and "Beryl: nothing new. 5 on the list." when none were A pull says "Beryl: 3 to add." or "Beryl: nothing to add.". In the acknowledge-only form `seen`, `bought`, `removed`, `unknown`, `ignored`, and `skipped` are 0, `delivered` is the number of lines moved to `on_list`, and `open` is the number of `on_list` lines on that list.
 
 ### Errors
 
@@ -324,14 +377,14 @@ Every error is JSON with the same shape:
 
 Some errors also have a `detail` field with one sentence.
 
-| Status | `error`              | When                                                                                                                                                                                                            |
-| ------ | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 400    | `bad_request`        | The body is not a JSON object. `items` is missing or not a list. `items` is empty without `allowEmpty: true`. `list` or `scope` is missing or not valid. `delivered` is not valid or has more than 100 entries. |
-| 401    | `unauthorized`       | The token is missing, malformed, unknown, revoked, or not for the purpose `sync`. All five look the same.                                                                                                       |
-| 404    | `not_found`          | The path does not end in `/v2/pull` or `/v2/push`.                                                                                                                                                              |
-| 405    | `method_not_allowed` | The method is not `POST`.                                                                                                                                                                                       |
-| 413    | `too_large`          | The body is over 256 KiB, or `items` has more than 500 entries.                                                                                                                                                 |
-| 500    | `server_error`       | Something else failed. Try again later.                                                                                                                                                                         |
+| Status | `error`              | When                                                                                                                                                                                                                                                                                                      |
+| ------ | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 400    | `bad_request`        | The body is not a JSON object. `items` is present but not a list. `items` is empty, or has no Beryl line id, without `allowEmpty: true`. `list` is missing or not valid. `scope` is missing or not valid when `items` is sent. `delivered` is not a list or text, or has more than 100 ids after parsing. |
+| 401    | `unauthorized`       | The token is missing, malformed, unknown, revoked, or not for the purpose `sync`. All five look the same.                                                                                                                                                                                                 |
+| 404    | `not_found`          | The path does not end in `/pull` or `/push`.                                                                                                                                                                                                                                                              |
+| 405    | `method_not_allowed` | The method is not `POST`.                                                                                                                                                                                                                                                                                 |
+| 413    | `too_large`          | The body is over 256 KiB, or `items` has more than 500 entries.                                                                                                                                                                                                                                           |
+| 500    | `server_error`       | Something else failed. Try again later.                                                                                                                                                                                                                                                                   |
 
 The Shortcut should show `summary` for an error too.
 
@@ -363,7 +416,7 @@ This section is the data plan. The #295 changes are built (`supabase/migrations/
 
 | Enum                  | Values                                               | Issue        |
 | --------------------- | ---------------------------------------------------- | ------------ |
-| `device_purpose`      | `sync`, `capture` (replaces the device role)         | #303         |
+| `device_purpose`      | `sync`, `recipes` (replaces the device role)         | #303         |
 | `grocery_buy_as`      | `pantry`, `whole`, `measured`                        | #293         |
 | `grocery_line_status` | `pending`, `claimed`, `on_list`, `bought`, `removed` | #295 (built) |
 
@@ -406,12 +459,12 @@ Production has no grocery data, so no data migration is needed. Each new column 
 
 Each function revokes execute from `public` and `anon`, and grants execute only to the roles below, in the same migration (`CLAUDE.md` rule 5). Each is `security definer` with `set search_path = ''`, except the internal helper, which is `security invoker` with the same search path.
 
-| Function                                                                                               | Execute         | What it does                                                                                                                                                                                                                                                                                                                                                           | Issue |
-| ------------------------------------------------------------------------------------------------------ | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
-| `grocery_queue_send(p_lines jsonb) returns jsonb`                                                      | `authenticated` | Built (#296). Checks that the caller is a member (`current_member_role()` is not null). Writes new lines, merges into pending lines, skips `whole` and `pantry` lines with an open line, links recipes. One transaction, under a lock, so a `whole` or `pantry` line sent twice adds no second line. A `measured` line sent twice without `mergeInto` gives two lines. | #296  |
-| `grocery_sync_pull_v2(p_token_hash text, p_max_items integer default 100) returns jsonb`               | `service_role`  | Claims and returns lines, with title, notes, and URL path composed from the line and its recipes.                                                                                                                                                                                                                                                                      | #126  |
-| `grocery_format_notes(p_titles text[]) returns text`                                                   | none            | Internal helper of the pull: the notes text, same as `formatLineNotes`. Stable, security invoker, no API grants.                                                                                                                                                                                                                                                       | #126  |
-| `grocery_sync_push_v2(p_token_hash text, p_list text, p_items jsonb, p_delivered jsonb) returns jsonb` | `service_role`  | Applies the line state rules, records purchases, stores the reported list name. Runs under an advisory lock, so two phones cannot interleave.                                                                                                                                                                                                                          | #125  |
+| Function                                                                                               | Execute         | What it does                                                                                                                                                                                                                                                                                                                                                                                                            | Issue |
+| ------------------------------------------------------------------------------------------------------ | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
+| `grocery_queue_send(p_lines jsonb) returns jsonb`                                                      | `authenticated` | Built (#296). Checks that the caller is a member (`current_member_role()` is not null). Writes new lines, merges into pending lines, skips `whole` and `pantry` lines with an open line, links recipes. One transaction, under a lock, so a `whole` or `pantry` line sent twice adds no second line. A `measured` line sent twice without `mergeInto` gives two lines.                                                  | #296  |
+| `grocery_sync_pull_v2(p_token_hash text, p_max_items integer default 100) returns jsonb`               | `service_role`  | Claims and returns lines, with title, notes, and URL path composed from the line and its recipes.                                                                                                                                                                                                                                                                                                                       | #126  |
+| `grocery_format_notes(p_titles text[]) returns text`                                                   | none            | Internal helper of the pull: the notes text, same as `formatLineNotes`. Stable, security invoker, no API grants.                                                                                                                                                                                                                                                                                                        | #126  |
+| `grocery_sync_push_v2(p_token_hash text, p_list text, p_items jsonb, p_delivered jsonb) returns jsonb` | `service_role`  | Built (#125). Applies the [line state rules](#line-states), records at most one purchase per line, stores the reported list name on the device, and sets the expected name when it is empty. Takes its own advisory lock, then the `grocery_queue_send` lock (the send locks rows in entry order), then locks rows in id order, so it cannot deadlock with a send; the pull skips locked rows. One push runs at a time. | #125  |
 
 The Edge Function does the `allowEmpty`, `scope`, and marker checks before it calls the push function. The push function never receives an unmarked item.
 
@@ -442,7 +495,7 @@ The owner decided these on 21 Nov. The full question list, with the options, is 
 - **Line identity.** The line id is in the reminder URL (`?line=`).
 - **Filter.** The phone filters on notes that start with `via Beryl`. The spike (#124) also tries a `#Beryl` tag. Beryl switches only if the tag is clearly more reliable.
 - **No old contract.** The v2 build removes `v1` (#300). Production has no devices, so there is no fallback.
-- **No groceries role.** Members are admin or editor. A device token has a purpose, `sync` or `capture`, picked when the device is added, never both (#303). The owner confirmed this, and that editors may add devices too: an editor sees and revokes the devices they added, and an admin sees and revokes every device.
+- **No groceries role.** Members are admin or editor. A device token has a purpose, `sync` or `recipes`, picked when the device is added, never both (#303). The owner confirmed this, and that editors may add devices too: an editor sees and revokes the devices they added, and an admin sees and revokes every device.
 
 ## Build order
 
@@ -472,7 +525,7 @@ Beryl stores only the SHA-256 hash of the token. A slow password hash is not nec
 
 ### Life cycle
 
-1. **Issue.** An admin or an editor opens More, then Devices, enters a name, picks a purpose, and presses "Issue token". The purpose is `sync` (grocery sync only; selected first) or `capture` (Send to Beryl only; see [Share to Beryl](share-to-beryl.md)). A token works only for its purpose, so a token in a grocery Shortcut on a shared phone cannot add recipes. The purpose cannot change later: revoke the device and add a new one. A device also stops working when the member who issued it is no longer a member: a sync token then gets 401, the same as an unknown token, and a capture token gets 403. The web server makes the token with `crypto.randomBytes`, stores the hash, and shows the token once, with a copy button. Beryl does not store or log the token. If they lose it, they issue a new device. (The purpose replaces the device role of #268; see #303. A `capture` token gets 401 from `grocery-sync`, the same as an unknown token. A `sync` token gets 403 from `capture`.)
+1. **Issue.** An admin or an editor opens More, then Devices, enters a name, picks a purpose, and presses "Issue token". The purpose is `sync` (grocery sync only; selected first) or `recipes` (Add recipes only; see [Add recipes](add-recipes.md)). A token works only for its purpose, so a token in a grocery Shortcut on a shared phone cannot add recipes. The purpose cannot change later: revoke the device and add a new one. A device also stops working when the member who issued it is no longer a member: a sync token then gets 401, the same as an unknown token, and a recipes token gets 403. The web server makes the token with `crypto.randomBytes`, stores the hash, and shows the token once, with a copy button. Beryl does not store or log the token. If they lose it, they issue a new device. (The purpose replaces the device role of #268; see #303. A `recipes` token gets 401 from `grocery-sync`, the same as an unknown token. A `sync` token gets 403 from `recipes`.)
 2. **Use.** The Shortcut sends the token in the `Authorization` header. The Edge Function checks its shape, hashes it, and passes the hash to the database. The database finds the active device with that hash, or refuses the call. Each accepted call records `last_used_at`, and `last_pull_at` or `last_push_at`.
 3. **Revoke.** An admin, or the editor who added the device, presses Revoke. The token stops working at once. A revoked device stays in the list for reference. It cannot be restored. Issue a new device instead.
 
@@ -531,11 +584,13 @@ supabase functions deploy grocery-sync --no-verify-jwt
 
 `--no-verify-jwt` does the same as the `config.toml` setting. Use it if the CLI does not read the setting.
 
-The function uses `SUPABASE_URL` and the secret key that Supabase supplies. Set `BERYL_APP_URL` (the web app's address, with no trailing slash) in the Supabase secret store before the first `v2` pull.
+The function uses `SUPABASE_URL` and the secret key that Supabase supplies. `BERYL_APP_URL` (the web app's address, with no trailing slash) is optional. Without it the `v2` pull returns paths, not full URLs. Set it in the Supabase secret store before the first real Shortcut run.
 
 ### Check after deploy
 
-Use a test device, and delete its token from your shell history after. These steps need one queued line. Send one from a recipe in Beryl first (review step, then "Send to list"). #127 adds these steps to the build.
+Use a test device, and delete its token from your shell history after. These steps need one queued line. Send one from a recipe in Beryl first (review step, then "Send to list").
+
+`BERYL_APP_URL` is optional for these steps. If it is not set, the `url` values in step 2 are paths such as `/plan?line=<id>`, not full addresses. Set it before the first real Shortcut run (see [Configuration](configuration.md#edge-function-setting)).
 
 1. In Beryl, open More, then Devices. Issue a token named "Test" with the purpose `sync`.
 2. Pull:
@@ -545,7 +600,7 @@ Use a test device, and delete its token from your shell history after. These ste
      -H "Authorization: Bearer <token>"
    ```
 
-   Expect `"ok": true` and your queued line in `items`, with a `notes` text that starts with `via Beryl` and a `url` that ends with `?line=<id>`. A second pull from the same token returns the same line. A pull from a second test device returns nothing for 10 minutes.
+   Expect `"ok": true` and your queued line in `items`, with a `notes` text that starts with `via Beryl` and a `url` that ends with `?line=<id>` (it starts with your app address when `BERYL_APP_URL` is set, and with `/` when it is not). A second pull from the same token returns the same line. A pull from a second test device returns nothing for 10 minutes.
 
 3. Push the line as open, and ack it:
 
@@ -557,7 +612,9 @@ Use a test device, and delete its token from your shell history after. These ste
 
    Expect `"seen": 1`. Open the Groceries page. The line shows as "On the list". Send the same request again and expect no change.
 
+   The acknowledge-only form: send `{"list": "Groceries", "delivered": "<line id>"}` and expect `"ok": true` and a summary like "Beryl: 1 added. 1 on the list.". Send `{"list": "Groceries", "delivered": ""}` and expect status 200 too, and so for `{"list": "Groceries"}`.
+
 4. Push the same item with `"completed": true`. Expect `"bought": 1`. Send it again and expect `"bought": 0`.
-5. Push `{"list": "Groceries", "scope": "marked", "items": []}` and expect status 400. Push it again with `"allowEmpty": true` and expect status 200.
-6. Revoke the test device. Send the pull again and expect status 401. A token with the purpose `capture` also gets 401.
+5. Push `{"list": "Groceries", "scope": "marked", "items": []}` and expect status 400. Push `{"delivered": []}` with no `list` and expect status 400. Push the empty `items` request again with `"allowEmpty": true` and expect status 200.
+6. Revoke the test device. Send the pull again and expect status 401. A token with the purpose `recipes` also gets 401.
 7. Look at the function logs. Confirm they hold no token and no item text.

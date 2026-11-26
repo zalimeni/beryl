@@ -1,7 +1,7 @@
-// GENERATED from packages/core/src/capture/draft.ts. Do not edit.
+// GENERATED from packages/core/src/add-recipes/draft.ts. Do not edit.
 // Run `pnpm --filter @beryl/core vendor:functions` after changing the source.
 
-// Turn a recipe read from a page or a caption into what the capture save
+// Turn a recipe read from a page or a caption into what the recipes save
 // function stores. Pure.
 //
 // The limits are the recipe editor's (apps/web/lib/recipes/validate.ts), so
@@ -37,8 +37,8 @@ export interface RecipeDraft {
   steps: readonly string[];
 }
 
-/** The recipe object for `capture_save_recipe`. Status and review are set by the database. */
-export interface CapturePayload {
+/** The recipe object for `recipes_save_recipe`. Status and review are set by the database. */
+export interface RecipesPayload {
   title: string;
   source_name: string | null;
   source_url: string | null;
@@ -48,7 +48,7 @@ export interface CapturePayload {
 }
 
 export type DraftCheck =
-  | { readonly ok: true; readonly recipe: CapturePayload; readonly ingredientsText: string }
+  | { readonly ok: true; readonly recipe: RecipesPayload; readonly ingredientsText: string }
   | { readonly ok: false };
 
 function optionalText(value: string | null, max: number): string | null {

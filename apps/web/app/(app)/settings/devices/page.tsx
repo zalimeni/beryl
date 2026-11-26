@@ -20,7 +20,7 @@ export default async function DevicesPage() {
     <Page back={{ href: '/settings', label: 'Settings' }}>
       <p>
         A device token lets a Shortcut on a phone reach Beryl. Pick what it is for when you issue
-        it. Grocery sync only syncs the grocery list. Send to Beryl only adds recipes from the share
+        it. Grocery sync only syncs the grocery list. Add recipes only adds recipes from the share
         sheet. To change it, revoke the token and issue a new one. Issue one token for each phone.
         Revoke a token when a phone is lost or replaced.
       </p>

@@ -71,12 +71,12 @@ A recipe with only new wordings has no marker and is not counted. Its wordings a
 
 These are problems that are not flagged lines. For example:
 
-| Kind                         | Meaning                                   |
-| ---------------------------- | ----------------------------------------- |
-| Import did not finish        | A recipe import failed.                   |
-| Capture is missing something | A capture came in without a needed piece. |
-| Grocery item not matched     | A grocery item could not be mapped.       |
-| Needs a look                 | Anything else.                            |
+| Kind                        | Meaning                                  |
+| --------------------------- | ---------------------------------------- |
+| Import did not finish       | A recipe import failed.                  |
+| Recipe is missing something | A recipe came in without a needed piece. |
+| Grocery item not matched    | A grocery item could not be mapped.      |
+| Needs a look                | Anything else.                           |
 
 Each item shows its summary, its source details, and the date it was added. Dates are in the household time zone, set under Settings, then Household. With no zone set, they are in UTC. The details come from the `detail` column. They are shown as a small list. A value is a link only if it is a web address that starts with `http://` or `https://`. Everything else is shown as plain text.
 
@@ -204,7 +204,7 @@ const result = await recordAttentionItem({
 });
 ```
 
-- `kind` is one of `import_failed`, `capture_incomplete`, `grocery_unmapped`, or `other`.
+- `kind` is one of `import_failed`, `recipe_incomplete`, `grocery_unmapped`, or `other`.
 - `summary` is one short sentence in plain words. Up to 300 characters. Longer text is shortened, not refused.
 - `detail` is an object with the source details. Put in what a person needs to understand the problem. Never put in secrets or tokens. Every admin and editor can read it.
 - `recipeId` is optional. The item is deleted when the recipe is deleted.
@@ -221,18 +221,18 @@ It acts as the signed-in user. A server job with no user, such as a sync, cannot
 
 The migration is `20261115070000_needs_attention.sql`. `20261116220000_new_ingredient_wordings.sql` adds the two views for the lists and the fourth count. `20261116230000_match_name_wording.sql` matches the other lines when the wording is the ingredient's name. The correction functions are in `20261115080000_parse_corrections.sql` and `20261115120000_corrections_gaps.sql`.
 
-| Object                         | What it is                                                                |
-| ------------------------------ | ------------------------------------------------------------------------- |
-| `attention_kind`               | Enum: `import_failed`, `capture_incomplete`, `grocery_unmapped`, `other`. |
-| `attention_items`              | One row for each problem that is not a flagged line.                      |
-| `resolve_ingredient_line()`    | Points a line at an ingredient. Runs as the caller.                       |
-| `match_ingredient_line()`      | "Match to ingredient" and its record in one step. See `corrections.md`.   |
-| `create_ingredient_for_line()` | "New ingredient" and its record in one step. See `corrections.md`.        |
-| `fix_ingredient_line()`        | Corrects a line and records it in one step. See `corrections.md`.         |
-| `record_line_correction()`     | Records a correction. Also sets or clears the flag for two kinds.         |
-| `attention_summary`            | A view with one row of counts. Runs with the caller's rights.             |
-| `lines_to_fix`                 | A view of the flagged lines to check. Runs with the caller's rights.      |
-| `unmatched_wordings`           | A view of new wordings and their counts. Runs with the caller's rights.   |
+| Object                         | What it is                                                               |
+| ------------------------------ | ------------------------------------------------------------------------ |
+| `attention_kind`               | Enum: `import_failed`, `recipe_incomplete`, `grocery_unmapped`, `other`. |
+| `attention_items`              | One row for each problem that is not a flagged line.                     |
+| `resolve_ingredient_line()`    | Points a line at an ingredient. Runs as the caller.                      |
+| `match_ingredient_line()`      | "Match to ingredient" and its record in one step. See `corrections.md`.  |
+| `create_ingredient_for_line()` | "New ingredient" and its record in one step. See `corrections.md`.       |
+| `fix_ingredient_line()`        | Corrects a line and records it in one step. See `corrections.md`.        |
+| `record_line_correction()`     | Records a correction. Also sets or clears the flag for two kinds.        |
+| `attention_summary`            | A view with one row of counts. Runs with the caller's rights.            |
+| `lines_to_fix`                 | A view of the flagged lines to check. Runs with the caller's rights.     |
+| `unmatched_wordings`           | A view of new wordings and their counts. Runs with the caller's rights.  |
 
 Access:
 

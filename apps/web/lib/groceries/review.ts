@@ -1,0 +1,120 @@
+import 'server-only';
+import type { OpenLineWithText, RecipeLineInput } from '@beryl/core';
+import { createGroceriesClient } from './db';
+import type { CatalogSave } from './review-input';
+
+export interface ReviewRecipe {
+  id: string;
+  title: string;
+}
+
+export interface ReviewData {
+  /** The recipes that exist, in the order asked. */
+  recipes: ReviewRecipe[];
+  lines: RecipeLineInput[];
+  /** Beryl's own open lines: pending, claimed, on_list. */
+  openLines: OpenLineWithText[];
+}
+
+const OPEN_STATES = ['pending', 'claimed', 'on_list'] as const;
+
+/**
+ * The recipe lines with their catalog ingredient and its kind, and the open
+ * Beryl lines (#22). Read fresh on every call: the page loads it, and the send
+ * loads it again, so a send by another member or a phone claim in between is
+ * seen. Throws on a database error.
+ */
+export async function loadReview(recipeIds: readonly string[]): Promise<ReviewData> {
+  const supabase = await createGroceriesClient();
+  const [recipes, ingredients, open] = await Promise.all([
+    supabase
+      .from('recipes')
+      .select('id, title')
+      .in('id', [...recipeIds]),
+    supabase
+      .from('recipe_ingredients')
+      .select(
+        'recipe_id, position, canonical_ingredient_id, item, original_text, quantity, quantity_max, unit, canonical_ingredients(name, buy_as)',
+      )
+      .in('recipe_id', [...recipeIds])
+      .order('position'),
+    supabase
+      .from('grocery_queue')
+      .select('id, status, canonical_ingredient_id, item_norm, buy_as, amounts, amount_text')
+      .in('status', [...OPEN_STATES])
+      .order('created_at'),
+  ]);
+  for (const [name, result] of [
+    ['recipes', recipes],
+    ['recipe lines', ingredients],
+    ['open lines', open],
+  ] as const) {
+    if (result.error) throw new Error(`load review ${name}`, { cause: result.error });
+  }
+
+  const found = new Map((recipes.data ?? []).map((r) => [r.id, r.title]));
+  const ordered = recipeIds
+    .filter((id) => found.has(id))
+    .map((id) => ({ id, title: found.get(id) as string }));
+  const rank = new Map(ordered.map((r, i) => [r.id, i]));
+
+  const lines: RecipeLineInput[] = (ingredients.data ?? [])
+    .filter((row) => rank.has(row.recipe_id))
+    .sort(
+      (a, b) =>
+        (rank.get(a.recipe_id) ?? 0) - (rank.get(b.recipe_id) ?? 0) || a.position - b.position,
+    )
+    .map((row) => ({
+      recipeId: row.recipe_id,
+      recipeTitle: found.get(row.recipe_id) as string,
+      position: row.position,
+      canonicalIngredientId: row.canonical_ingredient_id,
+      ingredientName: row.canonical_ingredients?.name ?? null,
+      item: row.item,
+      originalText: row.original_text,
+      quantity: row.quantity,
+      quantityMax: row.quantity_max,
+      unit: row.unit,
+      buyAs: row.canonical_ingredients?.buy_as ?? null,
+      reviewReason: null,
+    }));
+
+  const openLines: OpenLineWithText[] = (open.data ?? [])
+    .filter(
+      (row) => row.status === 'pending' || row.status === 'claimed' || row.status === 'on_list',
+    )
+    .map((row) => ({
+      id: row.id,
+      status: row.status as 'pending' | 'claimed' | 'on_list',
+      canonicalIngredientId: row.canonical_ingredient_id,
+      itemNorm: row.item_norm,
+      buyAs: row.buy_as,
+      amounts: row.amounts,
+      amountText: row.amount_text,
+    }));
+
+  return { recipes: ordered, lines, openLines };
+}
+
+/**
+ * Save the kinds that the person picked under "Not sure" to the catalog.
+ * Only a row with no kind yet changes, so a kind that someone set in the
+ * meantime stays. Admins and editors may update `canonical_ingredients`
+ * under RLS. Returns how many rows were saved. Throws on a database error.
+ */
+export async function saveCatalogKinds(saves: readonly CatalogSave[]): Promise<number> {
+  if (saves.length === 0) return 0;
+  const supabase = await createGroceriesClient();
+  let saved = 0;
+  for (const s of saves) {
+    const { data, error } = await supabase
+      .from('canonical_ingredients')
+      .update({ buy_as: s.kind })
+      .eq('id', s.canonicalIngredientId)
+      .is('buy_as', null)
+      .select('id');
+    if (error) throw new Error('save catalog kind', { cause: error });
+    saved += data.length;
+  }
+  return saved;
+}

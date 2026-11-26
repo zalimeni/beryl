@@ -44,3 +44,21 @@ export {
   type OpenLineInput,
   type RecipeLineInput,
 } from './combine';
+export {
+  buildSendEntries,
+  cutText,
+  groupId,
+  groupItemNorm,
+  mergeSendAmounts,
+  parseStoredAmounts,
+  SEND_AMOUNTS_LIMIT,
+  SEND_LINES_LIMIT,
+  SEND_RECIPES_LIMIT,
+  SEND_TEXT_LIMIT,
+  type GroupChoice,
+  type MergedAmounts,
+  type OpenLineAmounts,
+  type OpenLineWithText,
+  type SendBuild,
+  type SendEntry,
+} from './merge-send';

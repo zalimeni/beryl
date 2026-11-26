@@ -76,7 +76,7 @@ describe('partialRecipeItem', () => {
 
   it('links the recipe and holds the address without credentials', () => {
     expect(partialRecipeItem(id, 'https://u:p@recipes.example/a#top')).toEqual({
-      kind: 'capture_incomplete',
+      kind: 'recipe_incomplete',
       summary: 'Recipe may be incomplete: the site shows only a preview.',
       detail: { reason: 'preview-only', url: 'https://recipes.example/a' },
       recipeId: id,

@@ -60,7 +60,7 @@ test.describe('journeys', () => {
     await page.getByRole('link', { name: /Devices/ }).click();
     await expect(page).toHaveURL(/\/settings\/devices/);
     const purpose = page.getByLabel('Used for');
-    await expect(purpose.locator('option')).toHaveText(['Grocery sync', 'Send to Beryl']);
+    await expect(purpose.locator('option')).toHaveText(['Grocery sync', 'Add recipes']);
     await expect(purpose).toHaveValue('sync');
   });
 

@@ -1,6 +1,6 @@
 // The Node side of the page fetch: the real network, handed to the guarded
 // fetch in `@beryl/core`. The guard and the fetch live there, shared with the
-// capture Edge Function, so there is one copy of that code to keep right.
+// recipes Edge Function, so there is one copy of that code to keep right.
 //
 // This file must only run on the server. It has no `server-only` import so
 // that tests can load it, but it uses `node:dns`, which a browser bundle

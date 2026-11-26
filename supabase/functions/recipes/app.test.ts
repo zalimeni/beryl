@@ -1,4 +1,4 @@
-// Tests for the capture function's wiring: key selection, the PostgREST
+// Tests for the recipes function's wiring: key selection, the PostgREST
 // calls, the guarded page fetch, and error mapping. Request handling itself
 // is tested by Vitest in packages/core. These run under Deno with a fake
 // fetch and a fake name lookup. Every site and token here is made up.
@@ -38,13 +38,13 @@ interface Seen {
 type RpcAnswer = { status: number; body: unknown };
 
 const RPC_OK: Record<string, RpcAnswer> = {
-  capture_begin: { status: 200, body: { existing: null } },
-  capture_catalog: { status: 200, body: [] },
-  capture_save_recipe: {
+  recipes_begin: { status: 200, body: { existing: null } },
+  recipes_catalog: { status: 200, body: [] },
+  recipes_save_recipe: {
     status: 200,
     body: { id: RECIPE_ID, title: 'Lentil soup', already: false },
   },
-  capture_record_failure: { status: 200, body: { recorded: true } },
+  recipes_record_failure: { status: 200, body: { recorded: true } },
 };
 
 /** A fake fetch: PostgREST calls get `rpc` answers, any other address gets the page. */
@@ -72,7 +72,7 @@ function fakeFetch(
 }
 
 const share = (body: unknown = { url: PAGE_URL }, token: string = TOKEN) =>
-  new Request(`${URL_BASE}/functions/v1/capture/v1/capture`, {
+  new Request(`${URL_BASE}/functions/v1/recipes/v1/recipes`, {
     method: 'POST',
     headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
     body: JSON.stringify(body),
@@ -92,7 +92,7 @@ Deno.test('a shared recipe link is saved and its title returned', async () => {
   assertEquals(body.summary, 'Beryl: saved "Lentil soup" to try.');
   assertEquals(
     rpcCalls(seen).map((call) => call.url.slice(`${URL_BASE}/rest/v1/rpc/`.length)),
-    ['capture_begin', 'capture_catalog', 'capture_save_recipe'],
+    ['recipes_begin', 'recipes_catalog', 'recipes_save_recipe'],
   );
   assertEquals(
     pageCalls(seen).map((call) => call.url),
@@ -151,7 +151,7 @@ Deno.test('a name that resolves to a private address is not fetched', async () =
 
 Deno.test('an unknown device gets 401 and nothing is fetched', async () => {
   const seen: Seen[] = [];
-  const rpc = { ...RPC_OK, capture_begin: { status: 401, body: { code: '28000' } } };
+  const rpc = { ...RPC_OK, recipes_begin: { status: 401, body: { code: '28000' } } };
   const response = await createApp(newStyle, fakeFetch(seen, rpc), publicResolve)(share());
   assertEquals(response.status, 401);
   await response.body?.cancel();
@@ -160,7 +160,7 @@ Deno.test('an unknown device gets 401 and nothing is fetched', async () => {
 
 Deno.test('a sync device gets 403 and nothing is fetched', async () => {
   const seen: Seen[] = [];
-  const rpc = { ...RPC_OK, capture_begin: { status: 403, body: { code: 'BR403' } } };
+  const rpc = { ...RPC_OK, recipes_begin: { status: 403, body: { code: 'BR403' } } };
   const response = await createApp(newStyle, fakeFetch(seen, rpc), publicResolve)(share());
   assertEquals(response.status, 403);
   await response.body?.cancel();
@@ -169,7 +169,7 @@ Deno.test('a sync device gets 403 and nothing is fetched', async () => {
 
 Deno.test('a device over its rate limit gets 429', async () => {
   const seen: Seen[] = [];
-  const rpc = { ...RPC_OK, capture_begin: { status: 400, body: { code: '53400' } } };
+  const rpc = { ...RPC_OK, recipes_begin: { status: 400, body: { code: '53400' } } };
   const response = await createApp(newStyle, fakeFetch(seen, rpc), publicResolve)(share());
   assertEquals(response.status, 429);
   await response.body?.cancel();
@@ -177,7 +177,7 @@ Deno.test('a device over its rate limit gets 429', async () => {
 
 Deno.test('a request with no token gets 401 before any call', async () => {
   const seen: Seen[] = [];
-  const request = new Request(`${URL_BASE}/functions/v1/capture/v1/capture`, {
+  const request = new Request(`${URL_BASE}/functions/v1/recipes/v1/recipes`, {
     method: 'POST',
     body: JSON.stringify({ url: PAGE_URL }),
   });
@@ -227,7 +227,7 @@ Deno.test('clipboard text never saves a page that has no recipe', async () => {
   const body = await (await app(share({ url: PAGE_URL, text: CLIPBOARD_RECIPE }))).json();
   assertEquals(body.result, 'to_fix');
   const names = rpcCalls(seen).map((call) => call.url.slice(`${URL_BASE}/rest/v1/rpc/`.length));
-  assertEquals(names, ['capture_begin', 'capture_record_failure']);
+  assertEquals(names, ['recipes_begin', 'recipes_record_failure']);
   const failure = rpcCalls(seen).at(-1)?.body as { shared_text: string };
   assertEquals(failure.shared_text, CLIPBOARD_RECIPE);
 });

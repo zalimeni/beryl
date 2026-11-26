@@ -1,14 +1,14 @@
-# Share to Beryl
+# Add recipes
 
-This page describes how a recipe link goes from the iPhone share sheet straight into Beryl, with no Safari and no sign-in. It gives the Shortcut build steps, the contract of the `capture` Edge Function, what Beryl saves, the security checks, and how to deploy.
+This page describes how a recipe link goes from the iPhone share sheet straight into Beryl, with no Safari and no sign-in. It gives the Shortcut build steps, the contract of the `recipes` Edge Function, what Beryl saves, the security checks, and how to deploy.
 
 Issue: #252. The older path, which opens the Import page in Safari, is in [Install](install.md).
 
 ## What happens
 
-1. In Instagram, Safari, or any app, you press Share, then **Send to Beryl**.
+1. In Instagram, Safari, or any app, you press Share, then **Add recipes**.
 2. The Shortcut reads the clipboard. If you copied a caption first, it goes along with the link.
-3. The Shortcut posts the link, the clipboard text, and where the text came from to the `capture` Edge Function with a device token.
+3. The Shortcut posts the link, the clipboard text, and where the text came from to the `recipes` Edge Function with a device token.
 4. Beryl reads the recipe and answers with one line. The Shortcut shows it in a notification.
 
 What Beryl does with the link:
@@ -29,15 +29,15 @@ The notification lines:
 
 ## Build the Shortcut
 
-You need a Send to Beryl device token. An admin or an editor issues one in More, then Devices, and picks "Send to Beryl" under "Used for". A Grocery sync token cannot share. See "Who may share" below.
+You need an Add recipes device token. An admin or an editor issues one in More, then Devices, and picks "Add recipes" under "Used for". A Grocery sync token cannot share. See "Who may share" below.
 
-In the Shortcuts app, make a new Shortcut named **Send to Beryl**:
+In the Shortcuts app, make a new Shortcut named **Add recipes**:
 
 1. Open the Shortcut's details (the **i** button). Turn on **Show in Share Sheet**. Under **Share Sheet Types**, choose **URLs** and **Text** only.
 2. Set **If there is no input** to **Stop and Respond**.
 3. Add **Get Clipboard**.
 4. Add **Get Contents of URL**:
-   - URL: `<your-supabase-url>/functions/v1/capture/v1/capture`
+   - URL: `<your-supabase-url>/functions/v1/recipes/v1/recipes`
    - Method: **POST**
    - Headers: `Authorization` = `Bearer <device token>`
    - Request Body: **JSON**, with two **Text** fields:
@@ -49,17 +49,17 @@ In the Shortcuts app, make a new Shortcut named **Send to Beryl**:
 
 Replace `<your-supabase-url>` with the project URL and `<device token>` with the token. Never put either in the repo, an issue, or a chat. The token is a secret: anyone who has it can add recipes until the device is revoked.
 
-From Instagram: if the post may be behind a sign-in wall, first press **...**, then copy the caption. Then press **Copy link** and paste it under the caption, so the copied text has the post's link. Then press Share, then **Send to Beryl**. Beryl saves from the copied text only when it has this post's link (or the request has `text_source` = `share`, see the contract), so old clipboard text is never saved as the wrong recipe. When it does not, the post goes to To fix with the text, and you can fix it there.
+From Instagram: if the post may be behind a sign-in wall, first press **...**, then copy the caption. Then press **Copy link** and paste it under the caption, so the copied text has the post's link. Then press Share, then **Add recipes**. Beryl saves from the copied text only when it has this post's link (or the request has `text_source` = `share`, see the contract), so old clipboard text is never saved as the wrong recipe. When it does not, the post goes to To fix with the text, and you can fix it there.
 
 Owner test, not done yet: share a real Instagram post from the iPhone, and check the notification and the recipe. **Not confirmed.**
 
 ## Contract
 
-One endpoint on the Supabase Edge Function `capture`:
+One endpoint on the Supabase Edge Function `recipes`:
 
 | Call    | Method | Path          |
 | ------- | ------ | ------------- |
-| Capture | `POST` | `/v1/capture` |
+| Recipes | `POST` | `/v1/recipes` |
 
 `v1` is the contract version. A change that breaks the Shortcut gets a new version.
 
@@ -98,16 +98,16 @@ Every response is JSON with `version`, `ok`, and a one-line `summary`. A success
 
 ### Errors
 
-| Status | `error`              | When                                                                                                                                               |
-| ------ | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 400    | `bad_request`        | The body is not a JSON object, or it has no acceptable link.                                                                                       |
-| 401    | `unauthorized`       | No token, a token of the wrong shape, an unknown token, or a revoked device.                                                                       |
-| 403    | `forbidden`          | The device is not a Send to Beryl (`capture`) device, or its issuer is no longer a member (SQLSTATE `BR403`). Any other permission error is a 500. |
-| 404    | `not_found`          | The path does not end in `/v1/capture`.                                                                                                            |
-| 405    | `method_not_allowed` | Not `POST`.                                                                                                                                        |
-| 413    | `too_large`          | The body is over 64 KB.                                                                                                                            |
-| 429    | `rate_limited`       | The device made 30 requests in the last hour. `Retry-After` is 3600.                                                                               |
-| 500    | `server_error`       | Anything else. The summary says to try again later. The log holds only a code.                                                                     |
+| Status | `error`              | When                                                                                                                               |
+| ------ | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| 400    | `bad_request`        | The body is not a JSON object, or it has no acceptable link.                                                                       |
+| 401    | `unauthorized`       | No token, a token of the wrong shape, an unknown token, or a revoked device.                                                       |
+| 403    | `forbidden`          | The device is not a `recipes` device, or its issuer is no longer a member (SQLSTATE `BR403`). Any other permission error is a 500. |
+| 404    | `not_found`          | The path does not end in `/v1/recipes`.                                                                                            |
+| 405    | `method_not_allowed` | Not `POST`.                                                                                                                        |
+| 413    | `too_large`          | The body is over 64 KB.                                                                                                            |
+| 429    | `rate_limited`       | The device made 30 requests in the last hour. `Retry-After` is 3600.                                                               |
+| 500    | `server_error`       | Anything else. The summary says to try again later. The log holds only a code.                                                     |
 
 Every 401 looks the same, whatever was wrong with the token. No error repeats the link, the text, or anything from the page.
 
@@ -125,53 +125,54 @@ Every 401 looks the same, whatever was wrong with the token. No error repeats th
 
 ## Who may share
 
-The `capture` function uses the devices in More, then Devices (`grocery_devices`). Each device has a purpose, picked when it is added and never changed. No token does both (#303):
+The `recipes` function uses the devices in More, then Devices (`grocery_devices`). Each device has a purpose, picked when it is added and never changed. No token does both (#303):
 
-| Purpose   | Label in the app | Grocery sync | Share to Beryl |
-| --------- | ---------------- | ------------ | -------------- |
-| `sync`    | Grocery sync     | Yes          | No (403)       |
-| `capture` | Send to Beryl    | No (401)     | Yes            |
+| Purpose   | Label in the app | Grocery sync | Add recipes |
+| --------- | ---------------- | ------------ | ----------- |
+| `sync`    | Grocery sync     | Yes          | No (403)    |
+| `recipes` | Add recipes      | No (401)     | Yes         |
 
-Grocery sync is selected first in the picker, so a device made for the grocery Shortcut cannot add recipes unless the person adding it picks Send to Beryl.
+Grocery sync is selected first in the picker, so a device made for the grocery Shortcut cannot add recipes unless the person adding it picks Add recipes.
 
-A device works only while the member who issued it is a member now. So a Send to Beryl device stops at once when its issuer is removed, and works again if they are added back. Admins and editors may add devices. An editor sees and revokes only the devices they added; an admin sees and revokes every device. A device's purpose cannot be changed later. Revoke it and add a new one.
+A device works only while the member who issued it is a member now. So an Add recipes device stops at once when its issuer is removed, and works again if they are added back. Admins and editors may add devices. An editor sees and revokes only the devices they added; an admin sees and revokes every device. A device's purpose cannot be changed later. Revoke it and add a new one.
 
-Until 21 Nov a device had a member role instead (`groceries` or `editor`, #268). The migration of #303 gave each `groceries` device the purpose `sync` and each `editor` device the purpose `capture`.
+Until 21 Nov a device had a member role instead (`groceries` or `editor`, #268). The migration of #303 gave each `groceries` device the purpose `sync` and each `editor` device the purpose now called `recipes`. On 25 Nov that purpose got its present name, because the old name was ambiguous. The same migration renamed the database functions and the rate-limit table to match.
 
 ## Security
 
 - **Device token.** The function checks the token's shape before it reads the body, then hashes it with SHA-256. Only the hash goes to the database, which finds the device by hash (see "Device tokens" in [Grocery sync](grocery-sync.md)). No code compares secrets, so no constant-time compare is needed. The function never logs a token, a header, a link, or shared text.
-- **Purpose.** On every call, inside each function, the database checks that the device is a `capture` device and that its issuer is a member now, and refuses it otherwise.
+- **Purpose.** On every call, inside each function, the database checks that the device is a `recipes` device and that its issuer is a member now, and refuses it otherwise.
 - **Order of checks.** Route, method, token shape, body size, then one database call that checks the device, its purpose and issuer, and the rate limit. Only after that does the function fetch a page.
-- **Rate limit.** 30 requests per device per hour, in `capture_rate_limits`. A refused request does not raise the count past the limit.
+- **Rate limit.** 30 requests per device per hour, in `recipes_rate_limits`. A refused request does not raise the count past the limit.
 - **SSRF.** Pages are fetched with the URL import's guard, copied into `packages/core/src/recipe-import/url-guard.ts` and `fetch-page.ts`: https only, public names only, every resolved address checked (private, loopback, link-local, metadata, and other special ranges are refused), redirects followed by hand and checked again, 8 seconds, 2 MB, HTML only, no cookies and no credentials. The secret key is never sent to a page.
 - **Residual risk: DNS rebinding.** As in the URL import, the name is resolved, checked, and then resolved again by `fetch`. Accepted for the same reason: only devices that a member issued can reach the fetch.
 - **Name lookup.** The function resolves names with `Deno.resolveDns` (A and AAAA). If the lookup fails, the page is refused and the link goes to To fix. That `Deno.resolveDns` works on the hosted Edge Runtime is **Not confirmed**.
 - **Untrusted text.** Page and clipboard text is read as data. Only the recipe fields read from it are saved. To fix keeps the copied text as a JSON string, which the To fix page shows as plain text. A title in a notification is cleaned of control and direction characters and cut to 80 characters.
-- **Least privilege.** The secret key can call only the four capture functions and the grocery-sync functions for this purpose. Each takes the token hash and refuses without a valid device. The save function reads only six recipe keys, always saves as To try and not reviewed, and repeats the editor's limits.
+- **Least privilege.** The secret key can call only the four recipes functions and the grocery-sync functions for this purpose. Each takes the token hash and refuses without a valid device. The save function reads only six recipe keys, always saves as To try and not reviewed, and repeats the editor's limits.
 
 ## What Beryl stores
 
-- A recipe, through `save_recipe`, the same save path as every import. With it, a `capture_incomplete` To fix item when the page shows only a preview.
+- A recipe, through `save_recipe`, the same save path as every import. With it, a `recipe_incomplete` To fix item when the page shows only a preview.
 - Or an `import_failed` To fix item with `detail` = `{url, reason, source: "share", text}`. The link has no user name, password, or fragment.
 - `grocery_devices.last_used_at` on each accepted call.
-- `capture_rate_limits`: one row per device with the window start and the count. No API role can read it.
+- `recipes_rate_limits`: one row per device with the window start and the count. No API role can read it.
 
 ## How the parts fit
 
 | Part                                                            | What it does                                                                 |
 | --------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `packages/core/src/capture/handler.ts`                          | The request handler: checks, reading, and responses. Pure; tested by Vitest. |
-| `packages/core/src/capture/draft.ts`                            | Recipe limits, ingredient rows, and link variants.                           |
-| `packages/core/src/capture/summary.ts`                          | Notification and To fix text.                                                |
+| `packages/core/src/add-recipes/handler.ts`                      | The request handler: checks, reading, and responses. Pure; tested by Vitest. |
+| `packages/core/src/add-recipes/draft.ts`                        | Recipe limits, ingredient rows, and link variants.                           |
+| `packages/core/src/add-recipes/summary.ts`                      | Notification and To fix text.                                                |
 | `packages/core/src/recipe-import/url-guard.ts`, `fetch-page.ts` | The SSRF guard and guarded fetch, ported from the web app.                   |
-| `supabase/functions/capture/app.ts`                             | Builds the handler: the secret key, PostgREST calls, fetch, the name lookup. |
-| `supabase/functions/capture/core/`                              | Generated copies of the core files. Do not edit.                             |
+| `supabase/functions/recipes/app.ts`                             | Builds the handler: the secret key, PostgREST calls, fetch, the name lookup. |
+| `supabase/functions/recipes/core/`                              | Generated copies of the core files. Do not edit.                             |
 | `supabase/migrations/20261121170000_capture_share.sql`          | The rate-limit table and the four functions.                                 |
+| `supabase/migrations/20261125185310_rename_to_recipes.sql`      | The renames to `recipes`: the purpose, the table, and the functions.         |
 
 ### Shared code
 
-The function runs the shared core code directly. Its files are copied into `supabase/functions/capture/core/` by `pnpm --filter @beryl/core vendor:functions`, as for grocery-sync. The list is `CAPTURE` in `packages/core/src/groceries/vendor/vendor.ts`. This keeps the function on the same reader, parser, and guard as the web app, needs no server-to-server secret, and keeps the web app out of the path.
+The function runs the shared core code directly. Its files are copied into `supabase/functions/recipes/core/` by `pnpm --filter @beryl/core vendor:functions`, as for grocery-sync. The list is `ADD_RECIPES` in `packages/core/src/groceries/vendor/vendor.ts`. This keeps the function on the same reader, parser, and guard as the web app, needs no server-to-server secret, and keeps the web app out of the path.
 
 The web app still has its own copy of the URL guard and the fetch in `apps/web/lib/recipes/import/`. The core copies pass the web copies' tests. Moving the web app to the core copies is a follow-up.
 
@@ -181,10 +182,10 @@ The function is declared in `supabase/config.toml` with `verify_jwt = false`, so
 
 The function reads `SUPABASE_URL` and the secret key (`SUPABASE_SECRET_KEYS`, else `SUPABASE_SERVICE_ROLE_KEY`) from the Edge Function environment. Supabase sets them. No other secret is needed.
 
-To deploy by hand: `supabase functions deploy capture --no-verify-jwt`.
+To deploy by hand: `supabase functions deploy recipes --no-verify-jwt`.
 
 Check after deploy: a request with no token gets 401.
 
 ```bash
-curl -s -X POST "<your-supabase-url>/functions/v1/capture/v1/capture" -d '{}'
+curl -s -X POST "<your-supabase-url>/functions/v1/recipes/v1/recipes" -d '{}'
 ```

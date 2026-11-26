@@ -154,6 +154,14 @@ export default async function RecipePage({
 
       <QuickActions recipeId={recipe.id} status={recipe.status} rating={recipe.rating} />
 
+      {groups.length > 0 ? (
+        <p>
+          <Link href={`/groceries/review?recipes=${recipe.id}`} className="btn btn-secondary">
+            Add to groceries
+          </Link>
+        </p>
+      ) : null}
+
       <section aria-labelledby="ingredients-heading">
         <h2 id="ingredients-heading">Ingredients</h2>
         {groups.length === 0 ? <p className="hint">{VOICE.noneWrittenDown}</p> : null}
