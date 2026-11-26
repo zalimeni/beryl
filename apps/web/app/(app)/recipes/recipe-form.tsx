@@ -33,6 +33,7 @@ import {
 import { INCOMPLETE_FIELD, INCOMPLETE_PREVIEW } from '../../../lib/recipes/import/partial';
 import { IMAGE_SOURCE_FIELD } from '../../../lib/recipes/images/paths';
 import { saveRecipeAction } from './actions';
+import { BuyAsLines } from './buy-as-lines';
 
 interface RecipeFormProps {
   /** Set when editing. Null creates a new recipe. */
@@ -257,6 +258,13 @@ export function RecipeForm({
         </p>
         {fieldError('ingredients')}
       </div>
+
+      <BuyAsLines
+        textareaId="ingredients"
+        initialText={values.ingredients}
+        initialValue={values.buyAs}
+        error={errors.buyAs}
+      />
 
       <div className="field">
         <label htmlFor="steps">Steps</label>
