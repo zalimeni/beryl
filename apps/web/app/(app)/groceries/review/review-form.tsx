@@ -21,7 +21,18 @@ import {
   sendBlockedReason,
 } from '../../../../lib/groceries/review-view';
 import { shortcutRunUrl } from '../../../../lib/groceries/shortcut';
-import { sendReview, type SendReviewResult } from '../actions';
+import {
+  removeConfirmText,
+  catalogIdOf,
+  type FixResult,
+} from '../../../../lib/groceries/review-fix';
+import {
+  removeLineFromRecipe,
+  sendReview,
+  setKindAlways,
+  undoRemoveLine,
+  type SendReviewResult,
+} from '../actions';
 
 interface Props {
   recipeIds: string[];
@@ -59,6 +70,59 @@ export function ReviewForm({ recipeIds, lines, openLines, backHref, backLabel }:
       ),
       ...g.sources.map((s) => ({ recipeId: s.recipeId, position: s.position, kind })),
     ]);
+
+  const [notice, setNotice] = useState<{
+    result: FixResult;
+    undo?: { recipeId: string; text: string };
+  } | null>(null);
+  const [confirming, setConfirming] = useState<string | null>(null);
+  const [alwaysKind, setAlwaysKind] = useState<Record<string, GroceryBuyAs>>({});
+
+  // A fix changes stored data. Show what happened, drop the picks and ticks
+  // that no longer fit, and read everything again.
+  const fix = (
+    run: () => Promise<FixResult>,
+    after: { groupId?: string; recipeId?: string; sources?: DraftGroup['sources'] },
+  ) => {
+    if (pending) return;
+    startTransition(async () => {
+      let res: FixResult;
+      try {
+        res = await run();
+      } catch {
+        res = { status: 'error', message: 'Something went wrong. Try again.' };
+      }
+      setConfirming(null);
+      setNotice({
+        result: res,
+        undo:
+          res.status === 'ok' && res.undoText !== undefined && res.recipeId
+            ? { recipeId: res.recipeId, text: res.undoText }
+            : undefined,
+      });
+      if (res.status === 'ok') {
+        // Line positions can shift after a removal, so picks for that recipe go.
+        const gone = after.recipeId;
+        const own = after.sources ?? [];
+        setPicks((prev) =>
+          prev.filter(
+            (p) =>
+              p.recipeId !== gone &&
+              !own.some((o) => o.recipeId === p.recipeId && o.position === p.position),
+          ),
+        );
+        const id = after.groupId;
+        if (id) {
+          setEdits((prev) => {
+            const next = { ...prev };
+            delete next[id];
+            return next;
+          });
+        }
+      }
+      router.refresh();
+    });
+  };
 
   const send = () => {
     if (pending || blocked) return;
@@ -106,6 +170,108 @@ export function ReviewForm({ recipeIds, lines, openLines, backHref, backLabel }:
 
   const notSure = draft.filter((g) => g.notSure);
   const rest = draft.filter((g) => !g.notSure);
+
+  const menu = (g: DraftGroup, id: string) => {
+    const catalogId = catalogIdOf(g.key);
+    const chosen = alwaysKind[id] ?? g.buyAs ?? 'whole';
+    return (
+      <details className="review-menu">
+        <summary>Fix {g.name}</summary>
+        {catalogId ? (
+          <>
+            <div className="field">
+              <label htmlFor={`always-${id}`}>Buy {g.name} as</label>
+              <select
+                id={`always-${id}`}
+                value={chosen}
+                disabled={pending}
+                onChange={(e) =>
+                  setAlwaysKind((prev) => ({ ...prev, [id]: e.target.value as GroceryBuyAs }))
+                }
+              >
+                {KINDS.map((k) => (
+                  <option key={k} value={k}>
+                    {KIND_LABELS[k]}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                disabled={pending}
+                onClick={() =>
+                  fix(() => setKindAlways({ canonicalIngredientId: catalogId, kind: chosen }), {
+                    groupId: id,
+                    sources: g.sources,
+                  })
+                }
+              >
+                Always
+              </button>
+            </div>
+          </>
+        ) : (
+          <p className="hint">This line has no catalog ingredient, so its kind cannot be saved.</p>
+        )}
+        <button
+          type="button"
+          className="btn btn-secondary"
+          disabled={pending || !choices[id]?.ticked}
+          onClick={() => edit(g, { ticked: false })}
+        >
+          Have it
+        </button>
+        {g.sources.map((src) => {
+          const line = lines.find(
+            (l) => l.recipeId === src.recipeId && l.position === src.position,
+          );
+          if (!line) return null;
+          const lineId = `${src.recipeId}:${src.position}`;
+          return confirming === lineId ? (
+            <div key={lineId} role="group" aria-label={`Remove ${line.originalText}`}>
+              <p>{removeConfirmText(line.originalText, line.recipeTitle)}</p>
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={pending}
+                onClick={() =>
+                  fix(
+                    () =>
+                      removeLineFromRecipe({
+                        recipeId: src.recipeId,
+                        position: src.position,
+                        originalText: line.originalText,
+                      }),
+                    { recipeId: src.recipeId, groupId: id },
+                  )
+                }
+              >
+                Remove
+              </button>{' '}
+              <button
+                type="button"
+                className="btn btn-secondary"
+                disabled={pending}
+                onClick={() => setConfirming(null)}
+              >
+                Cancel
+              </button>
+            </div>
+          ) : (
+            <button
+              key={lineId}
+              type="button"
+              className="btn btn-secondary"
+              disabled={pending}
+              onClick={() => setConfirming(lineId)}
+            >
+              {g.sources.length > 1 ? `Remove from ${line.recipeTitle}` : 'Remove from recipe'}
+            </button>
+          );
+        })}
+      </details>
+    );
+  };
 
   const row = (g: DraftGroup) => {
     const id = groupId(g);
@@ -158,6 +324,7 @@ export function ReviewForm({ recipeIds, lines, openLines, backHref, backLabel }:
             />
           </div>
         ) : null}
+        {menu(g, id)}
         <div className="field">
           <label htmlFor={`kind-${id}`}>Kind for {g.name}</label>
           <select
@@ -190,6 +357,31 @@ export function ReviewForm({ recipeIds, lines, openLines, backHref, backLabel }:
         send();
       }}
     >
+      {notice ? (
+        <p
+          role={notice.result.status === 'error' ? 'alert' : 'status'}
+          className={notice.result.status === 'error' ? 'error' : 'hint'}
+        >
+          {notice.result.message}{' '}
+          {notice.undo ? (
+            <button
+              type="button"
+              className="btn btn-secondary"
+              disabled={pending}
+              onClick={() => {
+                const undo = notice.undo;
+                if (undo) {
+                  fix(() => undoRemoveLine({ recipeId: undo.recipeId, text: undo.text }), {
+                    recipeId: undo.recipeId,
+                  });
+                }
+              }}
+            >
+              Undo
+            </button>
+          ) : null}
+        </p>
+      ) : null}
       {notSure.length > 0 ? (
         <section aria-labelledby="not-sure-heading">
           <h2 id="not-sure-heading">Not sure</h2>

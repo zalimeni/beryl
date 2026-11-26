@@ -1,5 +1,5 @@
 import 'server-only';
-import type { OpenLineWithText, RecipeLineInput } from '@beryl/core';
+import type { GroceryBuyAs, OpenLineWithText, RecipeLineInput } from '@beryl/core';
 import { createGroceriesClient } from './db';
 import type { CatalogSave } from './review-input';
 
@@ -117,4 +117,24 @@ export async function saveCatalogKinds(saves: readonly CatalogSave[]): Promise<n
     saved += data.length;
   }
   return saved;
+}
+
+/**
+ * Set the kind on a catalog ingredient, replacing any kind it has: "Buy as…
+ * Always" and "Have it" in the review step. Admins and editors may update
+ * `canonical_ingredients` under RLS. Returns false when no row matched.
+ * Throws on a database error.
+ */
+export async function setCatalogKind(
+  canonicalIngredientId: string,
+  kind: GroceryBuyAs,
+): Promise<boolean> {
+  const supabase = await createGroceriesClient();
+  const { data, error } = await supabase
+    .from('canonical_ingredients')
+    .update({ buy_as: kind })
+    .eq('id', canonicalIngredientId)
+    .select('id');
+  if (error) throw new Error('set catalog kind', { cause: error });
+  return data.length > 0;
 }

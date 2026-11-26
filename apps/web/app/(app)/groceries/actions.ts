@@ -4,7 +4,15 @@ import { revalidatePath } from 'next/cache';
 import { failure, success, type FormState } from '../../../lib/forms';
 import { createGroceriesClient, describeDbError } from '../../../lib/groceries/db';
 import { parseId } from '../../../lib/groceries/validate';
-import { loadReview, saveCatalogKinds } from '../../../lib/groceries/review';
+import { loadReview, saveCatalogKinds, setCatalogKind } from '../../../lib/groceries/review';
+import {
+  parseRemoveLine,
+  parseRestore,
+  parseSetKind,
+  type FixResult,
+} from '../../../lib/groceries/review-fix';
+import { RECIPE_EDITOR_ROLES } from '../../../lib/recipes/access';
+import { removeRecipeLine, restoreRecipeLines } from '../../../lib/recipes/remove-line';
 import { parseReviewInput, planSend } from '../../../lib/groceries/review-input';
 import { createSendGuard } from '../../../lib/groceries/send-guard';
 import { sendGroceryLines } from '../../../lib/groceries/send';
@@ -112,4 +120,61 @@ export async function sendReview(raw: unknown): Promise<SendReviewResult> {
     };
   });
   return result ?? { status: 'error', message: BUSY };
+}
+
+const REVIEW_PATH = '/groceries/review';
+
+/**
+ * "Buy as… Always" and "Have it" (#374): set the kind on the catalog
+ * ingredient, replacing the one it has. Admins and editors only. The page
+ * reloads after, and the draft is built again from fresh data.
+ */
+export async function setKindAlways(raw: unknown): Promise<FixResult> {
+  await requireRole(RECIPE_EDITOR_ROLES);
+  const parsed = parseSetKind(raw);
+  if (!parsed.ok) return { status: 'error', message: parsed.message };
+  try {
+    const saved = await setCatalogKind(parsed.value.canonicalIngredientId, parsed.value.kind);
+    if (!saved) return { status: 'error', message: 'That ingredient was not found.' };
+  } catch (error) {
+    console.error('groceries: set catalog kind failed', {
+      code: (error as { cause?: { code?: string } }).cause?.code,
+    });
+    return { status: 'error', message: 'Something went wrong. Try again.' };
+  }
+  revalidatePath(REVIEW_PATH);
+  return { status: 'ok', message: 'Saved for next time.' };
+}
+
+/**
+ * "Remove from recipe" (#374): take one line out of its recipe through the
+ * normal recipe save, and return the text for Undo. Admins and editors only.
+ */
+export async function removeLineFromRecipe(raw: unknown): Promise<FixResult> {
+  await requireRole(RECIPE_EDITOR_ROLES);
+  const parsed = parseRemoveLine(raw);
+  if (!parsed.ok) return { status: 'error', message: parsed.message };
+  const { recipeId, position, originalText } = parsed.value;
+  const removed = await removeRecipeLine(recipeId, position, originalText);
+  if (!removed.ok) return { status: 'error', message: removed.message };
+  revalidatePath(REVIEW_PATH);
+  revalidatePath(`/recipes/${recipeId}`);
+  return {
+    status: 'ok',
+    message: 'Removed from the recipe.',
+    undoText: removed.value.undoText,
+    recipeId,
+  };
+}
+
+/** Undo for "Remove from recipe": save the ingredients text from before. */
+export async function undoRemoveLine(raw: unknown): Promise<FixResult> {
+  await requireRole(RECIPE_EDITOR_ROLES);
+  const parsed = parseRestore(raw);
+  if (!parsed.ok) return { status: 'error', message: parsed.message };
+  const restored = await restoreRecipeLines(parsed.value.recipeId, parsed.value.text);
+  if (!restored.ok) return { status: 'error', message: restored.message };
+  revalidatePath(REVIEW_PATH);
+  revalidatePath(`/recipes/${parsed.value.recipeId}`);
+  return { status: 'ok', message: 'Put back.' };
 }
