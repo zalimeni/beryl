@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   catalogIdOf,
+  parseLineKind,
   parseRemoveLine,
   parseRestore,
   parseSetKind,
@@ -21,6 +22,34 @@ describe('parseSetKind', () => {
     [[], false],
   ])('%j gives ok=%s', (raw, ok) => {
     expect(parseSetKind(raw).ok).toBe(ok);
+  });
+});
+
+describe('parseLineKind', () => {
+  const line = { position: 2, originalText: '1 head garlic' };
+  it.each([
+    ['one line', { recipeId: ID, lines: [line], kind: 'pantry' }, true],
+    ['two lines', { recipeId: ID, lines: [line, { ...line, position: 5 }], kind: 'whole' }, true],
+    ['an upper-case id', { recipeId: ID.toUpperCase(), lines: [line], kind: 'measured' }, true],
+    ['an unknown kind', { recipeId: ID, lines: [line], kind: 'jar' }, false],
+    ['no lines', { recipeId: ID, lines: [], kind: 'pantry' }, false],
+    ['too many lines', { recipeId: ID, lines: Array(51).fill(line), kind: 'pantry' }, false],
+    [
+      'a negative position',
+      { recipeId: ID, lines: [{ ...line, position: -1 }], kind: 'pantry' },
+      false,
+    ],
+    ['empty text', { recipeId: ID, lines: [{ ...line, originalText: '' }], kind: 'pantry' }, false],
+    ['a bad id', { recipeId: 'x', lines: [line], kind: 'pantry' }, false],
+    ['lines that are not a list', { recipeId: ID, lines: line, kind: 'pantry' }, false],
+    ['null', null, false],
+  ])('%s gives ok=%s', (_name, raw, ok) => {
+    expect(parseLineKind(raw).ok).toBe(ok);
+  });
+
+  it('lower-cases the recipe id', () => {
+    const parsed = parseLineKind({ recipeId: ID.toUpperCase(), lines: [line], kind: 'pantry' });
+    expect(parsed.ok && parsed.value.recipeId).toBe(ID);
   });
 });
 

@@ -4,8 +4,14 @@ import { revalidatePath } from 'next/cache';
 import { failure, success, type FormState } from '../../../lib/forms';
 import { createGroceriesClient, describeDbError } from '../../../lib/groceries/db';
 import { parseId } from '../../../lib/groceries/validate';
-import { loadReview, saveCatalogKinds, setCatalogKind } from '../../../lib/groceries/review';
 import {
+  loadReview,
+  saveCatalogKinds,
+  setCatalogKind,
+  setLineKinds,
+} from '../../../lib/groceries/review';
+import {
+  parseLineKind,
   parseRemoveLine,
   parseRestore,
   parseSetKind,
@@ -144,6 +150,36 @@ export async function setKindAlways(raw: unknown): Promise<FixResult> {
   }
   revalidatePath(REVIEW_PATH);
   return { status: 'ok', message: 'Saved for next time.' };
+}
+
+/**
+ * "Buy as… Just this recipe" (#374, #304): set the kind on the lines of one
+ * recipe, as that line's own override. The catalog and other recipes keep
+ * their kind. Admins and editors only. The page reloads after, and the draft
+ * is built again from fresh data.
+ */
+export async function setKindForRecipe(raw: unknown): Promise<FixResult> {
+  await requireRole(RECIPE_EDITOR_ROLES);
+  const parsed = parseLineKind(raw);
+  if (!parsed.ok) return { status: 'error', message: parsed.message };
+  const { recipeId, lines, kind } = parsed.value;
+  try {
+    const changed = await setLineKinds(recipeId, lines, kind);
+    if (changed === 0) {
+      return {
+        status: 'error',
+        message: 'That line has changed or is gone. Reload the page and try again.',
+      };
+    }
+  } catch (error) {
+    console.error('groceries: set line kind failed', {
+      code: (error as { cause?: { code?: string } }).cause?.code,
+    });
+    return { status: 'error', message: 'Something went wrong. Try again.' };
+  }
+  revalidatePath(REVIEW_PATH);
+  revalidatePath(`/recipes/${recipeId}`);
+  return { status: 'ok', message: 'Saved for this recipe.' };
 }
 
 /**

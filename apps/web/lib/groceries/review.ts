@@ -40,7 +40,7 @@ export async function loadReview(recipeIds: readonly string[]): Promise<ReviewDa
     supabase
       .from('recipe_ingredients')
       .select(
-        'recipe_id, position, section, canonical_ingredient_id, item, original_text, quantity, quantity_max, unit, canonical_ingredients(name, buy_as)',
+        'recipe_id, position, section, canonical_ingredient_id, item, original_text, quantity, quantity_max, unit, buy_as, canonical_ingredients(name, buy_as)',
       )
       .in('recipe_id', [...recipeIds])
       .order('position'),
@@ -85,6 +85,7 @@ export async function loadReview(recipeIds: readonly string[]): Promise<ReviewDa
       quantityMax: row.quantity_max,
       unit: row.unit,
       buyAs: row.canonical_ingredients?.buy_as ?? null,
+      lineBuyAs: row.buy_as,
       reviewReason: null,
     }));
 
@@ -160,4 +161,32 @@ export async function setCatalogKind(
     .select('id');
   if (error) throw new Error('set catalog kind', { cause: error });
   return data.length > 0;
+}
+
+/**
+ * Set the buy-as override (#304) on lines of one recipe: "Buy as… Just this
+ * recipe". Each line must still read as the text the page saw, so a page that
+ * is out of date cannot change a different line. Admins and editors may
+ * update `recipe_ingredients` under RLS. Returns how many lines changed.
+ * Throws on a database error.
+ */
+export async function setLineKinds(
+  recipeId: string,
+  lines: readonly { position: number; originalText: string }[],
+  kind: GroceryBuyAs,
+): Promise<number> {
+  const supabase = await createGroceriesClient();
+  let changed = 0;
+  for (const line of lines) {
+    const { data, error } = await supabase
+      .from('recipe_ingredients')
+      .update({ buy_as: kind })
+      .eq('recipe_id', recipeId)
+      .eq('position', line.position)
+      .eq('original_text', line.originalText)
+      .select('id');
+    if (error) throw new Error('set line kind', { cause: error });
+    changed += data.length;
+  }
+  return changed;
 }
