@@ -239,7 +239,12 @@ async function readPost(link: InstagramPostLink, deps: RunDeps): Promise<PostOut
   }
   const reading = captionToRecipe(caption.text);
   if (reading.kind === 'recipe') {
-    return { kind: 'recipe', recipe: reading.recipe, author: caption.author, caption: caption.text };
+    return {
+      kind: 'recipe',
+      recipe: reading.recipe,
+      author: caption.author,
+      caption: caption.text,
+    };
   }
   if (reading.kind === 'no-recipe') return reading;
   const links = findCaptionLinks(caption.text);

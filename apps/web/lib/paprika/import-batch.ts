@@ -130,7 +130,11 @@ function prepare(item: ServerItem): Prepared {
 }
 
 /** Keep the export fields of a saved recipe as its source data. Never throws. */
-async function keepSource(deps: ImportDeps, recipeId: string, fields: PaprikaFields): Promise<void> {
+async function keepSource(
+  deps: ImportDeps,
+  recipeId: string,
+  fields: PaprikaFields,
+): Promise<void> {
   if (deps.saveSource === undefined) return;
   try {
     await deps.saveSource(recipeId, {

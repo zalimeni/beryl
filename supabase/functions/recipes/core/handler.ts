@@ -38,11 +38,7 @@ import {
   type InstagramPostLink,
 } from './instagram-export.ts';
 import { bearerToken, hashDeviceToken } from './token.ts';
-import {
-  plainTextToMarkdown,
-  READER_VIEW_MAX_CHARS,
-  readerView,
-} from './reader-view.ts';
+import { plainTextToMarkdown, readerView } from './reader-view.ts';
 import { validateImportUrl } from './url-guard.ts';
 import {
   checkDraft,
@@ -70,6 +66,8 @@ export const RECIPES_LIMITS = {
   text: 20_000,
   /** Clipboard text kept on a To fix item, in characters. */
   storedText: 10_000,
+  /** Source data kept for a saved recipe, in characters. The database limit is the same. */
+  source: 100_000,
 } as const;
 
 export type RecipesFunction =
@@ -480,7 +478,7 @@ async function keepSource(
       device_token_hash: hash,
       recipe_id: recipeId,
       source_url: url,
-      content: content.slice(0, READER_VIEW_MAX_CHARS),
+      content: content.slice(0, RECIPES_LIMITS.source),
     });
     if (!stored.ok) deps.logError('recipes save source failed', { code: stored.code });
   } catch (error) {

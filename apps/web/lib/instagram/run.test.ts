@@ -281,7 +281,10 @@ describe('a caption that links to a recipe page', () => {
       }),
     });
     await runInstagramImport(request([PHOTO]), deps);
-    const [, source] = saveSource.mock.calls[0] as unknown as [string, { url: string; content: string }];
+    const [, source] = saveSource.mock.calls[0] as unknown as [
+      string,
+      { url: string; content: string },
+    ];
     expect(source.url).toBe(PHOTO);
     expect(source.content).toContain('Apple pie');
   });
@@ -290,7 +293,10 @@ describe('a caption that links to a recipe page', () => {
     const saveSource = vi.fn(async () => undefined);
     const { deps } = makeDeps({ saveSource, findExisting: vi.fn(async () => [existing()]) });
     await runInstagramImport(request([RECIPE]), deps);
-    expect(saveSource).toHaveBeenCalledWith('recipe-1', expect.objectContaining({ kind: 'instagram' }));
+    expect(saveSource).toHaveBeenCalledWith(
+      'recipe-1',
+      expect.objectContaining({ kind: 'instagram' }),
+    );
   });
 
   it.each<[string, () => Promise<void>]>([

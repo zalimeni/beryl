@@ -59,7 +59,10 @@ describe('importPaprikaBatch source data', () => {
   it('keeps the export fields as readable text for each saved recipe', async () => {
     const saveSource = vi.fn(async () => undefined);
     const { full } = deps({ saveSource });
-    await importPaprikaBatch(batch({}, fields(), fields({ name: 'Toast', source_url: null })), full);
+    await importPaprikaBatch(
+      batch({}, fields(), fields({ name: 'Toast', source_url: null })),
+      full,
+    );
     expect(saveSource).toHaveBeenCalledTimes(2);
     const [id, source] = saveSource.mock.calls[0] as unknown as [
       string,
