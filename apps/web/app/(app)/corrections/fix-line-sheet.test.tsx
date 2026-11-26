@@ -9,6 +9,8 @@ vi.mock('./sheet-actions', () => ({
   sheetHintsAction: vi.fn(),
 }));
 
+vi.mock('../recipes/source-actions', () => ({ loadSourceDataAction: vi.fn() }));
+
 const initial: SheetValues = {
   amount: '2',
   unit: 'can',
@@ -17,7 +19,14 @@ const initial: SheetValues = {
   buyAs: '',
 };
 
-function render(over: { open?: boolean; originalText?: string; showBuyAs?: boolean } = {}): string {
+function render(
+  over: {
+    open?: boolean;
+    originalText?: string;
+    showBuyAs?: boolean;
+    sourceRecipeId?: string | null;
+  } = {},
+): string {
   return renderToStaticMarkup(
     <FixLineSheet
       open={over.open ?? true}
@@ -29,6 +38,7 @@ function render(over: { open?: boolean; originalText?: string; showBuyAs?: boole
       save={async () => ({ status: 'success', message: 'ok' })}
       split={async () => ({ status: 'success', message: 'ok' })}
       onSaved={() => {}}
+      sourceRecipeId={over.sourceRecipeId}
     />,
   );
 }
@@ -67,6 +77,14 @@ describe('FixLineSheet', () => {
     [false, false],
   ])('shows "How you buy it" only when asked (%s)', (showBuyAs, shown) => {
     expect(render({ showBuyAs }).includes('How you buy it')).toBe(shown);
+  });
+
+  it('shows a "Source data" link only for a recipe that has a source', () => {
+    expect(render({ sourceRecipeId: '3f2b8a50-0000-4000-8000-000000000001' })).toContain(
+      'Source data',
+    );
+    expect(render({ sourceRecipeId: null })).not.toContain('Source data');
+    expect(render()).not.toContain('Source data');
   });
 
   it('draws the original as text, never as markup', () => {

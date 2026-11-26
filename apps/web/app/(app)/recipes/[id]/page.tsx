@@ -21,7 +21,9 @@ import { describeFlag, fixLinkFor } from '../../../../lib/recipes/review';
 import { missingPartsLabel, missingPartsOf } from '../../../../lib/attention/missing-parts';
 import { fixLineHref, readFixParams, recipeOnlyHref } from '../../../../lib/nav/redirects';
 import { SAVED_PARAM } from '../../../../lib/recipes/draft';
+import { recipeIdsWithSource } from '../../../../lib/recipe-sources/queries';
 import { CoursePills } from '../course-pills';
+import { SourceDataLink } from '../source-data';
 import { QuickActions } from '../quick-actions';
 import { ClearRecipeDraft } from './clear-draft';
 import { AddToGroceriesLink, BatchProvider, ScaledLine } from './batch';
@@ -57,12 +59,14 @@ export default async function RecipePage({
   // The role check and the recipe load run together. A redirect drops the load.
   const [, found] = await Promise.all([requireRole(RECIPE_EDITOR_ROLES), getRecipe(id)]);
   if (!found) notFound();
-  const [stats, linesToFix, incomplete, pictures] = await Promise.all([
+  const [stats, linesToFix, incomplete, pictures, withSource] = await Promise.all([
     getCookStats(found.recipe.id),
     listLinesToFixIds(found.recipe.id),
     hasOpenPartialFlag(found.recipe.id),
     // A short-lived signed address, made for this view. Empty when the recipe has no picture.
     createRecipesClient().then((client) => signRecipeImages(client, [found.recipe], 'main')),
+    // Only whether a source is kept. The content loads when the sheet opens.
+    recipeIdsWithSource([found.recipe.id]),
   ]);
   const { recipe, ingredients } = found;
   const linked = readFixParams(query);
@@ -199,6 +203,7 @@ export default async function RecipePage({
                               flagged={line.needs_review}
                               autoOpen={linked.lineId === line.id}
                               focus={linked.lineId === line.id ? linked.focus : null}
+                              sourceRecipeId={withSource.has(recipe.id) ? recipe.id : null}
                             />
                           </div>
                           {flag ? (
@@ -235,6 +240,8 @@ export default async function RecipePage({
           <p className="notes">{recipe.notes}</p>
         </section>
       ) : null}
+
+      {withSource.has(recipe.id) ? <SourceDataLink recipeId={recipe.id} /> : null}
     </Page>
   );
 }

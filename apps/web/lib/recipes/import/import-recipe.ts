@@ -6,6 +6,7 @@
 import {
   detectPartialRecipe,
   extractRecipeFromHtml,
+  readerView,
   fetchRecipePage,
   findRecipeImageUrl,
   type FetchDeps,
@@ -36,6 +37,11 @@ export type ImportOutcome =
        * fetch when the recipe is saved. Nothing opens it in the browser.
        */
       readonly imageUrl: string | null;
+      /**
+       * The reader view of the page: minimal Markdown with no scripts, styles,
+       * or media. It is kept as the recipe's source data when the recipe is saved.
+       */
+      readonly source: string;
     }
   | {
       readonly ok: false;
@@ -84,5 +90,6 @@ export async function importRecipe(
     host: new URL(fetched.finalUrl).hostname.replace(/^www\./, ''),
     lookupUrls: sourceUrlVariants([typedUrl, fetched.finalUrl, recipe.sourceUrl]),
     imageUrl: findRecipeImageUrl(fetched.html, fetched.finalUrl),
+    source: readerView(fetched.html, fetched.finalUrl).markdown,
   };
 }

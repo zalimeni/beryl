@@ -55,6 +55,40 @@ function deps(over: Partial<ImportDeps> = {}) {
   return { full, saved, failures };
 }
 
+describe('importPaprikaBatch source data', () => {
+  it('keeps the export fields as readable text for each saved recipe', async () => {
+    const saveSource = vi.fn(async () => undefined);
+    const { full } = deps({ saveSource });
+    await importPaprikaBatch(batch({}, fields(), fields({ name: 'Toast', source_url: null })), full);
+    expect(saveSource).toHaveBeenCalledTimes(2);
+    const [id, source] = saveSource.mock.calls[0] as unknown as [
+      string,
+      { kind: string; url: null; content: string },
+    ];
+    expect(id).toBe('new-1');
+    expect(source).toMatchObject({ kind: 'paprika', url: null });
+    expect(source.content).toContain('# Soup');
+    expect(source.content).toContain('2 carrots');
+  });
+
+  it('keeps nothing for a recipe that failed or was skipped', async () => {
+    const saveSource = vi.fn(async () => undefined);
+    const { full } = deps({ saveSource });
+    await importPaprikaBatch(batch({}, fields({ name: null })), full);
+    expect(saveSource).not.toHaveBeenCalled();
+  });
+
+  it('still imports when keeping the source throws', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const saveSource = vi.fn(async () => {
+      throw new Error('down');
+    });
+    const { full } = deps({ saveSource });
+    const result = await importPaprikaBatch(batch({}, fields()), full);
+    expect(result).toMatchObject({ imported: 1, failed: 0 });
+  });
+});
+
 describe('importPaprikaBatch', () => {
   it('saves each recipe with the chosen status and the privacy flag', async () => {
     const { full, saved } = deps();

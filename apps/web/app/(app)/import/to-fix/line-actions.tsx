@@ -40,6 +40,8 @@ interface LineActionsProps {
   text: string;
   /** The stored values, to prefill the Fix line sheet. */
   fixValues: FixFormValues;
+  /** The recipe to show "Source data" for in the Fix line sheet, or null when it has no source. */
+  sourceRecipeId?: string | null;
 }
 
 /**
@@ -47,7 +49,14 @@ interface LineActionsProps {
  * with the original text and the preview), and the two matching forms, which sit
  * in `<details>`.
  */
-export function LineActions({ lineId, item, listId, text, fixValues }: LineActionsProps) {
+export function LineActions({
+  lineId,
+  item,
+  listId,
+  text,
+  fixValues,
+  sourceRecipeId = null,
+}: LineActionsProps) {
   const [keepState, keepAction, keepPending] = useActionState(keepLineAction, idle);
 
   return (
@@ -59,7 +68,12 @@ export function LineActions({ lineId, item, listId, text, fixValues }: LineActio
             Looks right
           </button>
         </form>
-        <LineFixer lineId={lineId} text={text} fixValues={fixValues} />
+        <LineFixer
+          lineId={lineId}
+          text={text}
+          fixValues={fixValues}
+          sourceRecipeId={sourceRecipeId}
+        />
       </div>
       <Message state={keepState} />
       <MatchForm lineId={lineId} item={item} listId={listId} />

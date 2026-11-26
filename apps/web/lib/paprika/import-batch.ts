@@ -10,7 +10,13 @@
 // mapper (which strips markup and hidden characters, and applies the
 // limits), and then checked with the same rules as the editor form.
 
-import { joinTags, paprikaToRecipeDraft, type CatalogIndex, type PaprikaDraft } from '@beryl/core';
+import {
+  joinTags,
+  paprikaToRecipeDraft,
+  type CatalogIndex,
+  type PaprikaDraft,
+  type PaprikaFields,
+} from '@beryl/core';
 import type { AttentionInput } from '../attention/validate';
 import { buildIngredientRows, countFlagged, type RecipeIngredientRow } from '../recipes/build-rows';
 import { DEFAULT_ROLE } from '../recipes/options';
@@ -21,6 +27,8 @@ import {
   wantsPicture,
   type ExistingRecipe,
 } from '../recipes/import/replace';
+import type { SourceInput } from '../recipe-sources/kinds';
+import { paprikaSourceText } from '../recipe-sources/paprika-text';
 import { KnownRecipes } from './dedupe';
 import { readFailureReason } from './messages';
 import type { PaprikaBatch, ServerItem } from './schema';
@@ -46,6 +54,11 @@ export interface ImportDeps {
   ): Promise<SaveResult>;
   /** Record a needs-attention item. Best effort. */
   recordFailure(item: AttentionInput): Promise<void>;
+  /**
+   * Keep the recipe's export fields as its source data, after it is saved or
+   * replaced. Best effort: it never throws, and a failure changes nothing.
+   */
+  saveSource?(recipeId: string, source: SourceInput): Promise<void>;
 }
 
 /** The editor's field values for a draft. The editor's own checks then run on them. */
@@ -93,6 +106,8 @@ type Prepared =
       kind: 'draft';
       position: number;
       draft: PaprikaDraft;
+      /** The export fields the draft was made from, for the source data. */
+      fields: PaprikaFields;
       hadWarnings: boolean;
       replaceEdited: boolean;
     }
@@ -108,9 +123,24 @@ function prepare(item: ServerItem): Prepared {
     kind: 'draft',
     position: item.position,
     draft,
+    fields: item.fields,
     hadWarnings: warnings.length > 0,
     replaceEdited: item.replaceEdited === true,
   };
+}
+
+/** Keep the export fields of a saved recipe as its source data. Never throws. */
+async function keepSource(deps: ImportDeps, recipeId: string, fields: PaprikaFields): Promise<void> {
+  if (deps.saveSource === undefined) return;
+  try {
+    await deps.saveSource(recipeId, {
+      kind: 'paprika',
+      url: null,
+      content: paprikaSourceText(fields),
+    });
+  } catch {
+    console.error('keep paprika source failed');
+  }
 }
 
 /** Import a checked batch. One recipe failing never stops the others. */
@@ -192,6 +222,7 @@ export async function importPaprikaBatch(
     }
 
     known.add(draft.title, draft.sourceName, draft.sourceUrl);
+    await keepSource(deps, saved.value, entry.fields);
     if (existing === null) result.imported += 1;
     else if (saved.unchanged) result.unchanged += 1;
     else result.replaced += 1;
