@@ -18,7 +18,7 @@ export const getAttentionSummary = cache(async (): Promise<AttentionSummary | nu
     const { data, error } = await supabase
       .from('attention_summary')
       .select(
-        'recipes_with_flagged_lines, flagged_lines, open_items, unmatched_wordings, recipes_with_lines_to_fix',
+        'recipes_with_flagged_lines, flagged_lines, open_items, unmatched_wordings, recipes_with_lines_to_fix, recipes_missing_parts, recipes_needing_check',
       )
       .maybeSingle<AttentionSummaryRow>();
     if (error) {

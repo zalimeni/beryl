@@ -12,6 +12,7 @@ import {
   MAX_LIMIT,
   type RecipeFilters,
 } from '../../../lib/recipes/filters';
+import { missingPartsLabel } from '../../../lib/attention/missing-parts';
 import { formatTimes } from '../../../lib/recipes/format';
 import { ROLE_LABELS } from '../../../lib/recipes/options';
 import { signRecipeImages } from '../../../lib/recipes/images/storage';
@@ -29,9 +30,11 @@ const NEW_WORDINGS_NOTE = 'New ingredients to match';
  */
 export function reviewNote(recipe: RecipeListItem): string | undefined {
   if (!recipe.needs_review) return undefined;
-  if (recipe.missing_ingredients && recipe.missing_steps) return 'No ingredients or method yet';
-  if (recipe.missing_ingredients) return 'No ingredients yet';
-  if (recipe.missing_steps) return 'No method yet';
+  const missing = missingPartsLabel({
+    missingIngredients: recipe.missing_ingredients,
+    missingSteps: recipe.missing_steps,
+  });
+  if (missing) return missing;
   return recipe.unmatched_only ? NEW_WORDINGS_NOTE : REVIEW_NOTE;
 }
 
