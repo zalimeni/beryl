@@ -119,6 +119,7 @@ export type Database = {
           cooked_on: string;
           created_at: string;
           id: string;
+          leftovers_frozen: boolean;
           plan_entry_id: string | null;
           recipe_id: string;
         };
@@ -126,6 +127,7 @@ export type Database = {
           cooked_on?: string;
           created_at?: string;
           id?: string;
+          leftovers_frozen?: boolean;
           plan_entry_id?: string | null;
           recipe_id: string;
         };
@@ -133,6 +135,7 @@ export type Database = {
           cooked_on?: string;
           created_at?: string;
           id?: string;
+          leftovers_frozen?: boolean;
           plan_entry_id?: string | null;
           recipe_id?: string;
         };
@@ -463,6 +466,7 @@ export type Database = {
         Row: {
           active_minutes_limit: number | null;
           adults: number | null;
+          ask_leftovers: boolean;
           children: number | null;
           cooking_days: number[];
           created_at: string;
@@ -478,6 +482,7 @@ export type Database = {
         Insert: {
           active_minutes_limit?: number | null;
           adults?: number | null;
+          ask_leftovers?: boolean;
           children?: number | null;
           cooking_days?: number[];
           created_at?: string;
@@ -493,6 +498,7 @@ export type Database = {
         Update: {
           active_minutes_limit?: number | null;
           adults?: number | null;
+          ask_leftovers?: boolean;
           children?: number | null;
           cooking_days?: number[];
           created_at?: string;
