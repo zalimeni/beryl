@@ -103,6 +103,13 @@ The parser splits the item at the first `or`. The first option is the item. The 
 
 A closed list of preparation words (`PREPARATION_WORDS` in `words.ts`) is moved to the note when it ends the item with no comma. An adverb in front (`finely`) or behind (`chopped finely`) goes with it. `peeled and diced` stays together. At least one word always stays in the item. A closing phrase moves too: `to taste`, `as needed`, `for serving`, `at room temperature`, `cut into cubes`, and `plus extra`.
 
+Issue #383 widened this without a comma, with word lists in `words.ts`:
+
+- `dry` is a word that may follow a preparation word (`AFTER_ADVERBS`): `thawed and squeezed dry`. `patted` and `slivered` are preparation words.
+- A closing phrase after `<prep> and` stays joined to it: `1 lb potatoes scrubbed and cut into chunks` is item `potato`, note `scrubbed and cut into chunks`. Before, `scrubbed and` was left in the item.
+- Already worked and now has tests (`prep-notes.test.ts`): `1 can chickpeas drained and rinsed`, `chopped parsley`, `3 carrots peeled and grated`. Product names (`ground beef`, `smoked paprika`, `dried oregano`) keep their words.
+- **`fresh` stays in the item, also after a leading preparation word.** `chopped fresh parsley` is item `fresh parsley`, note `chopped`. The issue asked for item `parsley`, note `chopped, fresh`. That breaks the convention above (`fresh basil`) and the labels of every tuning line of this shape (6 lines failed on `dev`, `dev2`, `dev3`, and `real2-tune`), and it dropped `real2-blind` by 0.9 points and `holdout4` by 1.8. So it was tried and reverted. Moving `fresh` is a convention change for the maintainer. The catalog matcher can already match `fresh parsley` through an alias.
+
 ## Flag reasons
 
 The flag rule is `flagReasons(parsed)`. It reads the original text and the parsed fields only. It does not care which parser made them. `needsReview(parsed)` is true when the list is not empty.
@@ -197,7 +204,7 @@ Run `pnpm --filter @beryl/core eval` to print these tables.
 | ---------------------------- | ----: | -------: | -----: | -----: | ------: | -----: | -----: | ----------: |
 | dev                          |   228 |   100.0% | 100.0% | 100.0% |  100.0% | 100.0% | 100.0% |        ±0.8 |
 | dev2                         |   116 |   100.0% | 100.0% | 100.0% |  100.0% | 100.0% | 100.0% |        ±1.6 |
-| dev3                         |   329 |   100.0% | 100.0% | 100.0% |  100.0% |  99.1% | 100.0% |        ±0.6 |
+| dev3                         |   333 |   100.0% | 100.0% | 100.0% |  100.0% |  99.1% | 100.0% |        ±0.6 |
 | holdout (blind, historical)  |    78 |   100.0% | 100.0% |  96.2% |  100.0% |  96.2% |  96.2% |        ±4.7 |
 | holdout2 (blind, historical) |    79 |   100.0% | 100.0% |  96.2% |  100.0% |  96.2% |  96.2% |        ±4.6 |
 | holdout3 (blind, historical) |   127 |    99.2% |  98.4% |  94.5% |  100.0% |  96.1% |  94.5% |        ±4.1 |
@@ -210,7 +217,7 @@ Run `pnpm --filter @beryl/core eval` to print these tables.
 | ---------------------------- | --------: | ----: | -----: | ------: | -----------: | ------------------: |
 | dev                          | 10 (4.4%) |     0 |      0 |       0 |           10 |    100.0% (218/218) |
 | dev2                         |  8 (6.9%) |     0 |      0 |       0 |            8 |    100.0% (108/108) |
-| dev3                         | 13 (4.0%) |     0 |      0 |       0 |           13 |    100.0% (316/316) |
+| dev3                         | 13 (3.9%) |     0 |      0 |       0 |           13 |    100.0% (320/320) |
 | holdout (blind, historical)  |  3 (3.8%) |     3 |      0 |       3 |            3 |       96.0% (72/75) |
 | holdout2 (blind, historical) |  3 (3.8%) |     3 |      1 |       2 |            2 |       97.4% (74/76) |
 | holdout3 (blind, historical) |  6 (4.7%) |     7 |      2 |       5 |            4 |     95.9% (116/121) |
@@ -255,7 +262,7 @@ The numbers below match each line against the starter catalog (`supabase/migrati
 | ---------------------------- | ----: | ----------------: | -------------: | -------------: | ------------------: | --------: |
 | dev                          |   228 |         10 (4.4%) |      10 (4.4%) |              0 |                   0 |         0 |
 | dev2                         |   116 |          8 (6.9%) |       8 (6.9%) |              0 |                   0 |         0 |
-| dev3                         |   329 |         13 (4.0%) |      13 (4.0%) |              2 |                   0 |         0 |
+| dev3                         |   333 |         13 (3.9%) |      13 (3.9%) |              2 |                   0 |         0 |
 | holdout (blind, historical)  |    78 |          3 (3.8%) |       4 (5.1%) |              1 |                   1 |         0 |
 | holdout2 (blind, historical) |    79 |          3 (3.8%) |       4 (5.1%) |              1 |                   1 |         0 |
 | holdout3 (blind, historical) |   127 |          6 (4.7%) |      11 (8.7%) |             10 |                   5 |         0 |
