@@ -6,6 +6,7 @@ describe('plan slots', () => {
     ['weeknight_meal', true],
     ['prep_session', true],
     ['leftovers', true],
+    ['frozen', true],
     ['brunch', false],
     ['', false],
     [null, false],

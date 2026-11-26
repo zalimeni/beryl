@@ -40,7 +40,10 @@ export async function loadSuggestions(
   if (!settings.data) return [];
 
   const planned = await listPlanEntries(week.days[0]!, week.days[6]!);
-  const leftOut = new Set([...exclude, ...planned.map((entry) => entry.recipeId)]);
+  const leftOut = new Set([
+    ...exclude,
+    ...planned.flatMap((entry) => (entry.recipeId === null ? [] : [entry.recipeId])),
+  ]);
   const cooked = new Map(stats.data.map((row) => [row.recipe_id, row]));
   const candidates = recipes.items.map((recipe) => ({
     id: recipe.id,

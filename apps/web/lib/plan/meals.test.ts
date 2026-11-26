@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   addExtraRefusal,
+  canBeCooked,
+  isCountedMeal,
   courseForKind,
   extraLabel,
   extraRank,
@@ -111,11 +113,47 @@ describe('refusals', () => {
   });
 
   it.each([
-    ['a main not cooked', { mealId: null, cookedId: null }, null],
-    ['a cooked main', { mealId: null, cookedId: 'c1' }, 'Undo cooked first.'],
-    ['an extra', { mealId: 'm', cookedId: null }, expect.stringContaining('no longer')],
+    ['a main not cooked', { mealId: null, cookedId: null, recipeId: 'r' }, null],
+    ['a cooked main', { mealId: null, cookedId: 'c1', recipeId: 'r' }, 'Undo cooked first.'],
+    [
+      'an extra',
+      { mealId: 'm', cookedId: null, recipeId: 'r' },
+      expect.stringContaining('no longer'),
+    ],
+    [
+      'a note',
+      { mealId: null, cookedId: null, recipeId: null },
+      expect.stringContaining('not a note'),
+    ],
     ['a missing meal', null, expect.stringContaining('no longer')],
   ])('adding an extra to %s', (_name, main, expected) => {
     expect(addExtraRefusal(main)).toEqual(expected);
+  });
+});
+
+describe('isCountedMeal', () => {
+  it.each([
+    ['a weeknight recipe main', { mealId: null, recipeId: 'r', slot: 'weeknight_meal' }, true],
+    ['a prep session', { mealId: null, recipeId: 'r', slot: 'prep_session' }, true],
+    ['a frozen recipe', { mealId: null, recipeId: 'r', slot: 'frozen' }, true],
+    ['a leftovers recipe', { mealId: null, recipeId: 'r', slot: 'leftovers' }, false],
+    ['an extra', { mealId: 'm', recipeId: 'r', slot: 'weeknight_meal' }, false],
+    ['a weeknight note', { mealId: null, recipeId: null, slot: 'weeknight_meal' }, false],
+    ['a frozen note', { mealId: null, recipeId: null, slot: 'frozen' }, false],
+    ['a leftovers note', { mealId: null, recipeId: null, slot: 'leftovers' }, false],
+  ])('%s is counted: %s', (_name, entry, expected) => {
+    expect(isCountedMeal(entry)).toBe(expected);
+  });
+});
+
+describe('canBeCooked', () => {
+  it.each([
+    ['a weeknight recipe', { recipeId: 'r', slot: 'weeknight_meal' }, true],
+    ['a prep session', { recipeId: 'r', slot: 'prep_session' }, true],
+    ['a frozen recipe', { recipeId: 'r', slot: 'frozen' }, true],
+    ['a leftovers recipe', { recipeId: 'r', slot: 'leftovers' }, false],
+    ['a note', { recipeId: null, slot: 'frozen' }, false],
+  ])('%s: %s', (_name, entry, expected) => {
+    expect(canBeCooked(entry)).toBe(expected);
   });
 });

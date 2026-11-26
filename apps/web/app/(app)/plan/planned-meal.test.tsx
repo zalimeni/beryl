@@ -8,6 +8,7 @@ const entry = (over: Partial<PlanEntry>): PlanEntry => ({
   slot: 'weeknight_meal',
   recipeId: 'recipe-main',
   recipeTitle: 'Test main',
+  note: null,
   courses: ['main'],
   mealId: null,
   cookedId: null,
@@ -90,5 +91,62 @@ describe('PlannedMeal', () => {
     expect(markup).not.toContain('Remove');
     expect(markup.match(/>Cooked<\/span>/g)).toHaveLength(2);
     expect(markup).not.toContain('value="side-1"');
+  });
+
+  describe('Leftovers are never a cook (#351)', () => {
+    it.each([
+      ['leftovers', false],
+      ['frozen', true],
+      ['weeknight_meal', true],
+      ['prep_session', true],
+    ] as const)('%s shows a Cooked button: %s', async (slot, shown) => {
+      const markup = await render(entry({ slot }), [], true);
+      expect(markup.includes('>Cooked<span')).toBe(shown);
+      expect(markup.includes('Not cooked')).toBe(shown);
+      expect(markup).toContain('Swap');
+      expect(markup).toContain('Remove');
+    });
+  });
+
+  describe('a note with no recipe (#351)', () => {
+    const note = (over: Partial<PlanEntry> = {}) =>
+      entry({ id: 'note-1', recipeId: null, recipeTitle: '', note: 'Order in pizza', ...over });
+
+    it('shows the note as text with a kind label and only Remove', async () => {
+      const markup = await render(note());
+      expect(markup).toContain('>Order in pizza</span>');
+      expect(markup).toContain('>Not cooking</span>');
+      expect(markup).toContain('Remove');
+      for (const absent of ['Cooked', 'Swap', 'Add a side', 'Add dessert', 'href="/recipes']) {
+        expect(markup).not.toContain(absent);
+      }
+    });
+
+    it.each([
+      ['Day off', 'weeknight_meal', 'Not cooking'],
+      ['Takeaway curry', 'leftovers', 'Leftovers'],
+      ['Soup from the freezer', 'frozen', 'Frozen'],
+    ] as const)('labels %s in the %s kind as %s', async (text, slot, label) => {
+      const markup = await render(note({ note: text, slot }));
+      expect(markup).toContain(`>${text}</span>`);
+      expect(markup).toContain(`>${label}</span>`);
+    });
+
+    it('is not marked Not cooked when the day has passed', async () => {
+      const markup = await render(note(), [], true);
+      expect(markup).not.toContain('Not cooked');
+    });
+
+    it.each([
+      ['a tag', '<b>Dinner at Allison</b>', '&lt;b&gt;Dinner at Allison&lt;/b&gt;'],
+      ['a script', '<script>alert(1)</script>', '&lt;script&gt;alert(1)&lt;/script&gt;'],
+      ['an attribute break', '"><img src=x onerror=1>', '&quot;&gt;&lt;img src=x onerror=1&gt;'],
+    ])('renders %s as text, never as HTML', async (_name, text, escaped) => {
+      const markup = await render(note({ note: text }));
+      expect(markup).toContain(escaped);
+      expect(markup).not.toContain('<script>alert');
+      expect(markup).not.toContain('<img src');
+      expect(markup).not.toContain('<b>');
+    });
   });
 });

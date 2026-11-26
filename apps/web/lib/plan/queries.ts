@@ -1,16 +1,20 @@
 import 'server-only';
 import { planWeek, weekStartsOnFor, type PlanWeek, type RecipeCourse } from '@beryl/core';
 import { createClient } from '../supabase/server';
-import { extraRank } from './meals';
-import { slotOrder, type PlanSlot } from './options';
+import { byDaySlotTitle } from './order';
+import type { PlanSlot } from './options';
 
 /** One planned meal, with its recipe's title. */
 export interface PlanEntry {
   readonly id: string;
   readonly plannedOn: string;
   readonly slot: PlanSlot;
-  readonly recipeId: string;
+  /** Null for a note entry (see `note`). */
+  readonly recipeId: string | null;
+  /** The recipe's title, or an empty string for a note entry. */
   readonly recipeTitle: string;
+  /** Free text for a meal with no recipe, such as Day off. Household text: show as text only. */
+  readonly note: string | null;
   /** What the recipe is for, such as main or side. */
   readonly courses: readonly RecipeCourse[];
   /** Null for a main. For a side or dessert, the plan entry of its main. */
@@ -52,7 +56,8 @@ type EntryRow = {
   id: string;
   planned_on: string;
   slot: PlanSlot;
-  recipe_id: string;
+  recipe_id: string | null;
+  note: string | null;
   meal_id: string | null;
   recipes: { title: string; courses: RecipeCourse[] } | null;
   // One-to-one: a plan entry is cooked at most once.
@@ -66,6 +71,7 @@ function toEntry(row: EntryRow): PlanEntry {
     slot: row.slot,
     recipeId: row.recipe_id,
     recipeTitle: row.recipes?.title ?? '',
+    note: row.note,
     courses: row.recipes?.courses ?? [],
     mealId: row.meal_id,
     cookedId: row.cooked_meals?.id ?? null,
@@ -73,10 +79,13 @@ function toEntry(row: EntryRow): PlanEntry {
 }
 
 const ENTRY_COLUMNS =
-  'id, planned_on, slot, recipe_id, meal_id, recipes(title, courses), cooked_meals(id)';
+  'id, planned_on, slot, recipe_id, note, meal_id, recipes(title, courses), cooked_meals(id)';
+
+/** A plan row that has a recipe. Extras always do. */
+export type RecipeEntry = PlanEntry & { readonly recipeId: string };
 
 /** The extras of one meal, by title. */
-export async function listExtras(mealId: string): Promise<PlanEntry[]> {
+export async function listExtras(mealId: string): Promise<RecipeEntry[]> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from('plan_entries')
@@ -84,7 +93,10 @@ export async function listExtras(mealId: string): Promise<PlanEntry[]> {
     .eq('meal_id', mealId)
     .overrideTypes<EntryRow[], { merge: false }>();
   if (error) throw new Error('list extras', { cause: error });
-  return data.map(toEntry).sort(byDaySlotTitle);
+  return data
+    .map(toEntry)
+    .filter((entry): entry is RecipeEntry => entry.recipeId !== null)
+    .sort(byDaySlotTitle);
 }
 
 /** The plan rows (mains and extras) from `first` to `last`, inclusive, by day, kind, and title. */
@@ -99,16 +111,6 @@ export async function listPlanEntries(first: string, last: string): Promise<Plan
     .overrideTypes<EntryRow[], { merge: false }>();
   if (error) throw new Error('list plan entries', { cause: error });
   return data.map(toEntry).sort(byDaySlotTitle);
-}
-
-function byDaySlotTitle(a: PlanEntry, b: PlanEntry): number {
-  return (
-    a.plannedOn.localeCompare(b.plannedOn) ||
-    slotOrder(a.slot) - slotOrder(b.slot) ||
-    extraRank(a.courses) * Number(a.mealId !== null) -
-      extraRank(b.courses) * Number(b.mealId !== null) ||
-    a.recipeTitle.localeCompare(b.recipeTitle)
-  );
 }
 
 /** One planned meal, or null when it is gone or the caller cannot see it. */

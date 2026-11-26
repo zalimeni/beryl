@@ -186,3 +186,15 @@
 .info-help-body > :last-child {
   margin-bottom: 0;
 }
+
+/* A note entry (Day off, Order in pizza). Long text wraps inside the card. */
+.plan-note {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* The Not cooking section of the picker: the Day off button, then the text field. */
+.plan-note-section {
+  display: grid;
+  gap: var(--space-2);
+}

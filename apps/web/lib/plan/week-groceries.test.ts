@@ -3,7 +3,7 @@ import { weekGroceriesHref, weekRecipes, type WeekEntry } from './week-groceries
 
 const e = (
   id: string,
-  recipeId: string,
+  recipeId: string | null,
   mealId: string | null = null,
   cookedId: string | null = null,
 ): WeekEntry => ({ id, mealId, recipeId, cookedId });
@@ -36,6 +36,7 @@ describe('weekRecipes', () => {
       2,
       { ids: ['a', 'b'], truncated: true },
     ],
+    ['a note has no recipe', [e('m1', null), e('m2', 'a')], 5, { ids: ['a'], truncated: false }],
     ['at the limit', [e('m1', 'a'), e('m2', 'b')], 2, { ids: ['a', 'b'], truncated: false }],
   ])('%s', (_name, entries, limit, expected) => {
     expect(weekRecipes(entries, limit)).toEqual(expected);

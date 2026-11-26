@@ -8,16 +8,29 @@ const entries = Object.entries(KIND_HELP) as [
 ][];
 
 describe('KIND_HELP', () => {
-  it('covers prep sessions and leftovers, not weeknight meals', () => {
-    expect(Object.keys(KIND_HELP).sort()).toEqual(['leftovers', 'prep_session']);
+  it('covers prep sessions, leftovers, and frozen meals, not weeknight meals', () => {
+    expect(Object.keys(KIND_HELP).sort()).toEqual(['frozen', 'leftovers', 'prep_session']);
     for (const slot of Object.keys(KIND_HELP)) expect(PLAN_SLOTS).toContain(slot);
   });
 
-  it.each(entries)('%s says how it counts and that nothing links it', (_slot, help) => {
-    const text = help.sheet.join(' ');
-    expect(text).toContain('counts as one planned meal');
-    expect(text).toContain('counts as a cook of that recipe');
-    expect(text).toMatch(/does not link/);
+  it.each([
+    ['prep_session', ['counts as one planned meal', 'counts as a cook of that recipe']],
+    [
+      'frozen',
+      ['counts as one planned meal', 'counts as a cook of that recipe', 'written as text'],
+    ],
+    ['leftovers', ['not a cook', 'no Cooked button', 'not counted as planned or missed']],
+  ] as const)('%s says how it counts', (slot, phrases) => {
+    const text = KIND_HELP[slot]!.sheet.join(' ');
+    for (const phrase of phrases) expect(text).toContain(phrase);
+  });
+
+  it('says leftovers can be free text', () => {
+    expect(KIND_HELP.leftovers!.sheet.join(' ')).toContain('write what they are');
+  });
+
+  it.each(entries)('%s says nothing links it', (_slot, help) => {
+    expect(help.sheet.join(' ')).toMatch(/does not link/);
   });
 
   it.each(entries)('%s has plain labels and text', (slot, help) => {

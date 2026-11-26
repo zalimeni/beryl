@@ -1,7 +1,8 @@
 import Link from 'next/link';
 import { Pill } from '../../../components/ui/pill';
-import { extraLabel, type Meal } from '../../../lib/plan/meals';
+import { canBeCooked, extraLabel, type Meal } from '../../../lib/plan/meals';
 import { pickExtraHref, pickHref } from '../../../lib/plan/links';
+import { noteKindLabel } from '../../../lib/plan/notes';
 import { SLOT_LABELS } from '../../../lib/plan/options';
 import type { PlanEntry } from '../../../lib/plan/queries';
 import { markCookedAction, undoCookedAction } from './actions';
@@ -16,6 +17,24 @@ import { RemoveMealButton } from './remove-meal-button';
  */
 export function PlannedMeal({ meal, isPast }: { meal: Meal<PlanEntry>; isPast: boolean }) {
   const { main, extras } = meal;
+  // A note (Day off, Order in pizza) has no recipe: no link, Cooked, Swap, or
+  // extras, only Remove. The text is the household's own, shown as text.
+  if (main.recipeId === null) {
+    const label = main.note ?? '';
+    return (
+      <li className="plan-meal">
+        <div className="plan-meal-main">
+          <div className="plan-meal-text">
+            <span className="plan-note">{label}</span>
+            <Pill>{noteKindLabel(main.slot, SLOT_LABELS[main.slot])}</Pill>
+          </div>
+          <div className="plan-meal-actions">
+            <RemoveMealButton entryId={main.id} title={label} />
+          </div>
+        </div>
+      </li>
+    );
+  }
   return (
     <li className="plan-meal">
       <div className="plan-meal-main">
@@ -23,7 +42,9 @@ export function PlannedMeal({ meal, isPast }: { meal: Meal<PlanEntry>; isPast: b
           <Link href={`/recipes/${main.recipeId}`}>{main.recipeTitle}</Link>
           <Pill>{SLOT_LABELS[main.slot]}</Pill>
           {main.cookedId ? <Pill tone="keep">Cooked</Pill> : null}
-          {!main.cookedId && isPast ? <Pill tone="retired">Not cooked</Pill> : null}
+          {!main.cookedId && isPast && canBeCooked(main) ? (
+            <Pill tone="retired">Not cooked</Pill>
+          ) : null}
         </div>
         <div className="plan-meal-actions">
           {main.cookedId ? (
@@ -36,14 +57,16 @@ export function PlannedMeal({ meal, isPast }: { meal: Meal<PlanEntry>; isPast: b
             />
           ) : (
             <>
-              <MealActionButton
-                action={markCookedAction}
-                name="entry_id"
-                value={main.id}
-                label="Cooked"
-                title={main.recipeTitle}
-                primary
-              />
+              {canBeCooked(main) ? (
+                <MealActionButton
+                  action={markCookedAction}
+                  name="entry_id"
+                  value={main.id}
+                  label="Cooked"
+                  title={main.recipeTitle}
+                  primary
+                />
+              ) : null}
               <Link className="btn btn-secondary" href={pickHref(main.plannedOn, main.id)}>
                 Swap<span className="visually-hidden"> {main.recipeTitle}</span>
               </Link>

@@ -26,9 +26,11 @@ export async function loadLeftoverRecipeIds(day: string): Promise<string[]> {
   return leftoverRecipeIds(
     day,
     weekStart,
-    entries
-      .filter((entry) => entry.slot !== 'leftovers')
-      .map((entry) => ({ recipeId: entry.recipeId, on: entry.plannedOn })),
+    entries.flatMap((entry) =>
+      entry.slot === 'leftovers' || entry.recipeId === null
+        ? []
+        : [{ recipeId: entry.recipeId, on: entry.plannedOn }],
+    ),
     cooked.data.map((row) => ({ recipeId: row.recipe_id, on: row.cooked_on })),
   );
 }
