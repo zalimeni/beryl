@@ -43,6 +43,8 @@ const item = z.union([
 const batch = z.strictObject({
   status: z.enum(['keep', 'to_try']),
   excludeFromFixtures: z.boolean(),
+  // The browser's id for this run, so the batches of one import share a log entry.
+  runId: z.string().uuid().optional(),
   items: z.array(item).min(1).max(SERVER_BATCH_RECIPES_MAX),
 });
 
@@ -53,6 +55,7 @@ export type ServerItem =
 export interface PaprikaBatch {
   status: 'keep' | 'to_try';
   excludeFromFixtures: boolean;
+  runId?: string;
   items: ServerItem[];
 }
 

@@ -22,6 +22,8 @@ import {
 } from '../../../lib/recipes/mutations';
 import { attachRecipeImage } from '../../../lib/recipes/images/attach';
 import { IMAGE_SOURCE_FIELD } from '../../../lib/recipes/images/paths';
+import { IMPORT_RUN_FIELD, isRunId } from '../../../lib/import-log/ids';
+import { hostLabel, recordImport } from '../../../lib/import-log/record';
 import { isUuid, loadCatalog } from '../../../lib/recipes/queries';
 import type { RecipeFormState } from '../../../lib/recipes/state';
 import { parseRecipeForm, readFormValues } from '../../../lib/recipes/validate';
@@ -90,6 +92,16 @@ export async function saveRecipeAction(
     } catch {
       console.error('recipe image step failed');
     }
+  }
+
+  // A new recipe from the link import is logged under the import's run id.
+  // Best effort: recordImport never throws and never changes the save.
+  const runId = formData.get(IMPORT_RUN_FIELD);
+  if (id === null && isRunId(runId)) {
+    await recordImport(
+      { id: runId, source: 'link', label: hostLabel(parsed.data.sourceUrl) },
+      { created: [saved.value], replaced: [] },
+    );
   }
 
   // A save can add or clear flagged lines, which changes the count on the Import

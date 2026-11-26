@@ -190,6 +190,7 @@ export function ImportForm({ initialUrl = '' }: ImportFormProps) {
             cancelHref="/recipes"
             incomplete={state.partial}
             imageUrl={state.imageUrl}
+            importRunId={state.runId}
           />
         </section>
       ) : null}

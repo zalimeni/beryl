@@ -31,6 +31,7 @@ import {
   type CatalogIndex,
   type InstagramPostLink,
 } from '@beryl/core';
+import { isRunId } from '../import-log/ids';
 import type { AttentionInput } from '../attention/validate';
 import { buildIngredientRows, type RecipeIngredientRow } from '../recipes/build-rows';
 import type { FetchResult } from '@beryl/core';
@@ -63,12 +64,15 @@ export interface RunRequest {
   start: number;
   /** True in the review step: every link here was chosen, so edited recipes may be replaced. */
   replaceEdited: boolean;
+  /** The browser's id for this run, so its requests share one log entry. */
+  runId?: string;
 }
 
 /** Check a request from the browser. Null when it is not usable. */
 export function parseRunRequest(input: unknown): RunRequest | null {
   if (typeof input !== 'object' || input === null) return null;
-  const { links, start, replaceEdited } = input as {
+  const { links, start, replaceEdited, runId } = input as {
+    runId?: unknown;
     links?: unknown;
     start?: unknown;
     replaceEdited?: unknown;
@@ -88,7 +92,8 @@ export function parseRunRequest(input: unknown): RunRequest | null {
   if (typeof start !== 'number' || !Number.isInteger(start)) return null;
   if (start < 0 || start >= parsed.length) return null;
   if (replaceEdited !== undefined && typeof replaceEdited !== 'boolean') return null;
-  return { links: parsed, start, replaceEdited: replaceEdited === true };
+  if (runId !== undefined && !isRunId(runId)) return null;
+  return { links: parsed, start, replaceEdited: replaceEdited === true, runId };
 }
 
 export type FailReason =

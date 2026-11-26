@@ -31,6 +31,7 @@ import {
 } from '../../../lib/recipes/validate';
 import { INCOMPLETE_FIELD, INCOMPLETE_PREVIEW } from '../../../lib/recipes/import/partial';
 import { IMAGE_SOURCE_FIELD } from '../../../lib/recipes/images/paths';
+import { IMPORT_RUN_FIELD } from '../../../lib/import-log/ids';
 import { saveRecipeAction } from './actions';
 import { BuyAsLines } from './buy-as-lines';
 import { LineFixes } from './line-fixes';
@@ -45,6 +46,8 @@ interface RecipeFormProps {
   incomplete?: boolean;
   /** The picture address the import found. A new recipe fetches and stores it on save. */
   imageUrl?: string | null;
+  /** The import's id in the log. Set only by the link import, for a new recipe. */
+  importRunId?: string | null;
 }
 
 /** The browser's localStorage, or null where it is missing or blocked. */
@@ -62,6 +65,7 @@ export function RecipeForm({
   cancelHref,
   incomplete = false,
   imageUrl = null,
+  importRunId = null,
 }: RecipeFormProps) {
   const [state, action, pending] = useActionState(saveRecipeAction, idleRecipeForm);
   const formRef = useRef<HTMLFormElement>(null);
@@ -102,6 +106,9 @@ export function RecipeForm({
       {recipeId !== null ? <input type="hidden" name="id" value={recipeId} /> : null}
       {imageUrl !== null && recipeId === null ? (
         <input type="hidden" name={IMAGE_SOURCE_FIELD} value={imageUrl} />
+      ) : null}
+      {importRunId !== null && recipeId === null ? (
+        <input type="hidden" name={IMPORT_RUN_FIELD} value={importRunId} />
       ) : null}
       {incomplete && recipeId === null ? (
         <input type="hidden" name={INCOMPLETE_FIELD} value={INCOMPLETE_PREVIEW} />

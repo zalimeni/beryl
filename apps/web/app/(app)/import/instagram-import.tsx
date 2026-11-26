@@ -304,6 +304,7 @@ export function InstagramImport() {
       const response = await importInstagramPostsAction({
         links: pick.posts.map((post) => post.url),
         start: first,
+        runId: crypto.randomUUID(),
       });
       if (!response.ok) return setView({ kind: 'idle', error: response.message, names: [] });
       setStart(response.report.nextStart !== null ? response.report.nextStart + 1 : 1);
@@ -329,9 +330,10 @@ export function InstagramImport() {
     let merged = closeReview(report);
     try {
       let from: number | null = 0;
+      const runId = crypto.randomUUID();
       while (from !== null) {
         const response: Awaited<ReturnType<typeof importInstagramPostsAction>> =
-          await importInstagramPostsAction({ links, start: from, replaceEdited: true });
+          await importInstagramPostsAction({ links, start: from, replaceEdited: true, runId });
         // If a pass fails, what came across is kept. Run the import again for the rest.
         if (!response.ok) break;
         merged = mergeReview(merged, response.report);

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { PageIntro } from '../../../components/page-intro';
 import { Page } from '../../../components/ui/page';
 import { requireRole } from '../../../lib/auth/session';
@@ -47,6 +48,10 @@ export default async function ImportPage({
       <PaprikaSection />
 
       <InstagramSection />
+
+      <p>
+        <Link href="/import/log">Import log</Link>
+      </p>
     </Page>
   );
 }

@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { hasOpenImportFailure, recordAttentionItem } from '../../../lib/attention';
 import { requireRole } from '../../../lib/auth/session';
+import { hostLabel, recordImport } from '../../../lib/import-log/record';
 import { RECIPE_EDITOR_ROLES } from '../../../lib/recipes/access';
 import {
   importFailedItem,
@@ -79,6 +80,7 @@ export async function importRecipeAction(
     host: outcome.host,
     duplicates,
     imageUrl: outcome.imageUrl,
+    runId: crypto.randomUUID(),
   };
 }
 
@@ -99,17 +101,29 @@ export async function replaceRecipeAction(
     return { status: 'error', message: 'That recipe was not found.' };
   }
 
+  let wrote = false;
   const result = await replaceFromPage(url, recipeId, {
     readPage: (address) => importRecipe(address),
     findExisting: findExistingBySourceUrl,
     loadIndex: async () => buildIndex(await loadCatalog()),
-    replace: replaceRecipe,
+    replace: async (id, input, rows) => {
+      const replaced = await replaceRecipe(id, input, rows);
+      // A replace that wrote nothing changed no recipe, so the log skips it.
+      wrote = replaced.ok && replaced.unchanged !== true;
+      return replaced;
+    },
     attachPicture: async (id, imageUrl) => {
       const attached = await attachRecipeImage(id, imageUrl, undefined, { onlyIfNone: true });
       if (!attached.ok) console.error('recipe image not kept', { reason: attached.reason });
     },
   });
   if (!result.ok) return { status: 'error', message: result.message };
+  if (wrote) {
+    await recordImport(
+      { id: crypto.randomUUID(), source: 'link', label: hostLabel(url) },
+      { created: [], replaced: [result.id] },
+    );
+  }
 
   // Lines to fix may have changed, which changes the count on the Import tab.
   revalidatePath('/', 'layout');
