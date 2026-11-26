@@ -28,16 +28,26 @@ export async function getRecipeSource(recipeId: string): Promise<RecipeSource | 
 
 /**
  * Which of these recipes have a source. The content is not read, so a list of
- * recipes stays small.
+ * recipes stays small. Never throws: on a failure it returns an empty set.
  */
 export async function recipeIdsWithSource(recipeIds: readonly string[]): Promise<Set<string>> {
   const ids = [...new Set(recipeIds.filter(isUuid))];
   if (ids.length === 0) return new Set();
-  const supabase = await createRecipesClient();
-  const { data, error } = await supabase
-    .from('recipe_sources')
-    .select('recipe_id')
-    .in('recipe_id', ids);
-  if (error) throw new Error('load recipe source ids', { cause: error });
-  return new Set(data.map((row) => row.recipe_id));
+  // The link is a courtesy. A failed lookup is logged by code and shows no
+  // link, and never fails the page.
+  try {
+    const supabase = await createRecipesClient();
+    const { data, error } = await supabase
+      .from('recipe_sources')
+      .select('recipe_id')
+      .in('recipe_id', ids);
+    if (error) {
+      console.error('load recipe source ids failed', { code: error.code });
+      return new Set();
+    }
+    return new Set(data.map((row) => row.recipe_id));
+  } catch {
+    console.error('load recipe source ids threw');
+    return new Set();
+  }
 }

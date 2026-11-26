@@ -206,8 +206,11 @@ function tokenize(html: string): Token[] {
     }
     const next = html[lt + 1] ?? '';
     if (next === '!' || next === '?') {
-      const end = html.indexOf('>', lt);
-      at = end === -1 || end - lt > MAX_TAG_CHARS ? Math.min(html.length, lt + 2) : end + 1;
+      // A doctype or instruction ends at the next ">" within the tag limit.
+      // Without one, the window is skipped, so the scan stays linear.
+      const window = html.slice(lt, lt + MAX_TAG_CHARS);
+      const end = window.indexOf('>');
+      at = end === -1 ? lt + window.length : lt + end + 1;
       continue;
     }
     const isClose = next === '/';
@@ -275,10 +278,12 @@ function escapeMarkdown(text: string): string {
   return text.replace(/[\\*]/g, (c) => `\\${c}`);
 }
 
+const DATA_URI = /data:[a-zA-Z0-9.+/-]*(?:;[a-zA-Z0-9=.+-]*)*,[^\s"')]*/g;
+
 /** Text the page holds that is not about the recipe: base64 media and the like. */
 function dropEncodedMedia(text: string): string {
   return text
-    .replace(/data:[a-zA-Z0-9.+/-]*(?:;[a-zA-Z0-9=.+-]*)*,[^\s"')]*/g, ' ')
+    .replace(DATA_URI, ' ')
     .split(' ')
     .filter((word) => !(word.length >= 200 && /^[A-Za-z0-9+/=_-]+$/.test(word)))
     .join(' ');
@@ -286,7 +291,8 @@ function dropEncodedMedia(text: string): string {
 
 /** One block of text, cleaned. The raw text may hold entities, and decoded markup is stripped. */
 function cleanBlock(raw: string): string {
-  return escapeMarkdown(cleanTextLine(htmlToText(dropEncodedMedia(raw))));
+  // Again after decoding: an entity can hide the start of a data address.
+  return escapeMarkdown(cleanTextLine(dropEncodedMedia(htmlToText(dropEncodedMedia(raw)))));
 }
 
 /** Read the blocks of text in a run of tokens. */
@@ -295,6 +301,8 @@ function readBlocks(tokens: readonly Token[]): Block[] {
   const stack: { name: string; drop: boolean }[] = [];
   const lists: { ordered: boolean; count: number }[] = [];
   let dropping = 0;
+  // The stack index of the outermost dropped element, or -1.
+  let dropFrom = -1;
   let buffer = '';
   let current: { kind: BlockKind; level: number; number: number; indent: number } = {
     kind: 'paragraph',
@@ -324,10 +332,16 @@ function readBlocks(tokens: readonly Token[]): Block[] {
         }
         continue;
       }
+      // Past the depth limit an element is not tracked: it has no children
+      // and drops nothing, so the rest of the page is not lost.
+      if (stack.length >= MAX_DEPTH) continue;
       const drop = DROP_TAGS.has(name) || token.noise;
-      if (stack.length < MAX_DEPTH) stack.push({ name, drop });
+      stack.push({ name, drop });
       if (drop) {
-        if (dropping === 0) flush();
+        if (dropping === 0) {
+          flush();
+          dropFrom = stack.length - 1;
+        }
         dropping += 1;
         continue;
       }
@@ -353,10 +367,13 @@ function readBlocks(tokens: readonly Token[]): Block[] {
     let from = stack.length - 1;
     while (from >= 0 && stack[from]!.name !== name) from -= 1;
     if (from < 0) continue;
+    // A stray close tag inside a dropped element must not end the drop early.
+    if (dropping > 0 && from < dropFrom) continue;
     const popped = stack.splice(from);
     const droppedHere = popped.filter((entry) => entry.drop).length;
     if (droppedHere > 0) {
       dropping = Math.max(0, dropping - droppedHere);
+      if (dropping === 0) dropFrom = -1;
       continue;
     }
     if (dropping > 0) continue;
@@ -386,7 +403,8 @@ function escapeLead(line: string): string {
 }
 
 function pageTitle(html: string): string {
-  const found = /<title\b[^>]*>([\s\S]{0,1000}?)<\/title>/i.exec(html);
+  // Bounded on both sides, so a page of repeated "<title" cannot make it slow.
+  const found = /<title\b[^<>]{0,200}>([^<]{0,1000})<\/title>/i.exec(html);
   return found === null ? '' : cleanTextLine(htmlToText(found[1]!));
 }
 

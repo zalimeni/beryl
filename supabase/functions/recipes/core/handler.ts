@@ -321,8 +321,12 @@ type Reading =
       readonly kind: 'recipe';
       readonly draft: RecipeDraft;
       readonly partial: boolean;
-      /** What the recipe was read from, as text: the reader view of a page, or the shared text. */
-      readonly source: string;
+      /**
+       * What the recipe was read from, as text: the reader view of a page, or
+       * the shared text. A function, so the work runs only after the recipe is
+       * saved and a failure there cannot block the save.
+       */
+      readonly source: () => string;
     }
   | { readonly kind: 'none'; readonly reason: RecipesFailReason };
 
@@ -347,7 +351,7 @@ function fromText(
   return {
     kind: 'recipe',
     partial: false,
-    source: plainTextToMarkdown(text.slice(0, RECIPES_LIMITS.text)).markdown,
+    source: () => plainTextToMarkdown(text.slice(0, RECIPES_LIMITS.text)).markdown,
     draft: {
       title: recipe.title,
       sourceName,
@@ -410,7 +414,7 @@ async function readPage(url: string, deps: RecipesDeps): Promise<Reading> {
   return {
     kind: 'recipe',
     partial,
-    source: readerView(fetched.html, fetched.finalUrl).markdown,
+    source: () => readerView(fetched.html, fetched.finalUrl).markdown,
     draft: {
       title: recipe.title,
       sourceName: recipe.sourceName,
@@ -463,9 +467,18 @@ async function keepSource(
   hash: string,
   recipeId: string,
   address: string,
-  content: string,
+  makeContent: () => string,
   deps: RecipesDeps,
 ): Promise<void> {
+  let content: string;
+  try {
+    content = makeContent();
+  } catch (error) {
+    deps.logError('recipes read source threw', {
+      error: error instanceof Error ? error.name : 'unknown',
+    });
+    return;
+  }
   if (content.trim() === '') return;
   let url: string | null = null;
   try {

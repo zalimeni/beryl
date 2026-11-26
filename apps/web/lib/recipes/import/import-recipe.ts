@@ -52,6 +52,16 @@ export type ImportOutcome =
       readonly noRecipe: boolean;
     };
 
+/** The reader view of a page. A failure gives no source, and never blocks the import. */
+function sourceOf(html: string, pageUrl: string): string {
+  try {
+    return readerView(html, pageUrl).markdown;
+  } catch {
+    console.error('reader view failed');
+    return '';
+  }
+}
+
 /** Fetch and read a recipe page. Nothing is saved. Never throws. */
 export async function importRecipe(
   typedUrl: string,
@@ -90,6 +100,6 @@ export async function importRecipe(
     host: new URL(fetched.finalUrl).hostname.replace(/^www\./, ''),
     lookupUrls: sourceUrlVariants([typedUrl, fetched.finalUrl, recipe.sourceUrl]),
     imageUrl: findRecipeImageUrl(fetched.html, fetched.finalUrl),
-    source: readerView(fetched.html, fetched.finalUrl).markdown,
+    source: sourceOf(fetched.html, fetched.finalUrl),
   };
 }

@@ -116,6 +116,50 @@ describe('readerView output', () => {
     expect(markdown.length).toBeLessThanOrEqual(READER_VIEW_MAX_CHARS);
   });
 
+  // Repeated openers at the 2 MB fetch cap. Each must stay linear.
+  it.each([
+    '<title',
+    '<title>',
+    '<!',
+    '<?',
+    '<!--',
+    '<script',
+    '<textarea',
+    '<a ',
+    '<a "',
+    "<a '",
+    '</',
+    '<',
+    '&amp;',
+    'data:',
+    'data:a;',
+    '<div>',
+    '<nav>',
+  ])('stays fast on 2 MB of %j', (piece) => {
+    const html = piece.repeat(Math.ceil(2_000_000 / piece.length));
+    const started = Date.now();
+    const { markdown } = readerView(html, URL_);
+    expect(Date.now() - started).toBeLessThan(3000);
+    expect(markdown.length).toBeLessThanOrEqual(READER_VIEW_MAX_CHARS);
+  });
+
+  it('keeps the page after the depth limit, and a stray close does not end a drop', () => {
+    const deep = '<div>'.repeat(500);
+    expect(readerView(PAGE(`${deep}<p>After depth</p>`), URL_).markdown).toContain('After depth');
+    const dropped = '<div><nav><p>Menu</p></span></div><p>Still menu</p></nav><p>Keep</p></div>';
+    const { markdown } = readerView(PAGE(dropped), URL_);
+    expect(markdown).toContain('Keep');
+    expect(markdown).not.toContain('Menu');
+    expect(markdown).not.toContain('Still menu');
+  });
+
+  it('drops a data address that an entity hides', () => {
+    const body = `<p>Keep d&#97;ta:image/png;base64,${'A'.repeat(300)}</p>`;
+    const { markdown } = readerView(PAGE(body), URL_);
+    expect(markdown).toContain('Keep');
+    expect(markdown).not.toContain('base64');
+  });
+
   it('survives deep nesting and stray close tags', () => {
     const html = PAGE(`${'<div>'.repeat(2000)}Deep</div></span></b>${'</div>'.repeat(2000)}`);
     expect(readerView(html, URL_).markdown).toContain('Deep');
