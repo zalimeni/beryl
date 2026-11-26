@@ -57,7 +57,6 @@ describe('parseRecipeForm', () => {
         unattendedMinutes: null,
         role: 'either',
         status: 'to_try',
-        rating: null,
         notes: null,
         ingredients: '',
         steps: '',
@@ -79,7 +78,6 @@ describe('parseRecipeForm', () => {
       unattendedMinutes: '0',
       role: 'quick',
       status: 'keep',
-      rating: '5',
       notes: ' Good on day two. ',
     });
     expect(result).toEqual({
@@ -93,7 +91,6 @@ describe('parseRecipeForm', () => {
         unattendedMinutes: 0,
         role: 'quick',
         status: 'keep',
-        rating: 5,
         notes: 'Good on day two.',
         ingredients: '1 onion\n2 tbsp oil',
         steps: 'Chop.\nSimmer.',
@@ -141,9 +138,6 @@ describe('parseRecipeForm', () => {
     ['role', { role: 'sometimes' }, 'Choose prep, quick, or either.'],
     ['role', { role: '' }, 'Choose prep, quick, or either.'],
     ['status', { status: 'gone' }, 'Choose to try, keep, or retired.'],
-    ['rating', { rating: '0' }, 'Choose a rating from 1 to 5, or none.'],
-    ['rating', { rating: '6' }, 'Choose a rating from 1 to 5, or none.'],
-    ['rating', { rating: 'x' }, 'Choose a rating from 1 to 5, or none.'],
     [
       'notes',
       { notes: 'x'.repeat(LIMITS.notes + 1) },
@@ -165,10 +159,10 @@ describe('parseRecipeForm', () => {
   });
 
   it('reports every bad field at once', () => {
-    const result = parseRecipeForm({ ...valid, title: '', servings: 'x', rating: '9' });
+    const result = parseRecipeForm({ ...valid, title: '', servings: 'x', sourceUrl: 'nope' });
     expect(result).toMatchObject({ ok: false });
     if (!result.ok)
-      expect(Object.keys(result.errors).sort()).toEqual(['rating', 'servings', 'title']);
+      expect(Object.keys(result.errors).sort()).toEqual(['servings', 'sourceUrl', 'title']);
   });
 
   it('never echoes input in an error', () => {
@@ -177,7 +171,6 @@ describe('parseRecipeForm', () => {
       ...valid,
       servings: marker,
       sourceUrl: marker,
-      rating: marker,
     });
     expect(JSON.stringify(result)).not.toContain(marker);
   });

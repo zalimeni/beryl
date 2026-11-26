@@ -9,12 +9,12 @@
 //   2. any row in `parse_corrections` for the recipe (a line fixed, confirmed,
 //      or reported in To fix);
 //   3. any line with `fixed_at` set.
-// A status change, a rating, or a cooked log is not an edit.
+// A status change or a cooked log is not an edit.
 //
 // A replace takes the title, source fields, servings, active time, method, and
 // ingredient lines from the import. It keeps the id, notes, status, role,
-// rating, unattended time, tags, courses, and privacy switch, and the picture. Notes and
-// rating come from the import only when the recipe has none.
+// unattended time, tags, courses, and privacy switch, and the picture. Notes
+// come from the import only when the recipe has none.
 
 import { cleanTags } from '@beryl/core';
 import { RECIPE_COURSES } from '../options';
@@ -31,7 +31,6 @@ export interface ExistingRecipe {
   createdAt: string;
   reviewedAt: string | null;
   notes: string | null;
-  rating: number | null;
   status: RecipeStatus;
   role: RecipeRole;
   unattendedMinutes: number | null;
@@ -86,7 +85,6 @@ export function mergeForReplace(existing: ExistingRecipe, imported: RecipeInput)
   return {
     ...imported,
     notes: blank(existing.notes) ? imported.notes : existing.notes,
-    rating: existing.rating ?? imported.rating,
     status: existing.status,
     role: existing.role,
     unattendedMinutes: existing.unattendedMinutes ?? imported.unattendedMinutes,

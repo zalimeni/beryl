@@ -18,21 +18,6 @@ describe('parseActionInput', () => {
     expect(parseActionInput('status', { id, status })).toEqual({ ok: false });
   });
 
-  it.each([
-    ['1', 1],
-    ['5', 5],
-    ['', null],
-  ])('reads rating %j as %j', (rating, expected) => {
-    expect(parseActionInput('rating', { id, rating })).toEqual({
-      ok: true,
-      data: { id, rating: expected },
-    });
-  });
-
-  it.each(['0', '6', '3.5', 'x', '12'])('rejects rating %j', (rating) => {
-    expect(parseActionInput('rating', { id, rating })).toEqual({ ok: false });
-  });
-
   it('reads FormData', () => {
     const form = new FormData();
     form.set('id', id);

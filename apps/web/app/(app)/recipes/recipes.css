@@ -159,18 +159,6 @@
   margin: var(--space-2) 0 0;
 }
 
-/* Five ratings fit one line on the narrowest phone. "Clear" is not a rating,
-   so it keeps its own width at the end. */
-.quick-actions [name='rating'] {
-  flex-basis: 2.75rem;
-  padding: 0;
-}
-
-.quick-actions [name='rating'][value=''] {
-  flex: 0 0 auto;
-  padding: 0 var(--space-4);
-}
-
 .section-name {
   margin: var(--space-5) 0 var(--space-1);
   text-transform: capitalize;

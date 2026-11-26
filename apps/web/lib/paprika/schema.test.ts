@@ -14,7 +14,6 @@ const fields = {
   total_time: null,
   source: null,
   source_url: null,
-  rating: 0,
   categories: null as string[] | null,
 };
 const good = { status: 'keep', excludeFromFixtures: false, items: [{ position: 1, fields }] };
@@ -84,7 +83,7 @@ describe('parsePaprikaBatch', () => {
     ],
     [
       'a number that is not finite',
-      { ...good, items: [{ position: 1, fields: { ...fields, rating: Number.NaN } }] },
+      { ...good, items: [{ position: 1, fields: { ...fields, servings: Number.NaN } }] },
     ],
   ])('refuses %s', (_label, input) => {
     expect(parsePaprikaBatch(input)).toBeNull();

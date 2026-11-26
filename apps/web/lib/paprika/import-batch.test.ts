@@ -25,7 +25,6 @@ const fields = (over: Partial<PaprikaFields> = {}): PaprikaFields => ({
   total_time: null,
   source: 'Example Kitchen',
   source_url: 'https://recipes.example/soup',
-  rating: 0,
   categories: null,
   ...over,
 });
@@ -84,7 +83,6 @@ describe('importPaprikaBatch', () => {
       servings: 4,
       activeMinutes: 15,
       unattendedMinutes: null,
-      rating: null,
       role: 'either',
       ingredients: '1 cup water\n2 carrots',
       steps: 'Boil.',
@@ -318,7 +316,6 @@ describe('draftToFormValues', () => {
       activeMinutes: null,
       sourceName: null,
       sourceUrl: null,
-      rating: 3,
       tags: ['soup', 'slow cooker'],
       courses: ['main', 'side'] satisfies RecipeCourse[],
     };
@@ -328,7 +325,6 @@ describe('draftToFormValues', () => {
     });
     expect(draftToFormValues(draft, { status: 'keep', excludeFromFixtures: true })).toMatchObject({
       excludeFromFixtures: 'on',
-      rating: '3',
       unattendedMinutes: '',
     });
     expect(

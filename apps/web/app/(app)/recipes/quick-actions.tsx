@@ -2,9 +2,9 @@
 
 import { useActionState } from 'react';
 import { idle, type FormState } from '../../../lib/forms';
-import { RATINGS, RECIPE_STATUSES, STATUS_LABELS } from '../../../lib/recipes/options';
+import { RECIPE_STATUSES, STATUS_LABELS } from '../../../lib/recipes/options';
 import type { RecipeStatus } from '../../../lib/recipes/types';
-import { setRatingAction, setStatusAction } from './actions';
+import { setStatusAction } from './actions';
 
 function Message({ state }: { state: FormState }) {
   if (state.status === 'idle') return null;
@@ -18,13 +18,11 @@ function Message({ state }: { state: FormState }) {
 interface QuickActionsProps {
   recipeId: string;
   status: RecipeStatus;
-  rating: number | null;
 }
 
-/** Change status and rating without opening the editor. */
-export function QuickActions({ recipeId, status, rating }: QuickActionsProps) {
+/** Change status without opening the editor. */
+export function QuickActions({ recipeId, status }: QuickActionsProps) {
   const [statusState, statusAction, statusPending] = useActionState(setStatusAction, idle);
-  const [ratingState, ratingAction, ratingPending] = useActionState(setRatingAction, idle);
 
   return (
     <section aria-label="Quick actions" className="quick-actions card">
@@ -48,34 +46,6 @@ export function QuickActions({ recipeId, status, rating }: QuickActionsProps) {
           </div>
         </fieldset>
         <Message state={statusState} />
-      </form>
-
-      <form action={ratingAction}>
-        <fieldset disabled={ratingPending}>
-          <legend>Rating</legend>
-          <input type="hidden" name="id" value={recipeId} />
-          <div className="choice-row">
-            {RATINGS.map((choice) => (
-              <button
-                key={choice}
-                type="submit"
-                name="rating"
-                value={choice}
-                aria-pressed={choice === rating}
-                aria-label={`${choice} out of 5`}
-                className="btn choice-btn"
-              >
-                {choice}
-              </button>
-            ))}
-            {rating !== null ? (
-              <button type="submit" name="rating" value="" className="btn choice-btn">
-                Clear
-              </button>
-            ) : null}
-          </div>
-        </fieldset>
-        <Message state={ratingState} />
       </form>
     </section>
   );

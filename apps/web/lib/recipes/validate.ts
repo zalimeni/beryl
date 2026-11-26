@@ -41,7 +41,6 @@ export const FIELD_NAMES = [
   'unattendedMinutes',
   'role',
   'status',
-  'rating',
   'notes',
   'ingredients',
   'steps',
@@ -73,7 +72,6 @@ export interface RecipeInput {
   unattendedMinutes: number | null;
   role: RecipeRole;
   status: RecipeStatus;
-  rating: number | null;
   notes: string | null;
   /** The ingredients textarea, as typed. */
   ingredients: string;
@@ -105,7 +103,6 @@ export const emptyValues: RecipeFormValues = {
   unattendedMinutes: '',
   role: DEFAULT_ROLE,
   status: DEFAULT_STATUS,
-  rating: '',
   notes: '',
   ingredients: '',
   steps: '',
@@ -261,15 +258,6 @@ const schema = z.object({
   unattendedMinutes: optionalWholeNumber('Unattended minutes', 0, LIMITS.minutes),
   role: z.enum(RECIPE_ROLES, 'Choose prep, quick, or either.'),
   status: z.enum(RECIPE_STATUSES, 'Choose to try, keep, or retired.'),
-  rating: z.string().transform((raw, ctx) => {
-    const value = raw.trim();
-    if (value === '') return null;
-    if (!/^[1-5]$/.test(value)) {
-      ctx.addIssue({ code: 'custom', message: 'Choose a rating from 1 to 5, or none.' });
-      return z.NEVER;
-    }
-    return Number(value);
-  }),
   notes: optionalText('The notes', LIMITS.notes),
   ingredients: z
     .string()

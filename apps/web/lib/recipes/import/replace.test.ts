@@ -71,7 +71,6 @@ const existing = (over: Partial<ExistingRecipe> = {}): ExistingRecipe => ({
   createdAt: T0,
   reviewedAt: null,
   notes: null,
-  rating: null,
   status: 'keep',
   role: 'either',
   unattendedMinutes: null,
@@ -91,7 +90,6 @@ const imported = (over: Partial<RecipeInput> = {}): RecipeInput => ({
   unattendedMinutes: null,
   role: 'either',
   status: 'to_try',
-  rating: null,
   notes: null,
   ingredients: '1 egg',
   steps: 'Cook.',
@@ -128,16 +126,6 @@ describe('mergeForReplace', () => {
     ['keeps no notes when neither has any', { notes: null }, { notes: null }, null],
   ])('%s', (_name, saved, file, notes) => {
     expect(mergeForReplace(existing(saved), imported(file)).notes).toBe(notes);
-  });
-
-  it.each<[string, number | null, number | null, number | null]>([
-    ['keeps its rating', 5, 3, 5],
-    ['takes the import rating when unrated', null, 3, 3],
-    ['stays unrated', null, null, null],
-  ])('%s', (_name, saved, file, rating) => {
-    expect(mergeForReplace(existing({ rating: saved }), imported({ rating: file })).rating).toBe(
-      rating,
-    );
   });
 
   it('adds tags and courses without losing the ones already there', () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatMinutes, formatRating, formatTimes, isWebAddress, sourceLabel } from './format';
+import { formatMinutes, formatTimes, isWebAddress, sourceLabel } from './format';
 
 describe('formatMinutes', () => {
   it.each([
@@ -24,15 +24,6 @@ describe('formatTimes', () => {
     [null, null, null],
   ])('formats %j and %j', (active, unattended, expected) => {
     expect(formatTimes(active, unattended)).toBe(expected);
-  });
-});
-
-describe('formatRating', () => {
-  it.each([
-    [null, 'Not rated'],
-    [4, '4 out of 5'],
-  ])('formats %j', (rating, expected) => {
-    expect(formatRating(rating)).toBe(expected);
   });
 });
 

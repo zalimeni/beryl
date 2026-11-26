@@ -12,7 +12,7 @@ import {
   MAX_LIMIT,
   type RecipeFilters,
 } from '../../../lib/recipes/filters';
-import { formatRating, formatTimes } from '../../../lib/recipes/format';
+import { formatTimes } from '../../../lib/recipes/format';
 import { ROLE_LABELS } from '../../../lib/recipes/options';
 import { signRecipeImages } from '../../../lib/recipes/images/storage';
 import { createRecipesClient } from '../../../lib/recipes/db';
@@ -32,12 +32,10 @@ export function reviewNote(recipe: RecipeListItem): string | undefined {
   return recipe.unmatched_only ? NEW_WORDINGS_NOTE : REVIEW_NOTE;
 }
 
-/** The times and rating as short phrases, in the order they are shown. */
+/** The times as short phrases, in the order they are shown. */
 function detailParts(recipe: RecipeListItem): string[] {
   const times = formatTimes(recipe.active_minutes, recipe.unattended_minutes);
-  return [times, recipe.rating !== null ? formatRating(recipe.rating) : null].filter(
-    (part): part is string => part !== null,
-  );
+  return times !== null ? [times] : [];
 }
 
 /**

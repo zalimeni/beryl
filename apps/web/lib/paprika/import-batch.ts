@@ -62,7 +62,6 @@ export function draftToFormValues(
     unattendedMinutes: '',
     role: DEFAULT_ROLE,
     status: options.status,
-    rating: draft.rating?.toString() ?? '',
     notes: draft.notes ?? '',
     ingredients: draft.ingredients.join('\n'),
     steps: draft.steps.join('\n'),

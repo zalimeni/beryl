@@ -34,7 +34,7 @@ export type ReplaceFromPageResult = { ok: true; id: string } | { ok: false; mess
 /**
  * Replace the saved recipe `recipeId` with what the page at `url` says now.
  * The recipe must still be saved with that page's address. Edited or not, the
- * person chose it. Notes, status, role, rating, tags, courses, and an
+ * person chose it. Notes, status, role, tags, courses, and an
  * existing picture are kept.
  */
 export async function replaceFromPage(

@@ -9,7 +9,7 @@ import type { RecipeCourse, RecipeRole, RecipeStatus } from '../types';
 const QUERY_CHARS = 3000;
 
 export const EXISTING_COLUMNS =
-  'id, title, source_name, source_url, image_path, created_at, reviewed_at, notes, rating, status, role, unattended_minutes, exclude_from_fixtures, tags, courses';
+  'id, title, source_name, source_url, image_path, created_at, reviewed_at, notes, status, role, unattended_minutes, exclude_from_fixtures, tags, courses';
 
 export interface ExistingRow {
   id: string;
@@ -20,7 +20,6 @@ export interface ExistingRow {
   created_at: string;
   reviewed_at: string | null;
   notes: string | null;
-  rating: number | null;
   status: RecipeStatus;
   role: RecipeRole;
   unattended_minutes: number | null;
@@ -67,7 +66,6 @@ export async function toExisting(rows: readonly ExistingRow[]): Promise<Existing
     createdAt: row.created_at,
     reviewedAt: row.reviewed_at,
     notes: row.notes,
-    rating: row.rating,
     status: row.status,
     role: row.role,
     unattendedMinutes: row.unattended_minutes,
@@ -84,7 +82,7 @@ export async function loadStoredRecipe(id: string): Promise<StoredRecipe | null>
   const recipe = await supabase
     .from('recipes')
     .select(
-      'title, source_name, source_url, servings, steps, notes, active_minutes, unattended_minutes, role, status, rating, tags, courses, exclude_from_fixtures',
+      'title, source_name, source_url, servings, steps, notes, active_minutes, unattended_minutes, role, status, tags, courses, exclude_from_fixtures',
     )
     .eq('id', id)
     .maybeSingle();

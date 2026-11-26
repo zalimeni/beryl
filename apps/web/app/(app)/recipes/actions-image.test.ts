@@ -29,7 +29,6 @@ vi.mock('../../../lib/recipes/queries', () => ({
 vi.mock('../../../lib/recipes/mutations', () => ({
   saveRecipe,
   deleteRecipe: vi.fn(),
-  setRecipeRating: vi.fn(),
   setRecipesStatus: vi.fn(),
   setRecipeStatus: vi.fn(),
 }));

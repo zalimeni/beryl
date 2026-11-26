@@ -5,16 +5,10 @@ import { RECIPE_STATUSES } from './options';
 
 const recipeId = z.uuid();
 const status = z.enum(RECIPE_STATUSES);
-// An empty value clears the rating.
-const rating = z
-  .string()
-  .regex(/^[1-5]?$/)
-  .transform((value) => (value === '' ? null : Number(value)));
 
 const schemas = {
   recipeId: z.object({ id: recipeId }),
   status: z.object({ id: recipeId, status }),
-  rating: z.object({ id: recipeId, rating }),
 } as const;
 
 type SchemaName = keyof typeof schemas;
