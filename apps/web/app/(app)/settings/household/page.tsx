@@ -3,6 +3,13 @@ import { Page } from '../../../../components/ui/page';
 import { requireRole } from '../../../../lib/auth/session';
 import { createPreferencesClient } from '../../../../lib/preferences/client';
 import { supportedTimeZones } from '@beryl/core';
+import {
+  deletedLines,
+  KEPT_LINES,
+  tryLoadResetCounts,
+  UNCOUNTED_LINES,
+} from '../../../../lib/household/reset-counts';
+import { ResetSection } from './reset-section';
 import { HouseholdForm, TIME_ZONE_LIST_ID, type HouseholdFormValues } from './household-form';
 
 export const metadata: Metadata = { title: 'Household · Beryl' };
@@ -13,7 +20,7 @@ export default async function HouseholdPage() {
   const supabase = await createPreferencesClient();
   // The role check is a convenience: RLS returns no row to any other role. It
   // runs together with the query, and a redirect drops the result.
-  const [, { data: settings, error }] = await Promise.all([
+  const [member, { data: settings, error }] = await Promise.all([
     requireRole(['admin', 'editor']),
     supabase.from('household_settings').select('*').maybeSingle(),
   ]);
@@ -35,6 +42,13 @@ export default async function HouseholdPage() {
       }
     : null;
 
+  // Only an admin sees the reset section. The database function refuses anyone else.
+  let resetLines: readonly string[] | null = null;
+  if (member.role === 'admin') {
+    const counts = await tryLoadResetCounts(supabase);
+    resetLines = counts ? deletedLines(counts) : UNCOUNTED_LINES;
+  }
+
   return (
     <Page back={{ href: '/settings', label: 'Settings' }}>
       <p>
@@ -55,6 +69,7 @@ export default async function HouseholdPage() {
           applied.
         </p>
       )}
+      {resetLines ? <ResetSection deleted={resetLines} kept={KEPT_LINES} /> : null}
     </Page>
   );
 }
