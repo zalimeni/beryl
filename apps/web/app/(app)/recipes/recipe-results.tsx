@@ -12,6 +12,7 @@ import {
   MAX_LIMIT,
   type RecipeFilters,
 } from '../../../lib/recipes/filters';
+import { missingPartsLabel } from '../../../lib/attention/missing-parts';
 import { formatTimes } from '../../../lib/recipes/format';
 import { ROLE_LABELS } from '../../../lib/recipes/options';
 import { signRecipeImages } from '../../../lib/recipes/images/storage';
@@ -23,12 +24,17 @@ const REVIEW_NOTE = 'Some ingredients need a check';
 const NEW_WORDINGS_NOTE = 'New ingredients to match';
 
 /**
- * The marker text for a row, or undefined when no line is flagged. When every
- * flagged line is only a new wording, the note says so; any other flagged
- * line gets the general note.
+ * The marker text for a row, or undefined when the recipe needs no check. A
+ * missing part comes first (#401). When every flagged line is only a new
+ * wording, the note says so; any other flagged line gets the general note.
  */
 export function reviewNote(recipe: RecipeListItem): string | undefined {
   if (!recipe.needs_review) return undefined;
+  const missing = missingPartsLabel({
+    missingIngredients: recipe.missing_ingredients,
+    missingSteps: recipe.missing_steps,
+  });
+  if (missing) return missing;
   return recipe.unmatched_only ? NEW_WORDINGS_NOTE : REVIEW_NOTE;
 }
 

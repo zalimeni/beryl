@@ -3,6 +3,15 @@
 // name, notes, and ingredient lines, lowercased) with one `ilike` per word.
 
 /**
+ * The one rule that hides a recipe with neither ingredients nor method
+ * (#401) from the recipe list, search, the plan picker, and connector
+ * search. It is a PostgREST `or` list on `recipe_list`: a recipe shows when
+ * it has ingredients or has steps. Every reader of `recipe_list` that
+ * lists recipes applies it. To fix reads the hidden ones.
+ */
+export const VISIBLE_RECIPES_OR = 'missing_ingredients.eq.false,missing_steps.eq.false';
+
+/**
  * A tag as one element of a Postgres array literal, for a `contains`
  * filter. The query builder joins the elements into `{...}` without
  * quoting them, so a tag such as `null`, or one with a quote, a brace, or

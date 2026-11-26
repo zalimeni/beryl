@@ -42,7 +42,8 @@ beforeEach(async () => {
     [ids.admin, ids.editor],
   );
   await db.query(
-    `insert into public.recipes (id, title) values ($1, 'Flagged'), ($2, 'Clean'), ($3, 'Empty')`,
+    `insert into public.recipes (id, title, steps)
+     values ($1, 'Flagged', '{Beat.}'), ($2, 'Clean', '{Beat.}'), ($3, 'Empty', '{Beat.}')`,
     [ids.flagged, ids.clean, ids.empty],
   );
   await db.query(
@@ -100,13 +101,14 @@ describe('recipe_list view', () => {
     expect(rows).toEqual([
       { id: ids.flagged, needs_review: true },
       { id: ids.clean, needs_review: false },
-      { id: ids.empty, needs_review: false },
+      // No ingredient lines: a missing part is marked too (#401).
+      { id: ids.empty, needs_review: true },
     ]);
   });
 
   // A recipe with any flagged line has the marker, a new wording included.
   // unmatched_only tells the two cases apart. The marker and the To fix
-  // badge (attention_summary.recipes_with_flagged_lines) use one rule.
+  // badge (attention_summary.recipes_needing_check) use one rule.
   it.each([
     ['a new wording', { onlyUnmatched: true, item: 'sumac' }, true, true],
     ['a flagged line with no item to group by', { onlyUnmatched: true, item: null }, true, false],
@@ -130,7 +132,7 @@ describe('recipe_list view', () => {
       db,
       actors.editor,
       `select (select count(*) from public.recipe_list where needs_review)::int as marked,
-              (select recipes_with_flagged_lines from public.attention_summary) as badge`,
+              (select recipes_needing_check from public.attention_summary) as badge`,
     );
     expect(counts[0]?.marked).toBe(counts[0]?.badge);
   });
@@ -270,7 +272,7 @@ describe('recipe_list search_text', () => {
     expect(acl[0]!.acl.filter((entry) => entry.startsWith('='))).toEqual([]);
   });
 
-  it('keeps the earlier columns in order, then search_text, tags, courses, image_path, and unmatched_only', async () => {
+  it('keeps the earlier columns in order, then search_text, tags, courses, image_path, unmatched_only, and the missing parts', async () => {
     const { rows } = await db.query<{ column_name: string }>(
       `select column_name from information_schema.columns
        where table_schema = 'public' and table_name = 'recipe_list' order by ordinal_position`,
@@ -290,6 +292,8 @@ describe('recipe_list search_text', () => {
       'courses',
       'image_path',
       'unmatched_only',
+      'missing_ingredients',
+      'missing_steps',
     ]);
   });
 

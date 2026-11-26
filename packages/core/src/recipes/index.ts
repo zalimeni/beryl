@@ -1,4 +1,10 @@
-export { escapeLikePattern, MAX_SEARCH_WORDS, searchPatterns, tagArrayElement } from './search';
+export {
+  escapeLikePattern,
+  MAX_SEARCH_WORDS,
+  searchPatterns,
+  tagArrayElement,
+  VISIBLE_RECIPES_OR,
+} from './search';
 export {
   applyCourseRule,
   COURSE_SYNONYMS,

@@ -25,13 +25,16 @@ describe('badgeLabel', () => {
 
 describe('toAttentionSummary', () => {
   it.each([
-    [2, 9, 3, 0, 5],
-    [3, 0, 0, 40, 3],
-    [1, 1, 0, 12, 1],
-    [0, 0, 2, 7, 2],
+    [2, 9, 3, 0, 0, 5],
+    [3, 0, 0, 40, 0, 3],
+    [1, 1, 0, 12, 0, 1],
+    [0, 0, 2, 7, 0, 2],
+    // A recipe missing a part counts once, with or without a flagged line.
+    [2, 9, 3, 0, 4, 9],
+    [0, 0, 0, 0, 2, 2],
   ])(
-    '%i recipes, %i lines, %i items, and %i new wordings give a badge of %i',
-    (recipes, lines, items, wordings, badge) => {
+    '%i recipes, %i lines, %i items, and %i new wordings, with %i needing a check, give a badge of %i',
+    (recipes, lines, items, wordings, missing, badge) => {
       expect(
         toAttentionSummary({
           recipes_with_flagged_lines: recipes,
@@ -39,6 +42,8 @@ describe('toAttentionSummary', () => {
           open_items: items,
           unmatched_wordings: wordings,
           recipes_with_lines_to_fix: Math.min(recipes, lines),
+          recipes_missing_parts: missing,
+          recipes_needing_check: badge - items,
         }),
       ).toEqual({
         recipesWithFlaggedLines: recipes,
@@ -46,6 +51,7 @@ describe('toAttentionSummary', () => {
         flaggedLines: lines,
         openItems: items,
         unmatchedWordings: wordings,
+        recipesMissingParts: missing,
         badgeCount: badge,
       });
     },
@@ -53,13 +59,15 @@ describe('toAttentionSummary', () => {
 });
 
 describe('summarySentence', () => {
-  const summary = (recipes: number, lines: number, items: number) =>
+  const summary = (recipes: number, lines: number, items: number, missing = 0) =>
     toAttentionSummary({
       recipes_with_flagged_lines: recipes,
       flagged_lines: lines,
       open_items: items,
       unmatched_wordings: 0,
       recipes_with_lines_to_fix: recipes,
+      recipes_missing_parts: missing,
+      recipes_needing_check: recipes + missing,
     });
 
   it.each([
@@ -67,6 +75,8 @@ describe('summarySentence', () => {
     [summary(1, 1, 0), '1 ingredient line in 1 recipe to check.'],
     [summary(2, 5, 0), '5 ingredient lines in 2 recipes to check.'],
     [summary(0, 0, 1), '1 other item to check.'],
+    [summary(0, 0, 0, 1), '1 recipe with a missing part to check.'],
+    [summary(0, 0, 1, 2), '2 recipes with a missing part and 1 other item to check.'],
     [summary(2, 5, 3), '5 ingredient lines in 2 recipes and 3 other items to check.'],
   ])('reads well for %j', (input, expected) => {
     expect(summarySentence(input)).toBe(expected);

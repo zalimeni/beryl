@@ -84,6 +84,48 @@ export async function listFlaggedRecipes(
   return { recipes: pinned ? [pinned, ...rows] : rows, hasMore: data.length > limit };
 }
 
+export interface IncompleteRecipe {
+  id: string;
+  title: string;
+  missingIngredients: boolean;
+  missingSteps: boolean;
+}
+
+export const INCOMPLETE_RECIPES_LIMIT = 50;
+
+/**
+ * Recipes with no ingredients or no method (#401), by title. A recipe with
+ * neither is left out of the recipe list, so this is where it shows. Reads
+ * `recipe_list`, the one place that holds the rule. Fetches one extra row to
+ * know if more remain.
+ */
+export async function listIncompleteRecipes(
+  limit: number,
+): Promise<{ recipes: IncompleteRecipe[]; hasMore: boolean }> {
+  const supabase = await createRecipesClient();
+  const { data, error } = await supabase
+    .from('recipe_list')
+    .select('id, title, missing_ingredients, missing_steps')
+    .or('missing_ingredients.eq.true,missing_steps.eq.true')
+    .order('title')
+    .order('id')
+    .limit(limit + 1)
+    .overrideTypes<
+      { id: string; title: string; missing_ingredients: boolean; missing_steps: boolean }[],
+      { merge: false }
+    >();
+  if (error) throw new Error('load incomplete recipes', { cause: error });
+  return {
+    recipes: data.slice(0, limit).map((row) => ({
+      id: row.id,
+      title: row.title,
+      missingIngredients: row.missing_ingredients,
+      missingSteps: row.missing_steps,
+    })),
+    hasMore: data.length > limit,
+  };
+}
+
 export interface UnmatchedWording {
   /** The wording, as the parser read it: lowercase, spaces collapsed. */
   item: string;
