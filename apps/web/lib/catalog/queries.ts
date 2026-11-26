@@ -89,12 +89,16 @@ export async function loadRecipeLinks(ids: readonly string[]): Promise<Map<strin
   const links = new Map<string, RecipeLink[]>();
   if (ids.length === 0) return links;
   const supabase = await createRecipesClient();
-  const { data, error } = await supabase
-    .from('recipe_ingredients')
-    .select('canonical_ingredient_id, recipes(id, title)')
-    .in('canonical_ingredient_id', [...ids])
-    .limit(RANGE);
-  if (error) throw new Error('load catalog recipes', { cause: error });
+  // Read in ranges, so a common ingredient's lines never push out another entry's.
+  const data = await fetchAll('recipes', (from, to) =>
+    supabase
+      .from('recipe_ingredients')
+      .select('canonical_ingredient_id, recipes(id, title)')
+      .in('canonical_ingredient_id', [...ids])
+      .order('recipe_id')
+      .order('position')
+      .range(from, to),
+  );
   for (const row of data) {
     const recipe = row.recipes;
     if (row.canonical_ingredient_id === null || recipe === null) continue;

@@ -86,7 +86,7 @@ Issue: #378 (part 2). More, Ingredients (`/settings/ingredients`) is for admins 
 - **Filter.** "Used by no recipe" shows entries with no recipe line. Without it the list runs A to Z.
 - **Pages.** 25 entries a page, with Previous and Next. The search, the filter and the page stay in the address.
 - **Recipes.** An entry that recipes use shows how many, with links to up to eight of them. A recipe appears once however many of its lines use the entry.
-- **Delete.** An entry shows Delete only when it is unused. Delete asks first (a plain confirm with Cancel), then calls `delete_unused_catalog_entry`.
+- **Delete.** An entry shows Delete only when it is unused. An unused starter entry with no aliases can be deleted, and it will not come back: the starter migration is frozen and runs once. Delete asks first (a plain confirm with Cancel), then calls `delete_unused_catalog_entry`.
 
 ### The unused rule
 
@@ -95,6 +95,8 @@ An entry is unused when no recipe line, no alias the entry owns, no preference, 
 ### The server refuses a used entry
 
 Hiding the button is not the guard. The foreign keys from recipe lines, preferences and grocery rows are `on delete set null`, so a bare `delete` of a used entry would succeed and quietly unlink the recipes. The row-level policy alone cannot see those tables' use of the entry. So the web code never deletes with a table call. It calls `delete_unused_catalog_entry(p_id)`:
+
+**Known gap.** The table-level `delete` grant on `canonical_ingredients` still exists for admins and editors, with its row-level policy. The page does not use it, but a crafted API call by an admin or editor can still delete a used entry and unlink its recipe lines. A follow-up will remove that grant and policy so the function is the only way to delete.
 
 - `security definer`, empty `search_path`, admin or editor checked inside (`42501` for anyone else).
 - Locks the entry row (`for update`), then checks the five uses, then deletes. A concurrent save of a recipe line, alias or grocery row that points at the entry holds a key-share lock through its foreign key, so it either finishes first and is seen, or waits and fails its foreign key. There is no gap between check and delete.
