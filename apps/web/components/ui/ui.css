@@ -561,6 +561,11 @@ fieldset > legend {
   margin-bottom: var(--space-1);
 }
 
+/* The recipe page's batch size picker, above the "Add to groceries" button. */
+.batch {
+  margin-bottom: var(--space-4);
+}
+
 .field-row {
   display: flex;
   flex-wrap: wrap;

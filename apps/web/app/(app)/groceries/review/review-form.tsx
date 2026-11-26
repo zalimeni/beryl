@@ -30,7 +30,6 @@ import {
   pantryNeeded,
   sendBlockedReason,
 } from '../../../../lib/groceries/review-view';
-import { shortcutRunUrl } from '../../../../lib/groceries/shortcut';
 import {
   removeConfirmText,
   catalogIdOf,
@@ -44,6 +43,8 @@ import {
   undoRemoveLine,
   type SendReviewResult,
 } from '../actions';
+import { SendNow } from '../send-now';
+import { formatLine } from '../../../../lib/groceries/format';
 
 interface Props {
   recipeIds: string[];
@@ -182,7 +183,7 @@ export function ReviewForm({ recipeIds, batches, lines, openLines, backHref, bac
   if (result?.status === 'sent') {
     return (
       <section aria-labelledby="sent-heading" className="card review-done">
-        <h2 id="sent-heading">Sent to the list</h2>
+        <h2 id="sent-heading">Sync Groceries with Reminders</h2>
         <p role="status">
           {result.queued} queued, {result.merged} merged, {result.skipped} skipped.
         </p>
@@ -191,11 +192,35 @@ export function ReviewForm({ recipeIds, batches, lines, openLines, backHref, bac
             A kind you picked could not be saved for next time.
           </p>
         ) : null}
-        <p>
-          <a className="btn btn-primary" href={shortcutRunUrl()}>
-            Run the Shortcut
-          </a>
-        </p>
+        {result.sync === null ? null : (
+          <>
+            <h3>Queued ({result.sync.queued.length})</h3>
+            {result.sync.queued.length === 0 ? (
+              <p className="hint">Nothing queued.</p>
+            ) : (
+              <ul className="grocery-list">
+                {result.sync.queued.map((line) => (
+                  <li key={line.id}>{formatLine(line).text}</li>
+                ))}
+              </ul>
+            )}
+            <h3>On the list ({result.sync.onList.length})</h3>
+            {result.sync.onList.length === 0 ? (
+              <p className="hint">Nothing on the list yet.</p>
+            ) : (
+              <ul className="grocery-list">
+                {result.sync.onList.map((line) => (
+                  <li key={line.id}>{formatLine(line).text}</li>
+                ))}
+              </ul>
+            )}
+          </>
+        )}
+        <SendNow
+          text={result.share?.text ?? null}
+          count={result.share?.count ?? 0}
+          rest={result.share?.rest ?? 0}
+        />
         <p>
           <a className="btn btn-secondary" href={backHref}>
             {backLabel}

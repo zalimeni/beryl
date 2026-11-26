@@ -68,3 +68,10 @@ export {
   type SendBuild,
   type SendEntry,
 } from './merge-send';
+export {
+  buildSharePayload,
+  SHARE_LINES_LIMIT,
+  type ShareLine,
+  type SharePayload,
+  type ShareRecipe,
+} from './share-payload';

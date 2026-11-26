@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import { headers } from 'next/headers';
 import Link from 'next/link';
 import { Card } from '../../../components/ui/card';
 import { CookPicture } from '../../../components/ui/logo';
@@ -7,10 +6,11 @@ import { Page } from '../../../components/ui/page';
 import { requireRole } from '../../../lib/auth/session';
 import { formatLine, formatSince } from '../../../lib/groceries/format';
 import { loadGroceries } from '../../../lib/groceries/queries';
-import { requestOrigin, shortcutCallbackUrl } from '../../../lib/groceries/shortcut';
+import { loadSharePayload } from '../../../lib/groceries/share';
 import type { GroceryLineRow } from '../../../lib/groceries/types';
 import { TAB_ROLES } from '../../../lib/nav/tabs';
 import { RemoveQueuedButton } from './grocery-forms';
+import { SendNow } from './send-now';
 import './groceries.css';
 import { VOICE } from '../../../lib/voice/phrases';
 
@@ -55,15 +55,18 @@ function LineList({
 export default async function GroceriesPage() {
   // Convenience check. It uses the same roles that decide who sees the tab.
   // RLS guards every query. The check and the queries start together.
-  const [, view, requestHeaders] = await Promise.all([
+  const [, view, share] = await Promise.all([
     requireRole(TAB_ROLES.groceries),
     loadGroceries(),
-    headers(),
+    loadSharePayload().catch((error: unknown) => {
+      console.error('groceries: load share text failed', {
+        code: (error as { cause?: { code?: string } }).cause?.code,
+      });
+      return null;
+    }),
   ]);
   const now = new Date();
   const synced = formatSince(view.lastSync.last_push_at, now);
-  const origin = requestOrigin(requestHeaders);
-  const runHref = origin === null ? null : shortcutCallbackUrl(`${origin}/groceries`);
   const empty = view.waiting.length + view.onList.length + view.bought.length === 0;
 
   return (
@@ -85,7 +88,7 @@ export default async function GroceriesPage() {
             <li>Press &quot;Add to groceries&quot;.</li>
             <li>Check the list.</li>
             <li>Press &quot;Send to list&quot;.</li>
-            <li>On your iPhone, run the &quot;Beryl to Groceries&quot; Shortcut.</li>
+            <li>Share the list to the &quot;Beryl to Groceries&quot; Shortcut.</li>
           </ol>
           <p className="hint">{HAND_ITEMS_NOTE}</p>
         </div>
@@ -94,15 +97,13 @@ export default async function GroceriesPage() {
           {view.waiting.length > 0 ? (
             <section aria-labelledby="waiting-heading">
               <h2 id="waiting-heading">Waiting</h2>
-              <p className="hint">These go to Reminders when the Shortcut next runs.</p>
+              <p className="hint">These go to Reminders when you press Send now.</p>
               <LineList lines={view.waiting} now={now} canRemove />
-              {runHref === null ? null : (
-                <p>
-                  <a className="btn btn-secondary" href={runHref}>
-                    Run the Shortcut
-                  </a>
-                </p>
-              )}
+              <SendNow
+                text={share?.text ?? null}
+                count={share?.count ?? 0}
+                rest={share?.rest ?? 0}
+              />
             </section>
           ) : null}
 

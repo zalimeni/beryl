@@ -81,3 +81,13 @@
   display: flex;
   align-items: center;
 }
+
+/* The box after a send. A card has its own padding, so its first heading
+   starts at the top, not after the page's section gap. */
+.review-done > h2 {
+  margin-top: 0;
+}
+
+.review-done > h3 {
+  margin: var(--space-4) 0 var(--space-2);
+}
