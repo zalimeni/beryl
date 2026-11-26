@@ -8,11 +8,10 @@ name: E2E
 # data. Production is never a target: the job runs only for the Preview
 # environment.
 #
-# Fork safety (#402). The first step decides whether the deployed commit
-# belongs to this repository, using only the GitHub API. Nothing is checked
-# out and no repository code runs before it. The bypass secret is given only
-# to the steps that use it. See "Forks" in docs/testing.md for what this
-# does and does not protect.
+# Fork safety (#402). The guard job decides, using only the GitHub API,
+# whether the deployed commit belongs to this repository. The E2E job runs
+# only if it does, in the e2e environment. See "Forks" in docs/testing.md
+# for what this does and does not protect.
 
 on:
   deployment_status:
@@ -25,28 +24,25 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  e2e:
-    name: Playwright journeys
+  # Runs before anything else, with no environment and no secrets. It uses
+  # only the GitHub API: nothing is checked out and no repository code runs.
+  # Allow only a commit that heads a branch of this repository or the head
+  # of a pull request from this repository. Fail closed: an API or parse
+  # error, or no match, skips the E2E job.
+  guard:
+    name: Guard against fork commits
     if: >-
       github.event.deployment_status.state == 'success' &&
       github.event.deployment_status.environment == 'Preview'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    # The owner can scope the secret to this environment and add required
-    # reviewers (docs/testing.md). Until then the repository secret is used.
-    environment: e2e
-    env:
-      # Values pass through the environment, never into the script text.
-      # The bypass secret is deliberately not here: only the steps that
-      # need it get it.
-      E2E_BASE_URL: ${{ github.event.deployment_status.target_url }}
-      E2E_ALLOW_WRITES: 'true'
-      NEXT_TELEMETRY_DISABLED: '1'
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      allowed: ${{ steps.guard.outputs.allowed }}
     steps:
-      # Runs before checkout and runs no repository code. Allow only a commit
-      # that is on a branch of this repository. Fail closed: any API error,
-      # a fork pull request, or no match skips the job.
-      - name: Guard against fork commits
+      - name: Check the deployed commit
         id: guard
         env:
           GH_TOKEN: ${{ github.token }}
@@ -61,25 +57,37 @@ jobs:
           }
           [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || skip "Deployment commit is not a full SHA."
           prs=$(gh api "repos/$REPO/commits/$SHA/pulls" --paginate) || skip "Could not look up pull requests."
-          # Any pull request from a fork that contains this commit.
-          forks=$(jq -s --arg repo "$REPO" '[.[][] | select(.head.repo == null or .head.repo.full_name != $repo)] | length' <<<"$prs")
-          [ "$forks" = "0" ] || skip "Commit belongs to a pull request from a fork."
-          own=$(jq -s --arg repo "$REPO" --arg sha "$SHA" '[.[][] | select(.head.repo.full_name == $repo and .head.sha == $sha)] | length' <<<"$prs")
+          own=$(jq -s --arg repo "$REPO" --arg sha "$SHA" '[.[][] | select(.head.repo.full_name == $repo and .head.sha == $sha)] | length' <<<"$prs") || skip "Could not parse pull requests."
           branches=$(gh api "repos/$REPO/commits/$SHA/branches-where-head" --jq 'length') || skip "Could not look up branches."
-          if [ "$own" = "0" ] && [ "$branches" = "0" ]; then
-            skip "Commit is not the head of a branch in this repository."
+          if [ "$own" -gt 0 ] || [ "$branches" -gt 0 ]; then
+            echo "allowed=true" >> "$GITHUB_OUTPUT"
+          else
+            skip "Commit is not on a branch in this repository."
           fi
-          echo "allowed=true" >> "$GITHUB_OUTPUT"
 
+  e2e:
+    name: Playwright journeys
+    needs: guard
+    if: needs.guard.outputs.allowed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # The owner can scope the secret to this environment and add required
+    # reviewers (docs/testing.md). Until then the repository secret is used.
+    environment: e2e
+    env:
+      # Values pass through the environment, never into the script text.
+      E2E_BASE_URL: ${{ github.event.deployment_status.target_url }}
+      E2E_ALLOW_WRITES: 'true'
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
       # Skip cleanly until the owner has set the bypass secret. Without it a
       # protected preview answers every request with a login page.
       - name: Check setup
         id: setup
-        if: steps.guard.outputs.allowed == 'true'
         env:
-          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+          HAS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET != '' }}
         run: |
-          if [ -z "$VERCEL_AUTOMATION_BYPASS_SECRET" ]; then
+          if [ "$HAS_SECRET" != "true" ]; then
             echo "run=false" >> "$GITHUB_OUTPUT"
             echo "::notice title=E2E skipped::VERCEL_AUTOMATION_BYPASS_SECRET is not set. Add it to the repository secrets to run the journeys (docs/testing.md)."
           else
