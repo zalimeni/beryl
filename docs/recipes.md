@@ -156,7 +156,7 @@ A flagged line:
 
 - still saves, always
 - shows a small quiet note on the recipe page, such as "Check: Gives more than one choice"
-- makes the recipe show "Some ingredients need a check" in the list
+- makes the recipe show a marker in the list: "Some ingredients need a check", or "New ingredients to match" when every flagged line is only a new wording (see [Needs attention](needs-attention.md#one-rule-for-the-marker-and-the-badge))
 
 The reasons, in plain words:
 
@@ -245,7 +245,7 @@ The tag filter has no field. It comes from a tag pill on a recipe page. While it
 
 At 1000, with more recipes left, "Load more" gives way to "Showing the first 1000. Search or filter to see others."
 
-The list is one query, except at 1000: that page needs 1001 rows, one more than PostgREST returns per request, so it takes two requests. The order is newest updated first, then by id, so a longer page always starts with the shorter one. It reads the view `recipe_list`, which has the columns the list shows and a `needs_review` marker that is true when any ingredient line of the recipe is flagged. It also has `search_text`, the lowercase title, source name, notes, and ingredient lines in order, joined by spaces; the list filters on it but does not read it. Its last columns are `tags`, for the tag filter, and `courses`, for the course filter. The view is `security_invoker`, so it runs with the caller's rights and row-level security on `recipes` and `recipe_ingredients` applies. Only `authenticated` can read it.
+The list is one query, except at 1000: that page needs 1001 rows, one more than PostgREST returns per request, so it takes two requests. The order is newest updated first, then by id, so a longer page always starts with the shorter one. It reads the view `recipe_list`, which has the columns the list shows and a `needs_review` marker that is true when any ingredient line of the recipe is flagged, and `unmatched_only`, the last column, which is true when every flagged line is only a new wording. It also has `search_text`, the lowercase title, source name, notes, and ingredient lines in order, joined by spaces; the list filters on it but does not read it. Its other later columns are `tags`, for the tag filter, `courses`, for the course filter, and `image_path`. The view is `security_invoker`, so it runs with the caller's rights and row-level security on `recipes` and `recipe_ingredients` applies. Only `authenticated` can read it.
 
 A recipe is reviewed once a person saves it in the editor. Changing its status, on the recipe page or in select mode, does not mark it reviewed. A recipe from a Paprika import starts not reviewed.
 

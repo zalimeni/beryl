@@ -59,13 +59,14 @@ Every flagged line is in exactly one of the two lists.
 
 ### One rule for the marker and the badge
 
-A recipe needs attention when it has at least one line in `lines_to_fix`: a flagged line that is not a new wording. Three things use that one rule, so they always agree:
+A recipe needs a check when it has at least one flagged line (`recipe_ingredients.needs_review`), whether the line is a line to fix or a new wording. Every recipe whose page shows a "Check:" line has the marker in the recipe list (#386). Two things use that one rule, so they always agree:
 
-- the count on the Recipes tab and the To fix sub tab (`attention_summary.recipes_with_flagged_lines` and `flagged_lines`)
-- the "To fix" list
+- the count on the Recipes tab and the To fix sub tab: recipes with a flagged line (`attention_summary.recipes_with_flagged_lines`), plus open items
 - the marker on the recipe list (`recipe_list.needs_review`)
 
-A recipe with only new wordings has no marker and is not counted. Its wordings are counted separately, as new ingredients. On the recipe page, a line in `lines_to_fix` links to "Fix in the To fix tab", which opens that recipe in the list. A flagged line that is a new wording links to "Match it under New ingredients in the To fix tab", which opens `/recipes/to-fix#new-ingredients`. If the page cannot read `lines_to_fix`, every flagged line gets the first link, as before.
+The marker has two texts, told apart by `recipe_list.unmatched_only`. It is true when every flagged line is only a new wording (none is in `lines_to_fix`). Then the marker reads "New ingredients to match". When any flagged line needs a person to read it, the marker reads "Some ingredients need a check".
+
+The "To fix" list still splits the lines: lines to fix in one part, new wordings in the other. The sentence at the top counts the lines to fix (`flagged_lines`) and the recipes that have them (`recipes_with_lines_to_fix`), and the wordings are counted as new ingredients. A recipe with only new wordings is in the badge and has a marker, but has no lines in "Ingredient lines to check". On the recipe page, a line in `lines_to_fix` links to "Fix in the To fix tab", which opens that recipe in the list. A flagged line that is a new wording links to "Match it under New ingredients in the To fix tab", which opens `/recipes/to-fix#new-ingredients`. If the page cannot read `lines_to_fix`, every flagged line gets the first link, as before.
 
 ### Other items
 
@@ -185,7 +186,7 @@ Each item in "Recently resolved" has a "Reopen" button. It clears who resolved i
 
 ## The tab and its count
 
-The count is on the Recipes tab in the main bar, and on the To fix sub tab inside it. The Import tab has none: the list it once showed now lives under Recipes (#357). See [Navigation](navigation.md) for how the tabs work. The tabs are for admins and editors. Each shows a small count: recipes with lines to check, plus open items. New ingredients are not counted, so a big import does not make the tab loud. There is no count when it is zero. The count has hidden text for screen readers, such as "3 items". It is not shown by colour alone.
+The count is on the Recipes tab in the main bar, and on the To fix sub tab inside it. The Import tab has none: the list it once showed now lives under Recipes (#357). See [Navigation](navigation.md) for how the tabs work. The tabs are for admins and editors. Each shows a small count: recipes with a flagged line, plus open items. A recipe counts once, whatever its lines. The new wordings themselves are not counted, only the recipes that use them (see [One rule for the marker and the badge](#one-rule-for-the-marker-and-the-badge)). There is no count when it is zero. The count has hidden text for screen readers, such as "3 items". It is not shown by colour alone.
 
 The count loads behind `Suspense`, so it never holds up a page. It is in the shared layout, so it does not load again when you change tabs. An action that changes the count, such as saving or deleting a recipe, a failed import, or fixing a line, refreshes the layout. The count then updates. If the query fails, the tab shows no count and the page still loads.
 

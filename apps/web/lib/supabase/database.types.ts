@@ -1004,6 +1004,7 @@ export type Database = {
           flagged_lines: number | null;
           open_items: number | null;
           recipes_with_flagged_lines: number | null;
+          recipes_with_lines_to_fix: number | null;
           unmatched_wordings: number | null;
         };
         Relationships: [];
@@ -1134,6 +1135,7 @@ export type Database = {
           tags: string[] | null;
           title: string | null;
           unattended_minutes: number | null;
+          unmatched_only: boolean | null;
           updated_at: string | null;
         };
         Insert: {
@@ -1150,6 +1152,7 @@ export type Database = {
           tags?: string[] | null;
           title?: string | null;
           unattended_minutes?: number | null;
+          unmatched_only?: never;
           updated_at?: string | null;
         };
         Update: {
@@ -1166,6 +1169,7 @@ export type Database = {
           tags?: string[] | null;
           title?: string | null;
           unattended_minutes?: number | null;
+          unmatched_only?: never;
           updated_at?: string | null;
         };
         Relationships: [];

@@ -9,14 +9,18 @@ export function countPhrase(count: number, singular: string, plural = `${singula
 
 /** Counts as the app uses them. */
 export interface AttentionSummary {
+  /** Recipes with any flagged line. The same recipes as the list marker. */
   recipesWithFlaggedLines: number;
+  /** Recipes with at least one line to fix, for the sentence. */
+  recipesWithLinesToFix: number;
   flaggedLines: number;
   openItems: number;
   /** Wordings not in the catalog yet. Not in the badge. */
   unmatchedWordings: number;
   /**
-   * What the navigation badge shows: recipes with lines to check plus open
-   * items. New wordings are left out, so a big import does not make it loud.
+   * What the navigation badge shows: recipes with any flagged line plus open
+   * items. A recipe with only new wordings counts once, as it has a marker
+   * in the list. The wordings themselves are not counted.
    */
   badgeCount: number;
 }
@@ -24,6 +28,7 @@ export interface AttentionSummary {
 export function toAttentionSummary(row: AttentionSummaryRow): AttentionSummary {
   return {
     recipesWithFlaggedLines: row.recipes_with_flagged_lines,
+    recipesWithLinesToFix: row.recipes_with_lines_to_fix,
     flaggedLines: row.flagged_lines,
     openItems: row.open_items,
     unmatchedWordings: row.unmatched_wordings,
@@ -42,7 +47,7 @@ export function summarySentence(summary: AttentionSummary): string | null {
   if (summary.flaggedLines > 0) {
     parts.push(
       `${countPhrase(summary.flaggedLines, 'ingredient line')} in ${countPhrase(
-        summary.recipesWithFlaggedLines,
+        summary.recipesWithLinesToFix,
         'recipe',
       )}`,
     );

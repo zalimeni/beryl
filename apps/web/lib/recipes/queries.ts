@@ -33,6 +33,8 @@ export type RecipeListItem = Pick<
 > & {
   /** True when any ingredient line of the recipe is flagged. */
   needs_review: boolean;
+  /** True when every flagged line is only a new wording (none needs a person to read it). */
+  unmatched_only: boolean;
 };
 
 export interface RecipeList {
@@ -42,7 +44,7 @@ export interface RecipeList {
 }
 
 const LIST_COLUMNS =
-  'id, title, status, role, rating, active_minutes, unattended_minutes, image_path, needs_review';
+  'id, title, status, role, rating, active_minutes, unattended_minutes, image_path, needs_review, unmatched_only';
 
 // PostgREST returns at most 1000 rows per request by default.
 const MAX_ROWS_PER_REQUEST = 1000;
