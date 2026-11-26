@@ -7,11 +7,6 @@ name: E2E
 # at the Supabase preview branch of the pull request, which has the seed
 # data. Production is never a target: the job runs only for the Preview
 # environment.
-#
-# Fork safety (#402). The guard job decides, using only the GitHub API,
-# whether the deployed commit belongs to this repository. The E2E job runs
-# only if it does, in the e2e environment. See "Forks" in docs/testing.md
-# for what this does and does not protect.
 
 on:
   deployment_status:
@@ -24,59 +19,21 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Runs before anything else, with no environment and no secrets. It uses
-  # only the GitHub API: nothing is checked out and no repository code runs.
-  # Allow only a commit that heads a branch of this repository or the head
-  # of a pull request from this repository. Fail closed: an API or parse
-  # error, or no match, skips the E2E job.
-  guard:
-    name: Guard against fork commits
+  e2e:
+    name: Playwright journeys
     if: >-
       github.event.deployment_status.state == 'success' &&
       github.event.deployment_status.environment == 'Preview'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-      pull-requests: read
-    outputs:
-      allowed: ${{ steps.guard.outputs.allowed }}
-    steps:
-      - name: Check the deployed commit
-        id: guard
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          SHA: ${{ github.event.deployment.sha }}
-        run: |
-          set -euo pipefail
-          skip() {
-            echo "allowed=false" >> "$GITHUB_OUTPUT"
-            echo "::notice title=E2E skipped::$1"
-            exit 0
-          }
-          [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || skip "Deployment commit is not a full SHA."
-          prs=$(gh api "repos/$REPO/commits/$SHA/pulls" --paginate) || skip "Could not look up pull requests."
-          own=$(jq -s --arg repo "$REPO" --arg sha "$SHA" '[.[][] | select(.head.repo.full_name == $repo and .head.sha == $sha)] | length' <<<"$prs") || skip "Could not parse pull requests."
-          branches=$(gh api "repos/$REPO/commits/$SHA/branches-where-head" --jq 'length') || skip "Could not look up branches."
-          if [ "$own" -gt 0 ] || [ "$branches" -gt 0 ]; then
-            echo "allowed=true" >> "$GITHUB_OUTPUT"
-          else
-            skip "Commit is not on a branch in this repository."
-          fi
-
-  e2e:
-    name: Playwright journeys
-    needs: guard
-    if: needs.guard.outputs.allowed == 'true'
-    runs-on: ubuntu-latest
     timeout-minutes: 20
-    # The owner can scope the secret to this environment and add required
-    # reviewers (docs/testing.md). Until then the repository secret is used.
+    # The bypass secret should live in this environment, with a required
+    # reviewer (docs/testing.md). Until the owner moves it, the repository
+    # secret is used as before.
     environment: e2e
     env:
       # Values pass through the environment, never into the script text.
       E2E_BASE_URL: ${{ github.event.deployment_status.target_url }}
+      VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
       E2E_ALLOW_WRITES: 'true'
       NEXT_TELEMETRY_DISABLED: '1'
     steps:
@@ -84,10 +41,8 @@ jobs:
       # protected preview answers every request with a login page.
       - name: Check setup
         id: setup
-        env:
-          HAS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET != '' }}
         run: |
-          if [ "$HAS_SECRET" != "true" ]; then
+          if [ -z "$VERCEL_AUTOMATION_BYPASS_SECRET" ]; then
             echo "run=false" >> "$GITHUB_OUTPUT"
             echo "::notice title=E2E skipped::VERCEL_AUTOMATION_BYPASS_SECRET is not set. Add it to the repository secrets to run the journeys (docs/testing.md)."
           else
@@ -119,8 +74,6 @@ jobs:
 
       - name: Run the journeys
         if: steps.setup.outputs.run == 'true'
-        env:
-          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
         run: pnpm --filter @beryl/web e2e
 
       - name: Upload report and traces

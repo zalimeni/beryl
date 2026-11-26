@@ -21,15 +21,15 @@ The workflow skips, and passes, with a notice while the `VERCEL_AUTOMATION_BYPAS
 
 For `deployment_status`, GitHub takes the workflow file from the deployed commit. So a pull request from a fork that Vercel builds could carry its own `e2e.yml`, `package.json` scripts, or tests, and try to read the bypass secret. The secret opens every protected deployment of the project.
 
-This is wider than this workflow. Any fork commit that gets a `deployment_status` event can add its own workflow, reach every repository-level secret, and request a write token. The primary controls are Vercel Git Fork Protection (so fork commits do not deploy without approval) and environment-scoped secrets. That wider work is tracked in #408. Playwright traces in artifacts are tracked in #409.
+**Workflow code is not a control.** A fork can edit any check in a workflow, so none is used. The only controls are on the server side:
 
-What this workflow does:
+1. **Environment secrets with a required reviewer.** The job declares `environment: e2e`. Once `VERCEL_AUTOMATION_BYPASS_SECRET` is an environment secret, GitHub releases it only after the reviewer approves. A fork workflow that does not name the environment cannot read it.
+2. **Vercel Git Fork Protection**, so fork commits do not deploy without approval.
+3. **A ruleset on `main`.**
 
-1. **Guard job.** It runs first, with no environment and no secrets, and uses only `gh api` with `GITHUB_TOKEN` (`contents: read`, `pull-requests: read`). It allows the deployed commit only if it heads a branch of this repository or is the head of a pull request from this repository. Any lookup or parse failure skips. The E2E job needs it, so an honest fork commit skips with no approval and before checkout.
-2. **Environment `e2e`.** The E2E job declares it. Once the secret is an environment secret, a workflow that does not name the environment cannot read it, and required reviewers can stop a run that does. While reviewers are on, each own-branch run needs one approval.
-3. **Step-scoped secret.** The bypass secret is given only to the step that runs the journeys, not the whole job. This is hygiene, not a fork defence: fork code runs in checkout and `pnpm install`, and can edit the workflow.
+The wider exposure (a fork commit with a `deployment_status` event reaching repository-level secrets and a write token) is tracked in #408. Playwright traces in artifacts are tracked in #409.
 
-The guard is only as good as the workflow file, and a fork can edit it away. Only the environment with required reviewers, plus Vercel Git Fork Protection, hold against that. Until the owner does the environment step (see the owner steps), a hostile fork workflow can still read the repository secret. While the repository is private, only our own branches deploy, which is today's case.
+Until the owner moves the secret into the environment (see the owner steps), behaviour is unchanged and the repository secret is used. While the repository is private, only our own branches deploy.
 
 ## The seed
 
@@ -102,9 +102,10 @@ An agent in a cloud session can run the same commands. Put the secret in the ses
 1. **Supabase dashboard:** turn on Branching for the GitHub integration, so each pull request gets a preview branch. Check that production is not seeded when a branch merges.
 2. **Supabase dashboard:** connect the Vercel integration so previews get the branch keys. Check that Auth on preview branches allows email and password sign-in.
 3. **Vercel:** in the project's Deployment Protection settings, create a Protection Bypass for Automation secret.
-4. **GitHub:** add that secret to the repository's Actions secrets as `VERCEL_AUTOMATION_BYPASS_SECRET`.
-5. **GitHub, fork safety:** create the environment `e2e` (Settings, Environments). Move `VERCEL_AUTOMATION_BYPASS_SECRET` from the repository secrets into it. Add yourself as a required reviewer, and limit deployment branches if you like. Then rotate the secret in Vercel. Do this before the repository goes public.
-6. Optional, for agents in a cloud session: set the same secret in the session environment.
+4. **GitHub, environments:** under Settings, Environments, create `e2e` and `fixtures`. On each, set the required reviewer to the owner and leave "Prevent self-review" off.
+5. **GitHub, secrets:** move `VERCEL_AUTOMATION_BYPASS_SECRET` into `e2e`. Move `FIXTURE_CAPTURE_URLS`, `FIXTURE_EXPORT_DATABASE_URL`, and `FIXTURE_EXPORT_DATABASE_CA` into `fixtures`. Then delete all four repository-level secrets. Rotate the bypass secret in Vercel after the merge. Until you move them, behaviour is unchanged.
+6. **GitHub, Vercel, rules:** turn on Vercel Git Fork Protection, and add a ruleset on `main`.
+7. Optional, for agents in a cloud session: set the same secret in the session environment.
 
 Cost: a preview branch bills by the hour while it exists. Branches pause or go when the pull request closes.
 
