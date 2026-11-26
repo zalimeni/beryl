@@ -64,6 +64,19 @@ A planned meal has a batch (#381): how many times the recipe is made. The choice
 
 The pure rule for which meals can have a batch is `canHaveBatch` in `apps/web/lib/plan/meals.ts`, and the address is built by `reviewHref` and `weekBatches` in `apps/web/lib/plan/week-groceries.ts`.
 
+## Leftovers prompt
+
+Leftovers must be eaten or frozen, so Beryl can ask about them after a dinner is cooked (#372). It is optional, and the household decides: Settings, Household, "Ask about leftovers after Cooked", stored in `household_settings.ask_leftovers` (default off). With it off, nothing changes.
+
+- **When it asks.** The setting is on, the meal marked Cooked is a Weeknight meal (not a prep session, Frozen, or Leftovers), and the recipe makes more than the household eats. The rule is `shouldAskLeftovers` in `packages/core/src/plan/leftovers.ts`. With a household size (adults plus children, `householdSize`; there is no new size field), it asks only when the recipe's servings times the batch are more than the size. With servings unknown, or no size set, it asks.
+- **How it looks.** Cooked sends the person to the week with a "Leftovers?" card above the days. It never blocks: the page works as before, and "None" only closes the card. A reload of the link with the setting turned off shows nothing.
+- **Plan them.** A select of the days after the cooked day, to the end of next plan week (`leftoverDays`), prefilled with the first day that has nothing planned (`nextFreeDay`; the first day if every one is busy). It adds a Leftovers entry for the same recipe on that day. As for any Leftovers entry, it is not a cook and has no link to the dinner.
+- **Freeze them.** Plans nothing. It sets `cooked_meals.leftovers_frozen` on the cooked row, and the Frozen picker then leads with a "Frozen leftovers" section for those recipes for 3 months (`frozenOfferFrom`), newest first, never a retired recipe. This is one flag on a cooked row, not a stock list. Undoing the cooked meal deletes the row and the flag.
+- **None.** Closes the card and records nothing.
+- **Where.** The prompt follows Cooked on the Plan page. Logging a cooked meal, or Cooked on a recipe page, does not ask.
+- **Words.** The labels are plain. The card has one voiced line, "No rush."
+- **Database.** `20261126170000_leftovers_prompt.sql` adds the two columns. `ask_leftovers` is updatable by `authenticated` through a column grant, under the existing admin and editor policy. `leftovers_frozen` has a column `update` grant and a new `cooked_meals` update policy for admins and editors. No other column of the log is writable, and `service_role` has no right on either.
+
 ## Picker sections
 
 With no search, the picker shows two sections, each with its own `h2` and the normal section spacing: "Suggestions", then "All recipes". A suggested recipe is left out of "All recipes", so no recipe shows twice. A search shows only "Search results". If every recipe is already a suggestion, there is no "All recipes" section.
