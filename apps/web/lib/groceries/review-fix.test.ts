@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   catalogIdOf,
+  currentKindNote,
+  lineKindResult,
+  ownKindNote,
   parseLineKind,
   parseRemoveLine,
   parseRestore,
@@ -31,7 +34,9 @@ describe('parseLineKind', () => {
     ['one line', { recipeId: ID, lines: [line], kind: 'pantry' }, true],
     ['two lines', { recipeId: ID, lines: [line, { ...line, position: 5 }], kind: 'whole' }, true],
     ['an upper-case id', { recipeId: ID.toUpperCase(), lines: [line], kind: 'measured' }, true],
+    ['a null kind, which clears', { recipeId: ID, lines: [line], kind: null }, true],
     ['an unknown kind', { recipeId: ID, lines: [line], kind: 'jar' }, false],
+    ['no kind', { recipeId: ID, lines: [line] }, false],
     ['no lines', { recipeId: ID, lines: [], kind: 'pantry' }, false],
     ['too many lines', { recipeId: ID, lines: Array(51).fill(line), kind: 'pantry' }, false],
     [
@@ -74,8 +79,66 @@ describe('parseRestore', () => {
     [{ recipeId: ID, text: 'x'.repeat(20001) }, false],
     [{ recipeId: ID }, false],
     [{ recipeId: 'x', text: 'a' }, false],
+    [
+      { recipeId: ID, text: 'a', removed: { position: 0, originalText: 'a', buyAs: 'pantry' } },
+      true,
+    ],
+    [{ recipeId: ID, text: 'a', removed: { position: 0, originalText: 'a', buyAs: null } }, true],
+    [{ recipeId: ID, text: 'a', removed: { position: 0, originalText: 'a', buyAs: 'jar' } }, false],
+    [{ recipeId: ID, text: 'a', removed: { position: -1, originalText: 'a', buyAs: null } }, false],
+    [{ recipeId: ID, text: 'a', removed: { position: 0, originalText: '', buyAs: null } }, false],
+    [{ recipeId: ID, text: 'a', removed: 'x' }, false],
   ])('%j gives ok=%s', (raw, ok) => {
     expect(parseRestore(raw).ok).toBe(ok);
+  });
+
+  it('carries the removed line', () => {
+    const removed = { position: 1, originalText: 'garlic', buyAs: 'pantry' as const };
+    const parsed = parseRestore({ recipeId: ID, text: 'a', removed });
+    expect(parsed.ok && parsed.value.removed).toEqual(removed);
+  });
+});
+
+describe('lineKindResult', () => {
+  it.each([
+    [2, 2, false, 'ok', 'Saved for this recipe.'],
+    [1, 1, true, 'ok', 'Cleared for this recipe.'],
+    [
+      1,
+      2,
+      false,
+      'ok',
+      'Saved for 1 of 2 lines. The others had changed meanwhile. Reload the page and check them.',
+    ],
+    [
+      1,
+      3,
+      true,
+      'ok',
+      'Cleared for 1 of 3 lines. The others had changed meanwhile. Reload the page and check them.',
+    ],
+    [0, 2, false, 'error', 'That line has changed or is gone. Reload the page and try again.'],
+  ])('%i of %i (clear=%s) is %s', (changed, total, clear, status, message) => {
+    expect(lineKindResult(changed, total, clear)).toEqual({ status, message });
+  });
+});
+
+describe('currentKindNote and ownKindNote', () => {
+  it.each([
+    [null, 'Now: no kind yet.'],
+    ['whole' as const, 'Now: Whole.'],
+  ])('currentKindNote(%s)', (kind, note) => {
+    expect(currentKindNote(kind)).toBe(note);
+  });
+
+  it.each([
+    [[null, undefined], null],
+    [['pantry', 'pantry'], 'Set for this recipe: Pantry.'],
+    [['pantry'], 'Set for this recipe: Pantry.'],
+    [['pantry', null], 'Some lines of this recipe have their own kind.'],
+    [['pantry', 'whole'], 'Some lines of this recipe have their own kind.'],
+  ] as const)('ownKindNote(%j)', (kinds, note) => {
+    expect(ownKindNote(kinds)).toBe(note);
   });
 });
 

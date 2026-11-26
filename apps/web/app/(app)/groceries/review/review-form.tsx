@@ -35,6 +35,8 @@ import {
   sendBlockedReason,
 } from '../../../../lib/groceries/review-view';
 import {
+  currentKindNote,
+  ownKindNote,
   removeConfirmText,
   catalogIdOf,
   type FixResult,
@@ -47,6 +49,7 @@ import {
   undoRemoveLine,
   type SendReviewResult,
 } from '../actions';
+import type { RemovedLine } from '../../../../lib/recipes/line-removal';
 import { stockNote, stockTick } from '../../../../lib/groceries/review-stock-input';
 import type { ReviewStock } from '../../../../lib/groceries/review-stock';
 import { saveStockAnswer, type StockResult } from './stock-actions';
@@ -148,7 +151,7 @@ export function ReviewForm({
 
   const [notice, setNotice] = useState<{
     result: FixResult;
-    undo?: { recipeId: string; text: string };
+    undo?: { recipeId: string; text: string; removed?: RemovedLine };
   } | null>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
   const [alwaysKind, setAlwaysKind] = useState<Record<string, GroceryBuyAs>>({});
@@ -172,7 +175,7 @@ export function ReviewForm({
         result: res,
         undo:
           res.status === 'ok' && res.undoText !== undefined && res.recipeId
-            ? { recipeId: res.recipeId, text: res.undoText }
+            ? { recipeId: res.recipeId, text: res.undoText, removed: res.removed }
             : undefined,
       });
       if (res.status === 'ok') {
@@ -299,7 +302,12 @@ export function ReviewForm({
   const recipesOf = (g: DraftGroup) => {
     const byRecipe = new Map<
       string,
-      { recipeId: string; title: string; lines: { position: number; originalText: string }[] }
+      {
+        recipeId: string;
+        title: string;
+        lines: { position: number; originalText: string }[];
+        own: (GroceryBuyAs | null | undefined)[];
+      }
     >();
     for (const src of g.sources) {
       const line = lines.find((l) => l.recipeId === src.recipeId && l.position === src.position);
@@ -308,8 +316,10 @@ export function ReviewForm({
         recipeId: src.recipeId,
         title: line.recipeTitle,
         lines: [],
+        own: [],
       };
       entry.lines.push({ position: src.position, originalText: line.originalText });
+      entry.own.push(line.lineBuyAs);
       byRecipe.set(src.recipeId, entry);
     }
     return [...byRecipe.values()];
@@ -321,6 +331,7 @@ export function ReviewForm({
     return (
       <details className="review-menu">
         <summary>Fix {g.name}</summary>
+        <p className="hint">{currentKindNote(g.buyAs)}</p>
         {catalogId ? (
           <>
             <div className="field">
@@ -352,23 +363,55 @@ export function ReviewForm({
               >
                 Always
               </button>
-              {recipesOf(g).map((r, _i, all) => (
-                <button
-                  key={r.recipeId}
-                  type="button"
-                  className="btn btn-secondary"
-                  disabled={pending}
-                  onClick={() =>
-                    fix(
-                      () =>
-                        setKindForRecipe({ recipeId: r.recipeId, lines: r.lines, kind: chosen }),
-                      { groupId: id, sources: g.sources },
-                    )
-                  }
-                >
-                  {all.length > 1 ? `Just ${r.title}` : 'Just this recipe'}
-                </button>
-              ))}
+              {recipesOf(g).map((r, _i, all) => {
+                const own = ownKindNote(r.own);
+                const who = all.length > 1 ? r.title : 'this recipe';
+                return (
+                  <span key={r.recipeId}>
+                    {own ? (
+                      <span className="hint">{all.length > 1 ? `${r.title}: ${own}` : own}</span>
+                    ) : null}
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      disabled={pending}
+                      onClick={() =>
+                        fix(
+                          () =>
+                            setKindForRecipe({
+                              recipeId: r.recipeId,
+                              lines: r.lines,
+                              kind: chosen,
+                            }),
+                          { groupId: id, sources: g.sources },
+                        )
+                      }
+                    >
+                      {all.length > 1 ? `Just ${r.title}` : 'Just this recipe'}
+                    </button>
+                    {own ? (
+                      <button
+                        type="button"
+                        className="btn btn-secondary"
+                        disabled={pending}
+                        onClick={() =>
+                          fix(
+                            () =>
+                              setKindForRecipe({
+                                recipeId: r.recipeId,
+                                lines: r.lines,
+                                kind: null,
+                              }),
+                            { groupId: id, sources: g.sources },
+                          )
+                        }
+                      >
+                        {`Clear for ${who}`}
+                      </button>
+                    ) : null}
+                  </span>
+                );
+              })}
             </div>
           </>
         ) : (
@@ -558,7 +601,7 @@ export function ReviewForm({
               onClick={() => {
                 const undo = notice.undo;
                 if (undo) {
-                  fix(() => undoRemoveLine({ recipeId: undo.recipeId, text: undo.text }), {
+                  fix(() => undoRemoveLine(undo), {
                     recipeId: undo.recipeId,
                   });
                 }

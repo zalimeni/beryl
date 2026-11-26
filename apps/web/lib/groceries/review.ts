@@ -169,13 +169,14 @@ export async function setCatalogKind(
  * Set the buy-as override (#304) on lines of one recipe: "Buy as… Just this
  * recipe". Each line must still read as the text the page saw, so a page that
  * is out of date cannot change a different line. Admins and editors may
- * update `recipe_ingredients` under RLS. Returns how many lines changed.
+ * update `recipe_ingredients` under RLS. A null kind clears the override.
+ * Returns how many lines changed.
  * Throws on a database error.
  */
 export async function setLineKinds(
   recipeId: string,
   lines: readonly { position: number; originalText: string }[],
-  kind: GroceryBuyAs,
+  kind: GroceryBuyAs | null,
 ): Promise<number> {
   const supabase = await createGroceriesClient();
   let changed = 0;

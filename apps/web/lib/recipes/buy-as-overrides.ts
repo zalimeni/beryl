@@ -88,10 +88,10 @@ export function parseOverrides(raw: string): LineOverride[] | null {
   return [...byKey.values()];
 }
 
-/** The form's text for the overrides stored on a recipe's lines. */
-export function overridesFromLines(
+/** The overrides stored on a recipe's lines, as the editor holds them. */
+export function lineOverrides(
   lines: readonly { position: number; original_text: string; buy_as: BuyAsKind | null }[],
-): string {
+): LineOverride[] {
   const ordered = [...lines].sort((a, b) => a.position - b.position);
   const places = occurrences(ordered.map((l) => l.original_text));
   const found: LineOverride[] = [];
@@ -100,7 +100,14 @@ export function overridesFromLines(
       found.push({ text: line.original_text, occurrence: places[i]!, kind: line.buy_as });
     }
   });
-  return serializeOverrides(found);
+  return found;
+}
+
+/** The form's text for the overrides stored on a recipe's lines. */
+export function overridesFromLines(
+  lines: readonly { position: number; original_text: string; buy_as: BuyAsKind | null }[],
+): string {
+  return serializeOverrides(lineOverrides(lines));
 }
 
 /** Keep only the overrides that still name a line of the text, in the order of the lines. */
