@@ -5,7 +5,7 @@ import type { AttentionKind } from './types';
 
 export const ATTENTION_KINDS = [
   'import_failed',
-  'capture_incomplete',
+  'recipe_incomplete',
   'grocery_unmapped',
   'other',
 ] as const satisfies readonly AttentionKind[];
@@ -16,7 +16,7 @@ export const ALL_KINDS_LISTED: [UnlistedKind] extends [never] ? true : false = t
 
 export const KIND_LABELS: Readonly<Record<AttentionKind, string>> = {
   import_failed: 'Import did not finish',
-  capture_incomplete: 'Capture is missing something',
+  recipe_incomplete: 'Recipe is missing something',
   grocery_unmapped: 'Grocery item not matched',
   other: 'Needs a look',
 };
@@ -34,15 +34,11 @@ export function kindLabel(kind: string): string {
 export const PREVIEW_ONLY_LABEL = 'Recipe may be incomplete (preview only)';
 
 /**
- * The label for an item. A capture_incomplete item whose `detail.reason` is
+ * The label for an item. A recipe_incomplete item whose `detail.reason` is
  * `preview-only` gets its own label. Every other item gets its kind's label.
  */
 export function itemLabel(kind: string, detail: unknown): string {
-  if (
-    kind === 'capture_incomplete' &&
-    isRecord(detail) &&
-    detail.reason === PARTIAL_DETAIL_REASON
-  ) {
+  if (kind === 'recipe_incomplete' && isRecord(detail) && detail.reason === PARTIAL_DETAIL_REASON) {
     return PREVIEW_ONLY_LABEL;
   }
   return kindLabel(kind);

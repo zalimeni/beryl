@@ -114,32 +114,6 @@ export type Database = {
         };
         Relationships: [];
       };
-      capture_rate_limits: {
-        Row: {
-          device_id: string;
-          request_count: number;
-          window_start: string;
-        };
-        Insert: {
-          device_id: string;
-          request_count: number;
-          window_start: string;
-        };
-        Update: {
-          device_id?: string;
-          request_count?: number;
-          window_start?: string;
-        };
-        Relationships: [
-          {
-            foreignKeyName: 'capture_rate_limits_device_id_fkey';
-            columns: ['device_id'];
-            isOneToOne: true;
-            referencedRelation: 'grocery_devices';
-            referencedColumns: ['id'];
-          },
-        ];
-      };
       cooked_meals: {
         Row: {
           cooked_on: string;
@@ -962,6 +936,32 @@ export type Database = {
         };
         Relationships: [];
       };
+      recipes_rate_limits: {
+        Row: {
+          device_id: string;
+          request_count: number;
+          window_start: string;
+        };
+        Insert: {
+          device_id: string;
+          request_count: number;
+          window_start: string;
+        };
+        Update: {
+          device_id?: string;
+          request_count?: number;
+          window_start?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'recipes_rate_limits_device_id_fkey';
+            columns: ['device_id'];
+            isOneToOne: true;
+            referencedRelation: 'grocery_devices';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
     };
     Views: {
       active_preference_notes: {
@@ -1190,44 +1190,6 @@ export type Database = {
         Returns: string;
       };
       can_claim_first_admin: { Args: never; Returns: boolean };
-      capture_begin: {
-        Args: {
-          device_token_hash: string;
-          source_urls: string[];
-        };
-        Returns: Json;
-      };
-      capture_catalog: {
-        Args: {
-          device_token_hash: string;
-        };
-        Returns: Json;
-      };
-      capture_device: {
-        Args: {
-          device_token_hash: string;
-        };
-        Returns: string;
-      };
-      capture_record_failure: {
-        Args: {
-          device_token_hash: string;
-          reason: string;
-          shared_text?: string;
-          summary: string;
-          url: string;
-        };
-        Returns: Json;
-      };
-      capture_save_recipe: {
-        Args: {
-          device_token_hash: string;
-          ingredients: Json;
-          partial?: boolean;
-          recipe: Json;
-        };
-        Returns: Json;
-      };
       claim_first_admin: { Args: never; Returns: undefined };
       correction_context_reasons: {
         Args: {
@@ -1294,6 +1256,15 @@ export type Database = {
         };
         Returns: Json;
       };
+      grocery_sync_push_v2: {
+        Args: {
+          p_delivered: Json;
+          p_items: Json;
+          p_list: string;
+          p_token_hash: string;
+        };
+        Returns: Json;
+      };
       household_today: { Args: never; Returns: string };
       is_course_set: {
         Args: {
@@ -1320,6 +1291,44 @@ export type Database = {
           kind: Database['public']['Enums']['correction_kind'];
           line_id: string;
           new_canonical_id: string;
+        };
+        Returns: Json;
+      };
+      recipes_begin: {
+        Args: {
+          device_token_hash: string;
+          source_urls: string[];
+        };
+        Returns: Json;
+      };
+      recipes_catalog: {
+        Args: {
+          device_token_hash: string;
+        };
+        Returns: Json;
+      };
+      recipes_device: {
+        Args: {
+          device_token_hash: string;
+        };
+        Returns: string;
+      };
+      recipes_record_failure: {
+        Args: {
+          device_token_hash: string;
+          reason: string;
+          shared_text?: string;
+          summary: string;
+          url: string;
+        };
+        Returns: Json;
+      };
+      recipes_save_recipe: {
+        Args: {
+          device_token_hash: string;
+          ingredients: Json;
+          partial?: boolean;
+          recipe: Json;
         };
         Returns: Json;
       };
@@ -1366,7 +1375,7 @@ export type Database = {
       };
     };
     Enums: {
-      attention_kind: 'import_failed' | 'capture_incomplete' | 'grocery_unmapped' | 'other';
+      attention_kind: 'import_failed' | 'recipe_incomplete' | 'grocery_unmapped' | 'other';
       correction_kind:
         | 'confirmed_right'
         | 'fixed_reading'
@@ -1374,7 +1383,7 @@ export type Database = {
         | 'new_ingredient'
         | 'reported_wrong'
         | 'line_edited';
-      device_purpose: 'sync' | 'capture';
+      device_purpose: 'sync' | 'recipes';
       food_group:
         | 'vegetable'
         | 'fruit'
@@ -1427,7 +1436,7 @@ export type CompositeTypes<TypeName extends keyof DefaultSchema['CompositeTypes'
 export const Constants = {
   public: {
     Enums: {
-      attention_kind: ['import_failed', 'capture_incomplete', 'grocery_unmapped', 'other'],
+      attention_kind: ['import_failed', 'recipe_incomplete', 'grocery_unmapped', 'other'],
       correction_kind: [
         'confirmed_right',
         'fixed_reading',
@@ -1436,7 +1445,7 @@ export const Constants = {
         'reported_wrong',
         'line_edited',
       ],
-      device_purpose: ['sync', 'capture'],
+      device_purpose: ['sync', 'recipes'],
       food_group: [
         'vegetable',
         'fruit',

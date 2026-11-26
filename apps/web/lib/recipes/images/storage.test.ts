@@ -52,12 +52,18 @@ describe('uploadRecipeImage', () => {
     expect(await uploadRecipeImage(client(), ID, IMAGE)).toBe(MAIN);
   });
 
-  it('gives null and removes both files when an upload fails', async () => {
-    bucket.upload.mockResolvedValueOnce({ error: null }).mockResolvedValueOnce({
-      error: { message: 'boom', statusCode: '500' },
-    });
+  const exists = { error: { message: 'The resource already exists', statusCode: '409' } };
+  const boom = { error: { message: 'boom', statusCode: '500' } };
+
+  it.each<[string, unknown[], string[] | null]>([
+    ['the thumbnail fails after the page-size file was created', [{ error: null }, boom], [MAIN]],
+    ['the thumbnail fails after the page-size file was already there', [exists, boom], null],
+    ['the first file fails', [boom], null],
+  ])('gives null and removes only what it created when %s', async (_name, answers, removed) => {
+    for (const answer of answers) bucket.upload.mockResolvedValueOnce(answer);
     expect(await uploadRecipeImage(client(), ID, IMAGE)).toBeNull();
-    expect(bucket.remove).toHaveBeenCalledWith([MAIN, THUMB]);
+    if (removed === null) expect(bucket.remove).not.toHaveBeenCalled();
+    else expect(bucket.remove).toHaveBeenCalledWith(removed);
   });
 
   it('does not log the file name or the bytes', async () => {

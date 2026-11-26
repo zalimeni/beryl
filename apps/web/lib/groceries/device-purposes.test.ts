@@ -12,17 +12,13 @@ import {
 
 describe('DEVICE_PURPOSES', () => {
   it('lists grocery sync first and starts the picker on it', () => {
-    expect(DEVICE_PURPOSES).toEqual(['sync', 'capture']);
+    expect(DEVICE_PURPOSES).toEqual(['sync', 'recipes']);
     expect(DEFAULT_DEVICE_PURPOSE).toBe('sync');
   });
 
   it.each([
     ['sync', 'Grocery sync', 'Syncs the grocery list. Cannot add recipes.'],
-    [
-      'capture',
-      'Send to Beryl',
-      'Adds recipes from the share sheet. Cannot sync the grocery list.',
-    ],
+    ['recipes', 'Add recipes', 'Adds recipes from the share sheet. Cannot sync the grocery list.'],
   ] as const)('labels %s as %s', (purpose, label, hint) => {
     expect(DEVICE_PURPOSE_LABELS[purpose]).toBe(label);
     expect(DEVICE_PURPOSE_HINTS[purpose]).toBe(hint);
@@ -32,7 +28,7 @@ describe('DEVICE_PURPOSES', () => {
 describe('isDevicePurpose', () => {
   it.each([
     ['sync', true],
-    ['capture', true],
+    ['recipes', true],
     ['groceries', false],
     ['editor', false],
     ['admin', false],
@@ -47,7 +43,7 @@ describe('isDevicePurpose', () => {
 describe('parseDevicePurpose', () => {
   it.each<[FormDataEntryValue | null, ReturnType<typeof parseDevicePurpose>]>([
     ['sync', { ok: true, value: 'sync' }],
-    ['capture', { ok: true, value: 'capture' }],
+    ['recipes', { ok: true, value: 'recipes' }],
     ['both', { ok: false, message: 'Pick what the device is for.' }],
     [null, { ok: false, message: 'Pick what the device is for.' }],
   ])('parses %j', (value, expected) => {

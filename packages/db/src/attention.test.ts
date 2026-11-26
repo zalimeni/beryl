@@ -170,7 +170,7 @@ describe('attention_kind', () => {
       `select array_agg(enumlabel::text order by enumsortorder) as v
        from pg_enum where enumtypid = 'public.attention_kind'::regtype`,
     );
-    expect(labels).toEqual(['import_failed', 'capture_incomplete', 'grocery_unmapped', 'other']);
+    expect(labels).toEqual(['import_failed', 'recipe_incomplete', 'grocery_unmapped', 'other']);
   });
 
   it('rejects an unknown kind', async () => {

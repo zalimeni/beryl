@@ -2,7 +2,7 @@
 
 This page explains the meal plan: the week view, how meals are added, swapped, and removed, and how the data is stored.
 
-Issues: #23, #25, #307, #338, #341, #349, #350, #351. The code is in `apps/web/app/(app)/plan/`, `apps/web/lib/plan/`, and `packages/core/src/plan/`. The table is in `supabase/migrations/20261118120000_meal_plan.sql`. Sides and desserts (#307) are in `supabase/migrations/20261122190000_plan_meals.sql`. Notes and the Frozen kind (#351) are in `supabase/migrations/20261125110000_plan_notes_frozen.sql`.
+Issues: #23, #25, #307, #338, #341, #349, #350, #351. The code is in `apps/web/app/(app)/plan/`, `apps/web/lib/plan/`, and `packages/core/src/plan/`. The table is in `supabase/migrations/20261118120000_meal_plan.sql`. Sides and desserts (#307) are in `supabase/migrations/20261122190000_plan_meals.sql`. Notes and the Frozen kind (#351) are in `supabase/migrations/20261125190000_plan_notes_frozen.sql`.
 
 ## Who can use it
 
@@ -60,6 +60,8 @@ With no search, the picker shows two sections, each with its own `h2` and the no
 
 A plan week starts on the household's planning day (Settings, Household). With no planning day, it runs Monday to Sunday. This is the same week the temporary notes use (`weekEndsOnFor` in `packages/core/src/preferences/note-expiry.ts`). "Today" is the household date from `household_today()`, so the week turns over at midnight in the household time zone. The date maths is pure code in `packages/core/src/plan/week.ts`.
 
+**Add the week to groceries.** A primary button under the week range opens the grocery review (`/groceries/review?recipes=...`) with the recipes of the week's meals: each main and its extras, in plan order. A meal already marked cooked is left out, and a recipe that shows twice counts once. The review takes at most `SEND_RECIPES_LIMIT` recipes. With more, the first ones go and a small note says so. A week with nothing to add has no button. The pure part is `weekRecipes` in `apps/web/lib/plan/week-groceries.ts`.
+
 An address with a bad date, or a date outside 2000 to 2199, shows the current week.
 
 ## Suggestions
@@ -102,5 +104,4 @@ A search hides the section. The list below it is unchanged.
 
 - Linking leftovers to the prep session or dinner they come from is its own issue (split from #23 in review). Until then the picker says there is no link (see Meal kinds).
 - Marking favourites automatically from cook frequency is a follow-up issue (split from #25 in review).
-- Sending the week's ingredients to the grocery list is #22. It must include a meal's extras.
 - The connector's planning context (#26) must return meals with their extras.

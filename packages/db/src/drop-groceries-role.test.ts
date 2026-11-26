@@ -126,7 +126,7 @@ describe('after the migration', () => {
     ['add_member_by_email(text, public.member_role, text)', ['authenticated']],
     ['grocery_last_sync()', ['authenticated']],
     ['grocery_sync_device(text)', []],
-    ['capture_device(text)', []],
+    ['recipes_device(text)', []],
   ])('grants execute on %s to %j only', async (signature, allowed) => {
     const grantees = await rows<{ grantee: string }>(
       db,
@@ -145,7 +145,7 @@ describe('after the migration', () => {
     'add_member_by_email(text, public.member_role, text)',
     'grocery_last_sync()',
     'grocery_sync_device(text)',
-    'capture_device(text)',
+    'recipes_device(text)',
   ])('keeps %s security definer with an empty search_path', async (signature) => {
     expect(
       await rows(
@@ -167,13 +167,14 @@ describe('after the migration', () => {
       ),
     ).toEqual(
       [
-        'capture_begin(text,text[])',
-        'capture_catalog(text)',
-        'capture_record_failure(text,text,text,text,text)',
-        'capture_save_recipe(text,jsonb,jsonb,boolean)',
         'grocery_sync_pull(text,integer)',
         'grocery_sync_pull_v2(text,integer)',
         'grocery_sync_push(text,jsonb,uuid[])',
+        'grocery_sync_push_v2(text,text,jsonb,jsonb)',
+        'recipes_begin(text,text[])',
+        'recipes_catalog(text)',
+        'recipes_record_failure(text,text,text,text,text)',
+        'recipes_save_recipe(text,jsonb,jsonb,boolean)',
       ].map((fn) => ({ fn })),
     );
   });

@@ -4,7 +4,7 @@
 // Fetch one recipe page for the import, with guards against server-side
 // request forgery (SSRF) and against pages that are slow or huge.
 //
-// Ported from apps/web/lib/recipes/import/fetch-page.ts for the capture
+// Ported from apps/web/lib/recipes/import/fetch-page.ts for the recipes
 // Edge Function. The network (fetch and the name lookup) is always passed
 // in, so this file has no imports from Node or Deno and runs in both. The
 // web copy's tests run here too.

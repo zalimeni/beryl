@@ -1,6 +1,10 @@
 // Import one batch of Paprika recipes. Pure apart from the injected
 // dependencies, so it is tested without a database.
 //
+// A recipe that matches a saved one is replaced when it was not edited. An
+// edited one is kept and reported as "asked", unless the item says the person
+// chose to replace it (see docs/recipes.md, "Import from Paprika").
+//
 // The server never trusts the browser. The batch was checked by
 // `parsePaprikaBatch`. Here every recipe is mapped again with the core
 // mapper (which strips markup and hidden characters, and applies the
@@ -11,10 +15,18 @@ import type { AttentionInput } from '../attention/validate';
 import { buildIngredientRows, countFlagged, type RecipeIngredientRow } from '../recipes/build-rows';
 import { DEFAULT_ROLE } from '../recipes/options';
 import { parseRecipeForm, type RecipeFormValues, type RecipeInput } from '../recipes/validate';
+import {
+  needsAsk,
+  mergeForReplace,
+  wantsPicture,
+  type ExistingRecipe,
+} from '../recipes/import/replace';
 import { KnownRecipes } from './dedupe';
 import { readFailureReason } from './messages';
 import type { PaprikaBatch, ServerItem } from './schema';
-import type { BatchResult } from './summary';
+import type { BatchOutcome } from './summary';
+
+type SaveResult = { ok: true; value: string; unchanged?: boolean } | { ok: false; message: string };
 
 /** Needs-attention items recorded for one batch, at most. The rest are still counted. */
 export const MAX_ATTENTION_PER_BATCH = 10;
@@ -24,11 +36,14 @@ export interface ImportDeps {
   findSaved(drafts: readonly PaprikaDraft[]): Promise<KnownRecipes>;
   /** The ingredient matching index. Loaded once for the batch. */
   loadIndex(): Promise<CatalogIndex>;
-  /** Save with `save_recipe`, as not yet reviewed. */
-  save(
+  /** Save a new recipe with `save_recipe`, as not yet reviewed. */
+  save(input: RecipeInput, rows: readonly RecipeIngredientRow[]): Promise<SaveResult>;
+  /** Replace a saved recipe with `save_recipe`, keeping its id. See `replaceRecipe`. */
+  replace(
+    id: string,
     input: RecipeInput,
     rows: readonly RecipeIngredientRow[],
-  ): Promise<{ ok: true } | { ok: false; message: string }>;
+  ): Promise<SaveResult>;
   /** Record a needs-attention item. Best effort. */
   recordFailure(item: AttentionInput): Promise<void>;
 }
@@ -74,7 +89,13 @@ export function paprikaFailedItem(
 }
 
 type Prepared =
-  | { kind: 'draft'; position: number; draft: PaprikaDraft; hadWarnings: boolean }
+  | {
+      kind: 'draft';
+      position: number;
+      draft: PaprikaDraft;
+      hadWarnings: boolean;
+      replaceEdited: boolean;
+    }
   | { kind: 'failed'; position: number; reason: string };
 
 function prepare(item: ServerItem): Prepared {
@@ -83,17 +104,34 @@ function prepare(item: ServerItem): Prepared {
   }
   const { draft, warnings } = paprikaToRecipeDraft(item.fields);
   if (draft === null) return { kind: 'failed', position: item.position, reason: 'no-title' };
-  return { kind: 'draft', position: item.position, draft, hadWarnings: warnings.length > 0 };
+  return {
+    kind: 'draft',
+    position: item.position,
+    draft,
+    hadWarnings: warnings.length > 0,
+    replaceEdited: item.replaceEdited === true,
+  };
 }
 
 /** Import a checked batch. One recipe failing never stops the others. */
 export async function importPaprikaBatch(
   batch: PaprikaBatch,
   deps: ImportDeps,
-): Promise<BatchResult & { withWarnings: number }> {
+): Promise<BatchOutcome> {
   const prepared = batch.items.map(prepare);
   const drafts = prepared.flatMap((entry) => (entry.kind === 'draft' ? [entry.draft] : []));
-  const result = { imported: 0, skipped: 0, failed: 0, needCheck: 0, withWarnings: 0 };
+  const result: BatchOutcome = {
+    imported: 0,
+    replaced: 0,
+    unchanged: 0,
+    kept: 0,
+    skipped: 0,
+    failed: 0,
+    needCheck: 0,
+    withWarnings: 0,
+    asked: [],
+    photos: [],
+  };
   let recorded = 0;
 
   const fail = async (title: string | null, position: number, reason: string): Promise<void> => {
@@ -116,8 +154,18 @@ export async function importPaprikaBatch(
       continue;
     }
     const { draft } = entry;
-    if (known.has(draft.title, draft.sourceName, draft.sourceUrl)) {
+    const match = known.find(draft.title, draft.sourceName, draft.sourceUrl);
+    if (match.kind === 'seen' || match.kind === 'ambiguous') {
       result.skipped += 1;
+      continue;
+    }
+    const existing: ExistingRecipe | null = match.kind === 'saved' ? match.recipe : null;
+
+    // An edited recipe is left alone unless the person chose to replace it.
+    if (existing !== null && needsAsk(existing) && !entry.replaceEdited) {
+      result.kept += 1;
+      result.asked.push({ position: entry.position, recipeId: existing.id, title: existing.title });
+      known.add(draft.title, draft.sourceName, draft.sourceUrl);
       continue;
     }
 
@@ -129,19 +177,28 @@ export async function importPaprikaBatch(
     }
 
     const rows = buildIngredientRows(parsed.data.ingredients, index);
-    let saved: Awaited<ReturnType<ImportDeps['save']>>;
+    let saved: SaveResult;
     try {
-      saved = await deps.save(parsed.data, rows);
+      saved =
+        existing === null
+          ? await deps.save(parsed.data, rows)
+          : await deps.replace(existing.id, mergeForReplace(existing, parsed.data), rows);
     } catch {
       saved = { ok: false, message: 'save threw' };
     }
     if (!saved.ok) {
-      await fail(draft.title, entry.position, 'save-failed');
+      await fail(draft.title, entry.position, existing === null ? 'save-failed' : 'replace-failed');
       continue;
     }
 
     known.add(draft.title, draft.sourceName, draft.sourceUrl);
-    result.imported += 1;
+    if (existing === null) result.imported += 1;
+    else if (saved.unchanged) result.unchanged += 1;
+    else result.replaced += 1;
+    // A picture is wanted for a new recipe, and for a replaced one that has none.
+    if (existing === null || wantsPicture(existing)) {
+      result.photos.push({ position: entry.position, recipeId: saved.value });
+    }
     if (entry.hadWarnings) result.withWarnings += 1;
     if (countFlagged(rows) > 0) result.needCheck += 1;
   }

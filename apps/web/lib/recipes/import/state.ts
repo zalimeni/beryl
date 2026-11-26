@@ -6,7 +6,15 @@ import type { RecipeFormValues } from '../validate';
 export interface DuplicateRecipe {
   id: string;
   title: string;
+  /** A person has edited it since it was imported. See `isEdited`. */
+  edited: boolean;
 }
+
+/** The result of "Replace" in the "already saved" panel. A success redirects, so only errors come back. */
+export type ReplaceFormState =
+  { readonly status: 'idle' } | { readonly status: 'error'; readonly message: string };
+
+export const idleReplaceForm: ReplaceFormState = { status: 'idle' };
 
 export type ImportFormState =
   | { readonly status: 'idle' }

@@ -60,8 +60,9 @@ Goal: move recipes in from another app or from the web.
 | Step | What the person does                                                    | Page                         | Taps | State                                                                                     |
 | ---- | ----------------------------------------------------------------------- | ---------------------------- | ---- | ----------------------------------------------------------------------------------------- |
 | 1    | Export recipes from Paprika. Choose the file.                           | `/import`, "From Paprika"    | 3    | Exists. Not checked with a real export (#131).                                            |
-| 2    | Read the result. See how many recipes came in.                          | `/import`                    | 0    | Exists. Not checked on a phone.                                                           |
-| 3    | Add one recipe from a web link.                                         | `/import`, "Add from a link" | 3    | Exists. Not measured on real links (#138).                                                |
+| 2    | Read the result: new, replaced, kept, skipped, pictures added.          | `/import`                    | 0    | Exists. Not checked on a phone.                                                           |
+| 2a   | Choose Replace or Keep mine for each recipe you had edited.             | `/import`, "From Paprika"    | 2+   | Exists (#334). Paprika and links only. Not checked on a phone.                            |
+| 3    | Add one recipe from a web link. If it is saved, Replace or Keep mine.   | `/import`, "Add from a link" | 3    | Exists. Replace is #334. Not measured on real links (#138).                               |
 | 4    | Send a link from Safari with the share-sheet Shortcut.                  | Safari, then `/import`       | 3    | Exists as a manual Shortcut in [install.md](install.md). The Shortcut spike (#5) is open. |
 | 5    | See why a link gave no recipe.                                          | `/recipes/to-fix`            | 1    | Planned: #78. Today the page shows a short error.                                         |
 | 6    | Export Saved from Instagram. Choose the file, type the collection name. | `/import`, "From Instagram"  | 4    | Exists (#246). Not checked with a real export or from Vercel. Reads 50 posts a run.       |
@@ -132,13 +133,15 @@ Goal: send a recipe's ingredients to the household's Reminders list. Design: [Gr
 | Step | What the person does                                                                                                     | Page                      | Taps | State                                                                             |
 | ---- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------- | ---- | --------------------------------------------------------------------------------- |
 | 0    | Once per phone: install the Shortcut, paste the token, and pick the Reminders list.                                      | iOS Shortcuts             | n/a  | Planned: #19. Spike: #124.                                                        |
-| 1    | On a recipe, press "Add to groceries".                                                                                   | `/recipes/[id]`           | 1    | Planned: #22.                                                                     |
-| 2    | Check the list: pantry items are unticked and show the total needed, amounts can be edited, "Not sure" items get a kind. | Review step               | 1–3  | Planned: #22 (page), #294 (combine), #293 (kinds).                                |
-| 3    | Press "Send to list". Beryl queues one line per ingredient, combined with lines already waiting.                         | Review step               | 1    | Planned: #296.                                                                    |
+| 1    | On a recipe, press "Add to groceries".                                                                                   | `/recipes/[id]`           | 1    | Exists: #22.                                                                      |
+| 2    | Check the list: pantry items are unticked and show the total needed, amounts can be edited, "Not sure" items get a kind. | `/groceries/review`       | 1–3  | Exists: #22 (page), #294 (combine), #293 (kinds).                                 |
+| 3    | Press "Send to list". Beryl queues one line per ingredient, combined with lines already waiting.                         | `/groceries/review`       | 1    | Exists: #22, #296.                                                                |
 | 4    | Run the Shortcut from the link, or wait for its automation. It adds the lines, marked "via Beryl".                       | iOS Shortcut              | 1    | Planned: #126 (pull), #127 (routes), #19 (Shortcut).                              |
 | 5    | Two phones do not add the same line twice. An empty push is refused.                                                     | `grocery-sync`            | 0    | Planned: #126, #127.                                                              |
 | 6    | See Beryl's lines: waiting, on the list, bought. See which list each phone sends to.                                     | `/groceries`              | 1    | Planned: #297, #298. Sync health: #145.                                           |
 | 7    | Tap a reminder's link in Reminders to open the recipe.                                                                   | iOS Reminders, then Beryl | 1    | Planned: #126 (URL on the line). The spike (#124) checks that the URL can be set. |
+
+With nothing on the list, the Groceries tab shows the steps in plain text: plan meals or open a recipe, add to groceries, check the list, send it, then run the Shortcut on the iPhone (#299). The first step links to `/plan`. A week's ingredients start from the "Add the week to groceries" button on `/plan` (journey 9, step 6).
 
 Hand-added items in Reminders stay on the phone. Beryl does not see them, and they do not appear in Beryl. Beryl has no form to type items.
 
@@ -163,14 +166,14 @@ Done when: a Beryl line bought on a phone shows in the history once, with its in
 
 Goal: choose meals for the week and see what was cooked.
 
-| Step | What the person does                            | Page    | Taps | State                                  |
-| ---- | ----------------------------------------------- | ------- | ---- | -------------------------------------- |
-| 1    | Open the week view.                             | `/plan` | 1    | Exists. Not checked on a phone.        |
-| 2    | Put a recipe on a day.                          | `/plan` | 3    | Exists. Swap and remove one meal too.  |
-| 3    | Pick from three to five options.                | `/plan` | 2    | Planned: #25.                          |
-| 4    | Mark a meal as cooked. Compare plan and actual. | `/plan` | 1    | Exists. Not checked on a phone.        |
-| 5    | Add a side or a dessert to a meal.              | `/plan` | 3    | Exists (#307). Not checked on a phone. |
-| 6    | Add the week's ingredients to the grocery list. | `/plan` | 2    | Planned: #299, after #22.              |
+| Step | What the person does                            | Page    | Taps | State                                                                                                  |
+| ---- | ----------------------------------------------- | ------- | ---- | ------------------------------------------------------------------------------------------------------ |
+| 1    | Open the week view.                             | `/plan` | 1    | Exists. Not checked on a phone.                                                                        |
+| 2    | Put a recipe on a day.                          | `/plan` | 3    | Exists. Swap and remove one meal too.                                                                  |
+| 3    | Pick from three to five options.                | `/plan` | 2    | Planned: #25.                                                                                          |
+| 4    | Mark a meal as cooked. Compare plan and actual. | `/plan` | 1    | Exists. Not checked on a phone.                                                                        |
+| 5    | Add a side or a dessert to a meal.              | `/plan` | 3    | Exists (#307). Not checked on a phone.                                                                 |
+| 6    | Add the week's ingredients to the grocery list. | `/plan` | 2    | Exists (#299): "Add the week to groceries" opens the review for the week's uncooked meals, extras too. |
 
 Done when: a person plans seven dinners, sends the ingredients to the list, and later marks meals as cooked.
 
