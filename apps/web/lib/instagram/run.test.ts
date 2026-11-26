@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { emptyValues } from '../recipes/validate';
 import type { AttentionInput } from '../attention/validate';
 import type { ImportOutcome } from '../recipes/import/import-recipe';
+import type { ExistingRecipe } from '../recipes/import/replace';
 import type { FetchResult } from '@beryl/core';
 import {
   INSTAGRAM_RUN_LIMITS,
@@ -60,7 +61,8 @@ function makeDeps(overrides: Partial<RunDeps> = {}) {
   const recorded: AttentionInput[] = [];
   let clock = 0;
   const deps: RunDeps = {
-    findImported: vi.fn(async () => new Set<string>()),
+    findExisting: vi.fn(async () => []),
+    replace: vi.fn(async () => ({ ok: true as const, value: 'recipe-1' })),
     importLinked: vi.fn(async (): Promise<ImportOutcome> => PIE_OUTCOME),
     fetchPage: vi.fn(async (link: string): Promise<FetchResult> => {
       clock += 100;
@@ -79,8 +81,28 @@ function makeDeps(overrides: Partial<RunDeps> = {}) {
   return { deps, recorded };
 }
 
-const request = (links: string[], start = 0): RunRequest => {
-  const parsed = parseRunRequest({ links, start });
+const existing = (over: Partial<ExistingRecipe> = {}): ExistingRecipe => ({
+  id: 'saved-1',
+  title: 'Saved title',
+  sourceName: null,
+  sourceUrl: RECIPE,
+  imagePath: null,
+  createdAt: '2026-11-01T10:00:00Z',
+  reviewedAt: null,
+  notes: null,
+  rating: null,
+  status: 'keep',
+  role: 'either',
+  unattendedMinutes: null,
+  excludeFromFixtures: false,
+  tags: [],
+  courses: [],
+  hasLineWork: false,
+  ...over,
+});
+
+const request = (links: string[], start = 0, replaceEdited = false): RunRequest => {
+  const parsed = parseRunRequest({ links, start, replaceEdited });
   if (parsed === null) throw new Error('bad request');
   return parsed;
 };
@@ -111,7 +133,12 @@ describe('runInstagramImport', () => {
       imported: [{ url: RECIPE, id: 'recipe-1', title: 'Weeknight dal', from: 'caption' }],
       noRecipe: [PHOTO],
       failed: [{ url: BROKEN, reason: 'http-404' }],
-      alreadyImported: 0,
+      replaced: 0,
+      unchanged: 0,
+      kept: 0,
+      asked: [],
+      unread: [],
+      skipped: 0,
       nextStart: null,
       total: 3,
     });
@@ -170,15 +197,6 @@ describe('runInstagramImport', () => {
     const report = await runInstagramImport(request([BROKEN, PHOTO]), deps);
     expect(report.noRecipe).toEqual([PHOTO]);
     error.mockRestore();
-  });
-
-  it('skips posts already imported, in either link form', async () => {
-    const reel = 'https://www.instagram.com/reel/RECIPE0001/';
-    const { deps } = makeDeps({ findImported: async () => new Set([reel]) });
-    const report = await runInstagramImport(request([RECIPE, PHOTO]), deps);
-    expect(report.alreadyImported).toBe(1);
-    expect(deps.fetchPage).toHaveBeenCalledTimes(1);
-    expect(deps.save).not.toHaveBeenCalled();
   });
 
   it('reads at most the run limit and says where to carry on', async () => {
@@ -283,14 +301,16 @@ describe('a caption that links to a recipe page', () => {
     expect(attachImage).not.toHaveBeenCalled();
   });
 
-  it('skips a linked page that is already saved', async () => {
+  it('replaces a linked page that is already saved, and does not add it twice', async () => {
     const { deps } = withCaption(`Full recipe at ${PIE_URL}`);
-    vi.mocked(deps.findImported)
-      .mockResolvedValueOnce(new Set())
-      .mockResolvedValueOnce(new Set([PIE_URL]));
+    vi.mocked(deps.findExisting)
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([existing({ id: 'pie-1', sourceUrl: PIE_URL })]);
     const report = await runInstagramImport(request([PHOTO]), deps);
-    expect(report.alreadyImported).toBe(1);
+    expect(report.replaced).toBe(1);
+    expect(report.imported).toEqual([]);
     expect(deps.save).not.toHaveBeenCalled();
+    expect(deps.replace).toHaveBeenCalledWith('pie-1', expect.anything(), expect.anything());
   });
 
   it.each<[string, string, string]>([
@@ -370,6 +390,7 @@ describe('parseRunRequest', () => {
         { url: PHOTO, kind: 'p', code: 'PHOTO00001' },
       ],
       start: 1,
+      replaceEdited: false,
     });
   });
 
@@ -386,5 +407,132 @@ describe('parseRunRequest', () => {
     ['too many links', { links: Array.from({ length: 5001 }, () => RECIPE), start: 0 }],
   ])('refuses %s', (_name, input) => {
     expect(parseRunRequest(input)).toBeNull();
+  });
+});
+
+describe('a saved post is read again', () => {
+  const EDITED = { reviewedAt: '2026-11-02T10:00:00Z' };
+  const WORKED = { hasLineWork: true };
+
+  it('replaces a recipe nobody edited, keeping its id, notes, and status', async () => {
+    const { deps } = makeDeps({
+      findExisting: vi.fn(async () => [existing({ notes: 'Mum liked it', status: 'keep' })]),
+    });
+    const report = await runInstagramImport(request([RECIPE]), deps);
+    expect(report).toMatchObject({ replaced: 1, kept: 0, imported: [], unchanged: 0 });
+    expect(deps.save).not.toHaveBeenCalled();
+    const [id, input] = vi.mocked(deps.replace).mock.calls[0] ?? [];
+    expect(id).toBe('saved-1');
+    expect(input).toMatchObject({ title: 'Weeknight dal', notes: 'Mum liked it', status: 'keep' });
+  });
+
+  it('finds the saved recipe under the reel form of the link', async () => {
+    const reel = 'https://www.instagram.com/reel/RECIPE0001/';
+    const { deps } = makeDeps({
+      findExisting: vi.fn(async () => [existing({ sourceUrl: reel })]),
+    });
+    const report = await runInstagramImport(request([RECIPE]), deps);
+    expect(report.replaced).toBe(1);
+  });
+
+  it.each<[string, Partial<ExistingRecipe>]>([
+    ['saved in the editor', EDITED],
+    ['fixed in To fix', WORKED],
+  ])('asks, and changes nothing, for a recipe %s', async (_name, over) => {
+    const { deps } = makeDeps({ findExisting: vi.fn(async () => [existing(over)]) });
+    const report = await runInstagramImport(request([RECIPE]), deps);
+    expect(report).toMatchObject({
+      kept: 1,
+      replaced: 0,
+      asked: [{ url: RECIPE, recipeId: 'saved-1', title: 'Saved title' }],
+    });
+    expect(deps.replace).not.toHaveBeenCalled();
+    expect(deps.save).not.toHaveBeenCalled();
+  });
+
+  it.each<[string, Partial<ExistingRecipe>]>([
+    ['saved in the editor', EDITED],
+    ['fixed in To fix', WORKED],
+  ])('replaces a recipe %s once the person chose it', async (_name, over) => {
+    const { deps } = makeDeps({ findExisting: vi.fn(async () => [existing(over)]) });
+    const report = await runInstagramImport(request([RECIPE], 0, true), deps);
+    expect(report).toMatchObject({ replaced: 1, kept: 0, asked: [] });
+    expect(deps.replace).toHaveBeenCalledTimes(1);
+  });
+
+  it('counts a recipe that would not change as already up to date', async () => {
+    const { deps } = makeDeps({
+      findExisting: vi.fn(async () => [existing()]),
+      replace: vi.fn(async () => ({ ok: true as const, value: 'saved-1', unchanged: true })),
+    });
+    const report = await runInstagramImport(request([RECIPE]), deps);
+    expect(report).toMatchObject({ unchanged: 1, replaced: 0 });
+  });
+
+  it.each<[string, string | null, boolean]>([
+    ['has none', null, true],
+    ['has one', 'recipes/saved-1.jpg', false],
+  ])('adds the linked page picture only when the recipe %s', async (_name, imagePath, added) => {
+    const attachImage = vi.fn(async () => undefined);
+    const { deps } = makeDeps({
+      fetchPage: async (link) => ({
+        ok: true,
+        finalUrl: link,
+        html: postPage(`Full recipe at ${PIE_URL}`),
+      }),
+      attachImage,
+    });
+    vi.mocked(deps.findExisting).mockResolvedValue([existing({ sourceUrl: PHOTO, imagePath })]);
+    await runInstagramImport(request([PHOTO]), deps);
+    expect(attachImage).toHaveBeenCalledTimes(added ? 1 : 0);
+  });
+
+  it('leaves a saved recipe alone, with no To fix item, when its post cannot be read', async () => {
+    const { deps, recorded } = makeDeps({
+      findExisting: vi.fn(async () => [existing({ sourceUrl: BROKEN })]),
+    });
+    const report = await runInstagramImport(request([BROKEN]), deps);
+    expect(report.unread).toEqual([{ url: BROKEN, reason: 'http-404' }]);
+    expect(report.failed).toEqual([]);
+    expect(recorded).toEqual([]);
+    expect(deps.replace).not.toHaveBeenCalled();
+  });
+
+  it('skips a post that matches two saved recipes', async () => {
+    const { deps } = makeDeps({
+      findExisting: vi.fn(async () => [existing({ id: 'a' }), existing({ id: 'b' })]),
+    });
+    const report = await runInstagramImport(request([RECIPE]), deps);
+    expect(report.skipped).toBe(1);
+    expect(deps.replace).not.toHaveBeenCalled();
+    expect(deps.save).not.toHaveBeenCalled();
+  });
+
+  it('counts a failed replace as a failure and leaves the recipe', async () => {
+    const { deps } = makeDeps({
+      findExisting: vi.fn(async () => [existing()]),
+      replace: vi.fn(async () => ({ ok: false as const, message: 'no' })),
+    });
+    const report = await runInstagramImport(request([RECIPE]), deps);
+    expect(report.failed).toEqual([{ url: RECIPE, reason: 'replace-failed' }]);
+  });
+
+  it('looks up saved recipes one window of posts at a time', async () => {
+    const links = Array.from({ length: 120 }, (_, i) => url(`POST${String(i).padStart(6, '0')}`));
+    const { deps } = makeDeps();
+    await runInstagramImport(request(links), deps);
+    expect(deps.findExisting).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('parseRunRequest replaceEdited', () => {
+  it.each<[unknown, boolean | null]>([
+    [undefined, false],
+    [true, true],
+    [false, false],
+    ['yes', null],
+  ])('reads %j as %j', (value, expected) => {
+    const parsed = parseRunRequest({ links: [RECIPE], start: 0, replaceEdited: value });
+    expect(parsed === null ? null : parsed.replaceEdited).toBe(expected);
   });
 });

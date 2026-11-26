@@ -38,8 +38,9 @@ export function AppShell({ title, action }: { title?: ReactNode; action?: ReactN
  * shown are a convenience only: the pages and row-level security decide who
  * may see what. A signed-in visitor who is not a member has no tabs.
  *
- * The count on the Import tab loads behind its own `Suspense`. It never
- * delays the page. If its query fails, the tab shows no count.
+ * The To fix count sits on the Recipes tab, where the list now lives. It
+ * loads behind its own `Suspense`, so it never delays the page. If its query
+ * fails, the tab shows no count.
  */
 async function ShellNav() {
   const viewer = await getViewer();
@@ -48,7 +49,7 @@ async function ShellNav() {
 
   const badges: TabBadges = canManageRecipes(viewer.role)
     ? {
-        import: (
+        recipes: (
           <Suspense fallback={null}>
             <AttentionBadge />
           </Suspense>

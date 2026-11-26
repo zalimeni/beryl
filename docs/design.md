@@ -246,7 +246,7 @@ There are five tabs, in this order. The rules for how they are built, loaded, an
 - On a phone (under 720px) the tabs are a bar fixed to the bottom. It has an outline on its top edge and pads for `env(safe-area-inset-bottom)`. Each tab has a simple stroke icon over a label.
 - On a wide screen the same destinations sit in the app bar, after the logo mark and the page title, and before the action. From 720px to 1152px the bar is short of room, so the links show their labels with no icons, and the bar keeps the phone's 16px side padding. From 1152px (72rem) the icons show too.
 - The current tab has accent text on an accent-tint pill, and `aria-current="page"`. In the wide app bar the pill is a surface colour with an outline, because the accent tint is almost the same as the band. A page inside a section, such as one recipe, marks the section tab. A press marks the tab at once, before the new page arrives, and softens it until the page is there.
-- Import shows a count badge.
+- Recipes shows a count badge (the open To fix count). Import has none.
   The number is hidden from screen readers and replaced with words, such as "3 items". There is no badge at zero.
 - A page that is not a tab has a link to its parent first in its content, such as "All recipes" or "Settings", so there is a way back with no browser back button. Use the `back` prop of `<Page>`. The link is in the page, not in the bar. It stays in the page when the title moves to the bar.
 - Every page that has the tab bar adds bottom padding equal to the bar height, so nothing hides under it. A sticky bar inside a page sits above the tab bar.

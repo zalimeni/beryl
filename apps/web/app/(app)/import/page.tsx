@@ -1,18 +1,14 @@
 import type { Metadata } from 'next';
-import { Suspense } from 'react';
 import { PageIntro } from '../../../components/page-intro';
 import { Page } from '../../../components/ui/page';
-import { SkeletonCards } from '../../../components/ui/skeleton';
 import { requireRole } from '../../../lib/auth/session';
 import { readImportParams, type SearchParamsInput } from '../../../lib/import/params';
-import { TO_FIX_ID } from '../../../lib/nav/redirects';
 import { TAB_ROLES } from '../../../lib/nav/tabs';
 import { pickIntro } from '../../../lib/voice/intros';
 import '../recipes/recipes.css';
 import { ImportForm } from './import-form';
 import { InstagramSection } from './instagram-section';
 import { PaprikaSection } from './paprika-section';
-import { ToFixSection } from './to-fix/to-fix-section';
 
 export const metadata: Metadata = { title: 'Import · Beryl' };
 
@@ -36,7 +32,7 @@ export default async function ImportPage({
   // Convenience check, with the same roles that decide who sees the tab. The
   // import action checks the role again, and row-level security guards the data.
   const [, params] = await Promise.all([requireRole(TAB_ROLES.import), searchParams]);
-  const { prefillUrl, pinnedRecipeId, limit } = readImportParams(params);
+  const { prefillUrl } = readImportParams(params);
 
   return (
     <Page>
@@ -51,13 +47,6 @@ export default async function ImportPage({
       <PaprikaSection />
 
       <InstagramSection />
-
-      <section id={TO_FIX_ID} aria-labelledby="to-fix-heading" className="to-fix">
-        <h2 id="to-fix-heading">To fix</h2>
-        <Suspense fallback={<SkeletonCards count={2} lines={3} />}>
-          <ToFixSection limit={limit} pinnedRecipeId={pinnedRecipeId} />
-        </Suspense>
-      </section>
     </Page>
   );
 }
