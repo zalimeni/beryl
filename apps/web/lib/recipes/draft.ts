@@ -28,6 +28,7 @@ export const DRAFT_FIELDS = [
   'steps',
   'tags',
   'courses',
+  'buyAs',
   'excludeFromFixtures',
 ] as const satisfies readonly FieldName[];
 
@@ -85,8 +86,10 @@ export function parseStoredDraft(raw: string | null): StoredDraft | null {
   const stored = parsed.values;
   const values = {} as RecipeFormValues;
   for (const name of DRAFT_FIELDS) {
-    // A draft kept before courses existed has no such field: it means none.
-    const value = name === 'courses' && stored[name] === undefined ? '' : stored[name];
+    // A draft kept before courses or buy-as overrides existed has no such
+    // field: it means none.
+    const optional = name === 'courses' || name === 'buyAs';
+    const value = optional && stored[name] === undefined ? '' : stored[name];
     if (typeof value !== 'string') return null;
     values[name] = value;
   }

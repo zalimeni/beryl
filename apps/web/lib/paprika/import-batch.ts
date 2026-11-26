@@ -68,6 +68,7 @@ export function draftToFormValues(
     steps: draft.steps.join('\n'),
     tags: joinTags(draft.tags),
     courses: draft.courses.join(','),
+    buyAs: '',
     excludeFromFixtures: options.excludeFromFixtures ? 'on' : '',
   };
 }

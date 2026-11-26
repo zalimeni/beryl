@@ -32,6 +32,7 @@ describe('prefillValues', () => {
       steps: 'Warm the oil.\nCook the onion.',
       tags: '',
       courses: '',
+      buyAs: '',
       excludeFromFixtures: '',
     });
   });

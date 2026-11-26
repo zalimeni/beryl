@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { Page } from '../../../../../components/ui/page';
 import { requireRole } from '../../../../../lib/auth/session';
 import { RECIPE_EDITOR_ROLES } from '../../../../../lib/recipes/access';
+import { overridesFromLines } from '../../../../../lib/recipes/buy-as-overrides';
 import { ingredientsToText } from '../../../../../lib/recipes/ingredients-text';
 import { getRecipe } from '../../../../../lib/recipes/queries';
 import { joinSteps } from '../../../../../lib/recipes/steps';
@@ -39,6 +40,7 @@ export default async function EditRecipePage({ params }: { params: Promise<{ id:
     steps: joinSteps(recipe.steps),
     tags: joinTags(recipe.tags),
     courses: recipe.courses.join(','),
+    buyAs: overridesFromLines(ingredients),
     excludeFromFixtures: recipe.exclude_from_fixtures ? 'on' : '',
   };
 

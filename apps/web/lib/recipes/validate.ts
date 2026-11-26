@@ -6,6 +6,7 @@
 
 import { applyCourseRule, normalizeTag, splitTagText, TAG_LIMITS } from '@beryl/core';
 import { z } from 'zod';
+import { MAX_OVERRIDES, parseOverrides, type LineOverride } from './buy-as-overrides';
 import type { RecipeCourse, RecipeRole, RecipeStatus } from './types';
 import {
   DEFAULT_ROLE,
@@ -27,6 +28,7 @@ export const LIMITS = {
   minutes: 10_080,
   tagsText: 1000,
   coursesText: 200,
+  buyAsText: 40_000,
 } as const;
 
 /** Names of the form fields, as used in `name` attributes and error maps. */
@@ -45,6 +47,7 @@ export const FIELD_NAMES = [
   'steps',
   'tags',
   'courses',
+  'buyAs',
   'excludeFromFixtures',
 ] as const;
 export type FieldName = (typeof FIELD_NAMES)[number];
@@ -53,7 +56,8 @@ export type FieldName = (typeof FIELD_NAMES)[number];
  * What a form posts: every field as text, so it can be shown again. The
  * checkbox `excludeFromFixtures` is "on" when ticked and empty when not.
  * `courses` is the chosen course names joined by commas, such as
- * "main,side", or empty for none.
+ * "main,side", or empty for none. `buyAs` is the buy-as overrides of the
+ * ingredient lines (see `buy-as-overrides.ts`), or empty for none.
  */
 export type RecipeFormValues = Record<FieldName, string>;
 
@@ -82,6 +86,12 @@ export interface RecipeInput {
    * tag stood for (see `applyCourseRule`); those tags are not in `tags`.
    */
   courses: RecipeCourse[];
+  /**
+   * The buy-as override of each ingredient line (#304). Set by the editor,
+   * which sends every line's kind, so a line left out has none. Left out by
+   * every other caller, which keeps what each line had.
+   */
+  buyAs?: LineOverride[];
   /** Keep this recipe's lines out of shared test data. */
   excludeFromFixtures: boolean;
 }
@@ -101,6 +111,7 @@ export const emptyValues: RecipeFormValues = {
   steps: '',
   tags: '',
   courses: '',
+  buyAs: '',
   excludeFromFixtures: '',
 };
 
@@ -224,6 +235,19 @@ const courses = z
     return chosen;
   });
 
+/** The buy-as overrides: the hidden field's JSON, or empty. A bad value is an error. */
+const buyAs = z
+  .string()
+  .max(LIMITS.buyAsText, 'Choose from the kinds listed.')
+  .transform((text, ctx) => {
+    const parsed = parseOverrides(text);
+    if (parsed === null || parsed.length > MAX_OVERRIDES) {
+      ctx.addIssue({ code: 'custom', message: 'Choose from the kinds listed.' });
+      return z.NEVER;
+    }
+    return parsed;
+  });
+
 const schema = z.object({
   title: z
     .string()
@@ -263,6 +287,7 @@ const schema = z.object({
     .max(LIMITS.stepsText, `The steps must be ${LIMITS.stepsText} characters or fewer.`),
   tags,
   courses,
+  buyAs,
   // A ticked checkbox posts "on". Anything else, including no value, is off.
   excludeFromFixtures: z.string().transform((value) => value === 'on'),
 });

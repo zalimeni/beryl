@@ -23,6 +23,7 @@ export type RecipeIngredientRow = Pick<
   | 'canonical_ingredient_id'
   | 'note'
   | 'needs_review'
+  | 'buy_as'
 > & {
   /** Name of the matched canonical ingredient, or null. Joined in when a line is loaded with its recipe. */
   canonical_name: string | null;
