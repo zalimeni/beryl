@@ -4,12 +4,17 @@ import type { Database, Tables } from '../supabase/database.types';
 // reads. Regenerate them with `pnpm db:types`; do not write row types by
 // hand.
 
-export type GroceryListItemRow = Pick<
-  Tables<'grocery_list_items'>,
-  'id' | 'title' | 'notes' | 'completed' | 'completed_at' | 'updated_at'
->;
+/** The states a Beryl line shows under on the Groceries page. `removed` is never shown. */
+export type GroceryLineStatus = 'pending' | 'claimed' | 'on_list' | 'bought';
 
-export type GroceryQueueRow = Pick<Tables<'grocery_queue'>, 'id' | 'title' | 'created_at'>;
+/** One Beryl line as the Groceries page reads it, with the recipes it serves. */
+export type GroceryLineRow = Pick<
+  Tables<'grocery_queue'>,
+  'id' | 'title' | 'amount_text' | 'status_at' | 'list_name'
+> & {
+  status: GroceryLineStatus;
+  recipeTitles: string[];
+};
 
 /**
  * A device row as a member may read it: an admin reads every device, an
