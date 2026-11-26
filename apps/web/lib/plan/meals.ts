@@ -117,3 +117,22 @@ export function canBeCooked(entry: {
 }): boolean {
   return entry.recipeId !== null && entry.slot !== 'leftovers';
 }
+
+/**
+ * True when a planned meal can have a batch (#381): a recipe main that is
+ * cooked as a prep session or a weeknight meal. A note, Leftovers, and Frozen
+ * stay at 1, and the database refuses anything else.
+ */
+export function canHaveBatch(entry: {
+  readonly recipeId: string | null;
+  readonly mealId: string | null;
+  readonly slot: string;
+  readonly cookedId: string | null;
+}): boolean {
+  return (
+    entry.recipeId !== null &&
+    entry.mealId === null &&
+    entry.cookedId === null &&
+    (entry.slot === 'prep_session' || entry.slot === 'weeknight_meal')
+  );
+}

@@ -29,7 +29,7 @@ import { SAVED_PARAM } from '../../../../lib/recipes/draft';
 import { CoursePills } from '../course-pills';
 import { QuickActions } from '../quick-actions';
 import { ClearRecipeDraft } from './clear-draft';
-import { BatchProvider, ScaledLine } from './batch';
+import { AddToGroceriesLink, BatchProvider, ScaledLine } from './batch';
 import { RecipePicture } from './recipe-picture';
 import { CookedToday } from './cooked-today';
 import { getCookStats } from '../../../../lib/cooked/queries';
@@ -152,9 +152,7 @@ export default async function RecipePage({
       <BatchProvider servings={recipe.servings}>
         {groups.length > 0 ? (
           <p>
-            <Link href={`/groceries/review?recipes=${recipe.id}`} className="btn btn-secondary">
-              Add to groceries
-            </Link>
+            <AddToGroceriesLink recipeId={recipe.id} />
           </p>
         ) : null}
 

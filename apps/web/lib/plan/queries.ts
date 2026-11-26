@@ -21,6 +21,8 @@ export interface PlanEntry {
   readonly mealId: string | null;
   /** The cooked-log row for this meal, or null when it is not cooked. */
   readonly cookedId: string | null;
+  /** How many times the recipe is made: 0.5, 1, 2, 3, or 4. */
+  readonly batch: number;
 }
 
 /** The household date, from `household_today()`, as the signed-in user. */
@@ -59,6 +61,7 @@ type EntryRow = {
   recipe_id: string | null;
   note: string | null;
   meal_id: string | null;
+  batch: number | string;
   recipes: { title: string; courses: RecipeCourse[] } | null;
   // One-to-one: a plan entry is cooked at most once.
   cooked_meals: { id: string } | null;
@@ -75,11 +78,12 @@ function toEntry(row: EntryRow): PlanEntry {
     courses: row.recipes?.courses ?? [],
     mealId: row.meal_id,
     cookedId: row.cooked_meals?.id ?? null,
+    batch: Number(row.batch),
   };
 }
 
 const ENTRY_COLUMNS =
-  'id, planned_on, slot, recipe_id, note, meal_id, recipes(title, courses), cooked_meals(id)';
+  'id, planned_on, slot, recipe_id, note, meal_id, batch, recipes(title, courses), cooked_meals(id)';
 
 /** A plan row that has a recipe. Extras always do. */
 export type RecipeEntry = PlanEntry & { readonly recipeId: string };

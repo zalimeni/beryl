@@ -12,6 +12,7 @@ const entry = (over: Partial<PlanEntry>): PlanEntry => ({
   courses: ['main'],
   mealId: null,
   cookedId: null,
+  batch: 1,
   ...over,
 });
 
@@ -37,6 +38,7 @@ describe('PlannedMeal', () => {
       markCookedAction: vi.fn(),
       undoCookedAction: vi.fn(),
       removeMealAction: vi.fn(),
+      setBatchAction: vi.fn(),
     }));
   });
 
@@ -148,5 +150,29 @@ describe('PlannedMeal', () => {
       expect(markup).not.toContain('<img src');
       expect(markup).not.toContain('<b>');
     });
+  });
+  it.each([
+    [0.5, '×½'],
+    [2, '×2'],
+    [4, '×4'],
+  ])('shows %s as a label on the card', async (batch, label) => {
+    const markup = await render(entry({ batch }));
+    expect(markup).toContain(label);
+  });
+
+  it('shows no label at batch 1, and offers the batch', async () => {
+    const markup = await render(entry({}));
+    expect(markup).not.toMatch(/<span[^>]*>×1</);
+    expect(markup).toContain('Set batch');
+  });
+
+  it.each([
+    ['leftovers', { slot: 'leftovers' as const }],
+    ['frozen', { slot: 'frozen' as const }],
+    ['a note', { recipeId: null, note: 'Day off' }],
+    ['a cooked meal', { cookedId: 'c1' }],
+  ])('offers no batch on %s', async (_name, over) => {
+    const markup = await render(entry(over));
+    expect(markup).not.toContain('Set batch');
   });
 });

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   addExtraRefusal,
   canBeCooked,
+  canHaveBatch,
   isCountedMeal,
   courseForKind,
   extraLabel,
@@ -155,5 +156,20 @@ describe('canBeCooked', () => {
     ['a note', { recipeId: null, slot: 'frozen' }, false],
   ])('%s: %s', (_name, entry, expected) => {
     expect(canBeCooked(entry)).toBe(expected);
+  });
+});
+
+describe('canHaveBatch', () => {
+  const base = { recipeId: 'r', mealId: null, slot: 'weeknight_meal', cookedId: null };
+  it.each([
+    ['a weeknight meal', base, true],
+    ['a prep session', { ...base, slot: 'prep_session' }, true],
+    ['leftovers', { ...base, slot: 'leftovers' }, false],
+    ['frozen', { ...base, slot: 'frozen' }, false],
+    ['a note', { ...base, recipeId: null }, false],
+    ['an extra', { ...base, mealId: 'm' }, false],
+    ['a cooked meal', { ...base, cookedId: 'c' }, false],
+  ])('%s: %s', (_name, entry, expected) => {
+    expect(canHaveBatch(entry)).toBe(expected);
   });
 });

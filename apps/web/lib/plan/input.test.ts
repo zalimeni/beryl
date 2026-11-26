@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { parseAddExtraInput, parseAddInput, parseRemoveInput, parseSwapInput } from './input';
+import {
+  parseAddExtraInput,
+  parseAddInput,
+  parseBatchInput,
+  parseRemoveInput,
+  parseSwapInput,
+} from './input';
 
 const RECIPE = '3f2b8c1e-5d4a-4e7b-9a60-1c2d3e4f5a6b';
 const ENTRY = '4a2b8c1e-5d4a-4e7b-9a60-1c2d3e4f5a6b';
@@ -113,5 +119,32 @@ describe('parseAddExtraInput', () => {
     ['a bad recipe id', { meal: ENTRY, recipe_id: 'nope' }],
   ])('rejects %s', (_name, fields) => {
     expect(parseAddExtraInput(form(fields)).ok).toBe(false);
+  });
+});
+
+describe('parseBatchInput', () => {
+  it.each([
+    ['0.5', 0.5],
+    ['1', 1],
+    ['2', 2],
+    ['3', 3],
+    ['4', 4],
+  ])('reads batch %s', (batch, expected) => {
+    expect(parseBatchInput(form({ entry_id: ENTRY, batch }))).toEqual({
+      ok: true,
+      value: { entryId: ENTRY, batch: expected },
+    });
+  });
+
+  it.each([
+    ['no batch', { entry_id: ENTRY }],
+    ['batch 5', { entry_id: ENTRY, batch: '5' }],
+    ['batch 1.5', { entry_id: ENTRY, batch: '1.5' }],
+    ['batch zero', { entry_id: ENTRY, batch: '0' }],
+    ['batch text', { entry_id: ENTRY, batch: 'two' }],
+    ['no entry', { batch: '2' }],
+    ['a bad entry', { entry_id: 'nope', batch: '2' }],
+  ])('rejects %s', (_name, fields) => {
+    expect(parseBatchInput(form(fields)).ok).toBe(false);
   });
 });

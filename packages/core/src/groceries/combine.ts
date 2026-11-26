@@ -181,13 +181,13 @@ export function isMadeInRecipe(
 }
 
 function isSkipped(l: RecipeLineInput): boolean {
-  return isNotBought(l) || isHeldForBatch(l);
+  if (isNotBought(l) || isHeldForBatch(l)) return true;
+  return !clean(l.item ?? '') && !l.canonicalIngredientId;
 }
 
+/** Equipment, and a part that the recipe makes: never bought, so never asked about. */
 function isNotBought(l: RecipeLineInput): boolean {
-  if (l.reviewReason === 'equipment' || isEquipmentItem(l.item)) return true;
-  if (isMadeInRecipe(l)) return true;
-  return !clean(l.item ?? '') && !l.canonicalIngredientId;
+  return l.reviewReason === 'equipment' || isEquipmentItem(l.item) || isMadeInRecipe(l);
 }
 
 /** A flagged line in a batch other than 1: it cannot be scaled, so it waits for the person. */
@@ -199,6 +199,7 @@ function isHeldForBatch(l: RecipeLineInput): boolean {
  * The flagged lines that a batch holds back from the draft (#381). The
  * review asks about each: fix the line, or add it as written with the batch.
  * Lines that are not bought anyway (equipment, made in the recipe) are not held.
+ * An unparsed line with no item is held too: it cannot be scaled either.
  */
 export function heldLines(lines: readonly RecipeLineInput[]): RecipeLineInput[] {
   return lines.filter((l) => !isNotBought(l) && isHeldForBatch(l));

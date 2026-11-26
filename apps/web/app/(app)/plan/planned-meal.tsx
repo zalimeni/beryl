@@ -1,11 +1,13 @@
 import Link from 'next/link';
+import { batchTimes } from '@beryl/core';
 import { Pill } from '../../../components/ui/pill';
-import { canBeCooked, extraLabel, type Meal } from '../../../lib/plan/meals';
+import { canBeCooked, canHaveBatch, extraLabel, type Meal } from '../../../lib/plan/meals';
 import { pickExtraHref, pickHref } from '../../../lib/plan/links';
 import { noteKindLabel } from '../../../lib/plan/notes';
 import { SLOT_LABELS } from '../../../lib/plan/options';
 import type { PlanEntry } from '../../../lib/plan/queries';
 import { markCookedAction, undoCookedAction } from './actions';
+import { BatchForm } from './batch-form';
 import { MealActionButton } from './meal-action-button';
 import { RemoveMealButton } from './remove-meal-button';
 
@@ -41,6 +43,7 @@ export function PlannedMeal({ meal, isPast }: { meal: Meal<PlanEntry>; isPast: b
         <div className="plan-meal-text">
           <Link href={`/recipes/${main.recipeId}`}>{main.recipeTitle}</Link>
           <Pill>{SLOT_LABELS[main.slot]}</Pill>
+          {main.batch !== 1 ? <Pill>{batchTimes(main.batch)}</Pill> : null}
           {main.cookedId ? <Pill tone="keep">Cooked</Pill> : null}
           {!main.cookedId && isPast && canBeCooked(main) ? (
             <Pill tone="retired">Not cooked</Pill>
@@ -93,6 +96,10 @@ export function PlannedMeal({ meal, isPast }: { meal: Meal<PlanEntry>; isPast: b
             </li>
           ))}
         </ul>
+      ) : null}
+
+      {canHaveBatch(main) ? (
+        <BatchForm entryId={main.id} batch={main.batch} title={main.recipeTitle} />
       ) : null}
 
       {main.cookedId ? null : (

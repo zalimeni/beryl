@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { BatchProvider, ScaledLine } from './batch';
+import { AddToGroceriesLink, BatchProvider, groceriesHref, ScaledLine } from './batch';
 
 const line = { originalText: '200 g pasta', quantity: 200, quantityMax: null, unit: 'g' };
 
@@ -23,5 +23,25 @@ describe('BatchProvider', () => {
   it('shows no servings text when servings are unknown', () => {
     const markup = renderToStaticMarkup(<BatchProvider servings={null}>{null}</BatchProvider>);
     expect(markup).not.toContain('Serves');
+  });
+});
+
+describe('Add to groceries', () => {
+  it.each([
+    [1, '/groceries/review?recipes=r1'],
+    [0.5, '/groceries/review?recipes=r1&batch=r1:0.5'],
+    [2, '/groceries/review?recipes=r1&batch=r1:2'],
+    [4, '/groceries/review?recipes=r1&batch=r1:4'],
+  ])('batch %s links to %s', (batch, href) => {
+    expect(groceriesHref('r1', batch)).toBe(href);
+  });
+
+  it('links at batch 1 before a chip is pressed', () => {
+    const markup = renderToStaticMarkup(
+      <BatchProvider servings={4}>
+        <AddToGroceriesLink recipeId="r1" />
+      </BatchProvider>,
+    );
+    expect(markup).toContain('href="/groceries/review?recipes=r1"');
   });
 });

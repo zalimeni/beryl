@@ -1,7 +1,7 @@
 import 'server-only';
 import { createClient } from '../supabase/server';
-import type { AddExtraInput, AddInput, SwapInput } from './input';
-import { addExtraRefusal, removeRefusal } from './meals';
+import type { AddExtraInput, AddInput, BatchInput, SwapInput } from './input';
+import { addExtraRefusal, canHaveBatch, removeRefusal } from './meals';
 import { canonicalNote } from './notes';
 import { loadEarlierNotes } from './notes-history';
 import { getPlanEntry } from './queries';
@@ -69,6 +69,8 @@ export async function addExtraEntry(input: AddExtraInput): Promise<MutationResul
     slot: main.slot,
     recipe_id: input.recipeId,
     meal_id: main.id,
+    // A side or dessert is made in the same batch as its main.
+    batch: main.batch,
   });
   if (error) return { ok: false, message: describePlanError(error, 'add extra') };
   return { ok: true, plannedOn: main.plannedOn };
@@ -104,4 +106,26 @@ export async function removePlanEntry(entryId: string): Promise<MutationResult> 
   const row = data[0];
   if (!row) return { ok: false, message: GONE };
   return { ok: true, plannedOn: row.planned_on };
+}
+
+/**
+ * Set the batch of a planned meal (#381). Its sides and dessert take the same
+ * batch, in one write, so the meal is always at one batch. Only a recipe main
+ * that is not cooked can have one.
+ */
+export async function setPlanBatch(input: BatchInput): Promise<MutationResult> {
+  const entry = await getPlanEntry(input.entryId);
+  if (entry === null) return { ok: false, message: GONE };
+  if (!canHaveBatch(entry)) {
+    return { ok: false, message: 'A batch can be set on a meal that has not been cooked yet.' };
+  }
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('plan_entries')
+    .update({ batch: input.batch })
+    .or(`id.eq.${entry.id},meal_id.eq.${entry.id}`)
+    .select('planned_on');
+  if (error) return { ok: false, message: describePlanError(error, 'set plan batch') };
+  if (data.length === 0) return { ok: false, message: GONE };
+  return { ok: true, plannedOn: entry.plannedOn };
 }

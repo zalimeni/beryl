@@ -12,7 +12,7 @@ import { TAB_ROLES } from '../../../lib/nav/tabs';
 import { dayLabel, planVersusActualLabel, weekRangeLabel } from '../../../lib/plan/format';
 import { dayAnchor, logHref, pickHref, weekHref } from '../../../lib/plan/links';
 import { groupMeals, isCountedMeal } from '../../../lib/plan/meals';
-import { weekRecipes } from '../../../lib/plan/week-groceries';
+import { reviewHref, weekBatches, weekRecipes } from '../../../lib/plan/week-groceries';
 import { listPlanEntries, loadPlanWeek, type PlanEntry } from '../../../lib/plan/queries';
 import { listUnplannedMeals, type UnplannedMeal } from '../../../lib/cooked/queries';
 import { undoCookedAction } from './actions';
@@ -76,7 +76,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
         <div className="plan-week-groceries">
           <Link
             className="btn btn-primary"
-            href={`/groceries/review?recipes=${toAdd.ids.join(',')}`}
+            href={reviewHref(toAdd.ids, weekBatches(entries, toAdd.ids))}
           >
             Add the week to groceries
           </Link>
