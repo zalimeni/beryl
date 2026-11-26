@@ -32,6 +32,8 @@ import { ClearRecipeDraft } from './clear-draft';
 import { BatchProvider, ScaledLine } from './batch';
 import { RecipePicture } from './recipe-picture';
 import { CookedToday } from './cooked-today';
+import { CookSteps } from './cook-steps';
+import { TimerBar } from './cook-timers';
 import { getCookStats } from '../../../../lib/cooked/queries';
 import { dateLabel } from '../../../../lib/plan/format';
 import { IngredientDatalist } from '../../corrections/ingredient-datalist';
@@ -78,6 +80,7 @@ export default async function RecipePage({
   return (
     <Page title={recipe.title} back={{ href: '/recipes', label: 'All recipes' }}>
       <ClearRecipeDraft recipeId={recipe.id} flag={query[SAVED_PARAM]} />
+      <TimerBar recipeId={recipe.id} />
       <RecipePicture src={pictures.get(recipe.id)} />
       {incomplete ? (
         <Notice role="status">
@@ -227,15 +230,7 @@ export default async function RecipePage({
       <section aria-labelledby="steps-heading">
         <h2 id="steps-heading">Steps</h2>
         {recipe.steps.length === 0 ? <p className="hint">{VOICE.noneWrittenDown}</p> : null}
-        {/* role="list" keeps the list semantics that some screen readers drop
-              when the numbers are drawn by CSS. */}
-        <ol className="steps" role="list">
-          {recipe.steps.map((step, index) => (
-            <li key={index}>
-              <span>{step}</span>
-            </li>
-          ))}
-        </ol>
+        <CookSteps recipeId={recipe.id} steps={recipe.steps} />
       </section>
 
       {recipe.notes ? (
