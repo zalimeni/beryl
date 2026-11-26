@@ -22,12 +22,8 @@ describe('formatSince', () => {
 
 describe('formatLine', () => {
   it.each([
-    [
-      { title: 'Onions', amount_text: '3', status: 'pending' },
-      'Onions · 3',
-      'Waiting for the phone',
-    ],
-    [{ title: 'Milk', amount_text: null, status: 'claimed' }, 'Milk', 'Waiting for the phone'],
+    [{ title: 'Onions', amount_text: '3', status: 'pending' }, 'Onions · 3', 'Pending sync'],
+    [{ title: 'Milk', amount_text: null, status: 'claimed' }, 'Milk', 'Pending sync'],
     [{ title: 'Milk', amount_text: '   ', status: 'on_list' }, 'Milk', 'On the list'],
     [
       { title: 'Coriander', amount_text: ' 2 bunches ', status: 'on_list' },
