@@ -25,6 +25,8 @@ interface PickRecipeFormProps {
   searched: boolean;
   /** Ranked options shown above the list. Empty when searching. */
   suggestions: readonly { id: string; title: string }[];
+  /** The heading over `suggestions`. Defaults to Suggestions. */
+  suggestionsTitle?: string;
   /** The kind of meal being added. Each kind is a link, so the list can follow it. */
   slot?: PlanSlot;
   /** The search text, kept when the kind changes. */
@@ -52,6 +54,7 @@ export function PickRecipeForm({
   hasMore,
   searched,
   suggestions,
+  suggestionsTitle,
   slot: chosenSlot = 'weeknight_meal',
   query = '',
   leftoversOnly = false,
@@ -206,8 +209,12 @@ export function PickRecipeForm({
 
           {suggestions.length > 0 ? (
             <section aria-labelledby="plan-suggestions">
-              <h2 id="plan-suggestions">Suggestions</h2>
-              <p className="hint">Not made for a while, so they come first.</p>
+              <h2 id="plan-suggestions">{suggestionsTitle ?? 'Suggestions'}</h2>
+              <p className="hint">
+                {suggestionsTitle
+                  ? 'Frozen in the last 3 months, so they come first.'
+                  : 'Not made for a while, so they come first.'}
+              </p>
               <div className="card card-flush">
                 <ul className="plan-picks">
                   {suggestions.map((recipe) => (

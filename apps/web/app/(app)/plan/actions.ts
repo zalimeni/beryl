@@ -9,6 +9,7 @@ import {
   parseAddExtraInput,
   parseAddInput,
   parseBatchInput,
+  parseLeftoversInput,
   parseRemoveInput,
   parseSwapInput,
 } from '../../../lib/plan/input';
@@ -20,7 +21,12 @@ import {
   swapPlanEntry,
   type MutationResult,
 } from '../../../lib/plan/mutations';
-import { weekHref } from '../../../lib/plan/links';
+import { leftoversHref, weekHref } from '../../../lib/plan/links';
+import {
+  freezeLeftovers,
+  loadLeftoversPrompt,
+  planLeftovers,
+} from '../../../lib/plan/leftovers-prompt';
 import { parseLogInput, parseMarkPlannedInput, parseUndoInput } from '../../../lib/cooked/input';
 import { logUnplannedCooked, markPlannedCooked, undoCooked } from '../../../lib/cooked/mutations';
 
@@ -102,7 +108,41 @@ export async function markCookedAction(
   const result = await markPlannedCooked(parsed.value.entryId);
   if (!result.ok) return failure(result.message);
   revalidateCooked();
+  // With the household setting on, a cooked weeknight meal that made more
+  // than the household eats opens the "Leftovers?" prompt (#372). With it
+  // off, nothing changes. The prompt never blocks: it is a card on the week.
+  const prompt = await loadLeftoversPrompt(parsed.value.entryId);
+  // redirect() throws, so it must stay outside any try block.
+  if (prompt) redirect(leftoversHref(prompt.plannedOn, prompt.entryId));
   return { status: 'idle' };
+}
+
+/** Plan the cooked meal's recipe as Leftovers on a later day. */
+export async function planLeftoversAction(
+  _previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  await requireRole(TAB_ROLES.plan);
+  const parsed = parseLeftoversInput(formData);
+  if (!parsed.ok) return failure(parsed.message);
+  const result = await planLeftovers(parsed.value.entryId, parsed.value.on);
+  if (!result.ok) return failure(result.message);
+  revalidatePath('/plan');
+  redirect(weekHref(parsed.value.on, parsed.value.on));
+}
+
+/** Note that the cooked meal's leftovers were frozen. Nothing is planned. */
+export async function freezeLeftoversAction(
+  _previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  await requireRole(TAB_ROLES.plan);
+  const parsed = parseMarkPlannedInput(formData);
+  if (!parsed.ok) return failure(parsed.message);
+  const result = await freezeLeftovers(parsed.value.entryId);
+  if (!result.ok) return failure(result.message);
+  revalidatePath('/plan');
+  redirect(weekHref(result.plannedOn, result.plannedOn));
 }
 
 /** Undo one cooked meal, planned or not. */

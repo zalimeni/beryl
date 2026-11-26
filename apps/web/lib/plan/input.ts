@@ -89,6 +89,16 @@ export function parseRemoveInput(formData: FormData): Parsed<RemoveInput> {
   return { ok: true, value: { entryId } };
 }
 
+/** The leftovers form (#372): the cooked meal and the day to plan its leftovers on. */
+export function parseLeftoversInput(
+  formData: FormData,
+): Parsed<{ readonly entryId: string; readonly on: string }> {
+  const entryId = text(formData, 'entry_id');
+  const on = text(formData, 'on');
+  if (!isUuid(entryId) || !isPlanDate(on)) return { ok: false, message: BAD_FORM };
+  return { ok: true, value: { entryId, on } };
+}
+
 /** The batch form: the planned meal and one of the five batch sizes. */
 export function parseBatchInput(formData: FormData): Parsed<BatchInput> {
   const entryId = text(formData, 'entry_id');

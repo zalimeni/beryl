@@ -14,9 +14,13 @@ import { dayAnchor, logHref, pickHref, weekHref } from '../../../lib/plan/links'
 import { groupMeals, isCountedMeal } from '../../../lib/plan/meals';
 import { reviewHref, weekBatches, weekRecipes } from '../../../lib/plan/week-groceries';
 import { listPlanEntries, loadPlanWeek, type PlanEntry } from '../../../lib/plan/queries';
+import { isUuid } from '../../../lib/plan/input';
+import { loadLeftoversPrompt } from '../../../lib/plan/leftovers-prompt';
+import { VOICE } from '../../../lib/voice/phrases';
 import { listUnplannedMeals, type UnplannedMeal } from '../../../lib/cooked/queries';
 import { undoCookedAction } from './actions';
 import { MealActionButton } from './meal-action-button';
+import { LeftoversPrompt } from './leftovers-prompt';
 import { PlannedMeal } from './planned-meal';
 
 export const metadata: Metadata = { title: 'Plan · Beryl' };
@@ -49,6 +53,10 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
   );
 
   const toAdd = weekRecipes(entries);
+  // The prompt opens from a link that Cooked sends. The page checks again that
+  // the setting is on and the meal is cooked, so an old link shows nothing.
+  const leftoversId = typeof params.leftovers === 'string' ? params.leftovers : '';
+  const leftovers = isUuid(leftoversId) ? await loadLeftoversPrompt(leftoversId) : null;
 
   return (
     <Page>
@@ -86,6 +94,16 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
             </p>
           ) : null}
         </div>
+      ) : null}
+      {leftovers ? (
+        <LeftoversPrompt
+          entryId={leftovers.entryId}
+          title={leftovers.recipeTitle}
+          plannedOn={leftovers.plannedOn}
+          days={leftovers.days}
+          defaultDay={leftovers.defaultDay}
+          hint={VOICE.noRush}
+        />
       ) : null}
       {entries.length === 0 ? (
         <div className="empty">
