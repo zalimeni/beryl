@@ -82,9 +82,10 @@ const USES: Record<string, (n: number) => Promise<unknown>> = {
       [ing(n)],
     ),
   'a preference': (n) =>
-    db.query(`insert into public.preferences (rule_text, canonical_ingredient_id) values ('x', $1)`, [
-      ing(n),
-    ]),
+    db.query(
+      `insert into public.preferences (rule_text, canonical_ingredient_id) values ('x', $1)`,
+      [ing(n)],
+    ),
   'a grocery queue row': (n) =>
     db.query(`insert into public.grocery_queue (title, canonical_ingredient_id) values ('x', $1)`, [
       ing(n),

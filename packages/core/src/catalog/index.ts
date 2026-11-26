@@ -12,3 +12,4 @@ export {
 } from './starter-catalog-sql';
 export { BUY_AS_KINDS, BUY_AS_STARTER, type BuyAs, type BuyAsEntry } from './buy-as';
 export { BUY_AS_MIGRATION, parseBuyAsSql, renderBuyAsSql } from './buy-as-sql';
+export { searchCatalog, type SearchEntry, type SearchHit } from './search';
