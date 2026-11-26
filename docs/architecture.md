@@ -618,7 +618,7 @@ sequenceDiagram
 flowchart TD
   line["Flagged line in To fix"] --> a{"Action"}
   a -->|"Looks right"| r1["record_line_correction<br/>(confirmed_right, clears flag)"]
-  a -->|"Fix reading"| r2["fix_ingredient_line<br/>(updates line, records fixed_reading)"]
+  a -->|"Fix line"| r2["fix_ingredient_line<br/>(updates line, records fixed_reading)"]
   a -->|"Match / New ingredient"| r3["match_ingredient_line or<br/>create_ingredient_for_line"]
   r3 --> alias["Add alias if wording differs"]
   alias --> same["Match every other unmatched,<br/>unfixed line with the same item"]
@@ -627,7 +627,7 @@ flowchart TD
 
 1. Each action runs in the web server as the signed-in editor. The server re-parses the stored line text with the current parser. It never uses a reading sent by the browser.
 2. **Looks right** calls `record_line_correction` with `confirmed_right`. The record and the flag change together.
-3. **Fix reading** calls `fix_ingredient_line`. One transaction updates the line, clears the flag, sets `fixed_at`, and records `fixed_reading`.
+3. **Fix line** calls `fix_ingredient_line`. One transaction updates the line, clears the flag, sets `fixed_at`, and records `fixed_reading`.
 4. **Match to ingredient** calls `match_ingredient_line`. **New ingredient** calls `create_ingredient_for_line`, which finds or creates the ingredient and then does the same. In one transaction they point the line at the ingredient, clear the flag, record the correction, and add the wording as an alias when it differs from the name.
 5. **Same wording.** When the wording is now the ingredient's name or alias, the same call also matches every other line with that `item`, no ingredient, and no `fixed_at`. Those lines get no correction record and no `fixed_at`. A line clears its flag only when `flag_only_unmatched` is true and its latest correction is not `reported_wrong`. The call returns `{alias, also_matched}`.
 6. **Match again with the catalog** is a button on the To fix tab. It is for the time after the catalog grows. `rematchLinesAction` reads up to 100 unmatched, unfixed lines. It parses and matches each one again with `planRematch`. It writes only the item, ingredient, and flags. It never changes an amount or unit, and never touches a fixed line. Each write runs under RLS and guards on "still unmatched and unfixed". When lines remain, the form returns a cursor. The person presses again.

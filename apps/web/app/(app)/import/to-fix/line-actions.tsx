@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useActionState, useState } from 'react';
 import { idle, type FormState } from '../../../../lib/forms';
 import {
@@ -13,7 +12,7 @@ import {
 } from '../../../../lib/attention/ingredient-options';
 import { INGREDIENT_NAME_MAX } from '../../../../lib/attention/form-input';
 import type { FixFormValues } from '../../../../lib/corrections/fix-reading';
-import { FixReadingForm } from '../../corrections/fix-reading-form';
+import { LineFixer } from '../../corrections/line-fixer';
 import { createIngredientAction, keepLineAction, matchLineAction } from './actions';
 import { useSuccessNotice } from './notice';
 
@@ -33,20 +32,22 @@ function Message({ state }: { state: FormState }) {
 
 interface LineActionsProps {
   lineId: string;
-  recipeId: string;
   /** The ingredient name the parser found, or null. */
   item: string | null;
   /** Id of the shared `<datalist>` of ingredient names. */
   listId: string;
-  /** The stored values, to prefill "Fix reading". */
+  /** The line's text now, for the Fix line sheet. */
+  text: string;
+  /** The stored values, to prefill the Fix line sheet. */
   fixValues: FixFormValues;
 }
 
 /**
- * The quiet actions for one flagged line. The forms that need input sit in
- * `<details>`, so they open without JavaScript.
+ * The quiet actions for one flagged line: "Looks right", "Fix line" (the sheet
+ * with the original text and the preview), and the two matching forms, which sit
+ * in `<details>`.
  */
-export function LineActions({ lineId, recipeId, item, listId, fixValues }: LineActionsProps) {
+export function LineActions({ lineId, item, listId, text, fixValues }: LineActionsProps) {
   const [keepState, keepAction, keepPending] = useActionState(keepLineAction, idle);
 
   return (
@@ -58,15 +59,9 @@ export function LineActions({ lineId, recipeId, item, listId, fixValues }: LineA
             Looks right
           </button>
         </form>
-        <Link href={`/recipes/${recipeId}/edit`} className="btn btn-secondary">
-          Edit line
-        </Link>
+        <LineFixer lineId={lineId} text={text} fixValues={fixValues} />
       </div>
       <Message state={keepState} />
-      <details>
-        <summary>Fix reading</summary>
-        <FixReadingForm lineId={lineId} initial={fixValues} listId={listId} />
-      </details>
       <MatchForm lineId={lineId} item={item} listId={listId} />
       <NewIngredientForm lineId={lineId} item={item} />
     </div>

@@ -66,21 +66,25 @@ export function describeFlag(line: {
 
 /** Where a flagged line's "fix" link goes, and what it says. */
 export interface FixLink {
-  /** `to-fix` is the "Ingredient lines to check" list. `new-ingredients` is the wordings list. */
+  /**
+   * `to-fix` is a line to read. `new-ingredients` is a new wording, which is
+   * matched once. Both open the Fix line sheet for the line, on the recipe page.
+   */
   target: 'to-fix' | 'new-ingredients';
   label: string;
+  /** The sheet field to focus. A new wording needs its ingredient. */
+  focus: 'ingredient' | null;
 }
 
 /**
  * The link for a flagged line on the recipe page. A line in `lines_to_fix`
- * needs reading, so it links to that list. A flagged line that is not there
- * is a new wording, which is matched once under "New ingredients". When the
- * ids are unknown (`null`, a failed lookup), the line links to the list, as it
- * did before the split.
+ * needs reading, so its link opens the sheet. A flagged line that is not there
+ * is a new wording, which is matched under the ingredient field. When the
+ * ids are unknown (`null`, a failed lookup), the line gets the plain link.
  */
 export function fixLinkFor(lineId: string, linesToFix: ReadonlySet<string> | null): FixLink {
   if (linesToFix === null || linesToFix.has(lineId)) {
-    return { target: 'to-fix', label: 'Fix in the Import tab' };
+    return { target: 'to-fix', label: 'Fix this line', focus: null };
   }
-  return { target: 'new-ingredients', label: 'Match it under New ingredients in the Import tab' };
+  return { target: 'new-ingredients', label: 'Match the ingredient', focus: 'ingredient' };
 }

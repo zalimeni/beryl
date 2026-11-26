@@ -1,14 +1,10 @@
-import { joinTags } from '@beryl/core';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { Page } from '../../../../../components/ui/page';
 import { requireRole } from '../../../../../lib/auth/session';
 import { RECIPE_EDITOR_ROLES } from '../../../../../lib/recipes/access';
-import { overridesFromLines } from '../../../../../lib/recipes/buy-as-overrides';
-import { ingredientsToText } from '../../../../../lib/recipes/ingredients-text';
+import { recipeToFormValues } from '../../../../../lib/recipes/form-values';
 import { getRecipe } from '../../../../../lib/recipes/queries';
-import { joinSteps } from '../../../../../lib/recipes/steps';
-import type { RecipeFormValues } from '../../../../../lib/recipes/validate';
 import { DeleteRecipeForm } from '../../delete-recipe-form';
 import { RecipeForm } from '../../recipe-form';
 
@@ -25,24 +21,7 @@ export default async function EditRecipePage({ params }: { params: Promise<{ id:
   // section, so saving without changes keeps every line's text. The save
   // reads each line again, but save_recipe keeps the reading of a line a
   // person fixed when its text is unchanged (see docs/recipes.md).
-  const values: RecipeFormValues = {
-    title: recipe.title,
-    sourceName: recipe.source_name ?? '',
-    sourceUrl: recipe.source_url ?? '',
-    servings: recipe.servings?.toString() ?? '',
-    activeMinutes: recipe.active_minutes?.toString() ?? '',
-    unattendedMinutes: recipe.unattended_minutes?.toString() ?? '',
-    role: recipe.role,
-    status: recipe.status,
-    rating: recipe.rating?.toString() ?? '',
-    notes: recipe.notes ?? '',
-    ingredients: ingredientsToText(ingredients),
-    steps: joinSteps(recipe.steps),
-    tags: joinTags(recipe.tags),
-    courses: recipe.courses.join(','),
-    buyAs: overridesFromLines(ingredients),
-    excludeFromFixtures: recipe.exclude_from_fixtures ? 'on' : '',
-  };
+  const values = recipeToFormValues(recipe, ingredients);
 
   return (
     <Page back={{ href: `/recipes/${recipe.id}`, label: 'Recipe' }}>

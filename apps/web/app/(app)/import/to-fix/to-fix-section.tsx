@@ -19,7 +19,7 @@ import {
   type UnmatchedWording,
 } from '../../../../lib/attention/queries';
 import { getAttentionSummary } from '../../../../lib/attention/summary';
-import { NEW_INGREDIENTS_ID, showMoreHref } from '../../../../lib/nav/redirects';
+import { NEW_INGREDIENTS_ID, showMoreHref, toFixHref } from '../../../../lib/nav/redirects';
 import { DetailValue } from './detail-value';
 import { ReopenItemForm, ResolveItemForm } from './item-actions';
 import { LineActions, MatchForm, NewIngredientForm } from './line-actions';
@@ -29,12 +29,15 @@ import './to-fix.css';
 import { VOICE } from '../../../../lib/voice/phrases';
 
 const INGREDIENT_LIST_ID = 'attention-ingredients';
+const NO_WORDINGS = { wordings: [], hasMore: false };
 
 interface ToFixSectionProps {
   /** How many recipes with flagged lines to show. */
   limit: number;
   /** A recipe to show first, even past the limit, or null. */
   pinnedRecipeId: string | null;
+  /** Show only this recipe's items, with a "Show all" link, or null for the whole list. */
+  onlyRecipeId: string | null;
 }
 
 /**
@@ -43,17 +46,23 @@ interface ToFixSectionProps {
  * the tabs show at once and this fills in when its queries finish. The page has
  * already checked the role, and RLS returns no rows to any other role.
  */
-export async function ToFixSection({ limit, pinnedRecipeId }: ToFixSectionProps) {
+export async function ToFixSection({ limit, pinnedRecipeId, onlyRecipeId }: ToFixSectionProps) {
   const [flagged, unmatched, open, resolved, ingredientNames, summary, timeZone] =
     await Promise.all([
-      listFlaggedRecipes(limit, pinnedRecipeId),
-      listUnmatchedWordings(UNMATCHED_WORDINGS_LIMIT),
+      // With `onlyRecipeId` the pinned recipe is the only one wanted, so no more are read.
+      listFlaggedRecipes(onlyRecipeId ? 0 : limit, onlyRecipeId ?? pinnedRecipeId),
+      onlyRecipeId ? NO_WORDINGS : listUnmatchedWordings(UNMATCHED_WORDINGS_LIMIT),
       listOpenItems(),
-      listResolvedItems(),
+      onlyRecipeId ? [] : listResolvedItems(),
       listIngredientNames(),
       getAttentionSummary(),
       loadHouseholdTimeZone(),
     ]);
+
+  if (onlyRecipeId) {
+    open.items = open.items.filter((item) => item.recipe_id === onlyRecipeId);
+    flagged.hasMore = false;
+  }
 
   const nothing =
     flagged.recipes.length === 0 && unmatched.wordings.length === 0 && open.items.length === 0;
@@ -65,7 +74,15 @@ export async function ToFixSection({ limit, pinnedRecipeId }: ToFixSectionProps)
   return (
     <ToFixNotice>
       {sentence ? <p className="hint">{sentence}</p> : null}
-      <RematchForm />
+      {onlyRecipeId ? (
+        <p className="show-more">
+          <Link href={toFixHref()} className="btn btn-secondary">
+            Show all
+          </Link>
+        </p>
+      ) : (
+        <RematchForm />
+      )}
 
       {nothing ? (
         <div className="empty">
@@ -188,7 +205,7 @@ function RecipeLines({ recipe }: { recipe: FlaggedRecipe }) {
               </dl>
               <LineActions
                 lineId={line.id}
-                recipeId={recipe.id}
+                text={line.original_text}
                 item={view.item}
                 listId={INGREDIENT_LIST_ID}
                 fixValues={valuesForLine(line)}

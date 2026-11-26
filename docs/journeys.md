@@ -87,14 +87,14 @@ Done when: a person marks fifty imported recipes in a few minutes, and the list 
 
 Goal: fix the ingredient lines that Beryl could not read with confidence.
 
-| Step | What the person does                                                                     | Page              | Taps | State                                                                 |
-| ---- | ---------------------------------------------------------------------------------------- | ----------------- | ---- | --------------------------------------------------------------------- |
-| 1    | See the count on the To fix tab of Recipes. Open the tab.                                | `/recipes/to-fix` | 1    | Exists. Not checked on a phone.                                       |
-| 2    | Open the "To fix" list.                                                                  | `/recipes/to-fix` | 0    | Exists.                                                               |
-| 3    | For each line: "Looks right", "Match to ingredient", "New ingredient", or "Fix reading". | `/recipes/to-fix` | 2    | Exists. See [corrections.md](corrections.md). Not checked on a phone. |
-| 4    | A match applies to every line with the same wording.                                     | `/recipes/to-fix` | 0    | Exists. See [needs-attention.md](needs-attention.md).                 |
-| 5    | See new ingredient wordings, listed apart.                                               | `/recipes/to-fix` | 1    | Exists. See [needs-attention.md](needs-attention.md).                 |
-| 6    | Open a recipe and fix a line there.                                                      | `/recipes/[id]`   | 3    | Exists. Not checked on a phone.                                       |
+| Step | What the person does                                                                  | Page              | Taps | State                                                                 |
+| ---- | ------------------------------------------------------------------------------------- | ----------------- | ---- | --------------------------------------------------------------------- |
+| 1    | See the count on the To fix tab of Recipes. Open the tab.                             | `/recipes/to-fix` | 1    | Exists. Not checked on a phone.                                       |
+| 2    | Open the "To fix" list.                                                               | `/recipes/to-fix` | 0    | Exists.                                                               |
+| 3    | For each line: "Looks right", "Match to ingredient", "New ingredient", or "Fix line". | `/recipes/to-fix` | 2    | Exists. See [corrections.md](corrections.md). Not checked on a phone. |
+| 4    | A match applies to every line with the same wording.                                  | `/recipes/to-fix` | 0    | Exists. See [needs-attention.md](needs-attention.md).                 |
+| 5    | See new ingredient wordings, listed apart.                                            | `/recipes/to-fix` | 1    | Exists. See [needs-attention.md](needs-attention.md).                 |
+| 6    | Open a recipe and fix a line there.                                                   | `/recipes/[id]`   | 3    | Exists. Not checked on a phone.                                       |
 
 Done when: the count reaches zero for a real import, and a fix is still there after the recipe is saved again. Open work: #86 (triage of exported corrections) and #112.
 

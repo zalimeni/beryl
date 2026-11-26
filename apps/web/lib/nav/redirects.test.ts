@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   attentionTarget,
+  fixLineHref,
   newIngredientsHref,
   NEW_INGREDIENTS_ID,
+  readFixParams,
   recipeFixHref,
+  recipeOnlyHref,
   recipesImportTarget,
   showMoreHref,
   toFixHref,
@@ -95,5 +98,38 @@ describe('links inside the app', () => {
 
   it('showMoreHref stops at the largest limit', () => {
     expect(showMoreHref(100, null)).toBe('/recipes/to-fix?limit=100');
+  });
+});
+
+describe('fixLineHref', () => {
+  const LINE = '5b1c2d3e-4f50-4a61-8b72-9c83d4e5f601';
+  it.each([
+    [{}, `/recipes/${ID}?fix=${LINE}#line-${LINE}`],
+    [{ focus: 'ingredient' as const }, `/recipes/${ID}?fix=${LINE}&focus=ingredient#line-${LINE}`],
+    [{ focus: null }, `/recipes/${ID}?fix=${LINE}#line-${LINE}`],
+  ])('builds %j', (options, href) => {
+    expect(fixLineHref(ID, LINE, options)).toBe(href);
+  });
+
+  it.each([
+    [{ fix: LINE }, { lineId: LINE, focus: null }],
+    [
+      { fix: LINE, focus: 'ingredient' },
+      { lineId: LINE, focus: 'ingredient' },
+    ],
+    [
+      { fix: [LINE, 'x'], focus: 'other' },
+      { lineId: LINE, focus: null },
+    ],
+    [{ fix: 'not-an-id' }, { lineId: null, focus: null }],
+    [{}, { lineId: null, focus: null }],
+  ])('reads %j', (params, expected) => {
+    expect(readFixParams(params)).toEqual(expected);
+  });
+});
+
+describe('recipeOnlyHref', () => {
+  it('shows only one recipe in the tab', () => {
+    expect(recipeOnlyHref(ID)).toBe(`/recipes/to-fix?only=${ID}`);
   });
 });

@@ -389,3 +389,17 @@
   line-height: 1.25rem;
   text-align: center;
 }
+
+/* "Fix a line" in the editor: each line with its Fix button. */
+.line-fix-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-1) 0;
+}
+
+.line-fix-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

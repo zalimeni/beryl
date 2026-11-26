@@ -54,17 +54,34 @@ describe('readPrefillUrl', () => {
   });
 });
 
+describe('readImportParams only', () => {
+  it.each([
+    [{ only: ID }, ID],
+    [{ only: [ID, 'x'] }, ID],
+    [{ only: 'x" onfocus="y' }, null],
+    [{}, null],
+  ])('reads %j', (params, expected) => {
+    expect(readImportParams(params).onlyRecipeId).toBe(expected);
+  });
+});
+
 describe('readImportParams', () => {
   it('reads all three parameters', () => {
     expect(readImportParams({ url: 'https://example.com/r', recipe: ID, limit: '30' })).toEqual({
       prefillUrl: 'https://example.com/r',
       pinnedRecipeId: ID,
+      onlyRecipeId: null,
       limit: 30,
     });
   });
 
   it('uses defaults when there are none', () => {
-    expect(readImportParams({})).toEqual({ prefillUrl: '', pinnedRecipeId: null, limit: 10 });
+    expect(readImportParams({})).toEqual({
+      prefillUrl: '',
+      pinnedRecipeId: null,
+      onlyRecipeId: null,
+      limit: 10,
+    });
   });
 
   it('ignores a recipe that is not an id', () => {
