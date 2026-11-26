@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 import type { RecipeCourse } from '../lib/recipes/types';
 import { RecipeSearchForm } from './recipe-search-form';
 
+vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn() }) }));
+
 vi.mock('next/form', () => ({
   default: ({ children, action }: { children: React.ReactNode; action: string }) => (
     <form action={action}>{children}</form>
