@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { readerView, READER_VIEW_MAX_CHARS } from './reader-view';
+import { plainTextToMarkdown, readerView, READER_VIEW_MAX_CHARS } from './reader-view';
 
 const DIR = join(import.meta.dirname, '../../testdata/recipe-import');
 const URL_ = 'https://example.com/recipe';
@@ -134,5 +134,27 @@ describe('readerView output', () => {
     const { markdown, truncated } = readerView(html, URL_);
     expect(truncated).toBe(true);
     expect(markdown.length).toBeLessThanOrEqual(READER_VIEW_MAX_CHARS);
+  });
+});
+
+describe('plainTextToMarkdown', () => {
+  it.each<[string, string, string]>([
+    ['keeps each line', 'Tomato pasta\n200 g spaghetti', 'Tomato pasta\n200 g spaghetti'],
+    ['escapes a heading', '# Method', '\\# Method'],
+    ['escapes a bullet', '- salt', '\\- salt'],
+    ['escapes a number', '1. Chop', '\\1. Chop'],
+    ['escapes stars and slashes', 'a * b \\ c', 'a \\* b \\\\ c'],
+    ['removes invisible characters', 'a\u200bb', 'ab'],
+    ['collapses blank runs', 'a\n\n\n\nb', 'a\n\nb'],
+    ['leaves markup as text', '<b>hi</b>', '<b>hi</b>'],
+  ])('%s', (_name, input, expected) => {
+    expect(plainTextToMarkdown(input).markdown).toBe(expected);
+  });
+
+  it('cuts at the limit and marks the cut', () => {
+    const { markdown, truncated } = plainTextToMarkdown('word '.repeat(100), 100);
+    expect(truncated).toBe(true);
+    expect(markdown.length).toBeLessThanOrEqual(100);
+    expect(markdown).toMatch(/\[Cut here: the source is longer than 100 characters\.\]$/);
   });
 });

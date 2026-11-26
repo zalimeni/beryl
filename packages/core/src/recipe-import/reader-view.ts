@@ -373,9 +373,13 @@ function renderBlock(block: Block): string {
       return `${'  '.repeat(block.indent)}${marker} ${block.text}`;
     }
     default:
-      // A paragraph that starts like a list item or a heading is escaped.
-      return block.text.replace(/^(#{1,6}\s|[-+]\s|\d+[.)]\s)/, (start) => `\\${start}`);
+      return escapeLead(block.text);
   }
+}
+
+/** A line that starts like a list item or a heading is escaped, so it stays a paragraph. */
+function escapeLead(line: string): string {
+  return line.replace(/^(#{1,6}\s|[-+]\s|\d+[.)]\s)/, (start) => `\\${start}`);
 }
 
 function pageTitle(html: string): string {
@@ -451,10 +455,30 @@ export function readerView(
     if (block.kind !== 'item') lines.push('');
   }
 
-  const markdown = lines
-    .join('\n')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
+  return capMarkdown(lines.join('\n'), maxChars);
+}
+
+/**
+ * Plain text, such as a caption or a shared note, as Markdown that shows the
+ * text as written: one block for each line, with every character that could
+ * read as structure or emphasis escaped. Unsafe characters are removed.
+ * At most `maxChars` characters come back, a truncation marker included.
+ */
+export function plainTextToMarkdown(
+  text: string,
+  maxChars: number = READER_VIEW_MAX_CHARS,
+): ReaderView {
+  const clipped = text.length > MAX_INPUT_CHARS ? text.slice(0, MAX_INPUT_CHARS) : text;
+  const lines = clipped
+    .replace(/\r\n?/g, '\n')
+    .split('\n')
+    .map((line) => escapeLead(escapeMarkdown(cleanTextLine(line))));
+  return capMarkdown(lines.join('\n'), maxChars);
+}
+
+/** Collapse blank runs, and cut to `maxChars` with a marker line. */
+function capMarkdown(joined: string, maxChars: number): ReaderView {
+  const markdown = joined.replace(/\n{3,}/g, '\n\n').trim();
   if (markdown.length <= maxChars) return { markdown, truncated: false };
   const marker = `\n\n[Cut here: the source is longer than ${maxChars} characters.]`;
   const keep = Math.max(0, maxChars - marker.length);

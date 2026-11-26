@@ -35,7 +35,11 @@ import {
   type InstagramPostLink,
 } from '../recipe-import/instagram-export';
 import { bearerToken, hashDeviceToken } from '../groceries/token';
-import { READER_VIEW_MAX_CHARS, readerView } from '../recipe-import/reader-view';
+import {
+  plainTextToMarkdown,
+  READER_VIEW_MAX_CHARS,
+  readerView,
+} from '../recipe-import/reader-view';
 import { validateImportUrl } from '../recipe-import/url-guard';
 import {
   checkDraft,
@@ -342,7 +346,7 @@ function fromText(
   return {
     kind: 'recipe',
     partial: false,
-    source: text.slice(0, RECIPES_LIMITS.text),
+    source: plainTextToMarkdown(text.slice(0, RECIPES_LIMITS.text)).markdown,
     draft: {
       title: recipe.title,
       sourceName,

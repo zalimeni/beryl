@@ -38,7 +38,11 @@ import {
   type InstagramPostLink,
 } from './instagram-export.ts';
 import { bearerToken, hashDeviceToken } from './token.ts';
-import { READER_VIEW_MAX_CHARS, readerView } from './reader-view.ts';
+import {
+  plainTextToMarkdown,
+  READER_VIEW_MAX_CHARS,
+  readerView,
+} from './reader-view.ts';
 import { validateImportUrl } from './url-guard.ts';
 import {
   checkDraft,
@@ -345,7 +349,7 @@ function fromText(
   return {
     kind: 'recipe',
     partial: false,
-    source: text.slice(0, RECIPES_LIMITS.text),
+    source: plainTextToMarkdown(text.slice(0, RECIPES_LIMITS.text)).markdown,
     draft: {
       title: recipe.title,
       sourceName,
