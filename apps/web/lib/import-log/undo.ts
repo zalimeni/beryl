@@ -8,9 +8,7 @@ export interface UndoResult {
   ingredientsRemoved: number;
 }
 
-export type UndoOutcome =
-  | { ok: true; value: UndoResult }
-  | { ok: false; message: string };
+export type UndoOutcome = { ok: true; value: UndoResult } | { ok: false; message: string };
 
 function isResult(value: unknown): value is {
   removed: string[];

@@ -190,7 +190,7 @@ begin
   end if;
 
   insert into public.import_runs (id, source, label)
-  values (p_run_id, p_source, p_label)
+  values (p_run_id, p_source, nullif(p_label, ''))
   on conflict (id) do nothing;
 
   -- The run must be the caller's own, of this source, and not undone.
@@ -243,7 +243,7 @@ begin
 end;
 $$;
 comment on function public.record_import_batch(uuid, text, text, uuid[], uuid[]) is
-  'Logs one batch of an import run: starts the run if it is new, records the recipes it created and replaced (at most 1000 each), moves last_run_id on recipes it replaced, and records catalog ingredients that appeared with the created recipes. Runs as the caller, so row-level security applies. Raises P0002 when the run is not the caller''s or was undone.';
+  'Logs one batch of an import run (a blank label is stored as null): starts the run if it is new, records the recipes it created and replaced (at most 1000 each), moves last_run_id on recipes it replaced, and records catalog ingredients that appeared with the created recipes. Runs as the caller, so row-level security applies. Raises P0002 when the run is not the caller''s or was undone.';
 
 revoke execute on function public.record_import_batch(uuid, text, text, uuid[], uuid[])
   from public, anon, service_role;

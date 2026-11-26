@@ -41,6 +41,8 @@ export type ImportFormState =
       readonly duplicates: readonly DuplicateRecipe[];
       /** The page's picture address, kept for the save to fetch. Never shown or loaded. */
       readonly imageUrl: string | null;
+      /** The id of this import in the log. The saved recipe is logged under it. */
+      readonly runId: string;
     };
 
 export const idleImportForm: ImportFormState = { status: 'idle' };

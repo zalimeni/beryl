@@ -29,7 +29,8 @@ export async function recordImport(
     const { error } = await supabase.rpc('record_import_batch', {
       p_run_id: run.id,
       p_source: run.source,
-      p_label: run.label ?? null,
+      // A blank label is stored as null.
+      p_label: run.label ?? '',
       p_created: saved.created,
       p_replaced: saved.replaced,
     });

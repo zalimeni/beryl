@@ -79,9 +79,7 @@ export async function listRuns(currentUserId: string): Promise<RunSummary[]> {
   });
 }
 
-export type PreviewResult =
-  | { ok: true; value: UndoPreview }
-  | { ok: false; message: string };
+export type PreviewResult = { ok: true; value: UndoPreview } | { ok: false; message: string };
 
 /** The confirm step's numbers. `include` are changed recipes the person ticked. */
 export async function previewUndo(

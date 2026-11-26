@@ -11,3 +11,6 @@ export function isRunId(value: unknown): value is string {
 export function uniqueIds(values: readonly unknown[]): string[] {
   return [...new Set(values.filter(isRunId))];
 }
+
+/** The hidden form field that carries a link import's run id to the editor's save. */
+export const IMPORT_RUN_FIELD = 'import_run';

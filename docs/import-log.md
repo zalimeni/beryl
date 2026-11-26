@@ -1,0 +1,61 @@
+# Import log
+
+Every import run is logged, and a person can undo one run. This page covers the log, the undo rules, and the tables and functions behind them.
+
+Issue: #378 (part 1). The code is in `apps/web/lib/import-log/`, `apps/web/app/(app)/import/log/`, and the importers named below. The database is in `supabase/migrations/20261126070000_import_runs.sql`. The catalog cleanup page is part 2 and is not built yet.
+
+## The log page
+
+The page is `/import/log`, linked from the bottom of Import. Admins and editors see it. It lists the newest 50 runs. Each run shows its source (Link, Paprika file, Instagram collection, Shared link), the date, who ran it, and the counts: recipes added, and recipes replaced. "Undo this import" opens a confirm step on the same page. It says what pressing the button deletes (recipes, planned meals, cooked meals, catalog ingredients). The recipes that changed since the import are listed with a tick box each.
+
+## What a run is
+
+| Importer                       | One run is                                                                                                                               |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Link (Import, then the editor) | One save of the prefilled editor. A replace from the "already saved" panel is a run of its own, and only logged when it wrote something. |
+| Paprika file                   | One pass over a file. The review pass for edited recipes is a second run.                                                                |
+| Instagram collection           | One request of up to 50 posts. The review pass is another run.                                                                           |
+| Add recipes, Send to Beryl     | One share that saved a new recipe. A share of a saved link is not logged.                                                                |
+
+The browser makes the run id (Paprika, Instagram) or the server does (link), so the batches of one run share one log entry. A recipe that an import wrote but did not change (`unchanged`) is not logged.
+
+## Undo rules
+
+- Undo deletes the recipes the run **created** and that nobody changed since. A recipe has one creating run.
+- A recipe is **changed since** when it was edited (the rule of #334, `isEdited`: a later editor save, a correction, or a fixed line), or when a later run replaced it. A status change, a rating, or a cooked log is not a change.
+- Changed recipes are listed and kept, unless the person ticks them.
+- Recipes the run **replaced** are never restored. The page says "replaced, cannot be undone". There are no snapshots.
+- Undo works on any run, in any order. `import_run_recipes.last_run_id` is the run that last wrote a recipe. A later replace moves it on the creating run's row, which is how undo sees it.
+- A deleted recipe takes its lines, planned meals, cooked meals, grocery links, and To fix items with it (the existing cascades). Its picture files are deleted after the rows are gone.
+- Catalog ingredients that the run recorded are deleted too, when nothing else uses them: no remaining recipe line, alias, preference, or grocery row. Starter entries and entries another recipe uses stay.
+- Undo is one database transaction. A run may be undone again while a created recipe of it is still in the book.
+
+### Catalog ingredients in the log
+
+Today no importer creates a catalog entry: they only match. Entries come from "New ingredient" in To fix. So a run's list is usually empty. The log records an entry when it was created at or after the earliest recipe the run created, and one of the run's recipes uses it. Entries a person adds later in To fix are not recorded. The catalog cleanup page (part 2) is for those.
+
+## Tables
+
+| Table                    | Holds                                                                                                                                   |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `import_runs`            | One row per run: source, a host label, who, when, and the undo stamps (`undone_at`, counts).                                            |
+| `import_run_recipes`     | A recipe the run `created` or `replaced`, with `last_run_id`. `recipe_id` becomes null when the recipe is deleted, so counts stay true. |
+| `import_run_ingredients` | The catalog entries the run recorded.                                                                                                   |
+
+All three have row-level security. Admins and editors read them. They insert in a column-limited way, into runs they started. Nobody can update the undo fields or delete a row through the API. `anon` and `service_role` have no rights on the tables.
+
+## Functions
+
+| Function                                               | Mode    | Who                             | Does                                                                                                      |
+| ------------------------------------------------------ | ------- | ------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `record_import_batch`                                  | invoker | `authenticated`                 | Logs one batch. Row-level security decides who may. Called by the importers' server actions, best effort. |
+| `import_run_preview`                                   | definer | `authenticated` (admin, editor) | The confirm step's numbers.                                                                               |
+| `undo_import_run`                                      | definer | `authenticated` (admin, editor) | Undoes a run in one transaction. Returns the removed recipe ids.                                          |
+| `recipes_record_import`                                | definer | `service_role` only             | For the Add recipes Edge Function: checks the device, logs a recipe made in the last ten minutes.         |
+| `import_run_state`, `import_run_removable_ingredients` | definer | nobody (owner)                  | Internal. `import_run_state` is the one definition of "changed since".                                    |
+
+Undo is a definer function because it writes the undo fields, which no API role may write, and deletes across recipes and the catalog. It checks `current_member_role()` itself. Every function revokes execute from `public` and `anon` and grants exactly the roles above.
+
+## Tests
+
+`packages/db/src/import-runs.test.ts` covers access, recording, each undo rule (including an older run undone after a newer one), the catalog rules, and `recipes_record_import`. The pure helpers have tests beside them in `apps/web/lib/import-log/`.

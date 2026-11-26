@@ -33,8 +33,11 @@ export async function importPaprikaBatchAction(input: unknown): Promise<BatchRes
   const saves = collectSaves(
     (recipe: Parameters<typeof saveRecipe>[1], rows: Parameters<typeof saveRecipe>[2]) =>
       saveRecipe(null, recipe, rows, { reviewed: false }),
-    (id: string, recipe: Parameters<typeof saveRecipe>[1], rows: Parameters<typeof saveRecipe>[2]) =>
-      replaceRecipe(id, recipe, rows),
+    (
+      id: string,
+      recipe: Parameters<typeof saveRecipe>[1],
+      rows: Parameters<typeof saveRecipe>[2],
+    ) => replaceRecipe(id, recipe, rows),
   );
   const log = () =>
     batch.runId === undefined

@@ -59,6 +59,7 @@ const DEFAULT_ANSWERS: Required<Answers> = {
   recipes_begin: { ok: true, data: { existing: null } },
   recipes_catalog: { ok: true, data: [{ id: RECIPE_ID, name: 'onion', aliases: ['onions'] }] },
   recipes_save_recipe: { ok: true, data: { id: RECIPE_ID, title: 'Lentil soup', already: false } },
+  recipes_record_import: { ok: true, data: null },
   recipes_record_failure: { ok: true, data: { recorded: true } },
 };
 
@@ -108,7 +109,12 @@ describe('a recipe link', () => {
       summary: 'Beryl: saved "Lentil soup" to try.',
     });
     expect(fetchedUrls).toEqual([PAGE_URL]);
-    expect(fnsOf(calls)).toEqual(['recipes_begin', 'recipes_catalog', 'recipes_save_recipe']);
+    expect(fnsOf(calls)).toEqual([
+      'recipes_begin',
+      'recipes_catalog',
+      'recipes_save_recipe',
+      'recipes_record_import',
+    ]);
 
     const save = argsOf(calls, 'recipes_save_recipe')!;
     expect(save.recipe).toMatchObject({
@@ -125,6 +131,32 @@ describe('a recipe link', () => {
       '1 litre stock',
     ]);
     expect(rows[1]?.canonical_ingredient_id).toBe(RECIPE_ID);
+  });
+
+  it('logs the new recipe as an import, with the device and recipe', async () => {
+    const { handler, calls } = setup(page(RECIPE_PAGE));
+    await handler(post({ url: PAGE_URL }));
+    const logged = argsOf(calls, 'recipes_record_import')!;
+    expect(logged.device_token_hash).toMatch(/^[0-9a-f]{64}$/);
+    expect(logged.recipe_id).toBe(RECIPE_ID);
+  });
+
+  it('still answers "saved" when the import log call fails', async () => {
+    const { handler, logs } = setup(page(RECIPE_PAGE), {
+      recipes_record_import: { ok: false, code: '57014' },
+    });
+    const response = await handler(post({ url: PAGE_URL }));
+    expect(response.status).toBe(200);
+    expect(await read(response)).toMatchObject({ ok: true, result: 'saved' });
+    expect(logs).toEqual([{ event: 'recipes record import failed', fields: { code: '57014' } }]);
+  });
+
+  it('does not log a recipe that was already saved', async () => {
+    const { handler, calls } = setup(page(RECIPE_PAGE), {
+      recipes_begin: { ok: true, data: { existing: { id: RECIPE_ID, title: 'Old soup' } } },
+    });
+    await handler(post({ url: PAGE_URL }));
+    expect(fnsOf(calls)).not.toContain('recipes_record_import');
   });
 
   it('checks the token, role, and rate limit before fetching', async () => {
