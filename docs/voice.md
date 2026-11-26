@@ -48,7 +48,7 @@ The bust of the cook (`logo-bust.png`) is her face in the app. It goes with her 
 | The no-access and sign-in welcome lines            | "Hello, love. You are signed in, but …"   |
 | The not-found page                                 | "Nothing here, love."                     |
 
-Small, frequent confirmations (a status change, a rating, a tick) stay terse. Someone pressing the same button ten times does not want ten greetings.
+Small, frequent confirmations (a status change, a tick) stay terse. Someone pressing the same button ten times does not want ten greetings.
 
 ## Where she does not
 
