@@ -128,7 +128,7 @@ The review page and its action (#22) keep to these rules:
 - **One send at a time.** The button is disabled while a send runs, and the action refuses a second call from the same person while one runs (within one server instance; the database takes its own lock). Sending the same measured amount again after a send finished adds it again, because the amounts of a repeat cannot be told apart from new ones.
 - **Limits.** `title` and `itemNorm` are cut to 200 characters. A group with an empty name is not sent. Every ticked "Not sure" group needs a kind first: the action refuses otherwise, and so does the button.
 - **Saving a kind.** A kind picked under "Not sure" for a catalog ingredient is saved with `update canonical_ingredients set buy_as = ... where buy_as is null`, after the send succeeds. A save that fails does not undo the send; the page says the kind was not saved. A line with no catalog ingredient saves nothing.
-- **After the send** the page shows the counts and a link that runs the Shortcut (`shortcuts://run-shortcut?name=...`; the Shortcut is named "Beryl to Groceries"; the name is set in `apps/web/lib/groceries/shortcut.ts`).
+- **After the send** the page shows the counts and a link that runs the Shortcut. The Groceries page uses an x-callback-url (`shortcuts://x-callback-url/run-shortcut?name=...&x-success=<Groceries page URL>&x-cancel=<same>&x-error=<same>`), so iOS returns to Beryl when the Shortcut ends. The page URL is absolute and comes from the request headers (`shortcutCallbackUrl` and `requestOrigin`), never a fixed domain. The review page still uses the plain `shortcuts://run-shortcut?name=...` link (`shortcutRunUrl`). The Shortcut is named "Beryl to Groceries"; the name is set in `apps/web/lib/groceries/shortcut.ts`.
 
 A member can send (admin or editor). Anyone else gets `42501`. Bad input gets `22023`, and a recipe or catalog ingredient that does not exist gets `23503`. Either way nothing is written.
 
@@ -333,6 +333,10 @@ Rules:
 - `status_at` moves only when the status changes. A line in `items` gets `list_name`, `last_seen_at`, and `last_seen_title`. A line that moves to `on_list` through `delivered` gets `list_name`. `claimed_device_id` and `claimed_at` stay as they are, except on the way back to `pending`, which clears both.
 - A repeated push changes no line state and no purchase. Only the times of the sighting move: `last_seen_at` of each line in `items`, and the device's `last_used_at`, `last_push_at`, and `reported_list_name_at`. The `packages/db` tests check this for each scenario.
 - A purchase row has `queue_id`, the line's `canonical_ingredient_id`, `item_key = 'q:' || queue_id`, the line's `title` (without the amount), and the device. The purchase time is `completedAt` when the item has one (`completed_at_source = 'reminders'`), else the push time (`'observed'`).
+
+### The Groceries page
+
+The page (#297) reads Beryl's own lines from `grocery_queue` by state, with recipe titles from `grocery_queue_recipes`. It shows three sections: "Waiting" (`pending` and `claimed`, oldest first), "On the list" (`on_list`, newest first), and "Recently bought" (`bought`, newest first, 20). A `removed` line is not shown. Only a `pending` line has a remove button, because the delete policy allows only `pending`. The page has no form to type an item, and says in one plain line that items added by hand in Reminders do not show here. `formatLine` in `apps/web/lib/groceries/format.ts` gives each line its text ("Onions · 3") and its label.
 
 ### Push response
 

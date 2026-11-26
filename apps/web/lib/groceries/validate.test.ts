@@ -1,20 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEVICE_NAME_MAX, parseDeviceName, parseId, parseQueueTitle } from './validate';
-
-describe('parseQueueTitle', () => {
-  it.each<[FormDataEntryValue | null, ReturnType<typeof parseQueueTitle>]>([
-    ['Milk', { ok: true, value: 'Milk' }],
-    ['  Whole   milk ', { ok: true, value: 'Whole milk' }],
-    ['Ri​ce\u0007', { ok: true, value: 'Rice' }],
-    ['a'.repeat(200), { ok: true, value: 'a'.repeat(200) }],
-    ['a'.repeat(201), { ok: false, message: 'Keep an item to 200 characters or fewer.' }],
-    ['', { ok: false, message: 'Enter an item.' }],
-    ['​ ', { ok: false, message: 'Enter an item.' }],
-    [null, { ok: false, message: 'Enter an item.' }],
-  ])('%j', (input, expected) => {
-    expect(parseQueueTitle(input)).toEqual(expected);
-  });
-});
+import { DEVICE_NAME_MAX, parseDeviceName, parseId } from './validate';
 
 describe('parseDeviceName', () => {
   it.each<[FormDataEntryValue | null, boolean]>([
