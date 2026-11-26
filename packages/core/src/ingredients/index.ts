@@ -54,3 +54,4 @@ export {
   servesText,
   type ScalableLine,
 } from './scale';
+export { buildLineText, formatAmountRange, writtenAmount, type LineFields } from './line-text';
