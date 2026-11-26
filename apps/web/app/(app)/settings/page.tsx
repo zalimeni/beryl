@@ -48,6 +48,17 @@ const MORE_SECTIONS: readonly MoreSection[] = [
     ],
   },
   {
+    id: 'catalog',
+    heading: 'Catalog',
+    rows: [
+      {
+        href: '/settings/ingredients',
+        title: 'Ingredients',
+        summary: 'Find and delete ingredients that nothing uses.',
+      },
+    ],
+  },
+  {
     id: 'devices',
     heading: 'Devices',
     rows: [

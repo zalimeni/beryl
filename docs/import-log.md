@@ -2,7 +2,7 @@
 
 Every import run is logged, and a person can undo one run. This page covers the log, the undo rules, and the tables and functions behind them.
 
-Issue: #378 (part 1). The code is in `apps/web/lib/import-log/`, `apps/web/app/(app)/import/log/`, and the importers named below. The database is in `supabase/migrations/20261126070000_import_runs.sql`. The catalog cleanup page is part 2 and is not built yet.
+Issue: #378 (part 1). The code is in `apps/web/lib/import-log/`, `apps/web/app/(app)/import/log/`, and the importers named below. The database is in `supabase/migrations/20261126070000_import_runs.sql`. The catalog cleanup page is part 2; see [Ingredient catalog](ingredient-catalog.md#catalog-cleanup).
 
 ## The log page
 

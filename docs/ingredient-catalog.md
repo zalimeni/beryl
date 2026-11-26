@@ -78,6 +78,43 @@ The starter values, by kind: 302 `pantry`, 108 `whole`, 254 `measured`, and 12 N
 
 A test checks that every name in the list is a catalog name in the migrations, and that each kind is one of the three values.
 
+## Catalog cleanup
+
+Issue: #378 (part 2). More, Ingredients (`/settings/ingredients`) is for admins and editors. The page is in `apps/web/app/(app)/settings/ingredients/`, its code in `apps/web/lib/catalog/`, the search in `packages/core/src/catalog/search.ts`, and the database in `supabase/migrations/20261126130000_catalog_usage.sql`.
+
+- **Search.** One box searches names and other wordings (aliases). Every word of the query has to match a word of the name or alias: exactly, as a start, as a part, or within a typo (one for words of four to seven letters, two for longer; swapped neighbours count as one). The best match comes first. "chop" and "choped" find `chopped`; "zuchini" finds `courgette` through its alias `zucchini`. The search is a pure function, `searchCatalog`, with `it.each` tests. It runs in the page on the whole catalog (about 500 entries and 1,700 aliases, read in ranges of 1,000 so the API row limit never cuts the list).
+- **Filter.** "Used by no recipe" shows entries with no recipe line. Without it the list runs A to Z.
+- **Pages.** 25 entries a page, with Previous and Next. The search, the filter and the page stay in the address.
+- **Recipes.** An entry that recipes use shows how many, with links to up to eight of them. A recipe appears once however many of its lines use the entry.
+- **Delete.** An entry shows Delete only when it is unused. An unused starter entry with no aliases can be deleted, and it will not come back: the starter migration is frozen and runs once. Delete asks first (a plain confirm with Cancel), then calls `delete_unused_catalog_entry`.
+
+### The unused rule
+
+An entry is unused when no recipe line, no alias the entry owns, no preference, no grocery queue row and no grocery purchase points at it. This is the rule `import_run_removable_ingredients` uses for undo of an import (migration `20261126070000_import_runs.sql`), so the two agree. An entry that owns aliases is kept, because deleting it would delete the aliases and leave recipe text that matched them unmatched. This also means most starter entries, which have aliases, are kept even when no recipe uses them. The page says why ("Kept, because it has 3 other wordings of its own").
+
+### The server refuses a used entry
+
+Hiding the button is not the guard. The foreign keys from recipe lines, preferences and grocery rows are `on delete set null`, so a bare `delete` of a used entry would succeed and quietly unlink the recipes. The row-level policy alone cannot see those tables' use of the entry. So the web code never deletes with a table call. It calls `delete_unused_catalog_entry(p_id)`:
+
+**Known gap.** The table-level `delete` grant on `canonical_ingredients` still exists for admins and editors, with its row-level policy. The page does not use it, but a crafted API call by an admin or editor can still delete a used entry and unlink its recipe lines. A follow-up will remove that grant and policy so the function is the only way to delete.
+
+- `security definer`, empty `search_path`, admin or editor checked inside (`42501` for anyone else).
+- Locks the entry row (`for update`), then checks the five uses, then deletes. A concurrent save of a recipe line, alias or grocery row that points at the entry holds a key-share lock through its foreign key, so it either finishes first and is seen, or waits and fails its foreign key. There is no gap between check and delete.
+- Raises `P0002` when the entry is gone and `55006` (object in use) when anything uses it. The page shows a plain notice for each.
+
+### The view
+
+`catalog_usage` is a `security_invoker` view: one row per entry with counts of recipe lines, distinct recipes, owned aliases, preferences, queue rows and purchases, and `unused`. It runs with the caller's rights, so row-level security applies, and it is used to list. It is not trusted for delete: the function re-checks on its own.
+
+### Grants
+
+| Object                        | `anon` | `authenticated` | `service_role` |
+| ----------------------------- | ------ | --------------- | -------------- |
+| `catalog_usage` (view)        | none   | `select`        | none           |
+| `delete_unused_catalog_entry` | none   | `execute`       | none           |
+
+The function revokes `execute` from `public`, `anon` and `service_role`, then grants `authenticated`, in the same migration. `packages/db/src/catalog-usage.test.ts` covers each kind of use (refused), the unused delete for admin and editor, a missing entry, and a person with no role, `anon` and `service_role` (all refused), and checks that the view and the function agree.
+
 ## Effect on flagged lines
 
 Every line of the non-blind sets, run through `buildIngredientRows` as the app does. Flagged counts every review reason, not only `unmatched-item`.
