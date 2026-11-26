@@ -13,6 +13,13 @@
 // The link goes through the URL import (same guard and limits). The recipe
 // keeps the blog as its source and the post link in its notes. One link only:
 // with two or more, we cannot tell which is the recipe, so the post fails.
+//
+// A post that is already saved is read again and replaces the saved recipe,
+// with the same owner rules as the Paprika import (docs/recipes.md, "Re-importing
+// replaces"): a recipe nobody has edited is replaced, an edited one (`needsAsk`)
+// is left alone and listed for the review step, and a recipe that would not
+// change is not written. The review step sends the chosen posts again with
+// `replaceEdited` set. The server never replaces an edited recipe without it.
 
 import {
   captionFromInstagramHtml,
@@ -28,6 +35,12 @@ import type { AttentionInput } from '../attention/validate';
 import { buildIngredientRows, type RecipeIngredientRow } from '../recipes/build-rows';
 import type { FetchResult } from '@beryl/core';
 import type { ImportOutcome } from '../recipes/import/import-recipe';
+import {
+  mergeForReplace,
+  needsAsk,
+  wantsPicture,
+  type ExistingRecipe,
+} from '../recipes/import/replace';
 import { DEFAULT_ROLE } from '../recipes/options';
 import { parseRecipeForm, type RecipeFormValues, type RecipeInput } from '../recipes/validate';
 
@@ -48,12 +61,18 @@ export interface RunRequest {
   links: InstagramPostLink[];
   /** Index of the first link to read. */
   start: number;
+  /** True in the review step: every link here was chosen, so edited recipes may be replaced. */
+  replaceEdited: boolean;
 }
 
 /** Check a request from the browser. Null when it is not usable. */
 export function parseRunRequest(input: unknown): RunRequest | null {
   if (typeof input !== 'object' || input === null) return null;
-  const { links, start } = input as { links?: unknown; start?: unknown };
+  const { links, start, replaceEdited } = input as {
+    links?: unknown;
+    start?: unknown;
+    replaceEdited?: unknown;
+  };
   if (!Array.isArray(links) || links.length === 0) return null;
   if (links.length > INSTAGRAM_RUN_LIMITS.links) return null;
   const seen = new Set<string>();
@@ -68,7 +87,8 @@ export function parseRunRequest(input: unknown): RunRequest | null {
   }
   if (typeof start !== 'number' || !Number.isInteger(start)) return null;
   if (start < 0 || start >= parsed.length) return null;
-  return { links: parsed, start };
+  if (replaceEdited !== undefined && typeof replaceEdited !== 'boolean') return null;
+  return { links: parsed, start, replaceEdited: replaceEdited === true };
 }
 
 export type FailReason =
@@ -87,7 +107,8 @@ export type FailReason =
   | 'linked-page-failed'
   | 'linked-page-no-recipe'
   | 'invalid-recipe'
-  | 'save-failed';
+  | 'save-failed'
+  | 'replace-failed';
 
 export interface ImportedPost {
   url: string;
@@ -102,20 +123,40 @@ export interface FailedPost {
   reason: FailReason;
 }
 
+/** An edited recipe whose post was read again and left alone, for the review step. */
+export interface AskedPost {
+  url: string;
+  recipeId: string;
+  /** The saved recipe's title. */
+  title: string;
+}
+
 export interface RunReport {
+  /** New recipes saved. */
   imported: ImportedPost[];
   noRecipe: string[];
+  /** Posts that failed and are in To fix. A saved post that could not be read again is not here. */
   failed: FailedPost[];
-  /** Posts skipped because a recipe with the same source link is saved. */
-  alreadyImported: number;
+  /** Saved recipes that nobody edited, replaced from the post. */
+  replaced: number;
+  /** Saved recipes that already held what the post says, so nothing was written. */
+  unchanged: number;
+  /** Edited recipes left as they were. */
+  kept: number;
+  /** The edited recipes, for the review step. */
+  asked: AskedPost[];
+  /** Saved posts that could not be read this time. The recipes are as they were. No To fix item. */
+  unread: FailedPost[];
+  /** Posts that match more than one saved recipe, so none was changed. */
+  skipped: number;
   /** Where the next run starts, or null when every post was reached. */
   nextStart: number | null;
   total: number;
 }
 
 export interface RunDeps {
-  /** The saved source links among `urls`. */
-  findImported(urls: readonly string[]): Promise<Set<string>>;
+  /** The saved recipes whose source address is one of `urls`. */
+  findExisting(urls: readonly string[]): Promise<ExistingRecipe[]>;
   /** The guarded page fetch from URL import. */
   fetchPage(url: string): Promise<FetchResult>;
   /** The URL import of one page: fetch with the same guard and limits, read the recipe. Never throws. */
@@ -126,9 +167,15 @@ export interface RunDeps {
     input: RecipeInput,
     rows: readonly RecipeIngredientRow[],
   ): Promise<{ ok: true; value: string } | { ok: false; message: string }>;
+  /** Replace a saved recipe with `save_recipe`, keeping its id. See `replaceRecipe`. */
+  replace(
+    id: string,
+    input: RecipeInput,
+    rows: readonly RecipeIngredientRow[],
+  ): Promise<{ ok: true; value: string; unchanged?: boolean } | { ok: false; message: string }>;
   /**
-   * Keep the picture a linked page showed, after the recipe is saved. Best
-   * effort: a failure means no picture. Never throws.
+   * Keep the picture a linked page showed, after the recipe is saved. Only
+   * when the recipe has none. Best effort: a failure means no picture. Never throws.
    */
   attachImage?(recipeId: string, imageUrl: string): Promise<unknown>;
   /** True when an open To fix item already names this link. */
@@ -236,21 +283,48 @@ export function instagramFailedItem(url: string, reason: FailReason): AttentionI
   };
 }
 
+/** The one saved recipe among `found`, null when none, or 'many' when more than one. */
+function onlyRecipe(found: readonly ExistingRecipe[]): ExistingRecipe | null | 'many' {
+  const byId = new Map(found.map((recipe) => [recipe.id, recipe]));
+  if (byId.size === 0) return null;
+  if (byId.size > 1) return 'many';
+  return [...byId.values()][0] ?? null;
+}
+
 /** Import posts from `request.start`. One post failing never stops the others. */
 export async function runInstagramImport(request: RunRequest, deps: RunDeps): Promise<RunReport> {
   const started = deps.now();
   const { links } = request;
-  const saved = await deps.findImported(links.flatMap(instagramPostUrlVariants));
   const report: RunReport = {
     imported: [],
     noRecipe: [],
     failed: [],
-    alreadyImported: 0,
+    replaced: 0,
+    unchanged: 0,
+    kept: 0,
+    asked: [],
+    unread: [],
+    skipped: 0,
     nextStart: null,
     total: links.length,
   };
   let index: CatalogIndex | null = null;
   let fetchedCount = 0;
+
+  // The saved recipes for the next window of posts, looked up together. A
+  // run reads at most `postsPerRun` posts, so one window is one lookup.
+  const savedByUrl = new Map<string, ExistingRecipe[]>();
+  let loadedTo = request.start;
+  const loadWindow = async (from: number): Promise<void> => {
+    if (from < loadedTo) return;
+    const window = links.slice(from, from + INSTAGRAM_RUN_LIMITS.postsPerRun);
+    loadedTo = from + INSTAGRAM_RUN_LIMITS.postsPerRun;
+    const found = await deps.findExisting(window.flatMap(instagramPostUrlVariants));
+    for (const recipe of found) {
+      if (recipe.sourceUrl === null) continue;
+      savedByUrl.set(recipe.sourceUrl, [...(savedByUrl.get(recipe.sourceUrl) ?? []), recipe]);
+    }
+  };
 
   const fail = async (url: string, reason: FailReason): Promise<void> => {
     report.failed.push({ url, reason });
@@ -266,14 +340,20 @@ export async function runInstagramImport(request: RunRequest, deps: RunDeps): Pr
   for (; position < links.length; position += 1) {
     const link = links[position];
     if (link === undefined) break;
-    if (instagramPostUrlVariants(link).some((url) => saved.has(url))) {
-      report.alreadyImported += 1;
-      continue;
-    }
     if (fetchedCount >= INSTAGRAM_RUN_LIMITS.postsPerRun) break;
     if (deps.now() - started > INSTAGRAM_RUN_LIMITS.timeBudgetMs) break;
+    await loadWindow(position);
     if (fetchedCount > 0) await deps.sleep(INSTAGRAM_RUN_LIMITS.delayMs);
     fetchedCount += 1;
+
+    // A saved post is read again, so fixes to the import reach it.
+    let saved = onlyRecipe(
+      instagramPostUrlVariants(link).flatMap((variant) => savedByUrl.get(variant) ?? []),
+    );
+    if (saved === 'many') {
+      report.skipped += 1;
+      continue;
+    }
 
     const outcome = await readPost(link, deps);
     if (outcome.kind === 'no-recipe') {
@@ -281,7 +361,9 @@ export async function runInstagramImport(request: RunRequest, deps: RunDeps): Pr
       continue;
     }
     if (outcome.kind === 'failed') {
-      await fail(link.url, outcome.reason);
+      // A saved recipe stays as it is, and is not a To fix item.
+      if (saved !== null) report.unread.push({ url: link.url, reason: outcome.reason });
+      else await fail(link.url, outcome.reason);
       continue;
     }
     let from: ImportedPost['from'] = 'caption';
@@ -290,48 +372,70 @@ export async function runInstagramImport(request: RunRequest, deps: RunDeps): Pr
     if (outcome.kind === 'linked') {
       from = 'linked-page';
       // The page may be saved already, from URL import or an earlier run.
-      let known: Set<string>;
-      try {
-        known = await deps.findImported(outcome.outcome.lookupUrls);
-      } catch {
-        await fail(link.url, 'save-failed');
-        continue;
-      }
-      if (outcome.outcome.lookupUrls.some((url) => known.has(url))) {
-        report.alreadyImported += 1;
-        continue;
+      if (saved === null) {
+        let found: ExistingRecipe[];
+        try {
+          found = await deps.findExisting(outcome.outcome.lookupUrls);
+        } catch {
+          await fail(link.url, 'save-failed');
+          continue;
+        }
+        saved = onlyRecipe(found);
+        if (saved === 'many') {
+          report.skipped += 1;
+          continue;
+        }
       }
       values = linkedFormValues(outcome.outcome.values, link.url);
       imageUrl = outcome.outcome.imageUrl;
     } else {
       values = captionFormValues(outcome.recipe, link.url, outcome.author);
     }
+
+    // An edited recipe is left alone unless the person chose to replace it.
+    if (saved !== null && needsAsk(saved) && !request.replaceEdited) {
+      report.kept += 1;
+      report.asked.push({ url: link.url, recipeId: saved.id, title: saved.title });
+      continue;
+    }
+
     const parsed = parseRecipeForm(values);
     if (!parsed.ok) {
-      await fail(link.url, 'invalid-recipe');
+      if (saved !== null) report.unread.push({ url: link.url, reason: 'invalid-recipe' });
+      else await fail(link.url, 'invalid-recipe');
       continue;
     }
     index ??= await deps.loadIndex();
     const rows = buildIngredientRows(parsed.data.ingredients, index);
-    let result: Awaited<ReturnType<RunDeps['save']>>;
+    let result: Awaited<ReturnType<RunDeps['save']>> & { unchanged?: boolean };
     try {
-      result = await deps.save(parsed.data, rows);
+      result =
+        saved === null
+          ? await deps.save(parsed.data, rows)
+          : await deps.replace(saved.id, mergeForReplace(saved, parsed.data), rows);
     } catch {
       result = { ok: false, message: 'save threw' };
     }
     if (!result.ok) {
-      await fail(link.url, 'save-failed');
+      if (saved === null) await fail(link.url, 'save-failed');
+      else await fail(link.url, 'replace-failed');
       continue;
     }
-    if (imageUrl !== null && deps.attachImage) {
+    // A picture is wanted for a new recipe, and for a saved one that has none.
+    if (imageUrl !== null && deps.attachImage && (saved === null || wantsPicture(saved))) {
       try {
         await deps.attachImage(result.value, imageUrl);
       } catch {
         console.error('instagram recipe image failed');
       }
     }
-    saved.add(link.url);
-    report.imported.push({ url: link.url, id: result.value, title: parsed.data.title, from });
+    if (saved === null) {
+      report.imported.push({ url: link.url, id: result.value, title: parsed.data.title, from });
+    } else if (result.unchanged) {
+      report.unchanged += 1;
+    } else {
+      report.replaced += 1;
+    }
   }
   report.nextStart = position < links.length ? position : null;
   return report;

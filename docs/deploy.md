@@ -60,4 +60,4 @@ When a pull request merges to `main`, Supabase applies each new file in `supabas
 
 Never edit a migration that has been applied. Add a new one.
 
-After a migration that grows the ingredient catalog, sign in as an admin or editor, open the Import tab, and press "Match again with the catalog" until the message says no lines are left to check. See [Needs attention](needs-attention.md#match-again-with-the-catalog).
+After a migration that grows the ingredient catalog, sign in as an admin or editor, open the To fix tab of Recipes, and press "Match again with the catalog" until the message says no lines are left to check. See [Needs attention](needs-attention.md#match-again-with-the-catalog).

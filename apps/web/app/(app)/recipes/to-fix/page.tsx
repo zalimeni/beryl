@@ -17,8 +17,9 @@ export const dynamic = 'force-dynamic';
 
 // The things to fix, as a sub tab of Recipes. `?recipe=` pins one recipe first
 // and `?limit=` sets how many recipes show. Both are checked by
-// `readImportParams`. The old `/import#to-fix` and `/attention` addresses lead
-// here (see next.config.ts and lib/nav/redirects.ts).
+// `readImportParams`. The old `/attention` address, and `/import` with a
+// `?recipe=` or `?limit=` value, lead here (see next.config.ts and
+// lib/nav/redirects.ts).
 export default async function ToFixPage({
   searchParams,
 }: {
