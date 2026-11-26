@@ -21,7 +21,7 @@ vi.mock('../../../lib/recipes/images/storage', () => ({
     new Map(recipes.map((recipe) => [recipe.id, `https://files.invalid/${recipe.id}.webp`])),
 }));
 
-import { RecipeResults } from './recipe-results';
+import { RecipeResults, reviewNote } from './recipe-results';
 
 function recipe(n: number, overrides: Partial<RecipeListItem> = {}): RecipeListItem {
   return {
@@ -34,6 +34,7 @@ function recipe(n: number, overrides: Partial<RecipeListItem> = {}): RecipeListI
     unattended_minutes: null,
     image_path: `r/${n}.webp`,
     needs_review: n === 2,
+    unmatched_only: false,
     ...overrides,
   } as RecipeListItem;
 }
@@ -121,5 +122,33 @@ describe('RecipeResults select mode', () => {
     expect(markup).toContain('data-select=""');
     expect(markup).toContain('class="bulk-bar"');
     expect(markup).toContain('aria-label="Change status of selected recipes"');
+  });
+});
+
+describe('the review marker', () => {
+  it.each([
+    ['no flagged line', { needs_review: false, unmatched_only: false }, undefined],
+    [
+      'a line to check',
+      { needs_review: true, unmatched_only: false },
+      'Some ingredients need a check',
+    ],
+    ['only new wordings', { needs_review: true, unmatched_only: true }, 'New ingredients to match'],
+  ])('%s', (_label, flags, note) => {
+    expect(reviewNote(recipe(1, flags))).toBe(note);
+  });
+
+  it.each(DENSITIES)('shows the right text in %s rows', async (density) => {
+    data.density = density;
+    data.items = [
+      recipe(1, { needs_review: true, unmatched_only: true }),
+      recipe(2),
+      recipe(3, { needs_review: false }),
+    ];
+    const { prelude } = await prerender(await RecipeResults({ filters: parseFilters({}) }));
+    const markup = await new Response(prelude).text();
+    expect(markup).toContain('New ingredients to match');
+    expect(markup).toContain('Some ingredients need a check');
+    expect(markup.match(/need a check/g)).toHaveLength(1);
   });
 });

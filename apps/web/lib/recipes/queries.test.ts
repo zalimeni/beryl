@@ -20,6 +20,7 @@ interface FakeRow {
   active_minutes: number | null;
   unattended_minutes: number | null;
   needs_review: boolean;
+  unmatched_only: boolean;
   reviewed_at: string | null;
   updated_at: string;
   search_text: string;
@@ -171,6 +172,7 @@ function makeRecipes(count: number): FakeRow[] {
     active_minutes: n % 4 === 0 ? null : (n % 90) + 5,
     unattended_minutes: null,
     needs_review: n % 5 === 0,
+    unmatched_only: false,
     reviewed_at: n % 2 === 0 ? null : '2026-11-01T00:00:00Z',
     updated_at: `2026-11-${String(1 + (n % 9)).padStart(2, '0')}T00:00:00Z`,
     tags: [

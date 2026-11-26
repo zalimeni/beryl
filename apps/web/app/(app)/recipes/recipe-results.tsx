@@ -20,6 +20,17 @@ import { listRecipes, type RecipeListItem } from '../../../lib/recipes/queries';
 import { BulkStatusForm } from './bulk-status-form';
 
 const REVIEW_NOTE = 'Some ingredients need a check';
+const NEW_WORDINGS_NOTE = 'New ingredients to match';
+
+/**
+ * The marker text for a row, or undefined when no line is flagged. When every
+ * flagged line is only a new wording, the note says so; any other flagged
+ * line gets the general note.
+ */
+export function reviewNote(recipe: RecipeListItem): string | undefined {
+  if (!recipe.needs_review) return undefined;
+  return recipe.unmatched_only ? NEW_WORDINGS_NOTE : REVIEW_NOTE;
+}
 
 /** The times and rating as short phrases, in the order they are shown. */
 function detailParts(recipe: RecipeListItem): string[] {
@@ -46,7 +57,7 @@ function CompactRow({ recipe, selecting }: { recipe: RecipeListItem; selecting: 
         <p className="list-row-summary">
           {[ROLE_LABELS[recipe.role], ...detailParts(recipe)].join(' · ')}
         </p>
-        {recipe.needs_review ? <p className="flag">{REVIEW_NOTE}</p> : null}
+        {reviewNote(recipe) ? <p className="flag">{reviewNote(recipe)}</p> : null}
       </div>
       <StatusPill status={recipe.status} />
     </li>
@@ -146,7 +157,7 @@ export async function RecipeResults({ filters }: { filters: RecipeFilters }) {
                       <RolePill role={recipe.role} />
                     </>
                   }
-                  note={recipe.needs_review ? REVIEW_NOTE : undefined}
+                  note={reviewNote(recipe)}
                   imageSrc={thumbs.get(recipe.id)}
                   pick={{ name: 'id', value: recipe.id, active: filters.select }}
                 />
