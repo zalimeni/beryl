@@ -1343,6 +1343,7 @@ export type Database = {
         };
         Returns: undefined;
       };
+      reset_household_data: { Args: never; Returns: Json };
       resolve_ingredient_line: {
         Args: {
           add_alias?: string;
