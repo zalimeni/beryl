@@ -17,10 +17,13 @@ export interface AttentionSummary {
   openItems: number;
   /** Wordings not in the catalog yet. Not in the badge. */
   unmatchedWordings: number;
+  /** Recipes with no ingredients or no method (#401). */
+  recipesMissingParts: number;
   /**
-   * What the navigation badge shows: recipes with any flagged line plus open
-   * items. A recipe with only new wordings counts once, as it has a marker
-   * in the list. The wordings themselves are not counted.
+   * What the navigation badge shows: recipes that need a check (a flagged
+   * line, or a missing part, each recipe once) plus open items. A recipe
+   * with only new wordings counts once, as it has a marker in the list. The
+   * wordings themselves are not counted.
    */
   badgeCount: number;
 }
@@ -32,7 +35,8 @@ export function toAttentionSummary(row: AttentionSummaryRow): AttentionSummary {
     flaggedLines: row.flagged_lines,
     openItems: row.open_items,
     unmatchedWordings: row.unmatched_wordings,
-    badgeCount: row.recipes_with_flagged_lines + row.open_items,
+    recipesMissingParts: row.recipes_missing_parts,
+    badgeCount: row.recipes_needing_check + row.open_items,
   };
 }
 
@@ -51,6 +55,9 @@ export function summarySentence(summary: AttentionSummary): string | null {
         'recipe',
       )}`,
     );
+  }
+  if (summary.recipesMissingParts > 0) {
+    parts.push(`${countPhrase(summary.recipesMissingParts, 'recipe')} with a missing part`);
   }
   if (summary.openItems > 0) {
     parts.push(countPhrase(summary.openItems, 'other item'));

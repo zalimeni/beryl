@@ -18,6 +18,7 @@ import { signRecipeImages } from '../../../../lib/recipes/images/storage';
 import { getRecipe } from '../../../../lib/recipes/queries';
 import { hasOpenPartialFlag, listLinesToFixIds } from '../../../../lib/attention/queries';
 import { describeFlag, fixLinkFor } from '../../../../lib/recipes/review';
+import { missingPartsLabel, missingPartsOf } from '../../../../lib/attention/missing-parts';
 import { fixLineHref, readFixParams, recipeOnlyHref } from '../../../../lib/nav/redirects';
 import { SAVED_PARAM } from '../../../../lib/recipes/draft';
 import { CoursePills } from '../course-pills';
@@ -68,6 +69,12 @@ export default async function RecipePage({
 
   const source = sourceLabel(recipe.source_name, recipe.source_url);
   const groups = groupBySection(ingredients);
+  const missing = missingPartsLabel(
+    missingPartsOf(
+      ingredients.map((line) => line.original_text),
+      recipe.steps,
+    ),
+  );
 
   return (
     <Page title={recipe.title} back={{ href: '/recipes', label: 'All recipes' }}>
@@ -79,6 +86,14 @@ export default async function RecipePage({
           <p>{PARTIAL_FLAG}</p>
           <p>
             <Link href={recipeOnlyHref(recipe.id)}>See it in To fix</Link>
+          </p>
+        </Notice>
+      ) : null}
+      {missing ? (
+        <Notice role="status">
+          <p>{missing}.</p>
+          <p>
+            <Link href={`/recipes/${recipe.id}/edit`}>Edit</Link>
           </p>
         </Notice>
       ) : null}

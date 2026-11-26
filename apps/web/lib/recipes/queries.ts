@@ -1,7 +1,7 @@
 import 'server-only';
 import { cache } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { CatalogEntry } from '@beryl/core';
+import { VISIBLE_RECIPES_OR, type CatalogEntry } from '@beryl/core';
 import type { Database } from '../supabase/database.types';
 import type { RecipeIngredientRow, RecipeRow } from './types';
 import { createRecipesClient } from './db';
@@ -28,6 +28,10 @@ export type RecipeListItem = Pick<
   needs_review: boolean;
   /** True when every flagged line is only a new wording (none needs a person to read it). */
   unmatched_only: boolean;
+  /** True when the recipe has no ingredient line with text. */
+  missing_ingredients: boolean;
+  /** True when the recipe has no step with text. */
+  missing_steps: boolean;
 };
 
 export interface RecipeList {
@@ -37,7 +41,7 @@ export interface RecipeList {
 }
 
 const LIST_COLUMNS =
-  'id, title, status, role, active_minutes, unattended_minutes, image_path, needs_review, unmatched_only';
+  'id, title, status, role, active_minutes, unattended_minutes, image_path, needs_review, unmatched_only, missing_ingredients, missing_steps';
 
 // PostgREST returns at most 1000 rows per request by default.
 const MAX_ROWS_PER_REQUEST = 1000;
@@ -76,7 +80,8 @@ export async function listRecipes(filters: RecipeFilters): Promise<RecipeList> {
 
 /** A query on `recipe_list` with the list's filters, not yet ordered or limited. */
 function listQuery(supabase: SupabaseClient<Database>, filters: RecipeFilters) {
-  let query = supabase.from('recipe_list').select(LIST_COLUMNS);
+  // A recipe with neither ingredients nor method is left out (#401). To fix lists those.
+  let query = supabase.from('recipe_list').select(LIST_COLUMNS).or(VISIBLE_RECIPES_OR);
   const statuses = statusesFor(filters.status);
   if (statuses !== null) query = query.in('status', statuses);
   if (filters.role !== null) query = query.in('role', rolesFor(filters.role));

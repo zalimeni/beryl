@@ -6,7 +6,9 @@ import { valuesForLine } from '../../../../lib/corrections/fix-reading';
 import { describeLine } from '../../../../lib/attention/line-view';
 import { countPhrase, summarySentence } from '../../../../lib/attention/plural';
 import {
+  INCOMPLETE_RECIPES_LIMIT,
   listFlaggedRecipes,
+  listIncompleteRecipes,
   listIngredientNames,
   listOpenItems,
   listUnmatchedWordings,
@@ -16,10 +18,13 @@ import {
   UNMATCHED_WORDINGS_LIMIT,
   type AttentionListItem,
   type FlaggedRecipe,
+  type IncompleteRecipe,
   type UnmatchedWording,
 } from '../../../../lib/attention/queries';
 import { getAttentionSummary } from '../../../../lib/attention/summary';
 import { NEW_INGREDIENTS_ID, showMoreHref, toFixHref } from '../../../../lib/nav/redirects';
+import { DeleteRecipeForm } from '../../recipes/delete-recipe-form';
+import { missingPartsLabel } from '../../../../lib/attention/missing-parts';
 import { DetailValue } from './detail-value';
 import { ReopenItemForm, ResolveItemForm } from './item-actions';
 import { LineActions, MatchForm, NewIngredientForm } from './line-actions';
@@ -30,6 +35,7 @@ import { VOICE } from '../../../../lib/voice/phrases';
 
 const INGREDIENT_LIST_ID = 'attention-ingredients';
 const NO_WORDINGS = { wordings: [], hasMore: false };
+const NO_INCOMPLETE = { recipes: [], hasMore: false };
 
 interface ToFixSectionProps {
   /** How many recipes with flagged lines to show. */
@@ -47,11 +53,12 @@ interface ToFixSectionProps {
  * already checked the role, and RLS returns no rows to any other role.
  */
 export async function ToFixSection({ limit, pinnedRecipeId, onlyRecipeId }: ToFixSectionProps) {
-  const [flagged, unmatched, open, resolved, ingredientNames, summary, timeZone] =
+  const [flagged, unmatched, incomplete, open, resolved, ingredientNames, summary, timeZone] =
     await Promise.all([
       // With `onlyRecipeId` the pinned recipe is the only one wanted, so no more are read.
       listFlaggedRecipes(onlyRecipeId ? 0 : limit, onlyRecipeId ?? pinnedRecipeId),
       onlyRecipeId ? NO_WORDINGS : listUnmatchedWordings(UNMATCHED_WORDINGS_LIMIT),
+      onlyRecipeId ? NO_INCOMPLETE : listIncompleteRecipes(INCOMPLETE_RECIPES_LIMIT),
       listOpenItems(),
       onlyRecipeId ? [] : listResolvedItems(),
       listIngredientNames(),
@@ -65,7 +72,10 @@ export async function ToFixSection({ limit, pinnedRecipeId, onlyRecipeId }: ToFi
   }
 
   const nothing =
-    flagged.recipes.length === 0 && unmatched.wordings.length === 0 && open.items.length === 0;
+    flagged.recipes.length === 0 &&
+    unmatched.wordings.length === 0 &&
+    incomplete.recipes.length === 0 &&
+    open.items.length === 0;
   const needsNames = flagged.recipes.length > 0 || unmatched.wordings.length > 0;
   // The count from the summary covers wordings past the limit too.
   const wordingCount = summary?.unmatchedWordings ?? unmatched.wordings.length;
@@ -144,6 +154,25 @@ export async function ToFixSection({ limit, pinnedRecipeId, onlyRecipeId }: ToFi
         </section>
       ) : null}
 
+      {incomplete.recipes.length > 0 ? (
+        <section aria-labelledby="incomplete-heading">
+          <h3 id="incomplete-heading">Recipes with no ingredients or method</h3>
+          <p className="hint">
+            A recipe with neither is left out of the recipe list. Add what is missing, or delete it.
+          </p>
+          <ul className="items">
+            {incomplete.recipes.map((recipe) => (
+              <IncompleteRow key={recipe.id} recipe={recipe} />
+            ))}
+          </ul>
+          {incomplete.hasMore ? (
+            <p className="hint">
+              Showing the first {INCOMPLETE_RECIPES_LIMIT}. Fix or delete some to see the rest.
+            </p>
+          ) : null}
+        </section>
+      ) : null}
+
       {open.items.length > 0 ? (
         <section aria-labelledby="items-heading">
           <h3 id="items-heading">Other items</h3>
@@ -177,6 +206,24 @@ export async function ToFixSection({ limit, pinnedRecipeId, onlyRecipeId }: ToFi
         </section>
       ) : null}
     </ToFixNotice>
+  );
+}
+
+/** One recipe with a missing part: what is missing, a link to the editor, and Delete. */
+function IncompleteRow({ recipe }: { recipe: IncompleteRecipe }) {
+  return (
+    <li className="item card">
+      <p className="item-summary">
+        <Link href={`/recipes/${recipe.id}`}>{recipe.title}</Link>
+      </p>
+      <p className="flag">{missingPartsLabel(recipe)}</p>
+      <p>
+        <Link href={`/recipes/${recipe.id}/edit`} className="btn btn-secondary">
+          Edit
+        </Link>
+      </p>
+      <DeleteRecipeForm recipeId={recipe.id} title={recipe.title} />
+    </li>
   );
 }
 

@@ -126,9 +126,10 @@ beforeEach(async () => {
        ($1, 'admin'), ($2, 'editor')`,
     [ids.admin, ids.editor],
   );
-  await db.query(`insert into public.recipes (id, title) values ($1, 'Fixture recipe')`, [
-    ids.recipe,
-  ]);
+  await db.query(
+    `insert into public.recipes (id, title, steps) values ($1, 'Fixture recipe', '{Beat.}')`,
+    [ids.recipe],
+  );
   await db.query(
     `insert into public.canonical_ingredients (id, name) values ($1, 'tomato'), ($2, 'onion')`,
     [ids.canonical, ids.otherCanonical],
@@ -494,7 +495,10 @@ describe('attention_summary', () => {
 
   it('counts a recipe once however many lines are flagged', async () => {
     const other = '10000000-0000-4000-8000-000000000002';
-    await db.query(`insert into public.recipes (id, title) values ($1, 'Second')`, [other]);
+    await db.query(
+      `insert into public.recipes (id, title, steps) values ($1, 'Second', '{Beat.}')`,
+      [other],
+    );
     await db.query(
       `insert into public.recipe_ingredients (recipe_id, position, original_text, needs_review)
        values ($1, 0, 'x or y', true)`,
@@ -612,14 +616,17 @@ describe('unmatched_wordings and lines_to_fix', () => {
         open_items: number;
         unmatched_wordings: number;
         recipes_with_lines_to_fix: number;
+        recipes_missing_parts: number;
+        recipes_needing_check: number;
       }>(db, actor, 'select * from public.attention_summary')
     ).rows[0]!;
 
   beforeEach(async () => {
-    await db.query(`insert into public.recipes (id, title) values ($1, 'Second'), ($2, 'Third')`, [
-      second,
-      third,
-    ]);
+    await db.query(
+      `insert into public.recipes (id, title, steps)
+       values ($1, 'Second', '{Beat.}'), ($2, 'Third', '{Beat.}')`,
+      [second, third],
+    );
   });
 
   it('lists each wording once, with its lines and recipes', async () => {
@@ -706,6 +713,8 @@ describe('unmatched_wordings and lines_to_fix', () => {
       open_items: 1,
       unmatched_wordings: 2,
       recipes_with_lines_to_fix: 1,
+      recipes_missing_parts: 0,
+      recipes_needing_check: 3,
     });
   });
 
@@ -749,6 +758,8 @@ describe('unmatched_wordings and lines_to_fix', () => {
       open_items: 0,
       unmatched_wordings: 0,
       recipes_with_lines_to_fix: 0,
+      recipes_missing_parts: 0,
+      recipes_needing_check: 0,
     });
   });
 

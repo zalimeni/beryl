@@ -5,7 +5,7 @@
 
 import { normalizeTag } from '../paprika/tags';
 import { isPlanDate, planWeek, weekStartsOnFor } from '../plan/week';
-import { searchPatterns, tagArrayElement } from '../recipes/search';
+import { searchPatterns, tagArrayElement, VISIBLE_RECIPES_OR } from '../recipes/search';
 import type { Db } from './db';
 import { CONNECTOR_LIMITS, shapeRecipe, shapeSearchRows, shapeWeek } from './shape';
 import { UNTRUSTED_NOTE } from './untrusted';
@@ -207,6 +207,8 @@ export function searchParams(input: SearchInput): URLSearchParams {
   for (const pattern of searchPatterns(input.query))
     params.append('search_text', `ilike.${pattern}`);
   if (input.tag !== null) params.append('tags', `cs.{${tagArrayElement(input.tag)}}`);
+  // A recipe with neither ingredients nor method is hidden (#401).
+  params.append('or', `(${VISIBLE_RECIPES_OR})`);
   params.set('order', 'updated_at.desc,id.asc');
   params.set('offset', String(input.offset));
   // One more than wanted, to know whether another page exists.
