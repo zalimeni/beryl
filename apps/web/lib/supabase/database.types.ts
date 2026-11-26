@@ -173,7 +173,6 @@ export type Database = {
           purpose: Database['public']['Enums']['device_purpose'];
           reported_list_name: string | null;
           reported_list_name_at: string | null;
-          revoked_at: string | null;
           token_hash: string;
           updated_at: string;
         };
@@ -189,7 +188,6 @@ export type Database = {
           purpose: Database['public']['Enums']['device_purpose'];
           reported_list_name?: string | null;
           reported_list_name_at?: string | null;
-          revoked_at?: string | null;
           token_hash: string;
           updated_at?: string;
         };
@@ -205,7 +203,6 @@ export type Database = {
           purpose?: Database['public']['Enums']['device_purpose'];
           reported_list_name?: string | null;
           reported_list_name_at?: string | null;
-          revoked_at?: string | null;
           token_hash?: string;
           updated_at?: string;
         };

@@ -257,7 +257,7 @@ Send no body, an empty body, or `{}`, with or without `Content-Type: application
 - The pull **claims** each line it returns, in one statement (`update ... returning`): state `claimed`, this device, now. Another phone that pulls within 10 minutes does not get the line. A pull that finds a line locked by another pull skips it. The pull claims only the lines it returns, never the extra one that shows `more`. This is #126.
 - The database function `grocery_sync_pull_v2` returns `{ items, more }`, and each item is `{ id, title, notes, urlPath }`. The Edge Function adds the app URL (`BERYL_APP_URL`) to `urlPath`, builds the flat lists, `count`, and `summary` (#127). If `BERYL_APP_URL` is not set, `url` and `urls` hold the path as it is, for example `/plan?line=<id>`. A line with no stored path gets `/plan` as its path, so `urlPath` is never null. If a path does not start with a single `/`, the function uses `/plan?line=<id>` instead.
 - `title` is the line title, then `·` and the amount when the line has one. `notes` is `via Beryl`, then `·` and the recipe titles in alphabetical order, cut on a whole title with `…` to fit 500 characters. These are the same texts as `formatLineTitle` and `formatLineNotes` in `packages/core`. `urlPath` is the stored path plus `?line=<id>`.
-- Only a `sync` device can pull. A `recipes` token, a revoked one, or an unknown one gets the same 401.
+- Only a `sync` device can pull. A `recipes` token, a revoked one (revoking deletes the row, so it is unknown), or an unknown one gets the same 401.
 - `ids`, `titles`, `notes`, and `urls` hold the same values as flat lists, in the same order. They are easier to use in Shortcuts.
 - `more` is `true` when more lines wait. The next run gets them.
 - The Shortcut adds each item as a new reminder in the device's list, with the title, the notes, and the URL.
@@ -516,12 +516,12 @@ The Edge Function does the `allowEmpty`, `scope`, and marker checks before it ca
 
 ### Who can read and write (v2)
 
-| Table                   | Read                                             | Write through the API                                                                                              |
-| ----------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
-| `grocery_devices`       | Admins: all. Editors: their own. Never the hash. | Admins and editors: issue (with a purpose). Admins any device, editors their own: rename, revoke, set `list_name`. |
-| `grocery_queue`         | Admins, editors                                  | Through `grocery_queue_send` only. Delete a `pending` line.                                                        |
-| `grocery_queue_recipes` | Admins, editors                                  | None. `grocery_queue_send` writes it.                                                                              |
-| `grocery_purchases`     | Admins, editors                                  | None. The push function writes it.                                                                                 |
+| Table                   | Read                                             | Write through the API                                                                                                             |
+| ----------------------- | ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| `grocery_devices`       | Admins: all. Editors: their own. Never the hash. | Admins and editors: issue (with a purpose). Admins any device, editors their own: rename, set `list_name`, and revoke (a delete). |
+| `grocery_queue`         | Admins, editors                                  | Through `grocery_queue_send` only. Delete a `pending` line.                                                                       |
+| `grocery_queue_recipes` | Admins, editors                                  | None. `grocery_queue_send` writes it.                                                                                             |
+| `grocery_purchases`     | Admins, editors                                  | None. The push function writes it.                                                                                                |
 
 A member is an admin or an editor. There is no other role (#303).
 
@@ -571,7 +571,7 @@ Beryl stores only the SHA-256 hash of the token. A slow password hash is not nec
 
 1. **Issue.** An admin or an editor opens More, then Devices, enters a name, picks a purpose, and presses "Issue token". The purpose is `sync` (grocery sync only; selected first) or `recipes` (Add recipes only; see [Add recipes](add-recipes.md)). A token works only for its purpose, so a token in a grocery Shortcut on a shared phone cannot add recipes. The purpose cannot change later: revoke the device and add a new one. A device also stops working when the member who issued it is no longer a member: a sync token then gets 401, the same as an unknown token, and a recipes token gets 403. The web server makes the token with `crypto.randomBytes`, stores the hash, and shows the token once, with a copy button. Beryl does not store or log the token. If they lose it, they issue a new device. (The purpose replaces the device role of #268; see #303. A `recipes` token gets 401 from `grocery-sync`, the same as an unknown token. A `sync` token gets 403 from `recipes`.)
 2. **Use.** The Shortcut sends the token in the `Authorization` header. The Edge Function checks its shape, hashes it, and passes the hash to the database. The database finds the active device with that hash, or refuses the call. Each accepted call records `last_used_at`, and `last_pull_at` or `last_push_at`.
-3. **Revoke.** An admin, or the editor who added the device, presses Revoke. The token stops working at once. A revoked device stays in the list for reference. It cannot be restored. Issue a new device instead.
+3. **Revoke.** An admin, or the editor who added the device, presses Revoke. The token stops working at once. Revoking deletes the device row (#411), so it leaves the list and cannot be restored. Issue a new device instead. Lines it had claimed keep status `claimed` with no device (`claimed_device_id` is cleared), and the next pull by any other sync device takes them at once, without waiting for the 10 minute claim expiry. Delivered lines and purchases keep their data with a null device. Its Add recipes rate-limit counters go with it.
 
 Never put a real token in the repo, an issue, a chat, or a log. The Edge Function never logs headers, tokens, hashes, or item text.
 

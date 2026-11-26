@@ -115,7 +115,9 @@ export function RevokeDeviceButton({ id, name }: { id: string; name: string }) {
     <form
       action={action}
       onSubmit={(event) => {
-        if (!window.confirm(`Revoke ${name}? Its Shortcut will stop working.`)) {
+        if (
+          !window.confirm(`Revoke ${name}? Its token stops working at once and cannot be restored.`)
+        ) {
           event.preventDefault();
         }
       }}

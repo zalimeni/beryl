@@ -49,9 +49,9 @@ export async function issueDevice(_prev: IssueState, formData: FormData): Promis
 }
 
 /**
- * Revoke a device. Its token stops working at once, and cannot be restored.
- * RLS lets an admin revoke any device and an editor only their own, so an
- * editor who sends another id finds no device.
+ * Revoke a device by deleting it. Its token stops working at once, and
+ * cannot be restored. RLS lets an admin delete any device and an editor only
+ * their own, so an editor who sends another id finds no device.
  */
 export async function revokeDevice(_prev: FormState, formData: FormData): Promise<FormState> {
   await requireRole(DEVICE_MANAGER_ROLES);
@@ -59,14 +59,9 @@ export async function revokeDevice(_prev: FormState, formData: FormData): Promis
   if (id === null) return failure('That device was not found.');
 
   const supabase = await createGroceriesClient();
-  const { data, error } = await supabase
-    .from('grocery_devices')
-    .update({ revoked_at: new Date().toISOString() })
-    .eq('id', id)
-    .is('revoked_at', null)
-    .select('id');
+  const { data, error } = await supabase.from('grocery_devices').delete().eq('id', id).select('id');
   if (error) return failure(describeDbError(error, 'revoke device'));
-  if (data.length === 0) return failure('That device was not found, or it is already revoked.');
+  if (data.length === 0) return failure('That device was not found, or it is already gone.');
   revalidatePath(PATH);
   return success('Device revoked.');
 }
