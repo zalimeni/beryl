@@ -20,6 +20,8 @@ import type { PaprikaPhoto } from '@beryl/core';
 export interface BatchRequest {
   status: 'keep' | 'to_try';
   excludeFromFixtures: boolean;
+  /** One id for every batch of this run, for the import log. */
+  runId: string;
   items: BatchItem[];
 }
 
@@ -106,6 +108,7 @@ async function walk(input: RunInput, mode: Mode): Promise<RunResult> {
   const expected = mode.only?.size ?? source.total;
   let totals = mode.totals ?? emptyTotals(source.total);
   let answered = 0;
+  const runId = crypto.randomUUID();
   let outcome: Outcome = 'done';
   let message: string | null = null;
   const asked = new Map<string, AskedRecipe>();
@@ -139,7 +142,7 @@ async function walk(input: RunInput, mode: Mode): Promise<RunResult> {
   const send = async (items: BatchItem[]): Promise<boolean> => {
     let response: BatchResponse;
     try {
-      response = await input.sendBatch({ status, excludeFromFixtures, items });
+      response = await input.sendBatch({ status, excludeFromFixtures, runId, items });
     } catch {
       response = { ok: false, message: 'The connection stopped.' };
     }

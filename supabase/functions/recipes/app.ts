@@ -9,7 +9,7 @@
 // Two different uses of fetch, kept apart:
 //
 // - Database calls go to SUPABASE_URL with the secret key, and only to the
-//   four recipes functions through PostgREST. service_role can do nothing
+//   five recipes functions through PostgREST. service_role can do nothing
 //   else through them: each function checks the device token hash, that
 //   the device is a recipes device whose issuer is still a member, and the
 //   rate limit.

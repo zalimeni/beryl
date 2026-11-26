@@ -2,6 +2,8 @@
 
 import { revalidatePath } from 'next/cache';
 import { hasOpenImportFailure, recordAttentionItem } from '../../../lib/attention';
+import { collectSaves } from '../../../lib/import-log/collect';
+import { recordImport } from '../../../lib/import-log/record';
 import { requireRole } from '../../../lib/auth/session';
 import { parseRunRequest, runInstagramImport, type RunReport } from '../../../lib/instagram/run';
 import { findSavedBySourceUrls } from '../../../lib/instagram/saved';
@@ -31,14 +33,23 @@ export async function importInstagramPostsAction(input: unknown): Promise<Instag
     return { ok: false, message: 'Those post links were not valid, so nothing was read.' };
   }
 
+  const saves = collectSaves(
+    (recipe: Parameters<typeof saveRecipe>[1], rows: Parameters<typeof saveRecipe>[2]) =>
+      saveRecipe(null, recipe, rows, { reviewed: false }),
+    replaceRecipe,
+  );
+  const log = () =>
+    request.runId === undefined
+      ? Promise.resolve()
+      : recordImport({ id: request.runId, source: 'instagram' }, saves.collected);
   try {
     const report = await runInstagramImport(request, {
       findExisting: findSavedBySourceUrls,
       fetchPage: (url) => fetchRecipePage(url, defaultDeps),
       importLinked: (url) => importRecipe(url, defaultDeps),
       loadIndex: async () => buildIndex(await loadCatalog()),
-      save: (recipe, rows) => saveRecipe(null, recipe, rows, { reviewed: false }),
-      replace: replaceRecipe,
+      save: saves.save,
+      replace: saves.replace,
       attachImage: (recipeId, imageUrl) =>
         attachRecipeImage(recipeId, imageUrl, undefined, { onlyIfNone: true }),
       hasOpenFailure: hasOpenImportFailure,
@@ -48,12 +59,14 @@ export async function importInstagramPostsAction(input: unknown): Promise<Instag
       sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
       now: () => Date.now(),
     });
+    await log();
     // Saved recipes, replaced recipes, and failed items change the To fix count.
     if (report.imported.length > 0 || report.replaced > 0 || report.failed.length > 0)
       revalidatePath('/', 'layout');
     return { ok: true, report };
   } catch {
     console.error('instagram import failed');
+    await log();
     revalidatePath('/', 'layout');
     return {
       ok: false,

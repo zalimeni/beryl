@@ -95,6 +95,7 @@ export function deletedLines(c: ResetCounts): string[] {
     `${plural(c.toFixItems, 'To fix item', 'To fix items')}, including ${plural(c.failedImports, 'failed import', 'failed imports')}`,
     plural(c.corrections, 'correction', 'corrections'),
     plural(c.pictures, 'picture', 'pictures'),
+    'The import log',
   ];
 }
 
@@ -106,6 +107,7 @@ export const UNCOUNTED_LINES: readonly string[] = [
   'To fix items, including failed imports',
   'Corrections',
   'Pictures',
+  'The import log',
 ];
 
 /** What stays. It does not change with the counts. */

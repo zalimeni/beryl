@@ -65,7 +65,11 @@ export const RECIPES_LIMITS = {
 } as const;
 
 export type RecipesFunction =
-  'recipes_begin' | 'recipes_catalog' | 'recipes_save_recipe' | 'recipes_record_failure';
+  | 'recipes_begin'
+  | 'recipes_catalog'
+  | 'recipes_save_recipe'
+  | 'recipes_record_import'
+  | 'recipes_record_failure';
 
 /** What the database call returns: data, or an error with a Postgres code. */
 export type RpcResult =
@@ -499,6 +503,22 @@ async function saveShared(
   if (!isSavedRecipe(saved)) {
     deps.logError('recipes save returned an unexpected shape', {});
     throw new RequestError('server_error');
+  }
+  // Log the new recipe as an import run. Best effort: the recipe is saved, so
+  // a failure here, even a thrown one, is logged by code or error name and
+  // never changes the answer.
+  if (!saved.already) {
+    try {
+      const logged = await deps.rpc('recipes_record_import', {
+        device_token_hash: hash,
+        recipe_id: saved.id,
+      });
+      if (!logged.ok) deps.logError('recipes record import failed', { code: logged.code });
+    } catch (error) {
+      deps.logError('recipes record import threw', {
+        error: error instanceof Error ? error.name : 'unknown',
+      });
+    }
   }
   return savedResponse(saved);
 }
