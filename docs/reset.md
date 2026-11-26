@@ -11,7 +11,9 @@ An admin can wipe the household's data for a clean start, for example while test
 
 ## The function
 
-`public.reset_household_data()` is `security definer` with `search_path = ''`. It checks first that `current_member_role()` is `admin`, and raises `42501` otherwise. Execute is revoked from `public`, `anon`, and `service_role`, and granted to `authenticated` only. It never touches `auth.users` or Storage. It deletes in a fixed order, children before parents, and returns the number of rows deleted for each kind.
+`public.reset_household_data()` is `security definer` with `search_path = ''`. It checks first that `current_member_role()` is `admin`, and raises `42501` otherwise. Execute is revoked from `public`, `anon`, and `service_role`, and granted to `authenticated` only. It first takes the same two advisory locks as `grocery_sync_push_v2()` and `grocery_queue_send()`, in the same order, so a sync push or a send in flight finishes before the reset starts. A recipe saved at the same moment takes no lock, so it may survive the reset. It never touches `auth.users` or Storage. It deletes in a fixed order, children before parents, and returns the number of rows deleted for each kind.
+
+Every delete is `where true`, because there is one household today. Before multi-tenancy (#283), scope each delete by household.
 
 The migration is `supabase/migrations/20261126060000_reset_household_data.sql`. Tests are in `packages/db/src/reset-household-data.test.ts`.
 
@@ -35,6 +37,11 @@ The migration is `supabase/migrations/20261126060000_reset_household_data.sql`. 
 | `household_settings`, `preferences`, `preference_notes` | Kept    | How the household cooks. These are data, and a reset is not a change of tastes.                     |
 | `canonical_ingredients`, `ingredient_aliases`           | Kept    | The ingredient catalog, including what the household added.                                         |
 | `auth.users`                                            | Kept    | Never touched.                                                                                      |
+
+## Before you reset
+
+- Your Reminders list is not changed. Lines already on the phone stay there. Beryl no longer knows about them.
+- Deleting `parse_corrections` loses corrections that have not been exported. Run the corrections export first if you want them as fixtures.
 
 ## Not built: resetting the catalog
 

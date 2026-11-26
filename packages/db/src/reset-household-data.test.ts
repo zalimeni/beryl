@@ -110,6 +110,13 @@ beforeEach(async () => {
     values ('fixture note', current_date + 1);
     update public.household_settings set adults = 2;
   `);
+  await db.query(
+    `insert into public.recipes_rate_limits (device_id, window_start, request_count)
+     values ($1, now(), 1)`,
+    [ids.device],
+  );
+  await db.exec(`
+  `);
 });
 
 async function count(table: string): Promise<number> {
@@ -141,6 +148,7 @@ const KEPT = [
   'public.preference_notes',
   'public.canonical_ingredients',
   'public.ingredient_aliases',
+  'public.recipes_rate_limits',
   'auth.users',
 ] as const;
 
@@ -188,6 +196,17 @@ describe('function grants', () => {
        from pg_proc where oid = 'public.reset_household_data()'::regprocedure`,
     );
     expect(rows[0]).toEqual({ definer: true, config: ['search_path=""'] });
+  });
+});
+
+describe('the table lists', () => {
+  it('cover every base table in public, so a new table must be placed on purpose', async () => {
+    const { rows } = await db.query<{ t: string }>(
+      `select 'public.' || table_name as t from information_schema.tables
+       where table_schema = 'public' and table_type = 'BASE TABLE'`,
+    );
+    const listed = [...DELETED, ...KEPT.filter((t) => t.startsWith('public.'))];
+    expect(rows.map((r) => r.t).sort()).toEqual([...listed].sort());
   });
 });
 

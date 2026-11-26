@@ -28,6 +28,9 @@
 --
 -- One call is one transaction: a failure part way changes nothing.
 --
+-- Every delete is "where true": today there is one household. Before
+-- multi-tenancy (#283), scope each delete by household.
+--
 -- Output: { "recipes": n, "recipe_lines": n, "plan_entries": n,
 --           "cooked_meals": n, "grocery_lines": n, "grocery_purchases": n,
 --           "grocery_mirror_items": n, "to_fix_items": n,
@@ -60,6 +63,15 @@ begin
     raise exception 'only an admin can reset household data'
       using errcode = '42501';
   end if;
+
+  -- The same locks, in the same order, as grocery_sync_push_v2() and
+  -- grocery_queue_send(), so a push or a send in flight finishes first and
+  -- none sees half a reset. A recipe saved at the same moment takes no
+  -- lock and may survive.
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended('public.grocery_sync_push_v2', 0));
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended('public.grocery_queue_send', 0));
 
   select pg_catalog.count(*) into v_pictures
   from public.recipes as r

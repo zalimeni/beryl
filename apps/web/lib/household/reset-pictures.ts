@@ -7,6 +7,7 @@ type Client = SupabaseClient<Database>;
 const PAGE = 100;
 // A guard against a loop that never ends. A household has far fewer recipes.
 const MAX_FOLDERS = 5000;
+const MAX_PASSES = 50;
 
 /**
  * Delete every file in the recipe-images bucket through the Storage API, as
@@ -30,17 +31,23 @@ export async function removeAllRecipePictures(supabase: Client): Promise<boolean
 
   let ok = true;
   for (const folder of folders) {
-    const { data, error } = await bucket.list(folder, { limit: PAGE });
-    if (error) {
-      console.error('reset picture list failed');
-      ok = false;
-      continue;
-    }
-    if (data.length === 0) continue;
-    const removed = await bucket.remove(data.map((file) => `${folder}/${file.name}`));
-    if (removed.error) {
-      console.error('reset picture remove failed');
-      ok = false;
+    // Each pass lists the first page and removes it, so the next pass sees
+    // the rest. A failure ends this folder, since the same page would come back.
+    for (let pass = 0; pass < MAX_PASSES; pass++) {
+      const { data, error } = await bucket.list(folder, { limit: PAGE });
+      if (error) {
+        console.error('reset picture list failed');
+        ok = false;
+        break;
+      }
+      if (data.length === 0) break;
+      const removed = await bucket.remove(data.map((file) => `${folder}/${file.name}`));
+      if (removed.error) {
+        console.error('reset picture remove failed');
+        ok = false;
+        break;
+      }
+      if (data.length < PAGE) break;
     }
   }
   return ok;

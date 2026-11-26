@@ -25,6 +25,22 @@ async function countOf(
   return count ?? 0;
 }
 
+/**
+ * Count each kind of row as the signed-in admin. Row-level security applies.
+ * Returns null when a count fails, so the page can show the section without
+ * counts instead of breaking.
+ */
+export async function tryLoadResetCounts(supabase: Client): Promise<ResetCounts | null> {
+  try {
+    return await loadResetCounts(supabase);
+  } catch (error) {
+    console.error('reset counts failed', {
+      cause: error instanceof Error ? error.message : 'unknown',
+    });
+    return null;
+  }
+}
+
 /** Count each kind of row as the signed-in admin. Row-level security applies. */
 export async function loadResetCounts(supabase: Client): Promise<ResetCounts> {
   const head = { count: 'exact', head: true } as const;
@@ -81,6 +97,16 @@ export function deletedLines(c: ResetCounts): string[] {
     plural(c.pictures, 'picture', 'pictures'),
   ];
 }
+
+/** The list shown when the counts could not be loaded. */
+export const UNCOUNTED_LINES: readonly string[] = [
+  'Recipes and their ingredient lines',
+  'Plan entries and cooked meals',
+  'Grocery lines and purchases',
+  'To fix items, including failed imports',
+  'Corrections',
+  'Pictures',
+];
 
 /** What stays. It does not change with the counts. */
 export const KEPT_LINES: readonly string[] = [

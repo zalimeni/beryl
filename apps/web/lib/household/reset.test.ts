@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Database } from '../supabase/database.types';
 import { resetHouseholdData } from './reset';
 import { removeAllRecipePictures } from './reset-pictures';
+import { tryLoadResetCounts } from './reset-counts';
 
 type Client = SupabaseClient<Database>;
 
@@ -91,5 +92,42 @@ describe('removeAllRecipePictures', () => {
     const f = fakeClient({});
     expect(await removeAllRecipePictures(f.client)).toBe(true);
     expect(f.bucket.remove).not.toHaveBeenCalled();
+  });
+});
+
+describe('removeAllRecipePictures paging', () => {
+  it('keeps removing a folder with more than one page of files', async () => {
+    const names = Array.from({ length: 150 }, (_, i) => `f${i}.webp`);
+    let left = [...names];
+    const removed: string[] = [];
+    const bucket = {
+      list: vi.fn(async (path: string) =>
+        path === ''
+          ? { data: [{ name: 'r1' }], error: null }
+          : { data: left.slice(0, 100).map((name) => ({ name })), error: null },
+      ),
+      remove: vi.fn(async (paths: string[]) => {
+        removed.push(...paths);
+        left = left.slice(paths.length);
+        return { error: null };
+      }),
+    };
+    const client = { storage: { from: () => bucket } } as unknown as Client;
+    expect(await removeAllRecipePictures(client)).toBe(true);
+    expect(removed).toHaveLength(150);
+  });
+});
+
+describe('tryLoadResetCounts', () => {
+  it('gives null instead of throwing when a count fails', async () => {
+    const failing = {
+      select: () => ({
+        not: () => failing,
+        eq: () => failing,
+        then: (ok: (v: unknown) => unknown) => ok({ count: null, error: { code: 'x' } }),
+      }),
+    };
+    const client = { from: () => failing } as unknown as Client;
+    expect(await tryLoadResetCounts(client)).toBeNull();
   });
 });

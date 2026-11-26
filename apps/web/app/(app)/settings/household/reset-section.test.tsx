@@ -25,6 +25,10 @@ describe('the reset section', () => {
     );
   });
 
+  it('says the Reminders list is not changed', () => {
+    expect(markup).toContain('Your Reminders list is not changed.');
+  });
+
   it('has an accessible dialog with a cancel button', () => {
     expect(markup).toMatch(/<dialog[^>]*aria-labelledby=/);
     expect(markup).toContain('Cancel');

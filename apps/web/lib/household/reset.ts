@@ -26,8 +26,10 @@ export async function resetHouseholdData(supabase: Client): Promise<ResetResult>
   let picturesRemoved = false;
   try {
     picturesRemoved = await removeAllRecipePictures(supabase);
-  } catch {
-    console.error('reset pictures threw');
+  } catch (error) {
+    console.error('reset pictures threw', {
+      cause: error instanceof Error ? error.message : 'unknown',
+    });
   }
   return { ok: true, picturesRemoved };
 }

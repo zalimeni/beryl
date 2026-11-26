@@ -1,7 +1,7 @@
 'use client';
 
 import { useActionState, useId, useRef, useState } from 'react';
-import { idle } from '../../../../lib/forms';
+import { idle, type FormState } from '../../../../lib/forms';
 import { isResetConfirmed, RESET_FIELD, RESET_WORD } from '../../../../lib/household/reset-input';
 import { resetHouseholdAction } from './reset-actions';
 import '../settings.css';
@@ -19,9 +19,20 @@ export interface ResetSectionProps {
  * disabled until the word is typed. The server action checks the word again.
  */
 export function ResetSection({ deleted, kept }: ResetSectionProps) {
-  const [state, action, pending] = useActionState(resetHouseholdAction, idle);
   const [typed, setTyped] = useState('');
   const dialog = useRef<HTMLDialogElement>(null);
+  // On success, close the dialog and clear the typed word.
+  const [state, action, pending] = useActionState(
+    async (previous: FormState, formData: FormData) => {
+      const next = await resetHouseholdAction(previous, formData);
+      if (next.status === 'success') {
+        setTyped('');
+        dialog.current?.close();
+      }
+      return next;
+    },
+    idle,
+  );
   const titleId = useId();
   const inputId = useId();
 
@@ -52,6 +63,11 @@ export function ResetSection({ deleted, kept }: ResetSectionProps) {
               <li key={line}>{line}</li>
             ))}
           </ul>
+          <p>Your Reminders list is not changed. Lines already on the phone stay there.</p>
+          <p>
+            Corrections not yet exported are lost. Run the corrections export first if you want
+            them.
+          </p>
           <p>You cannot undo this.</p>
           <label htmlFor={inputId}>Type {RESET_WORD} to confirm</label>
           <input

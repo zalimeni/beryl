@@ -3,7 +3,12 @@ import { Page } from '../../../../components/ui/page';
 import { requireRole } from '../../../../lib/auth/session';
 import { createPreferencesClient } from '../../../../lib/preferences/client';
 import { supportedTimeZones } from '@beryl/core';
-import { deletedLines, KEPT_LINES, loadResetCounts } from '../../../../lib/household/reset-counts';
+import {
+  deletedLines,
+  KEPT_LINES,
+  tryLoadResetCounts,
+  UNCOUNTED_LINES,
+} from '../../../../lib/household/reset-counts';
 import { ResetSection } from './reset-section';
 import { HouseholdForm, TIME_ZONE_LIST_ID, type HouseholdFormValues } from './household-form';
 
@@ -38,7 +43,11 @@ export default async function HouseholdPage() {
     : null;
 
   // Only an admin sees the reset section. The database function refuses anyone else.
-  const resetLines = member.role === 'admin' ? deletedLines(await loadResetCounts(supabase)) : null;
+  let resetLines: readonly string[] | null = null;
+  if (member.role === 'admin') {
+    const counts = await tryLoadResetCounts(supabase);
+    resetLines = counts ? deletedLines(counts) : UNCOUNTED_LINES;
+  }
 
   return (
     <Page back={{ href: '/settings', label: 'Settings' }}>
