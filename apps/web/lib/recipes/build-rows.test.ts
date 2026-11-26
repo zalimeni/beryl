@@ -122,3 +122,52 @@ describe('the starter catalog on real2-tune lines', () => {
     expect([flagged, rows.length]).toEqual([33, 268]);
   });
 });
+
+describe('buildIngredientRows with buy-as overrides (#304)', () => {
+  const text = '1 head garlic\n1 onion\n1 head garlic';
+
+  it('leaves the buyAs key off when no overrides are given', () => {
+    for (const row of buildIngredientRows(text, index)) expect(row).not.toHaveProperty('buyAs');
+  });
+
+  it.each([
+    ['no overrides', [], [null, null, null]],
+    [
+      'the first of two equal lines',
+      [{ text: '1 head garlic', occurrence: 1, kind: 'pantry' as const }],
+      ['pantry', null, null],
+    ],
+    [
+      'the second of two equal lines',
+      [{ text: '1 head garlic', occurrence: 2, kind: 'whole' as const }],
+      [null, null, 'whole'],
+    ],
+    [
+      'two kinds',
+      [
+        { text: '1 onion', occurrence: 1, kind: 'measured' as const },
+        { text: '1 head garlic', occurrence: 1, kind: 'pantry' as const },
+      ],
+      ['pantry', 'measured', null],
+    ],
+    [
+      'a line that is no longer there',
+      [{ text: '3 shallots', occurrence: 1, kind: 'pantry' as const }],
+      [null, null, null],
+    ],
+  ])('sets buyAs on every row for %s', (_name, overrides, expected) => {
+    expect(buildIngredientRows(text, index, overrides).map((r) => r.buyAs)).toEqual(expected);
+  });
+
+  it('counts the place by position, as the database does', () => {
+    const rows = buildIngredientRows(
+      'For the sauce:\n1 head garlic\nFor the base:\n1 head garlic',
+      index,
+      [{ text: '1 head garlic', occurrence: 2, kind: 'pantry' }],
+    );
+    expect(rows.map((r) => [r.section, r.buyAs])).toEqual([
+      ['sauce', null],
+      ['base', 'pantry'],
+    ]);
+  });
+});

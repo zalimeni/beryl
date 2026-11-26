@@ -793,6 +793,7 @@ export type Database = {
       };
       recipe_ingredients: {
         Row: {
+          buy_as: Database['public']['Enums']['grocery_buy_as'] | null;
           canonical_ingredient_id: string | null;
           created_at: string;
           fixed_at: string | null;
@@ -811,6 +812,7 @@ export type Database = {
           updated_at: string;
         };
         Insert: {
+          buy_as?: Database['public']['Enums']['grocery_buy_as'] | null;
           canonical_ingredient_id?: string | null;
           created_at?: string;
           fixed_at?: string | null;
@@ -829,6 +831,7 @@ export type Database = {
           updated_at?: string;
         };
         Update: {
+          buy_as?: Database['public']['Enums']['grocery_buy_as'] | null;
           canonical_ingredient_id?: string | null;
           created_at?: string;
           fixed_at?: string | null;
