@@ -24,6 +24,8 @@ import {
 import { getAttentionSummary } from '../../../../lib/attention/summary';
 import { NEW_INGREDIENTS_ID, showMoreHref, toFixHref } from '../../../../lib/nav/redirects';
 import { DeleteRecipeForm } from '../../recipes/delete-recipe-form';
+import { SourceDataLink } from '../../recipes/source-data';
+import { recipeIdsWithSource } from '../../../../lib/recipe-sources/queries';
 import { missingPartsLabel } from '../../../../lib/attention/missing-parts';
 import { DetailValue } from './detail-value';
 import { ReopenItemForm, ResolveItemForm } from './item-actions';
@@ -71,6 +73,12 @@ export async function ToFixSection({ limit, pinnedRecipeId, onlyRecipeId }: ToFi
     flagged.hasMore = false;
   }
 
+  // Which of these recipes keep their source, for the "Source data" links.
+  const withSource = await recipeIdsWithSource([
+    ...flagged.recipes.map((recipe) => recipe.id),
+    ...open.items.flatMap((item) => (item.recipe_id ? [item.recipe_id] : [])),
+  ]);
+
   const nothing =
     flagged.recipes.length === 0 &&
     unmatched.wordings.length === 0 &&
@@ -116,7 +124,7 @@ export async function ToFixSection({ limit, pinnedRecipeId, onlyRecipeId }: ToFi
         <section aria-labelledby="lines-heading">
           <h3 id="lines-heading">Ingredient lines to check</h3>
           {flagged.recipes.map((recipe) => (
-            <RecipeLines key={recipe.id} recipe={recipe} />
+            <RecipeLines key={recipe.id} recipe={recipe} hasSource={withSource.has(recipe.id)} />
           ))}
           {flagged.hasMore ? (
             <p className="show-more">
@@ -178,7 +186,13 @@ export async function ToFixSection({ limit, pinnedRecipeId, onlyRecipeId }: ToFi
           <h3 id="items-heading">Other items</h3>
           <ul className="items">
             {open.items.map((item) => (
-              <ItemCard key={item.id} item={item} open timeZone={timeZone} />
+              <ItemCard
+                key={item.id}
+                item={item}
+                open
+                timeZone={timeZone}
+                hasSource={item.recipe_id !== null && withSource.has(item.recipe_id)}
+              />
             ))}
           </ul>
           {open.hasMore ? (
@@ -227,7 +241,7 @@ function IncompleteRow({ recipe }: { recipe: IncompleteRecipe }) {
   );
 }
 
-function RecipeLines({ recipe }: { recipe: FlaggedRecipe }) {
+function RecipeLines({ recipe, hasSource }: { recipe: FlaggedRecipe; hasSource: boolean }) {
   const headingId = `recipe-heading-${recipe.id}`;
   return (
     <section id={`recipe-${recipe.id}`} aria-labelledby={headingId} className="recipe-group card">
@@ -256,6 +270,7 @@ function RecipeLines({ recipe }: { recipe: FlaggedRecipe }) {
                 item={view.item}
                 listId={INGREDIENT_LIST_ID}
                 fixValues={valuesForLine(line)}
+                sourceRecipeId={hasSource ? recipe.id : null}
               />
             </li>
           );
@@ -290,9 +305,12 @@ function ItemCard({
   item,
   open,
   timeZone,
+  hasSource = false,
 }: {
   item: AttentionListItem;
   open: boolean;
+  /** True when the item's recipe keeps its source. Shows the "Source data" link. */
+  hasSource?: boolean;
   /** The household time zone for the dates, or null for UTC. */
   timeZone: string | null;
 }) {
@@ -306,6 +324,7 @@ function ItemCard({
           Recipe: <Link href={`/recipes/${item.recipe_id}`}>{item.recipe_title}</Link>
         </p>
       ) : null}
+      {hasSource && item.recipe_id ? <SourceDataLink recipeId={item.recipe_id} /> : null}
       {entries.length > 0 ? (
         <dl className="detail">
           {entries.map((entry, index) => (

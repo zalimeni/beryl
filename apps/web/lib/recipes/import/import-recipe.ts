@@ -6,6 +6,7 @@
 import {
   detectPartialRecipe,
   extractRecipeFromHtml,
+  readerView,
   fetchRecipePage,
   findRecipeImageUrl,
   type FetchDeps,
@@ -36,6 +37,11 @@ export type ImportOutcome =
        * fetch when the recipe is saved. Nothing opens it in the browser.
        */
       readonly imageUrl: string | null;
+      /**
+       * The reader view of the page: minimal Markdown with no scripts, styles,
+       * or media. It is kept as the recipe's source data when the recipe is saved.
+       */
+      readonly source: string;
     }
   | {
       readonly ok: false;
@@ -45,6 +51,16 @@ export type ImportOutcome =
       /** True when the page loaded but had no recipe data, including a paywalled page. */
       readonly noRecipe: boolean;
     };
+
+/** The reader view of a page. A failure gives no source, and never blocks the import. */
+function sourceOf(html: string, pageUrl: string): string {
+  try {
+    return readerView(html, pageUrl).markdown;
+  } catch {
+    console.error('reader view failed');
+    return '';
+  }
+}
 
 /** Fetch and read a recipe page. Nothing is saved. Never throws. */
 export async function importRecipe(
@@ -84,5 +100,6 @@ export async function importRecipe(
     host: new URL(fetched.finalUrl).hostname.replace(/^www\./, ''),
     lookupUrls: sourceUrlVariants([typedUrl, fetched.finalUrl, recipe.sourceUrl]),
     imageUrl: findRecipeImageUrl(fetched.html, fetched.finalUrl),
+    source: sourceOf(fetched.html, fetched.finalUrl),
   };
 }

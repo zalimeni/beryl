@@ -11,9 +11,13 @@ import {
   type KindPick,
 } from '../../../../lib/groceries/review-input';
 import {
+  asksStock,
   batchSuffix,
   batchTimes,
   buildGroceryDraft,
+  checkedAgo,
+  stockState,
+  type StockState,
   groupId,
   heldLines,
   type DraftGroup,
@@ -43,6 +47,9 @@ import {
   undoRemoveLine,
   type SendReviewResult,
 } from '../actions';
+import { stockNote, stockTick } from '../../../../lib/groceries/review-stock-input';
+import type { ReviewStock } from '../../../../lib/groceries/review-stock';
+import { saveStockAnswer, type StockResult } from './stock-actions';
 import { SendNow } from '../send-now';
 import { formatLine } from '../../../../lib/groceries/format';
 
@@ -52,13 +59,26 @@ interface Props {
   batches: Record<string, number>;
   lines: RecipeLineInput[];
   openLines: OpenLineWithText[];
+  /** The kept stock answers and the interval (#376). */
+  stock: ReviewStock;
+  /** When the page was made, as an ISO time. The "ask again" rule counts from it. */
+  nowIso: string;
   backHref: string;
   backLabel: string;
 }
 
 const KINDS = Object.keys(KIND_LABELS) as GroceryBuyAs[];
 
-export function ReviewForm({ recipeIds, batches, lines, openLines, backHref, backLabel }: Props) {
+export function ReviewForm({
+  recipeIds,
+  batches,
+  lines,
+  openLines,
+  stock,
+  nowIso,
+  backHref,
+  backLabel,
+}: Props) {
   const router = useRouter();
   const [picks, setPicks] = useState<KindPick[]>([]);
   const [buyInstead, setBuyInstead] = useState<BuyInstead[]>([]);
@@ -93,7 +113,26 @@ export function ReviewForm({ recipeIds, batches, lines, openLines, backHref, bac
         ? prev.filter((b) => !(b.recipeId === l.recipeId && b.position === l.position))
         : [...prev, { recipeId: l.recipeId, position: l.position }],
     );
-  const choices = collectChoices(draft, edits);
+  // Stock answers (#376). An answer given on this page counts as today. A kept
+  // one comes from the page, and the "ask again" rule decides if it still holds.
+  const [answers, setAnswers] = useState<Record<string, boolean>>({});
+  const now = useMemo(() => new Date(nowIso), [nowIso]);
+  /** The stock question for a group, or null when the group does not ask one. */
+  const stockOf = (g: DraftGroup): StockState | null => {
+    const cid = catalogIdOf(g.key);
+    if (!cid) return null;
+    const given = answers[cid];
+    if (given !== undefined) return { status: 'answered', have: given, daysAgo: 0 };
+    const check = stock.checks[cid];
+    if (!asksStock(g.buyAs, check)) return null;
+    return stockState(check, now, stock.intervalDays, stock.timeZone);
+  };
+  const stockTicks: Record<string, boolean | undefined> = {};
+  for (const g of draft) {
+    const state = stockOf(g);
+    if (state) stockTicks[groupId(g)] = stockTick(state);
+  }
+  const choices = collectChoices(draft, edits, stockTicks);
   const blocked = sendBlockedReason(draft, choices);
 
   const edit = (g: DraftGroup, patch: Partial<GroupChoice>) =>
@@ -159,6 +198,29 @@ export function ReviewForm({ recipeIds, batches, lines, openLines, backHref, bac
         }
       }
       router.refresh();
+    });
+  };
+
+  // "Have it" or "Need it": save the answer, then set the tick to match.
+  // Nothing changes on screen if the save fails.
+  const answerStock = (g: DraftGroup, have: boolean) => {
+    const cid = catalogIdOf(g.key);
+    if (!cid || pending) return;
+    startTransition(async () => {
+      let res: StockResult;
+      try {
+        res = await saveStockAnswer({ canonicalIngredientId: cid, have });
+      } catch (error) {
+        console.error('review: save stock answer failed', error);
+        res = { status: 'error', message: 'Something went wrong. Try again.' };
+      }
+      if (res.status === 'ok') {
+        setNotice(null);
+        setAnswers((prev) => ({ ...prev, [cid]: have }));
+        edit(g, { ticked: !have });
+      } else {
+        setNotice({ result: { status: 'error', message: res.message } });
+      }
     });
   };
 
@@ -315,8 +377,8 @@ export function ReviewForm({ recipeIds, batches, lines, openLines, backHref, bac
         <button
           type="button"
           className="btn btn-secondary"
-          disabled={pending || !choices[id]?.ticked}
-          onClick={() => edit(g, { ticked: false })}
+          disabled={pending || (!catalogId && !choices[id]?.ticked)}
+          onClick={() => (catalogId ? answerStock(g, true) : edit(g, { ticked: false }))}
         >
           Have it
         </button>
@@ -372,6 +434,31 @@ export function ReviewForm({ recipeIds, batches, lines, openLines, backHref, bac
     );
   };
 
+  /** Have it / Need it, with the last answer pre-selected while it holds (#376). */
+  const stockQuestion = (g: DraftGroup, id: string) => {
+    const state = stockOf(g);
+    if (!state) return null;
+    const note = stockNote(state, checkedAgo);
+    return (
+      <fieldset className="review-stock">
+        <legend>Stock of {g.name}</legend>
+        {[true, false].map((have) => (
+          <label key={String(have)} className="check">
+            <input
+              type="radio"
+              name={`stock-${id}`}
+              checked={state.status === 'answered' && state.have === have}
+              disabled={pending}
+              onChange={() => answerStock(g, have)}
+            />
+            <span>{have ? 'Have it' : 'Need it'}</span>
+          </label>
+        ))}
+        <p className="hint">{note ?? 'Not checked lately.'}</p>
+      </fieldset>
+    );
+  };
+
   const row = (g: DraftGroup) => {
     const id = groupId(g);
     const c = choices[id] as GroupChoice;
@@ -410,6 +497,7 @@ export function ReviewForm({ recipeIds, batches, lines, openLines, backHref, bac
             ) : null}
           </>
         ) : null}
+        {stockQuestion(g, id)}
         {g.buyAs === 'measured' ? (
           <div className="field">
             <label htmlFor={`amount-${id}`}>Amount for {g.name}</label>

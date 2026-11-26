@@ -1,0 +1,57 @@
+/* The Source data link and sheet. The sheet itself is in components/ui/sheet.css. */
+
+.source-link {
+  align-self: flex-start;
+  min-block-size: var(--tap-min);
+  padding-inline: 0;
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+
+.source-data {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.source-meta {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.source-meta dt {
+  color: var(--muted);
+  font-size: var(--text-small);
+  font-weight: 700;
+}
+
+.source-meta dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The content is data from a page or a post: wrap long words and keep it quiet. */
+.source-text {
+  overflow-wrap: anywhere;
+  font-size: var(--text-small);
+}
+
+.source-text h3,
+.source-text h4,
+.source-text h5,
+.source-text h6 {
+  margin: var(--space-3) 0 var(--space-1);
+  font-size: 1rem;
+}
+
+.source-text p,
+.source-text ul,
+.source-text ol {
+  margin: 0 0 var(--space-2);
+}
+
+.source-text ul,
+.source-text ol {
+  padding-inline-start: var(--space-4);
+}

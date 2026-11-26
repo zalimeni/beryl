@@ -43,6 +43,7 @@ A field left empty means "not set". The planner then applies no limit for that f
 | `timezone`             | The household's time zone, as an `Area/City` name. See [Time zone](#time-zone). | Not set (UTC) |
 | `option_count`         | How many choices any list of options shows. From 3 to 5.                        | 4             |
 | `recency_window_days`  | Recipes cooked within this many days rank lower. 1 or more.                     | 21            |
+| `stock_check_days`     | The grocery review asks about stock again after this many days. 1 to 90 (#376). | 7             |
 
 `option_count` and `recency_window_days` always have a value. The plan picker uses them to rank its suggestions: see [plan.md](plan.md). The form asks for them and does not accept an empty field.
 

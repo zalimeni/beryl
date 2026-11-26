@@ -40,7 +40,8 @@ beforeEach(async () => {
     truncate public.members, public.grocery_devices, public.recipes, public.plan_entries,
       public.attention_items, public.grocery_queue, public.grocery_list_items,
       public.grocery_purchases, public.preferences, public.preference_notes,
-      public.canonical_ingredients, public.parse_corrections, public.import_runs cascade;
+      public.canonical_ingredients, public.parse_corrections, public.import_runs,
+      public.pantry_checks cascade;
   `);
   await db.query(
     `insert into public.members (user_id, role) values ($1, 'admin'), ($2, 'editor')`,
@@ -54,6 +55,10 @@ beforeEach(async () => {
   await db.query(`insert into public.canonical_ingredients (id, name) values ($1, 'onion')`, [
     ids.onion,
   ]);
+  await db.query(
+    `insert into public.pantry_checks (canonical_ingredient_id, have) values ($1, true)`,
+    [ids.onion],
+  );
   await db.query(
     `insert into public.ingredient_aliases (canonical_ingredient_id, alias)
                   values ($1, 'onions')`,
@@ -85,6 +90,10 @@ beforeEach(async () => {
     `insert into public.import_run_ingredients (run_id, ingredient_id)
      values ($1, $2)`,
     [ids.run, ids.onion],
+  );
+  await db.query(
+    `insert into public.recipe_sources (recipe_id, source_kind, content) values ($1, 'paprika', 'x')`,
+    [ids.recipeA],
   );
   await db.query(
     `insert into public.plan_entries (id, planned_on, slot, recipe_id)
@@ -154,6 +163,8 @@ const DELETED = [
   'public.import_runs',
   'public.import_run_recipes',
   'public.import_run_ingredients',
+  'public.recipe_sources',
+  'public.pantry_checks',
 ] as const;
 
 const KEPT = [

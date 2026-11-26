@@ -191,6 +191,7 @@ export function ImportForm({ initialUrl = '' }: ImportFormProps) {
             incomplete={state.partial}
             imageUrl={state.imageUrl}
             importRunId={state.runId}
+            sourceData={state.source}
           />
         </section>
       ) : null}

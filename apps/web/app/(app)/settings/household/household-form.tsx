@@ -19,6 +19,7 @@ export interface HouseholdFormValues {
   timezone: string;
   optionCount: string;
   recencyWindowDays: string;
+  stockCheckDays: string;
 }
 
 /** Id of the `<datalist>` of time zone names. The page renders it. */
@@ -237,6 +238,13 @@ export function HouseholdForm({ saved }: { saved: HouseholdFormValues }) {
         'recencyWindowDays',
         'Recency window (days)',
         'Recipes cooked within this many days rank lower.',
+        true,
+      )}
+
+      {number(
+        'stockCheckDays',
+        'Ask about stock every (days)',
+        'How long the grocery review keeps a "Have it" or "Need it" answer before it asks again. From 1 to 90.',
         true,
       )}
 

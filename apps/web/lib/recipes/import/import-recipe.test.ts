@@ -107,6 +107,19 @@ describe('importRecipe', () => {
     expect(JSON.stringify(outcome)).not.toContain('secret-token-123');
   });
 
+  it.each(['direct-object.html', 'graph.html', 'entities-and-tags.html'])(
+    'returns the reader view of %s as the source, without markup',
+    async (file) => {
+      const { deps: network } = deps({ 'https://recipes.example/p': fixture(file) });
+      const outcome = await importRecipe('https://recipes.example/p', network);
+      expect(outcome.ok).toBe(true);
+      const source = outcome.ok ? outcome.source : '';
+      expect(source).toMatch(/^# /);
+      expect(source).toContain('## Ingredients');
+      expect(source).not.toMatch(/<\/?[a-z]|application\/ld\+json/i);
+    },
+  );
+
   it('returns only plain fields, never the page text', async () => {
     const { deps: network } = deps({ 'https://recipes.example/p': fixture('direct-object.html') });
     const outcome = await importRecipe('https://recipes.example/p', network);
@@ -116,6 +129,7 @@ describe('importRecipe', () => {
       'lookupUrls',
       'ok',
       'partial',
+      'source',
       'values',
       'warnings',
     ]);

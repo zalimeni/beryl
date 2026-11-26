@@ -114,6 +114,27 @@ function server(initial: Row[], flagged = false) {
   return { store, deps, replaceCalls };
 }
 
+describe('source data of a recipe that is already saved', () => {
+  it('is kept again when the recipe is replaced, under the same recipe', async () => {
+    const saveSource = vi.fn(async () => undefined);
+    const { deps } = server([saved()]);
+    await importPaprikaBatch(batch([{ fields: fields() }]), { ...deps, saveSource });
+    expect(saveSource).toHaveBeenCalledTimes(1);
+    expect(saveSource).toHaveBeenCalledWith(
+      'r1',
+      expect.objectContaining({ kind: 'paprika', content: expect.stringContaining('# Soup') }),
+    );
+  });
+
+  it('is not touched for an edited recipe that is left alone', async () => {
+    const saveSource = vi.fn(async () => undefined);
+    const { deps } = server([saved({ hasLineWork: true })]);
+    const result = await importPaprikaBatch(batch([{ fields: fields() }]), { ...deps, saveSource });
+    expect(result.kept).toBe(1);
+    expect(saveSource).not.toHaveBeenCalled();
+  });
+});
+
 describe('importing a recipe that is already saved', () => {
   it('replaces one that was not edited, and keeps what was added in Beryl', async () => {
     const { store, deps } = server([

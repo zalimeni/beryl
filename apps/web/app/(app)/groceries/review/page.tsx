@@ -6,6 +6,7 @@ import { Page } from '../../../../components/ui/page';
 import { requireRole } from '../../../../lib/auth/session';
 import { loadReview } from '../../../../lib/groceries/review';
 import { applyBatches, parseBatches, parseRecipeIds } from '../../../../lib/groceries/review-input';
+import { loadReviewStock } from '../../../../lib/groceries/review-stock';
 import { TAB_ROLES } from '../../../../lib/nav/tabs';
 import { ReviewForm } from './review-form';
 import '../groceries.css';
@@ -43,6 +44,10 @@ export default async function ReviewPage({
     );
   }
 
+  // The stock answers and the interval, for the lines that name a catalog ingredient.
+  const stock = await loadReviewStock(
+    data.lines.flatMap((l) => (l.canonicalIngredientId ? [l.canonicalIngredientId] : [])),
+  );
   const recipeIds = data.recipes.map((r) => r.id);
   const batches = parseBatches(query.batch, recipeIds);
   const batched = data.recipes.filter((r) => batches[r.id] !== undefined);
@@ -62,6 +67,8 @@ export default async function ReviewPage({
         batches={batches}
         lines={applyBatches(data.lines, batches)}
         openLines={data.openLines}
+        stock={stock}
+        nowIso={new Date().toISOString()}
         backHref={back.href}
         backLabel={back.label}
       />

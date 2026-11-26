@@ -55,6 +55,7 @@ const PIE_OUTCOME: ImportOutcome = {
   host: 'example.test',
   lookupUrls: [PIE_URL, `${PIE_URL}/`],
   imageUrl: 'https://cdn.example.test/pie.jpg',
+  source: '# Apple pie',
 };
 
 function makeDeps(overrides: Partial<RunDeps> = {}) {
@@ -252,6 +253,72 @@ describe('a caption that links to a recipe page', () => {
       notes: `Saved from Instagram: ${PHOTO}`,
       status: 'to_try',
     });
+  });
+
+  it('keeps the caption and post link as the source of a caption recipe', async () => {
+    const saveSource = vi.fn(async () => undefined);
+    const { deps } = makeDeps({ saveSource });
+    await runInstagramImport(request([RECIPE]), deps);
+    expect(saveSource).toHaveBeenCalledTimes(1);
+    const [id, source] = saveSource.mock.calls[0] as unknown as [
+      string,
+      { kind: string; url: string; content: string },
+    ];
+    expect(id).toBe('recipe-1');
+    expect(source).toMatchObject({ kind: 'instagram', url: RECIPE });
+    expect(source.content).toContain('Weeknight dal');
+    expect(source.content).toContain('1 cup red lentils');
+  });
+
+  it('keeps the caption and post link when the recipe came from a linked page', async () => {
+    const saveSource = vi.fn(async () => undefined);
+    const { deps } = makeDeps({
+      saveSource,
+      fetchPage: async (link) => ({
+        ok: true,
+        finalUrl: link,
+        html: postPage(`Apple pie! Recipe at ${PIE_URL} #pie`),
+      }),
+    });
+    await runInstagramImport(request([PHOTO]), deps);
+    const [, source] = saveSource.mock.calls[0] as unknown as [
+      string,
+      { url: string; content: string },
+    ];
+    expect(source.url).toBe(PHOTO);
+    expect(source.content).toContain('Apple pie');
+  });
+
+  it('keeps a source for a replaced recipe too', async () => {
+    const saveSource = vi.fn(async () => undefined);
+    const { deps } = makeDeps({ saveSource, findExisting: vi.fn(async () => [existing()]) });
+    await runInstagramImport(request([RECIPE]), deps);
+    expect(saveSource).toHaveBeenCalledWith(
+      'recipe-1',
+      expect.objectContaining({ kind: 'instagram' }),
+    );
+  });
+
+  it.each<[string, () => Promise<void>]>([
+    ['rejects', () => Promise.reject(new Error('down'))],
+    [
+      'throws',
+      () => {
+        throw new Error('down');
+      },
+    ],
+  ])('still imports the recipe when keeping the source %s', async (_name, saveSource) => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { deps } = makeDeps({ saveSource });
+    const report = await runInstagramImport(request([RECIPE]), deps);
+    expect(report.imported).toHaveLength(1);
+  });
+
+  it('keeps no source for a post that failed or had no recipe', async () => {
+    const saveSource = vi.fn(async () => undefined);
+    const { deps } = makeDeps({ saveSource });
+    await runInstagramImport(request([PHOTO, BROKEN]), deps);
+    expect(saveSource).not.toHaveBeenCalled();
   });
 
   it('keeps the linked page picture for the saved recipe, after the save', async () => {

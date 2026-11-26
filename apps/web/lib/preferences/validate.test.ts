@@ -30,6 +30,7 @@ const validHousehold = {
   timezone: 'Pacific/Auckland',
   optionCount: '4',
   recencyWindowDays: '14',
+  stockCheckDays: '7',
 };
 
 describe('parseHouseholdForm', () => {
@@ -46,6 +47,7 @@ describe('parseHouseholdForm', () => {
         timezone: 'Pacific/Auckland',
         optionCount: 4,
         recencyWindowDays: 14,
+        stockCheckDays: 7,
       },
     });
   });
@@ -75,12 +77,15 @@ describe('parseHouseholdForm', () => {
         timezone: null,
         optionCount: 4,
         recencyWindowDays: 14,
+        stockCheckDays: 7,
       },
     });
   });
 
   it('treats missing optional fields as empty', () => {
-    const result = parseHouseholdForm(form({ optionCount: '3', recencyWindowDays: '7' }));
+    const result = parseHouseholdForm(
+      form({ optionCount: '3', recencyWindowDays: '7', stockCheckDays: '30' }),
+    );
     expect(result).toEqual({
       ok: true,
       data: {
@@ -93,6 +98,7 @@ describe('parseHouseholdForm', () => {
         timezone: null,
         optionCount: 3,
         recencyWindowDays: 7,
+        stockCheckDays: 30,
       },
     });
   });
@@ -161,11 +167,21 @@ describe('parseHouseholdForm', () => {
     ['optionCount', 'many', 'Choose a number from 3 to 5.'],
     ['recencyWindowDays', '0', 'Recency window must be a whole number of 1 or more.'],
     ['recencyWindowDays', '', 'Enter recency window.'],
+    ['stockCheckDays', '0', 'Choose a whole number of days from 1 to 90.'],
+    ['stockCheckDays', '91', 'Choose a whole number of days from 1 to 90.'],
+    ['stockCheckDays', '', 'Choose a whole number of days from 1 to 90.'],
+    ['stockCheckDays', 'weekly', 'Choose a whole number of days from 1 to 90.'],
+    ['stockCheckDays', '2.5', 'Choose a whole number of days from 1 to 90.'],
   ])('rejects %s = %j', (field, value, message) => {
     expect(parseHouseholdForm(form({ ...validHousehold, [field]: value }))).toEqual({
       ok: false,
       errors: { [field]: message },
     });
+  });
+
+  it.each([['1'], ['7'], ['90'], [' 30 ']])('accepts %j days between stock checks', (days) => {
+    const result = parseHouseholdForm(form({ ...validHousehold, stockCheckDays: days }));
+    expect(result).toMatchObject({ ok: true, data: { stockCheckDays: Number(days) } });
   });
 
   it.each([['0'], ['8'], ['x'], ['1.5']])('rejects the cooking day %j', (day) => {

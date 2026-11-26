@@ -471,6 +471,7 @@ export type Database = {
           option_count: number;
           planning_day: number | null;
           recency_window_days: number;
+          stock_check_days: number;
           timezone: string | null;
           updated_at: string;
         };
@@ -485,6 +486,7 @@ export type Database = {
           option_count?: number;
           planning_day?: number | null;
           recency_window_days?: number;
+          stock_check_days?: number;
           timezone?: string | null;
           updated_at?: string;
         };
@@ -499,6 +501,7 @@ export type Database = {
           option_count?: number;
           planning_day?: number | null;
           recency_window_days?: number;
+          stock_check_days?: number;
           timezone?: string | null;
           updated_at?: string;
         };
@@ -717,6 +720,52 @@ export type Database = {
             foreignKeyName: 'members_user_id_fkey';
             columns: ['user_id'];
             isOneToOne: true;
+            referencedRelation: 'users';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      pantry_checks: {
+        Row: {
+          canonical_ingredient_id: string;
+          checked_at: string;
+          checked_by: string | null;
+          have: boolean;
+          id: string;
+        };
+        Insert: {
+          canonical_ingredient_id: string;
+          checked_at?: string;
+          checked_by?: string | null;
+          have: boolean;
+          id?: string;
+        };
+        Update: {
+          canonical_ingredient_id?: string;
+          checked_at?: string;
+          checked_by?: string | null;
+          have?: boolean;
+          id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'pantry_checks_canonical_ingredient_id_fkey';
+            columns: ['canonical_ingredient_id'];
+            isOneToOne: false;
+            referencedRelation: 'canonical_ingredients';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'pantry_checks_canonical_ingredient_id_fkey';
+            columns: ['canonical_ingredient_id'];
+            isOneToOne: false;
+            referencedRelation: 'catalog_usage';
+            referencedColumns: ['ingredient_id'];
+          },
+          {
+            foreignKeyName: 'pantry_checks_checked_by_fkey';
+            columns: ['checked_by'];
+            isOneToOne: false;
             referencedRelation: 'users';
             referencedColumns: ['id'];
           },
@@ -1050,6 +1099,45 @@ export type Database = {
             foreignKeyName: 'recipe_ingredients_recipe_id_fkey';
             columns: ['recipe_id'];
             isOneToOne: false;
+            referencedRelation: 'recipes';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      recipe_sources: {
+        Row: {
+          captured_at: string;
+          content: string;
+          recipe_id: string;
+          source_kind: string;
+          source_url: string | null;
+        };
+        Insert: {
+          captured_at?: string;
+          content: string;
+          recipe_id: string;
+          source_kind: string;
+          source_url?: string | null;
+        };
+        Update: {
+          captured_at?: string;
+          content?: string;
+          recipe_id?: string;
+          source_kind?: string;
+          source_url?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'recipe_sources_recipe_id_fkey';
+            columns: ['recipe_id'];
+            isOneToOne: true;
+            referencedRelation: 'recipe_list';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'recipe_sources_recipe_id_fkey';
+            columns: ['recipe_id'];
+            isOneToOne: true;
             referencedRelation: 'recipes';
             referencedColumns: ['id'];
           },
@@ -1576,6 +1664,15 @@ export type Database = {
         };
         Returns: Json;
       };
+      recipes_save_source: {
+        Args: {
+          content: string;
+          device_token_hash: string;
+          recipe_id: string;
+          source_url: string;
+        };
+        Returns: undefined;
+      };
       record_import_batch: {
         Args: {
           p_created: string[];
@@ -1620,6 +1717,15 @@ export type Database = {
           recipe: Json;
         };
         Returns: string;
+      };
+      save_recipe_source: {
+        Args: {
+          p_content: string;
+          p_kind: string;
+          p_recipe_id: string;
+          p_url: string;
+        };
+        Returns: undefined;
       };
       set_recipes_status: {
         Args: {

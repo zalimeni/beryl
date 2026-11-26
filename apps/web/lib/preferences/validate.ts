@@ -8,7 +8,12 @@
 // Nothing here holds a household value. A limit in this file is a rule of
 // the data (for example "at least 1"), never a choice a household made.
 
-import { canonicalTimeZone, normalizeText } from '@beryl/core';
+import {
+  canonicalTimeZone,
+  normalizeText,
+  STOCK_CHECK_DAYS_MAX,
+  STOCK_CHECK_DAYS_MIN,
+} from '@beryl/core';
 import { z } from 'zod';
 import type { FieldErrors } from './state';
 
@@ -193,7 +198,25 @@ const householdSchema = z.object({
       }),
   ),
   recencyWindowDays: requiredWholeNumber('Recency window', 1),
+  stockCheckDays: z.preprocess(
+    orEmpty,
+    z
+      .string({ error: stockCheckMessage() })
+      .trim()
+      .transform((value, ctx): number => {
+        const number = readWholeNumber(value, STOCK_CHECK_DAYS_MIN);
+        if (number === null || number > STOCK_CHECK_DAYS_MAX) {
+          ctx.issues.push({ code: 'custom', message: stockCheckMessage(), input: value });
+          return z.NEVER;
+        }
+        return number;
+      }),
+  ),
 });
+
+function stockCheckMessage(): string {
+  return `Choose a whole number of days from ${STOCK_CHECK_DAYS_MIN} to ${STOCK_CHECK_DAYS_MAX}.`;
+}
 
 function optionCountMessage(): string {
   return `Choose a number from ${OPTION_COUNT_MIN} to ${OPTION_COUNT_MAX}.`;
@@ -212,6 +235,7 @@ export const HOUSEHOLD_FIELDS = [
   'timezone',
   'optionCount',
   'recencyWindowDays',
+  'stockCheckDays',
 ] as const;
 
 export function parseHouseholdForm(input: Input): ParseResult<HouseholdSettingsInput> {

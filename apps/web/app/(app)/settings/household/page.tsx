@@ -39,6 +39,7 @@ export default async function HouseholdPage() {
         timezone: settings.timezone ?? '',
         optionCount: String(settings.option_count),
         recencyWindowDays: String(settings.recency_window_days),
+        stockCheckDays: String(settings.stock_check_days),
       }
     : null;
 
