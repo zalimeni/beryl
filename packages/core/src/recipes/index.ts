@@ -45,3 +45,16 @@ export {
   type CookTimer,
   type TimerStatus,
 } from './timers';
+export {
+  buildVocabulary,
+  completeWord,
+  currentWord,
+  MAX_SUGGESTIONS,
+  MIN_SUGGEST_LENGTH,
+  rankSuggestions,
+  withoutCurrentWord,
+  wordsOf,
+  type SuggestionKind,
+  type SuggestionSource,
+  type VocabularyEntry,
+} from './suggest';
