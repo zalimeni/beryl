@@ -97,3 +97,40 @@ describe('the picture address from an import', () => {
     expect(markup).not.toContain('<script>x');
   });
 });
+
+describe('the buy-as control (#304)', () => {
+  const garlic = JSON.stringify([['1 head garlic', 1, 'pantry']]);
+
+  it('is collapsed, with no kind chosen, and never open by itself', () => {
+    const markup = render({ ingredients: '1 head garlic\n2 onions' });
+    expect(markup).toMatch(/<details>\s*<summary>How you buy it<\/summary>/);
+    expect(markup).not.toMatch(/<details[^>]*\sopen/);
+    expect(markup).toContain('<input type="hidden" name="buyAs" value=""/>');
+    expect(markup).not.toContain('(1 set)');
+  });
+
+  it('offers the catalog default first, then the three kinds, for each line', () => {
+    const markup = render({ ingredients: '1 head garlic\n2 onions' });
+    const selects = markup.match(/<select id="buy-as-\d+"[\s\S]*?<\/select>/g)!;
+    expect(selects).toHaveLength(2);
+    const labels = [...selects[0]!.matchAll(/<option value="([^"]*)"[^>]*>([^<]*)</g)].map(
+      (m) => m[1],
+    );
+    expect(labels).toEqual(['', 'pantry', 'whole', 'measured']);
+    expect(selects[0]).toContain('Catalog default');
+  });
+
+  it('shows a marker and names the line while collapsed when a line has a kind', () => {
+    const markup = render({ ingredients: '1 head garlic\n2 onions', buyAs: garlic });
+    expect(markup).toContain('How you buy it (1 set)');
+    expect(markup).toContain('1 head garlic: Pantry');
+    expect(markup).toMatch(/<option value="pantry" selected/);
+    expect(markup).toContain(`name="buyAs" value="${garlic.replaceAll('"', '&quot;')}"`);
+  });
+
+  it('drops a kind whose line is no longer in the text', () => {
+    const markup = render({ ingredients: '2 onions', buyAs: garlic });
+    expect(markup).toContain('<input type="hidden" name="buyAs" value=""/>');
+    expect(markup).not.toContain('(1 set)');
+  });
+});

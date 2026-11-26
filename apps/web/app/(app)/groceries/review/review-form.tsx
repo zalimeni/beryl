@@ -35,6 +35,7 @@ import {
   removeLineFromRecipe,
   sendReview,
   setKindAlways,
+  setKindForRecipe,
   undoRemoveLine,
   type SendReviewResult,
 } from '../actions';
@@ -188,6 +189,26 @@ export function ReviewForm({ recipeIds, lines, openLines, backHref, backLabel }:
   const notSure = draft.filter((g) => g.notSure);
   const rest = draft.filter((g) => !g.notSure);
 
+  /** The recipes that a group's lines come from, with those lines, for "Just this recipe". */
+  const recipesOf = (g: DraftGroup) => {
+    const byRecipe = new Map<
+      string,
+      { recipeId: string; title: string; lines: { position: number; originalText: string }[] }
+    >();
+    for (const src of g.sources) {
+      const line = lines.find((l) => l.recipeId === src.recipeId && l.position === src.position);
+      if (!line) continue;
+      const entry = byRecipe.get(src.recipeId) ?? {
+        recipeId: src.recipeId,
+        title: line.recipeTitle,
+        lines: [],
+      };
+      entry.lines.push({ position: src.position, originalText: line.originalText });
+      byRecipe.set(src.recipeId, entry);
+    }
+    return [...byRecipe.values()];
+  };
+
   const menu = (g: DraftGroup, id: string) => {
     const catalogId = catalogIdOf(g.key);
     const chosen = alwaysKind[id] ?? g.buyAs ?? 'whole';
@@ -225,6 +246,23 @@ export function ReviewForm({ recipeIds, lines, openLines, backHref, backLabel }:
               >
                 Always
               </button>
+              {recipesOf(g).map((r, _i, all) => (
+                <button
+                  key={r.recipeId}
+                  type="button"
+                  className="btn btn-secondary"
+                  disabled={pending}
+                  onClick={() =>
+                    fix(
+                      () =>
+                        setKindForRecipe({ recipeId: r.recipeId, lines: r.lines, kind: chosen }),
+                      { groupId: id, sources: g.sources },
+                    )
+                  }
+                >
+                  {all.length > 1 ? `Just ${r.title}` : 'Just this recipe'}
+                </button>
+              ))}
             </div>
           </>
         ) : (

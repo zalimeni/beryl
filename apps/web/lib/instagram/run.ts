@@ -268,6 +268,7 @@ export function captionFormValues(
     steps: recipe.steps.join('\n'),
     tags: '',
     courses: '',
+    buyAs: '',
     excludeFromFixtures: '',
   };
 }
