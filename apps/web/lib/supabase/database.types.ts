@@ -295,6 +295,13 @@ export type Database = {
             referencedColumns: ['id'];
           },
           {
+            foreignKeyName: 'grocery_purchases_canonical_ingredient_id_fkey';
+            columns: ['canonical_ingredient_id'];
+            isOneToOne: false;
+            referencedRelation: 'catalog_usage';
+            referencedColumns: ['ingredient_id'];
+          },
+          {
             foreignKeyName: 'grocery_purchases_device_id_fkey';
             columns: ['device_id'];
             isOneToOne: false;
@@ -384,6 +391,13 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: 'canonical_ingredients';
             referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'grocery_queue_canonical_ingredient_id_fkey';
+            columns: ['canonical_ingredient_id'];
+            isOneToOne: false;
+            referencedRelation: 'catalog_usage';
+            referencedColumns: ['ingredient_id'];
           },
           {
             foreignKeyName: 'grocery_queue_claimed_device_id_fkey';
@@ -510,6 +524,13 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: 'canonical_ingredients';
             referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'import_run_ingredients_ingredient_id_fkey';
+            columns: ['ingredient_id'];
+            isOneToOne: false;
+            referencedRelation: 'catalog_usage';
+            referencedColumns: ['ingredient_id'];
           },
           {
             foreignKeyName: 'import_run_ingredients_run_id_fkey';
@@ -659,6 +680,13 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: 'canonical_ingredients';
             referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'ingredient_aliases_canonical_ingredient_id_fkey';
+            columns: ['canonical_ingredient_id'];
+            isOneToOne: false;
+            referencedRelation: 'catalog_usage';
+            referencedColumns: ['ingredient_id'];
           },
         ];
       };
@@ -923,6 +951,13 @@ export type Database = {
             referencedColumns: ['id'];
           },
           {
+            foreignKeyName: 'preferences_canonical_ingredient_id_fkey';
+            columns: ['canonical_ingredient_id'];
+            isOneToOne: false;
+            referencedRelation: 'catalog_usage';
+            referencedColumns: ['ingredient_id'];
+          },
+          {
             foreignKeyName: 'preferences_created_by_fkey';
             columns: ['created_by'];
             isOneToOne: false;
@@ -996,6 +1031,13 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: 'canonical_ingredients';
             referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'recipe_ingredients_canonical_ingredient_id_fkey';
+            columns: ['canonical_ingredient_id'];
+            isOneToOne: false;
+            referencedRelation: 'catalog_usage';
+            referencedColumns: ['ingredient_id'];
           },
           {
             foreignKeyName: 'recipe_ingredients_recipe_id_fkey';
@@ -1190,6 +1232,19 @@ export type Database = {
         };
         Relationships: [];
       };
+      catalog_usage: {
+        Row: {
+          aliases: number | null;
+          ingredient_id: string | null;
+          preferences: number | null;
+          purchases: number | null;
+          queue_rows: number | null;
+          recipe_lines: number | null;
+          recipes: number | null;
+          unused: boolean | null;
+        };
+        Relationships: [];
+      };
       fixture_export_lines: {
         Row: {
           corrected: Json | null;
@@ -1261,6 +1316,13 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: 'canonical_ingredients';
             referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'recipe_ingredients_canonical_ingredient_id_fkey';
+            columns: ['canonical_ingredient_id'];
+            isOneToOne: false;
+            referencedRelation: 'catalog_usage';
+            referencedColumns: ['ingredient_id'];
           },
           {
             foreignKeyName: 'recipe_ingredients_recipe_id_fkey';
@@ -1395,6 +1457,12 @@ export type Database = {
         Returns: Json;
       };
       current_member_role: { Args: never; Returns: Database['public']['Enums']['member_role'] };
+      delete_unused_catalog_entry: {
+        Args: {
+          p_id: string;
+        };
+        Returns: undefined;
+      };
       fix_ingredient_line: {
         Args: {
           correction: Json;

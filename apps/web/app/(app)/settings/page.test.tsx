@@ -15,6 +15,8 @@ const ORDER = [
   '/settings/members',
   '/settings/household',
   '/settings/preferences',
+  'Catalog',
+  '/settings/ingredients',
   'Devices',
   '/settings/devices',
   'App',

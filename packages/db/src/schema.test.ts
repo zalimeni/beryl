@@ -80,6 +80,7 @@ describe('migrations', () => {
       'attention_items',
       'attention_summary',
       'canonical_ingredients',
+      'catalog_usage',
       'cooked_meals',
       'fixture_export_lines',
       'grocery_devices',
