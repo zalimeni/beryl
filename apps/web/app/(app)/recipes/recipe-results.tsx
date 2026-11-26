@@ -23,12 +23,15 @@ const REVIEW_NOTE = 'Some ingredients need a check';
 const NEW_WORDINGS_NOTE = 'New ingredients to match';
 
 /**
- * The marker text for a row, or undefined when no line is flagged. When every
- * flagged line is only a new wording, the note says so; any other flagged
- * line gets the general note.
+ * The marker text for a row, or undefined when the recipe needs no check. A
+ * missing part comes first (#401). When every flagged line is only a new
+ * wording, the note says so; any other flagged line gets the general note.
  */
 export function reviewNote(recipe: RecipeListItem): string | undefined {
   if (!recipe.needs_review) return undefined;
+  if (recipe.missing_ingredients && recipe.missing_steps) return 'No ingredients or method yet';
+  if (recipe.missing_ingredients) return 'No ingredients yet';
+  if (recipe.missing_steps) return 'No method yet';
   return recipe.unmatched_only ? NEW_WORDINGS_NOTE : REVIEW_NOTE;
 }
 

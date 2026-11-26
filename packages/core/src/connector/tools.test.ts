@@ -165,6 +165,13 @@ describe('runTool', () => {
     expect(queries[1]?.params).toContain(`recipe_id=in.(${recipes[0]?.id},${recipes[1]?.id})`);
   });
 
+  it('search_recipes hides recipes with no ingredients and no method', async () => {
+    const { db, queries } = fakeDb({});
+    await runTool(db, 'search_recipes', { query: 'soup' });
+    const params = new URLSearchParams(queries[0]?.params);
+    expect(params.get('or')).toBe('(missing_ingredients.eq.false,missing_steps.eq.false)');
+  });
+
   it('search_recipes skips the joins when nothing matches', async () => {
     const { db, queries } = fakeDb({});
     expect(await runTool(db, 'search_recipes', {})).toMatchObject({

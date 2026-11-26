@@ -20,6 +20,8 @@ interface FakeRow {
   unattended_minutes: number | null;
   needs_review: boolean;
   unmatched_only: boolean;
+  missing_ingredients: boolean;
+  missing_steps: boolean;
   reviewed_at: string | null;
   updated_at: string;
   search_text: string;
@@ -90,6 +92,16 @@ class FakeQuery {
   }
   not(column: keyof FakeRow, operator: 'is', value: null) {
     this.tests.push((row) => row[column] !== value);
+    return this;
+  }
+  /** Only the `a.eq.false,b.eq.false` form that the list sends: a row passes when any term holds. */
+  or(expression: string) {
+    const terms = expression.split(',').map((term) => {
+      const [column, op, value] = term.split('.');
+      expect(op).toBe('eq');
+      return [column as keyof FakeRow, value === 'true'] as const;
+    });
+    this.tests.push((row) => terms.some(([column, value]) => row[column] === value));
     return this;
   }
   ilike(column: keyof FakeRow, pattern: string) {
@@ -171,6 +183,8 @@ function makeRecipes(count: number): FakeRow[] {
     unattended_minutes: null,
     needs_review: n % 5 === 0,
     unmatched_only: false,
+    missing_ingredients: false,
+    missing_steps: false,
     reviewed_at: n % 2 === 0 ? null : '2026-11-01T00:00:00Z',
     updated_at: `2026-11-${String(1 + (n % 9)).padStart(2, '0')}T00:00:00Z`,
     tags: [
@@ -205,6 +219,29 @@ beforeEach(() => {
   searches = [];
   tagFilters = [];
   courseFilters = [];
+});
+
+describe('listRecipes hides recipes with no ingredients and no method', () => {
+  it.each([
+    ['has both', false, false, true],
+    ['no ingredients', true, false, true],
+    ['no method', false, true, true],
+    ['neither', true, true, false],
+  ])('a recipe with %s', async (_label, noIngredients, noSteps, shown) => {
+    table = makeRecipes(1);
+    table[0]!.missing_ingredients = noIngredients;
+    table[0]!.missing_steps = noSteps;
+    const { items } = await listRecipes(parseFilters({ status: 'all' }));
+    expect(items.map((item) => item.id)).toEqual(shown ? [table[0]!.id] : []);
+  });
+
+  it('hides it from a search that matches it', async () => {
+    table = makeRecipes(2);
+    table[0]!.missing_ingredients = true;
+    table[0]!.missing_steps = true;
+    const { items } = await listRecipes(parseFilters({ q: 'soup', status: 'all' }));
+    expect(items.map((item) => item.title)).not.toContain(table[0]!.title);
+  });
 });
 
 describe('listRecipes paging', () => {
