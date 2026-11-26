@@ -11,7 +11,8 @@
 --    entry, a Frozen entry, and a note stay at 1: nothing is cooked for them,
 --    so there is nothing to multiply.
 --
--- No function reads or writes plan_entries (every migration was read; the
+-- Only reset_household_data touches plan_entries, and it only deletes rows,
+-- so it does not need the new column. No function reads or writes batch (the
 -- grocery send function takes amounts that the app has already scaled), so
 -- no function changes and there is no new execute grant. Row-level security
 -- and the policies are unchanged. Only the column grants for `batch` are

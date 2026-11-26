@@ -188,11 +188,19 @@ describe('column grants for the batch', () => {
     expect(await privilege(role, kind)).toBe(expected);
   });
 
-  it('adds no function that mentions the plan', async () => {
-    const { rows } = await db.query<{ n: number }>(
-      `select count(*)::int as n from pg_proc p join pg_namespace s on s.oid = p.pronamespace
-       where s.nspname = 'public' and p.prosrc ilike '%plan_entries%'`,
+  it('has no function that reads or writes the batch', async () => {
+    const { rows } = await db.query<{ proname: string }>(
+      `select p.proname from pg_proc p join pg_namespace s on s.oid = p.pronamespace
+       where s.nspname = 'public' and p.prosrc ~* '\mbatch\M' order by 1`,
     );
-    expect(rows[0]!.n).toBe(0);
+    expect(rows).toEqual([]);
+  });
+
+  it('is touched by only one function, which only deletes rows', async () => {
+    const { rows } = await db.query<{ proname: string }>(
+      `select p.proname from pg_proc p join pg_namespace s on s.oid = p.pronamespace
+       where s.nspname = 'public' and p.prosrc ilike '%plan_entries%' order by 1`,
+    );
+    expect(rows).toEqual([{ proname: 'reset_household_data' }]);
   });
 });

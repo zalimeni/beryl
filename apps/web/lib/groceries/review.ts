@@ -40,7 +40,7 @@ export async function loadReview(recipeIds: readonly string[]): Promise<ReviewDa
     supabase
       .from('recipe_ingredients')
       .select(
-        'recipe_id, position, section, canonical_ingredient_id, item, original_text, quantity, quantity_max, unit, buy_as, needs_review, canonical_ingredients(name, buy_as)',
+        'id, recipe_id, position, section, canonical_ingredient_id, item, original_text, quantity, quantity_max, unit, buy_as, needs_review, canonical_ingredients(name, buy_as)',
       )
       .in('recipe_id', [...recipeIds])
       .order('position'),
@@ -88,6 +88,7 @@ export async function loadReview(recipeIds: readonly string[]): Promise<ReviewDa
       lineBuyAs: row.buy_as,
       reviewReason: null,
       flagged: row.needs_review,
+      lineId: row.id,
     }));
 
   // Lines that name a part made in the recipe are worked out here, not stored.

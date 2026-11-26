@@ -391,7 +391,7 @@ describe('batch (#381)', () => {
 
 describe('flagged lines in a batch (#381)', () => {
   const flagged = (o: Partial<RecipeLineInput> = {}) =>
-    line({ flagged: true, originalText: 'bunch of asparagus', quantity: null, ...o });
+    line({ flagged: true, originalText: '1 bunch of asparagus', quantity: 1, ...o });
 
   it.each([
     ['batch 2', 2, true],
@@ -402,6 +402,12 @@ describe('flagged lines in a batch (#381)', () => {
     const l = flagged({ batch });
     expect(heldLines([l])).toEqual(held ? [l] : []);
     expect(buildGroceryDraft([l])).toHaveLength(held ? 0 : 1);
+  });
+
+  it('does not hold a flagged line with no amount, and sends it as before', () => {
+    const l = flagged({ originalText: 'salt to taste', quantity: null, batch: 2 });
+    expect(heldLines([l])).toEqual([]);
+    expect(buildGroceryDraft([l])).toHaveLength(1);
   });
 
   it('does not hold a line that is not flagged', () => {

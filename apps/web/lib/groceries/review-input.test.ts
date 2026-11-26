@@ -344,8 +344,8 @@ describe('planSend with a batch (#381)', () => {
     canonicalIngredientId: null,
     ingredientName: null,
     item: null,
-    originalText: 'bunch of asparagus',
-    quantity: null,
+    originalText: '1 bunch of asparagus',
+    quantity: 1,
     buyAs: null,
     flagged: true,
   });
@@ -359,7 +359,7 @@ describe('planSend with a batch (#381)', () => {
     });
     expect(r.build).toMatchObject({
       ok: true,
-      entries: [{ title: 'bunch of asparagus • x2', buyAs: 'whole', recipeIds: [A] }],
+      entries: [{ title: '1 bunch of asparagus • x2', buyAs: 'whole', recipeIds: [A] }],
     });
   });
 

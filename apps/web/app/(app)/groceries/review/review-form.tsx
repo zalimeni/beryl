@@ -3,6 +3,7 @@
 import { useMemo, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { fixLineHref } from '../../../../lib/nav/redirects';
 import {
   applyBuyInstead,
   applyPicks,
@@ -485,7 +486,10 @@ export function ReviewForm({ recipeIds, batches, lines, openLines, backHref, bac
                   {l.recipeTitle}, {batchTimes(l.batch ?? 1)}.
                   {isAsWritten(l) ? ' Will be sent as written.' : ''}
                 </p>
-                <Link href={`/recipes/${l.recipeId}/edit`} className="btn btn-secondary">
+                <Link
+                  href={l.lineId ? fixLineHref(l.recipeId, l.lineId) : `/recipes/${l.recipeId}`}
+                  className="btn btn-secondary"
+                >
                   Fix line
                   <span className="visually-hidden"> {l.originalText}</span>
                 </Link>{' '}

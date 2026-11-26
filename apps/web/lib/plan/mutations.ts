@@ -1,7 +1,7 @@
 import 'server-only';
 import { createClient } from '../supabase/server';
 import type { AddExtraInput, AddInput, BatchInput, SwapInput } from './input';
-import { addExtraRefusal, canHaveBatch, removeRefusal } from './meals';
+import { addExtraRefusal, batchRefusal, removeRefusal } from './meals';
 import { canonicalNote } from './notes';
 import { loadEarlierNotes } from './notes-history';
 import { getPlanEntry } from './queries';
@@ -116,9 +116,8 @@ export async function removePlanEntry(entryId: string): Promise<MutationResult> 
 export async function setPlanBatch(input: BatchInput): Promise<MutationResult> {
   const entry = await getPlanEntry(input.entryId);
   if (entry === null) return { ok: false, message: GONE };
-  if (!canHaveBatch(entry)) {
-    return { ok: false, message: 'A batch can be set on a meal that has not been cooked yet.' };
-  }
+  const refusal = batchRefusal(entry);
+  if (refusal !== null) return { ok: false, message: refusal };
   const supabase = await createClient();
   const { data, error } = await supabase
     .from('plan_entries')

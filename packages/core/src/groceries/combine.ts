@@ -42,6 +42,8 @@ export interface RecipeLineInput {
    * means 1. The line's amount is multiplied by it before lines combine.
    */
   batch?: number;
+  /** The recipe line's id, for a link to its fix sheet. */
+  lineId?: string;
   /** The line is flagged for review (`needs_review`). Its amount cannot be trusted to scale. */
   flagged?: boolean;
 }
@@ -190,16 +192,20 @@ function isNotBought(l: RecipeLineInput): boolean {
   return l.reviewReason === 'equipment' || isEquipmentItem(l.item) || isMadeInRecipe(l);
 }
 
-/** A flagged line in a batch other than 1: it cannot be scaled, so it waits for the person. */
+/**
+ * A flagged line that has an amount, in a batch other than 1: the amount is
+ * not trusted to scale, so the line waits for the person. A flagged line with
+ * no amount ("salt to taste") has nothing to scale and is sent as before.
+ */
 function isHeldForBatch(l: RecipeLineInput): boolean {
-  return Boolean(l.flagged) && (l.batch ?? DEFAULT_BATCH) !== DEFAULT_BATCH;
+  return Boolean(l.flagged) && l.quantity !== null && (l.batch ?? DEFAULT_BATCH) !== DEFAULT_BATCH;
 }
 
 /**
- * The flagged lines that a batch holds back from the draft (#381). The
+ * The flagged lines with an amount that a batch holds back from the draft (#381). The
  * review asks about each: fix the line, or add it as written with the batch.
  * Lines that are not bought anyway (equipment, made in the recipe) are not held.
- * An unparsed line with no item is held too: it cannot be scaled either.
+ * A flagged line with no amount is not held. It may have no item text: it is still held when it has an amount.
  */
 export function heldLines(lines: readonly RecipeLineInput[]): RecipeLineInput[] {
   return lines.filter((l) => !isNotBought(l) && isHeldForBatch(l));

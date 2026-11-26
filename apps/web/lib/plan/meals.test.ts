@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   addExtraRefusal,
+  batchRefusal,
   canBeCooked,
   canHaveBatch,
   isCountedMeal,
@@ -156,6 +157,24 @@ describe('canBeCooked', () => {
     ['a note', { recipeId: null, slot: 'frozen' }, false],
   ])('%s: %s', (_name, entry, expected) => {
     expect(canBeCooked(entry)).toBe(expected);
+  });
+});
+
+describe('batchRefusal', () => {
+  const base = { recipeId: 'r', mealId: null, slot: 'weeknight_meal', cookedId: null };
+  it.each([
+    ['a note', { ...base, recipeId: null }, 'A note has no batch.'],
+    ['an extra', { ...base, mealId: 'm' }, 'A side or dessert takes the batch of its meal.'],
+    ['leftovers', { ...base, slot: 'leftovers' }, 'Leftovers and frozen meals have no batch.'],
+    ['frozen', { ...base, slot: 'frozen' }, 'Leftovers and frozen meals have no batch.'],
+    [
+      'cooked',
+      { ...base, cookedId: 'c' },
+      'That meal is already cooked. Undo cooked to change it.',
+    ],
+    ['a weeknight meal', base, null],
+  ])('%s', (_name, entry, expected) => {
+    expect(batchRefusal(entry)).toBe(expected);
   });
 });
 
