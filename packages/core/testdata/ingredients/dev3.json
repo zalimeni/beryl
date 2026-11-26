@@ -3059,5 +3059,41 @@
     "item": "flour",
     "note": "plus 2 tbsp cornstarch",
     "shape": "compound"
+  },
+  {
+    "id": "f330",
+    "raw": "1 cup slivered almonds",
+    "quantity": 1,
+    "unit": "cup",
+    "item": "almond",
+    "note": "slivered",
+    "shape": "prep-trailing"
+  },
+  {
+    "id": "f331",
+    "raw": "2 chicken breasts patted dry",
+    "quantity": 2,
+    "unit": null,
+    "item": "chicken breast",
+    "note": "patted dry",
+    "shape": "prep-trailing"
+  },
+  {
+    "id": "f332",
+    "raw": "1 pkg frozen spinach thawed and squeezed dry",
+    "quantity": 1,
+    "unit": "package",
+    "item": "frozen spinach",
+    "note": "thawed and squeezed dry",
+    "shape": "prep-trailing"
+  },
+  {
+    "id": "f333",
+    "raw": "1 lb potatoes scrubbed and cut into chunks",
+    "quantity": 1,
+    "unit": "lb",
+    "item": "potato",
+    "note": "scrubbed and cut into chunks",
+    "shape": "prep-trailing"
   }
 ]

@@ -18,6 +18,18 @@ Admins and editors can see and change recipes. Nobody else can. The database enf
 | `/recipes/[id]`      | Read a recipe. Change its status and rating with one tap. Each course and each tag links to the list filtered by it. The picture, if there is one, is at the top.                                                          |
 | `/recipes/[id]/edit` | Change any field. Delete the recipe here, after a second confirmation.                                                                                                                                                     |
 
+### Batch size
+
+The recipe page has a row of batch chips above the ingredients: ×½, ×1, ×2, ×3, ×4. The default is ×1. Choosing one rescales the amounts at once, in the browser. The choice is not stored: a reload goes back to ×1.
+
+- Only the leading amount of a line changes, so the wording stays as written. A range scales at both ends. The unit and a counted item agree with the new amount ("1 cup" at ×2 is "2 cups").
+- Amounts round to a step a cook can measure: eighths below 1, then quarters and thirds up to 4, then halves up to 10, then whole numbers. They read as ½, ¼, ⅓, ⅔, ¾, ⅛ and whole numbers ("1½").
+- A line with no amount is not changed. A flagged line is shown as written. A line whose amount is not at the start keeps its text and gets "(×2)".
+- Units are not converted (see #292).
+- When the recipe has servings, the page shows "Serves 4", and at another batch "Serves 4 · ×2 = 8". With no servings, only the chips show.
+
+The scaling is `scaleLineText` in `packages/core/src/ingredients/scale.ts`. "Add to groceries" does not use the batch yet (#381, part 2).
+
 The home page `/` sends every member (admin or editor) to `/recipes`.
 
 ## Fields

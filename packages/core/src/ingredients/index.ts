@@ -42,3 +42,15 @@ export type {
 } from './types';
 export { PARSER_VERSION } from './version';
 export { buildParserReading, type ParserReading } from './reading';
+export {
+  BATCHES,
+  DEFAULT_BATCH,
+  batchLabel,
+  batchTimes,
+  formatAmountText,
+  roundAmount,
+  scaleAmount,
+  scaleLineText,
+  servesText,
+  type ScalableLine,
+} from './scale';

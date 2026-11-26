@@ -43,7 +43,7 @@ const SAMPLE = [
  * the new version and hash here. See the rule in version.ts.
  */
 const STORED = {
-  version: '7',
+  version: '8',
   hash: '979d78d6b4b1f848559065a4365aa16a909b9fe40db54deece5e82266ec8e02f',
 } as const;
 

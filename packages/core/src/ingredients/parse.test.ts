@@ -239,7 +239,7 @@ describe('parseIngredientLine', () => {
       ['1 cup flour', []],
       ['butter or olive oil', ['alternative']],
       ['butter or oil', []],
-      ['2 tbsp finely slivered chives', ['leftover-words']],
+      ['2 tbsp finely wilted chives', ['leftover-words']],
       ['2 tbsp toasted sesame oil', []],
       ['1/2 of a lemon', []],
       ['1 lg onion', []],
