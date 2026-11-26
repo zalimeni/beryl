@@ -2,7 +2,12 @@
 
 import { useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { applyPicks, type KindPick } from '../../../../lib/groceries/review-input';
+import {
+  applyBuyInstead,
+  applyPicks,
+  type BuyInstead,
+  type KindPick,
+} from '../../../../lib/groceries/review-input';
 import {
   buildGroceryDraft,
   groupId,
@@ -47,6 +52,7 @@ const KINDS = Object.keys(KIND_LABELS) as GroceryBuyAs[];
 export function ReviewForm({ recipeIds, lines, openLines, backHref, backLabel }: Props) {
   const router = useRouter();
   const [picks, setPicks] = useState<KindPick[]>([]);
+  const [buyInstead, setBuyInstead] = useState<BuyInstead[]>([]);
   const [edits, setEdits] = useState<Record<string, Partial<GroupChoice>>>({});
   const [result, setResult] = useState<SendReviewResult | null>(null);
   const [pending, startTransition] = useTransition();
@@ -54,9 +60,19 @@ export function ReviewForm({ recipeIds, lines, openLines, backHref, backLabel }:
   // The same draft that the server builds. The open lines come from the
   // page, which loads them again after every response.
   const draft = useMemo(
-    () => buildGroceryDraft(applyPicks(lines, picks), openLines),
-    [lines, openLines, picks],
+    () => buildGroceryDraft(applyPicks(applyBuyInstead(lines, buyInstead), picks), openLines),
+    [lines, openLines, picks, buyInstead],
   );
+  // Lines the recipe makes itself ("the sauce"). They are not bought unless chosen.
+  const madeLines = lines.filter((l) => l.madeInRecipe);
+  const isBuyInstead = (l: RecipeLineInput) =>
+    buyInstead.some((b) => b.recipeId === l.recipeId && b.position === l.position);
+  const toggleBuyInstead = (l: RecipeLineInput) =>
+    setBuyInstead((prev) =>
+      isBuyInstead(l)
+        ? prev.filter((b) => !(b.recipeId === l.recipeId && b.position === l.position))
+        : [...prev, { recipeId: l.recipeId, position: l.position }],
+    );
   const choices = collectChoices(draft, edits);
   const blocked = sendBlockedReason(draft, choices);
 
@@ -104,6 +120,7 @@ export function ReviewForm({ recipeIds, lines, openLines, backHref, backLabel }:
         // Line positions can shift after a removal, so picks for that recipe go.
         const gone = after.recipeId;
         const own = after.sources ?? [];
+        setBuyInstead((prev) => prev.filter((b) => b.recipeId !== gone));
         setPicks((prev) =>
           prev.filter(
             (p) =>
@@ -129,7 +146,7 @@ export function ReviewForm({ recipeIds, lines, openLines, backHref, backLabel }:
     startTransition(async () => {
       let res: SendReviewResult;
       try {
-        res = await sendReview({ recipeIds, picks, choices });
+        res = await sendReview({ recipeIds, picks, buyInstead, choices });
       } catch {
         res = {
           status: 'error',
@@ -394,6 +411,31 @@ export function ReviewForm({ recipeIds, lines, openLines, backHref, backLabel }:
         {rest.length === 0 ? <p className="hint">Nothing to buy for these recipes.</p> : null}
         <ul className="review-list">{rest.map(row)}</ul>
       </section>
+      {madeLines.length > 0 ? (
+        <details className="review-made">
+          <summary>Made in the recipe ({madeLines.length})</summary>
+          <p className="hint">These name a part the recipe makes, so they are not sent.</p>
+          <ul className="review-list">
+            {madeLines.map((l) => (
+              <li key={`${l.recipeId}:${l.position}`} className="review-row">
+                <p>{l.originalText}</p>
+                <p className="hint">
+                  {l.recipeTitle}. Made as: {l.madeInRecipe}.
+                  {isBuyInstead(l) ? ' Will be bought.' : ''}
+                </p>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  disabled={pending}
+                  onClick={() => toggleBuyInstead(l)}
+                >
+                  {isBuyInstead(l) ? 'Leave it out' : 'Buy this instead'}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
 
       {result?.status === 'error' ? (
         <p role="alert" className="error">

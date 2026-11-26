@@ -14,6 +14,7 @@ const ALL_REASONS: ReviewReason[] = [
   'leftover-words',
   'unmatched-item',
   'equipment',
+  'component',
 ];
 
 describe('REASON_PHRASES', () => {

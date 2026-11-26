@@ -40,9 +40,17 @@ export interface KindPick {
   kind: GroceryBuyAs;
 }
 
+/** A recipe line that the person chose to buy though the recipe makes it. */
+export interface BuyInstead {
+  recipeId: string;
+  position: number;
+}
+
 export interface ReviewInput {
   recipeIds: string[];
   picks: KindPick[];
+  /** Lines made in the recipe that the person wants on the list anyway. */
+  buyInstead: BuyInstead[];
   choices: Record<string, GroupChoice>;
 }
 
@@ -75,6 +83,17 @@ export function parseReviewInput(raw: unknown): ParsedInput {
     picks.push({ recipeId: recipeId.toLowerCase(), position, kind: kind as GroceryBuyAs });
   }
 
+  const buyInstead: BuyInstead[] = [];
+  const rawInstead = raw.buyInstead ?? [];
+  if (!Array.isArray(rawInstead) || rawInstead.length > MAX_PICKS) return BAD;
+  for (const b of rawInstead) {
+    if (!isObject(b)) return BAD;
+    const { recipeId, position } = b;
+    if (typeof recipeId !== 'string' || !recipeIds.includes(recipeId.toLowerCase())) return BAD;
+    if (typeof position !== 'number' || !Number.isInteger(position)) return BAD;
+    buyInstead.push({ recipeId: recipeId.toLowerCase(), position });
+  }
+
   // No prototype, so a "__proto__" key is only a key.
   const choices: Record<string, GroupChoice> = Object.create(null);
   if (!isObject(raw.choices)) return BAD;
@@ -91,7 +110,7 @@ export function parseReviewInput(raw: unknown): ParsedInput {
     }
     choices[id] = { ticked: c.ticked, includeAmount: c.includeAmount, amountText: text };
   }
-  return { ok: true, value: { recipeIds, picks, choices } };
+  return { ok: true, value: { recipeIds, picks, buyInstead, choices } };
 }
 
 /** Set the picked kind on the lines, for this send only. */
@@ -104,6 +123,17 @@ export function applyPicks(
     const kind = byLine.get(`${l.recipeId}:${l.position}`);
     return kind ? { ...l, lineBuyAs: kind } : l;
   });
+}
+
+/** Mark the made-in-recipe lines that the person chose to buy, for this send only. */
+export function applyBuyInstead(
+  lines: readonly RecipeLineInput[],
+  chosen: readonly BuyInstead[],
+): RecipeLineInput[] {
+  const keys = new Set(chosen.map((b) => `${b.recipeId}:${b.position}`));
+  return lines.map((l) =>
+    keys.has(`${l.recipeId}:${l.position}`) ? { ...l, buyInstead: true } : l,
+  );
 }
 
 export interface CatalogSave {
@@ -125,9 +155,10 @@ export interface SendPlan {
 export function planSend(
   lines: readonly RecipeLineInput[],
   openLines: readonly OpenLineWithText[],
-  input: Pick<ReviewInput, 'picks' | 'choices'>,
+  input: Pick<ReviewInput, 'picks' | 'choices'> & { buyInstead?: readonly BuyInstead[] },
 ): SendPlan {
-  const baseline = buildGroceryDraft(lines, openLines);
+  const marked = applyBuyInstead(lines, input.buyInstead ?? []);
+  const baseline = buildGroceryDraft(marked, openLines);
   const picked = new Map(input.picks.map((p) => [`${p.recipeId}:${p.position}`, p.kind]));
   const catalogSaves: CatalogSave[] = [];
   for (const g of baseline) {
@@ -138,7 +169,7 @@ export function planSend(
       catalogSaves.push({ canonicalIngredientId: g.key.slice(2), kind });
     }
   }
-  const draft = buildGroceryDraft(applyPicks(lines, input.picks), openLines);
+  const draft = buildGroceryDraft(applyPicks(marked, input.picks), openLines);
   const build = buildSendEntries(draft, input.choices, openLines);
   return { build, catalogSaves };
 }

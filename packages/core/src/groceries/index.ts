@@ -26,6 +26,7 @@ export {
   type SyncDeps,
   type SyncFunction,
 } from './handler';
+export { markMadeInRecipe, type ComponentRecipe, type RecipeParts } from './made-in-recipe';
 export {
   BERYL_MARKER,
   buildGroceryDraft,
@@ -34,6 +35,7 @@ export {
   formatLineTitle,
   friendlyNumber,
   groupTitle,
+  isMadeInRecipe,
   NOTES_LIMIT,
   SAFE_CONVERSIONS,
   sumAmounts,

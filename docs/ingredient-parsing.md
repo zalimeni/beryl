@@ -286,7 +286,21 @@ The choice: an equipment line **is flagged**, with the reason `equipment` ("Look
 - The parser's own flag rule is unchanged. `equipment` is added by `reviewReasonsWithMatch` like `unmatched-item`, so the parser flag rate and the parser accuracy do not move.
 - `flag_only_unmatched` is false for an equipment line, so a later match of the same wording cannot clear the flag. A catalog entry that does match the item still wins: a household that adds `kitchen twine` as an ingredient has chosen to buy it, and the line is then not flagged as equipment.
 
-An equipment line must not reach the grocery list. Today no code turns recipe lines into grocery items: the list comes from the Reminders list through `grocery-sync`, and `recipe_ingredients` is not read there. A future "add to groceries" step must skip a line whose reasons include `equipment` (use `isEquipmentItem` on `item`).
+#### Component lines (made in the recipe)
+
+Some lines name a part that the recipe makes itself: `all of the sauce`, `1 portion of the dressing from above`, `pastry (see below)`, `reserved marinade`. They are not bought (#375). `findComponent` (`component.ts`) says whether a line is one. It needs both of these:
+
+- **A reference shape.** A "the", "your", "reserved", "prepared", "leftover", or "remaining" in front, or a trailing "from above", "(see below)", "see recipe". Amounts such as `1 portion of`, `all of`, `2 tbsp of` are skipped first.
+- **A part of this recipe.** What follows must equal (singular, case ignored) a section heading of the recipe (`For the sauce` gives `sauce`), or the title of a recipe with the course `component` that a step of the method names. A bare title, with no "the", counts only when nothing but counts and portion words stand before it. `1 jar pasta sauce` is a shop-bought jar, so it is still bought even if the recipe has a `pasta sauce` part.
+
+`reviewReasonsWithMatch` takes the parts as an optional third argument. `toRecipeIngredientRows` passes the section headings of the batch it is saving. For an unmatched line that is a component, the reason is `component` in place of `unmatched-item`, and `leftover-words` is dropped (the words "all of" and "from above" name the part, they are not strays). `component` is a note, not a flag: it does not set `needs_review`, so the line is not under "To fix" as an unknown ingredient. `flag_only_unmatched` is false.
+
+Parse time and review time each do part of the work, and the split is on purpose:
+
+- **At save (parse time):** only the section headings are known in a batch, so only they stop the false flag. This changes the flag rule, so `PARSER_VERSION` went from 6 to 7. A stored line keeps its old flag until it is read again; "Match again" never newly flags a line and does not clear this one (it reads one line with no headings).
+- **At the grocery review (review time):** the exclusion is not stored. `markMadeInRecipe` (`groceries/made-in-recipe.ts`) works it out when the review loads, from the stored `section` of each line, the recipe's `steps`, and the titles of component recipes. That is cheaper than a stored column: it needs no migration, it covers every line already saved (no need to re-read old recipes), and a heading or step edited later takes effect at once. The cost is a small extra query for component titles on each review.
+
+An equipment line must not reach the grocery list. Today no code turns recipe lines into grocery items: the list comes from the Reminders list through `grocery-sync`, and `recipe_ingredients` is not read there. The grocery review skips a line whose reasons include `equipment` (it uses `isEquipmentItem` on `item`).
 
 The labellers marked the equipment lines in the tuning sets as uncertain ("Equipment, not an ingredient line."), so the headline tables leave them out and the Equipment column reads 0 on every set. `app-flag.test.ts` checks the tuning-set equipment lines on their own. Misparses such as `red white onion` are a separate problem and not part of this rule.
 
