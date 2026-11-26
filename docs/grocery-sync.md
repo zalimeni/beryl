@@ -95,6 +95,12 @@ The review step is a checklist (#22):
 - The amount of a `measured` group is a text field. The person can change it. Beryl sends the text as it is.
 - The kind of a group can be changed for this send.
 - Under "Not sure", each group has a kind picker. The pick is saved to the catalog ingredient when the group has one. For a line with no catalog ingredient, the pick counts for this send only, and the line stays in To fix.
+- Each group has a "Fix" menu (#374). Admins and editors only:
+  - **Buy as, "Always"** saves the picked kind to the catalog ingredient, replacing the one it has. It needs a catalog ingredient.
+  - **Have it** only unticks the group for this send. It writes nothing and does not stick, because things run out. A remembered stock check is a separate issue.
+  - **Remove from recipe** takes the line out of its recipe through the normal recipe save (`saveRecipe`), the same as deleting the line in the editor. It asks first, and the notice offers Undo, which saves the ingredients text from before. The editor records no correction for a line that is only removed, so this records none. The save does not count as a review.
+  - Every fix reloads the page, so the draft is built again from fresh data. Picks for this send that no longer fit are dropped.
+  - "Just this recipe" (the #304 per-line override) waits for #304. The column is not built yet.
 - One button: "Send to list". After the send, Beryl offers a link that runs the Shortcut on the phone.
 
 Labels in the review step stay plain. Any intro line follows [Voice](voice.md).

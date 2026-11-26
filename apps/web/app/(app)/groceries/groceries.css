@@ -69,3 +69,15 @@
   font-weight: 400;
   text-align: left;
 }
+
+.review-menu {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.review-menu > summary {
+  cursor: pointer;
+  min-height: 2.75rem;
+  display: flex;
+  align-items: center;
+}
