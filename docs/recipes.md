@@ -10,13 +10,13 @@ Admins and editors can see and change recipes. Nobody else can. The database enf
 
 ## Pages
 
-| Page                 | What it does                                                                                                                                                                                                               |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/recipes`           | The list. Search by title or ingredient and filter by status, role, course, review, active time, and tag. Change the status of many recipes at once. Each card shows the recipe's picture, or its letter when it has none. |
-| `/recipes/new`       | Add a recipe.                                                                                                                                                                                                              |
-| `/import`            | Add a recipe from a web address or a Paprika file, and fix flagged items. See [Import from a URL](#import-from-a-url) and [Import from Paprika](#import-from-paprika).                                                     |
-| `/recipes/[id]`      | Read a recipe. Change its status and rating with one tap. Each course and each tag links to the list filtered by it. The picture, if there is one, is at the top.                                                          |
-| `/recipes/[id]/edit` | Change any field. Delete the recipe here, after a second confirmation.                                                                                                                                                     |
+| Page                 | What it does                                                                                                                                                                                                                                                   |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/recipes`           | The list. Search by title or ingredient and filter by status, role, course, review, active time, and tag. Change the status of many recipes at once. Each card shows the recipe's picture, or its letter when it has none.                                     |
+| `/recipes/new`       | Add a recipe.                                                                                                                                                                                                                                                  |
+| `/import`            | Add a recipe from a web address or a Paprika file, and fix flagged items. See [Import from a URL](#import-from-a-url) and [Import from Paprika](#import-from-paprika).                                                                                         |
+| `/recipes/[id]`      | Read a recipe. Change its status and rating with one tap. Tick off steps and start timers (see [Ticking steps and timers](#ticking-steps-and-timers)). Each course and each tag links to the list filtered by it. The picture, if there is one, is at the top. |
+| `/recipes/[id]/edit` | Change any field. Delete the recipe here, after a second confirmation.                                                                                                                                                                                         |
 
 ### Batch size
 
@@ -29,6 +29,24 @@ The recipe page has a row of batch chips above the ingredients: ×½, ×1, ×2, 
 - When the recipe has servings, the page shows "Serves 4", and at another batch "Serves 4 · ×2 = 8". With no servings, only the chips show.
 
 The scaling is `scaleLineText` in `packages/core/src/ingredients/scale.ts`. "Add to groceries" does not use the batch yet (#381, part 2).
+
+### Ticking steps and timers
+
+Each step number on the recipe page is a tick box (`aria-pressed`, label "Step 3 done"). A ticked step shows a tick and its text is dimmed. "Reset steps" appears above the steps once one is ticked, and clears them all.
+
+- Ticks stay on the device only: no database and no server action. They are kept in `sessionStorage` under `beryl:steps:<recipe id>`, so a trip to Plan and back keeps them. They are dropped 3 hours after the last change, or on reset. If storage is blocked, ticks work while the page is open and are not kept. The rules are in `packages/core/src/recipes/step-state.ts`.
+- Ticking ingredient lines is not done.
+
+A step that names a time gets a "Timer 20 min" button under its text. One tap starts a countdown. Several can run at once. The rules are in `packages/core/src/recipes/durations.ts`:
+
+- Units: seconds, minutes and hours, in full or short (sec, min, mins, hr, hrs). A single letter (30s, 15m, 2h) counts only when it touches the number.
+- Joined times add up: "1 hour 15 minutes", "1 hr and 30 mins", "1h30m". Also "1½ hours", "1 1/2 hours", "1.5 hours", "half an hour", "an hour", "a minute".
+- A range uses its **lower bound**: "bake 25-30 mins" starts 25 minutes. Check at the lower time, and restart if needed. The upper bound could leave food overdone.
+- A time of zero, or over 24 hours, gets no button.
+
+Running timers show in a bar under the app bar. It stays in view while the recipe scrolls. Each has Pause or Resume, and Cancel. A timer stores its end time, in `sessionStorage` under `beryl:timers:<recipe id>`, and is dropped 3 hours after it ended. When one ends, the page shows an alert with Dismiss, plays a short beep (the sound is allowed after the first tap on a timer button), and vibrates where the browser supports it. A system notification is sent only if the person has already allowed notifications for the site. The page never asks.
+
+iOS Safari stops timers in a background tab. The end time is kept, so when the page is shown again it catches up, and a timer that ended meanwhile shows as done. No alert sounds while the page is in the background.
 
 The home page `/` sends every member (admin or editor) to `/recipes`.
 
