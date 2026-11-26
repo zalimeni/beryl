@@ -140,6 +140,11 @@
   overflow-wrap: anywhere;
 }
 
+/* A gap below the Cooked today button, before the status block. */
+.cooked-today {
+  margin: 0 0 var(--space-4);
+}
+
 .quick-actions {
   display: grid;
   gap: var(--space-4);
@@ -199,43 +204,6 @@
 
 .card > div:last-child > .ingredients > li:last-child {
   padding-bottom: 0;
-}
-
-/* Numbered step markers. The number is drawn from a counter. */
-.steps {
-  display: grid;
-  gap: var(--space-3);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  counter-reset: step;
-}
-
-.steps > li {
-  margin: 0;
-  display: grid;
-  grid-template-columns: 2rem minmax(0, 1fr);
-  gap: var(--space-3);
-  counter-increment: step;
-  overflow-wrap: anywhere;
-}
-
-.steps > li::before {
-  content: counter(step);
-  display: grid;
-  place-items: center;
-  width: 2rem;
-  height: 2rem;
-  border-radius: var(--radius-pill);
-  background: var(--accent);
-  color: var(--on-accent);
-  font-size: var(--text-small);
-  font-weight: 800;
-}
-
-/* The first line of a step is level with its number. */
-.steps > li > span {
-  padding-top: var(--space-1);
 }
 
 .notes {

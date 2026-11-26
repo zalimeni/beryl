@@ -611,6 +611,7 @@ describe('unmatched_wordings and lines_to_fix', () => {
         flagged_lines: number;
         open_items: number;
         unmatched_wordings: number;
+        recipes_with_lines_to_fix: number;
       }>(db, actor, 'select * from public.attention_summary')
     ).rows[0]!;
 
@@ -662,9 +663,10 @@ describe('unmatched_wordings and lines_to_fix', () => {
     expect(await wordings()).toEqual([{ item: 'sumac', lines: 1, recipes: 1 }]);
     expect(await toFix()).toContain('sumac');
     expect(await summary()).toMatchObject({
-      recipes_with_flagged_lines: 2,
+      recipes_with_flagged_lines: 3,
       flagged_lines: 3,
       unmatched_wordings: 1,
+      recipes_with_lines_to_fix: 2,
     });
   });
 
@@ -690,18 +692,20 @@ describe('unmatched_wordings and lines_to_fix', () => {
     expect((await toFix()).length + wordingLines).toBe(flagged);
   });
 
-  it('leaves unmatched-only lines out of the badge counts', async () => {
+  it('counts a recipe with only new wordings in the badge, but not its lines', async () => {
     await addLines([
       { text: 'sumac' },
       { recipe: third, text: 'sumac' },
       { recipe: third, text: 'zaatar' },
     ]);
-    // Only the fixture recipe has lines to fix.
+    // Only the fixture recipe has lines to fix. The other two recipes have
+    // only new wordings, so they have the list marker and count as flagged.
     expect(await summary()).toEqual({
-      recipes_with_flagged_lines: 1,
+      recipes_with_flagged_lines: 3,
       flagged_lines: 2,
       open_items: 1,
       unmatched_wordings: 2,
+      recipes_with_lines_to_fix: 1,
     });
   });
 
@@ -744,6 +748,7 @@ describe('unmatched_wordings and lines_to_fix', () => {
       flagged_lines: 0,
       open_items: 0,
       unmatched_wordings: 0,
+      recipes_with_lines_to_fix: 0,
     });
   });
 
