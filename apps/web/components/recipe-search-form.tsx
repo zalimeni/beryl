@@ -20,6 +20,7 @@ import {
   type SearchFormValues,
 } from '../lib/recipes/search-form';
 import type { RecipeCourse, RecipeRole } from '../lib/recipes/types';
+import { RecipeSearchBox } from './recipe-search-box';
 
 interface RecipeSearchFormProps {
   /** What the address holds now, from the server. The fields show it. */
@@ -47,8 +48,10 @@ interface RecipeSearchFormProps {
  * sending it is a client navigation: the app bar and tab bar stay, the page
  * is prefetched, and the results show a loading state while they arrive (see
  * the Suspense boundary on the page). The query parameter names are the same
- * either way. Choosing from a menu sends the form at once. Typing does not:
- * Enter or the Search button sends the text.
+ * either way. Choosing from a menu sends the form at once. Typing in the
+ * search field updates the list after a short pause, with suggestions to
+ * complete the words (`RecipeSearchBox`). Enter or the Search button still
+ * send the form.
  */
 export function RecipeSearchForm({
   q,
@@ -80,6 +83,8 @@ export function RecipeSearchForm({
     if (!form) return;
     syncFields((name) => {
       const control = form.elements.namedItem(name);
+      // The search box owns its text, so it is not copied in here.
+      if (name === 'q') return null;
       return control instanceof HTMLInputElement || control instanceof HTMLSelectElement
         ? control
         : null;
@@ -100,7 +105,7 @@ export function RecipeSearchForm({
     >
       <div className="field">
         <label htmlFor="q">Search titles and ingredients</label>
-        <input id="q" name="q" type="search" defaultValue={values.q} autoComplete="off" />
+        <RecipeSearchBox q={q} formRef={formRef} />
       </div>
       {select ? <input type="hidden" name="select" value="1" /> : null}
       {tag !== null ? (

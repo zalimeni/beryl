@@ -57,3 +57,43 @@ export function syncFields(
     if (control !== null && control.value !== values[name]) control.value = values[name];
   }
 }
+
+/** How long typing must pause before the list searches, in milliseconds. */
+export const LIVE_SEARCH_DELAY_MS = 200;
+
+/**
+ * The address for a live search: the form's fields, with `overrides` set
+ * over them and every empty value left out, as the page expects. The page
+ * size is not a field, so a new search starts at the first page.
+ */
+export function liveSearchHref(
+  fields: Iterable<[string, string]>,
+  overrides: Readonly<Record<string, string>> = {},
+): string {
+  const params = new URLSearchParams();
+  for (const [name, value] of fields) {
+    if (name in overrides) continue;
+    if (value !== '') params.append(name, value);
+  }
+  for (const [name, value] of Object.entries(overrides)) {
+    if (value !== '') params.set(name, value);
+  }
+  const query = params.toString();
+  return query === '' ? '/recipes' : `/recipes?${query}`;
+}
+
+/** What a typed search text is trimmed to before it is sent: white space squeezed, ends cut. */
+export function liveSearchText(text: string): string {
+  return text.replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * The option to mark after an arrow key, or -1 for none. Down from none, or
+ * from the last, goes to the first; up from none, or from the first, goes to
+ * the last. The marker wraps.
+ */
+export function moveActive(current: number, count: number, key: 'ArrowDown' | 'ArrowUp'): number {
+  if (count === 0) return -1;
+  if (key === 'ArrowDown') return current < 0 || current >= count - 1 ? 0 : current + 1;
+  return current <= 0 ? count - 1 : current - 1;
+}

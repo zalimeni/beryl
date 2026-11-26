@@ -48,6 +48,44 @@
   }
 }
 
+/* The search field with its suggestions, which open below it over the filters. */
+.combobox {
+  position: relative;
+}
+
+.combobox-list {
+  position: absolute;
+  inset-inline: 0;
+  top: 100%;
+  z-index: 10;
+  margin: var(--space-1) 0 0;
+  padding: var(--space-1);
+  list-style: none;
+  background: var(--surface);
+  border: var(--outline-width) solid var(--outline);
+  border-radius: var(--radius-input);
+  box-shadow: var(--shadow);
+}
+
+.combobox-list[hidden] {
+  display: none;
+}
+
+.combobox-option {
+  display: flex;
+  align-items: center;
+  min-height: var(--tap-min);
+  padding-inline: var(--space-3);
+  border-radius: var(--radius-input);
+  cursor: pointer;
+}
+
+.combobox-option:hover,
+.combobox-option[aria-selected='true'] {
+  background: var(--accent-tint);
+  color: var(--accent-tint-text);
+}
+
 .load-more {
   margin: var(--space-5) 0 0;
 }
