@@ -8,6 +8,7 @@
  * - `buildSendEntries`: one entry for each ticked group, with the limits of
  *   the SQL function applied (200 characters, no empty name, every kind set).
  */
+import { batchLabel, DEFAULT_BATCH } from '../ingredients/scale';
 import { singularizePhrase } from '../ingredients/singular';
 import {
   formatAmount,
@@ -16,6 +17,7 @@ import {
   type DraftGroup,
   type GroceryBuyAs,
   type OpenLineInput,
+  type RecipeLineInput,
 } from './combine';
 
 /** `grocery_queue_send` accepts text of 1 to 200 characters. */
@@ -196,4 +198,49 @@ export function buildSendEntries(
   }
   if (entries.length > SEND_LINES_LIMIT) return { ok: false, reason: 'too-many' };
   return { ok: true, entries, skippedEmpty };
+}
+
+/** " • x2": the batch, appended to a flagged line that is sent as written. */
+export function batchSuffix(batch: number): string {
+  return ` • x${batchLabel(batch)}`;
+}
+
+/**
+ * The text of a flagged line sent as written (#381): the line as the recipe
+ * has it, then " • x<batch>". The suffix is kept whole when the text is cut
+ * to fit the 200 characters of the send function.
+ */
+export function asWrittenTitle(line: Pick<RecipeLineInput, 'originalText' | 'batch'>): string {
+  const suffix = batchSuffix(line.batch ?? DEFAULT_BATCH);
+  return cutText(clean(line.originalText), SEND_TEXT_LIMIT - Array.from(suffix).length) + suffix;
+}
+
+/**
+ * Entries for flagged lines that the person chose to add as written. Each is
+ * a whole item with no amount: the text says what is wanted. The same text
+ * from two recipes is one entry that serves both. A line with no text is left out.
+ */
+export function buildAsWrittenEntries(lines: readonly RecipeLineInput[]): SendEntry[] {
+  const byText = new Map<string, SendEntry>();
+  for (const l of lines) {
+    if (!clean(l.originalText)) continue;
+    const title = asWrittenTitle(l);
+    const itemNorm = title.toLowerCase();
+    const existing = byText.get(itemNorm);
+    if (existing) {
+      if (!existing.recipeIds.includes(l.recipeId)) existing.recipeIds.push(l.recipeId);
+      continue;
+    }
+    byText.set(itemNorm, {
+      canonicalIngredientId: null,
+      itemNorm,
+      title,
+      buyAs: 'whole',
+      amountText: null,
+      amounts: [],
+      recipeIds: [l.recipeId],
+      mergeInto: null,
+    });
+  }
+  return [...byText.values()];
 }

@@ -35,6 +35,7 @@ export {
   formatLineTitle,
   friendlyNumber,
   groupTitle,
+  heldLines,
   isMadeInRecipe,
   NOTES_LIMIT,
   SAFE_CONVERSIONS,
@@ -47,6 +48,9 @@ export {
   type RecipeLineInput,
 } from './combine';
 export {
+  asWrittenTitle,
+  batchSuffix,
+  buildAsWrittenEntries,
   buildSendEntries,
   cutText,
   groupId,

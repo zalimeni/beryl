@@ -6,6 +6,7 @@ import {
   formatLineTitle,
   friendlyNumber,
   groupTitle,
+  heldLines,
   type GroceryBuyAs,
   type OpenLineInput,
   type RecipeLineInput,
@@ -320,5 +321,97 @@ describe('titles and notes', () => {
 
   it('keeps just the marker and an ellipsis when the first name is too long', () => {
     expect(formatLineNotes(['x'.repeat(600)])).toBe('via Beryl · …');
+  });
+});
+
+describe('batch (#381)', () => {
+  const pasta = (o: Partial<RecipeLineInput> = {}) =>
+    line({
+      canonicalIngredientId: 'ing-pasta',
+      ingredientName: 'pasta',
+      item: 'pasta',
+      quantity: 200,
+      unit: 'g',
+      ...o,
+    });
+
+  it.each([
+    [0.5, '100 g'],
+    [1, '200 g'],
+    [2, '400 g'],
+    [3, '600 g'],
+    [4, '800 g'],
+  ])('batch %s makes the amount %s', (batch, text) => {
+    expect(buildGroceryDraft([pasta({ batch })])[0]?.amountText).toBe(text);
+  });
+
+  it('treats an absent batch as 1', () => {
+    expect(buildGroceryDraft([pasta()])[0]?.amountText).toBe('200 g');
+  });
+
+  it('scales each line before lines combine across recipes', () => {
+    const draft = buildGroceryDraft([
+      pasta({ recipeId: 'r1', batch: 0.5 }),
+      pasta({ recipeId: 'r2', recipeTitle: 'Bake', quantity: 300, batch: 2 }),
+    ]);
+    expect(draft).toHaveLength(1);
+    expect(draft[0]?.amountText).toBe('700 g');
+    expect(draft[0]?.recipeIds).toEqual(['r1', 'r2']);
+  });
+
+  it('converts after scaling', () => {
+    const draft = buildGroceryDraft([
+      pasta({ quantity: 500, batch: 2 }),
+      pasta({ recipeId: 'r2', quantity: 1, unit: 'kg', batch: 1 }),
+    ]);
+    expect(draft[0]?.amounts).toEqual([{ unit: 'kg', quantity: 2 }]);
+  });
+
+  it('scales a range at its top, and counts', () => {
+    const eggs = line({ quantity: 2, quantityMax: 3, unit: null, batch: 2 });
+    expect(buildGroceryDraft([eggs])[0]?.amounts).toEqual([{ unit: null, quantity: 6 }]);
+  });
+
+  it('keeps a half readable', () => {
+    expect(buildGroceryDraft([line({ quantity: 3, batch: 0.5 })])[0]?.amountText).toBe('1 1/2');
+  });
+
+  it('scales a pantry amount, which is sent only when asked', () => {
+    const draft = buildGroceryDraft([
+      pasta({ buyAs: 'pantry', quantity: 1, unit: 'tsp', batch: 2 }),
+    ]);
+    expect(draft[0]?.amountText).toBe('2 tsp');
+  });
+
+  it('leaves a line with no amount alone', () => {
+    const draft = buildGroceryDraft([line({ quantity: null, batch: 3 })]);
+    expect(draft[0]?.amounts).toEqual([]);
+  });
+});
+
+describe('flagged lines in a batch (#381)', () => {
+  const flagged = (o: Partial<RecipeLineInput> = {}) =>
+    line({ flagged: true, originalText: 'bunch of asparagus', quantity: null, ...o });
+
+  it.each([
+    ['batch 2', 2, true],
+    ['batch 0.5', 0.5, true],
+    ['batch 1', 1, false],
+    ['no batch', undefined, false],
+  ])('%s holds a flagged line: %s', (_name, batch, held) => {
+    const l = flagged({ batch });
+    expect(heldLines([l])).toEqual(held ? [l] : []);
+    expect(buildGroceryDraft([l])).toHaveLength(held ? 0 : 1);
+  });
+
+  it('does not hold a line that is not flagged', () => {
+    expect(heldLines([line({ batch: 2 })])).toEqual([]);
+  });
+
+  it.each([
+    ['equipment', { reviewReason: 'equipment' }],
+    ['made in the recipe', { madeInRecipe: 'sauce' }],
+  ])('does not hold a %s line', (_name, o) => {
+    expect(heldLines([flagged({ batch: 2, ...o })])).toEqual([]);
   });
 });

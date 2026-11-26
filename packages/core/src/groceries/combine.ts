@@ -4,6 +4,7 @@
  */
 import { isEquipmentItem } from '../ingredients/equipment';
 import { singularizePhrase } from '../ingredients/singular';
+import { DEFAULT_BATCH, scaleAmount } from '../ingredients/scale';
 import { normalizeUnit } from '../ingredients/units';
 import { displayUnit } from '../ingredients/units-display';
 
@@ -36,6 +37,13 @@ export interface RecipeLineInput {
   madeInRecipe?: string | null;
   /** "Buy this instead": the person chose to buy a line made in the recipe. */
   buyInstead?: boolean;
+  /**
+   * How many times the recipe is made (#381): 0.5, 1, 2, 3, or 4. Absent
+   * means 1. The line's amount is multiplied by it before lines combine.
+   */
+  batch?: number;
+  /** The line is flagged for review (`needs_review`). Its amount cannot be trusted to scale. */
+  flagged?: boolean;
 }
 
 export interface OpenLineInput {
@@ -173,14 +181,36 @@ export function isMadeInRecipe(
 }
 
 function isSkipped(l: RecipeLineInput): boolean {
+  return isNotBought(l) || isHeldForBatch(l);
+}
+
+function isNotBought(l: RecipeLineInput): boolean {
   if (l.reviewReason === 'equipment' || isEquipmentItem(l.item)) return true;
   if (isMadeInRecipe(l)) return true;
   return !clean(l.item ?? '') && !l.canonicalIngredientId;
 }
 
+/** A flagged line in a batch other than 1: it cannot be scaled, so it waits for the person. */
+function isHeldForBatch(l: RecipeLineInput): boolean {
+  return Boolean(l.flagged) && (l.batch ?? DEFAULT_BATCH) !== DEFAULT_BATCH;
+}
+
+/**
+ * The flagged lines that a batch holds back from the draft (#381). The
+ * review asks about each: fix the line, or add it as written with the batch.
+ * Lines that are not bought anyway (equipment, made in the recipe) are not held.
+ */
+export function heldLines(lines: readonly RecipeLineInput[]): RecipeLineInput[] {
+  return lines.filter((l) => !isNotBought(l) && isHeldForBatch(l));
+}
+
+/** The line's amount at its batch. Each line is scaled and rounded on its own, then lines combine. */
 function lineAmount(l: RecipeLineInput): Amount | null {
-  const q = l.quantityMax ?? l.quantity;
-  if (q === null || !Number.isFinite(q) || q <= 0) return null;
+  const base = l.quantityMax ?? l.quantity;
+  if (base === null || !Number.isFinite(base) || base <= 0) return null;
+  // At batch 1 the amount is kept exactly. Rounding is only for scaled amounts.
+  const batch = l.batch ?? DEFAULT_BATCH;
+  const q = batch === DEFAULT_BATCH ? base : scaleAmount(base, batch);
   const raw = l.unit ? clean(l.unit) : '';
   return { quantity: q, unit: raw ? (normalizeUnit(raw) ?? raw.toLowerCase()) : null };
 }

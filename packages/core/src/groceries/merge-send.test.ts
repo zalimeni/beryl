@@ -7,6 +7,9 @@ import {
   type RecipeLineInput,
 } from './combine';
 import {
+  asWrittenTitle,
+  batchSuffix,
+  buildAsWrittenEntries,
   buildSendEntries,
   cutText,
   groupId,
@@ -423,5 +426,61 @@ describe('title and amount', () => {
     const shown = formatLineTitle(e!.title, e!.amountText);
     expect(shown.split(' · ').length).toBe(e!.amountText ? 2 : 1);
     if (e!.amountText) expect(shown.split(e!.amountText).length).toBe(2);
+  });
+});
+
+describe('flagged lines added as written (#381)', () => {
+  const written = (text: string, batch: number, recipeId = 'r1') =>
+    line({ originalText: text, batch, recipeId, flagged: true, quantity: null });
+
+  it.each([
+    [2, ' • x2'],
+    [3, ' • x3'],
+    [0.5, ' • x½'],
+  ])('batch %s adds %j', (batch, suffix) => {
+    expect(batchSuffix(batch)).toBe(suffix);
+    expect(asWrittenTitle({ originalText: 'bunch of asparagus', batch })).toBe(
+      `bunch of asparagus${suffix}`,
+    );
+  });
+
+  it('sends the text with the batch as a whole item with no amount', () => {
+    expect(buildAsWrittenEntries([written('bunch of asparagus', 2)])).toEqual([
+      {
+        canonicalIngredientId: null,
+        itemNorm: 'bunch of asparagus • x2',
+        title: 'bunch of asparagus • x2',
+        buyAs: 'whole',
+        amountText: null,
+        amounts: [],
+        recipeIds: ['r1'],
+        mergeInto: null,
+      },
+    ]);
+  });
+
+  it('keeps the suffix when long text is cut to 200', () => {
+    const title = asWrittenTitle({ originalText: 'a'.repeat(300), batch: 2 });
+    expect(Array.from(title)).toHaveLength(200);
+    expect(title.endsWith(' • x2')).toBe(true);
+  });
+
+  it('makes one entry for the same text from two recipes', () => {
+    const entries = buildAsWrittenEntries([
+      written('bunch of asparagus', 2, 'r1'),
+      written('Bunch of  asparagus', 2, 'r2'),
+    ]);
+    expect(entries).toHaveLength(1);
+    expect(entries[0]?.recipeIds).toEqual(['r1', 'r2']);
+  });
+
+  it('keeps different batches apart', () => {
+    expect(buildAsWrittenEntries([written('asparagus', 2), written('asparagus', 3)])).toHaveLength(
+      2,
+    );
+  });
+
+  it('leaves out a line with no text', () => {
+    expect(buildAsWrittenEntries([written('  ', 2)])).toEqual([]);
   });
 });
