@@ -39,6 +39,8 @@ export interface ImportParams {
   prefillUrl: string;
   /** A recipe to show first in the "To fix" list, or null. */
   pinnedRecipeId: string | null;
+  /** The one recipe the "To fix" list is limited to, or null for every recipe. */
+  onlyRecipeId: string | null;
   /** How many recipes the "To fix" list shows. */
   limit: number;
 }
@@ -46,9 +48,11 @@ export interface ImportParams {
 /** Read and check every parameter the Import page uses. */
 export function readImportParams(params: SearchParamsInput): ImportParams {
   const recipe = firstParam(params.recipe);
+  const only = firstParam(params.only);
   return {
     prefillUrl: readPrefillUrl(params.url),
     pinnedRecipeId: recipe !== undefined && UUID.test(recipe) ? recipe : null,
+    onlyRecipeId: only !== undefined && UUID.test(only) ? only : null,
     limit: parseRecipeLimit(params.limit),
   };
 }

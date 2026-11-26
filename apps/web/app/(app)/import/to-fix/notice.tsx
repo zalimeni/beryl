@@ -29,3 +29,8 @@ export function useSuccessNotice(state: FormState): void {
     if (state.status === 'success') notify(state.message);
   }, [state, notify]);
 }
+
+/** The function that shows a success message in the notice above the list. */
+export function useNotify(): (message: string) => void {
+  return useContext(NoticeContext);
+}

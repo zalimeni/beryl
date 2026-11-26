@@ -35,6 +35,7 @@ import { IMAGE_SOURCE_FIELD } from '../../../lib/recipes/images/paths';
 import { IMPORT_RUN_FIELD } from '../../../lib/import-log/ids';
 import { saveRecipeAction } from './actions';
 import { BuyAsLines } from './buy-as-lines';
+import { LineFixes } from './line-fixes';
 
 interface RecipeFormProps {
   /** Set when editing. Null creates a new recipe. */
@@ -272,6 +273,8 @@ export function RecipeForm({
         initialValue={values.buyAs}
         error={errors.buyAs}
       />
+
+      <LineFixes textareaId="ingredients" initialText={values.ingredients} />
 
       <div className="field">
         <label htmlFor="steps">Steps</label>

@@ -11,7 +11,7 @@ describe('the Import page and To fix', () => {
     expect(read(file)).not.toMatch(/ToFixSection|to-fix-heading|TO_FIX_ID/);
   });
 
-  it.each(['instagram-import.tsx', 'paprika-import.tsx', '../recipes/[id]/page.tsx'])(
+  it.each(['instagram-import.tsx', 'paprika-import.tsx'])(
     '%s links to To fix through toFixHref',
     (file) => {
       const source = read(file);
@@ -19,4 +19,10 @@ describe('the Import page and To fix', () => {
       expect(source).toContain('toFixHref()');
     },
   );
+
+  it('the recipe page shows only its own recipe in To fix', () => {
+    const source = read('../recipes/[id]/page.tsx');
+    expect(source).not.toContain('import#');
+    expect(source).toContain('recipeOnlyHref(recipe.id)');
+  });
 });

@@ -113,6 +113,8 @@ The signed-in bar does not show the name Beryl as text beside the mark. Nothing 
 
 **Sticky bar.** The bar is `position: sticky` at the top, on a phone and on a wide screen, so it stays while the page scrolls. Its band is opaque. Its layer (`z-index: 10`) is above the page and its sticky form buttons (1), and below the tab bar (20). A modal dialog opened with `showModal()` sits in the top layer, above all of these. The root `scroll-padding-top` is `--app-bar-offset` plus 8px, so a link to an anchor, such as `#to-fix`, and keyboard focus stop below the bar and not under it.
 
+**Sheet.** `components/ui/sheet.tsx` is a modal `<dialog>` opened with `showModal()`: a bottom sheet on a phone (full width, rounded top corners, safe-area padding) and a centred dialog from 40rem. Focus stays inside, Escape and a press on the backdrop close it, and its content is only drawn while it is open, so each opening starts fresh. The Fix line sheet is the first user (see [Needs attention](needs-attention.md#fix-line)).
+
 **Bar title.** Each page declares its bar title in `lib/nav/bar-title.ts`, in one list like the action list. The title is one line. A long title is cut with an ellipsis, and it never pushes the action off the screen. There are two kinds:
 
 - A fixed title (Recipes, Plan, Groceries, Import, Settings, Members, Household, Preferences, Appearance, Account, Add recipe, Edit recipe, Add a meal) is the page's `h1`. The `h1` is in the bar, and the page content does not repeat it. The page passes no `title` to `<Page>`.
