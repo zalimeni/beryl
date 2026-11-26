@@ -508,13 +508,20 @@ async function saveShared(
     throw new RequestError('server_error');
   }
   // Log the new recipe as an import run. Best effort: the recipe is saved, so
-  // a failure here is logged by code and never changes the answer.
+  // a failure here, even a thrown one, is logged by code or error name and
+  // never changes the answer.
   if (!saved.already) {
-    const logged = await deps.rpc('recipes_record_import', {
-      device_token_hash: hash,
-      recipe_id: saved.id,
-    });
-    if (!logged.ok) deps.logError('recipes record import failed', { code: logged.code });
+    try {
+      const logged = await deps.rpc('recipes_record_import', {
+        device_token_hash: hash,
+        recipe_id: saved.id,
+      });
+      if (!logged.ok) deps.logError('recipes record import failed', { code: logged.code });
+    } catch (error) {
+      deps.logError('recipes record import threw', {
+        error: error instanceof Error ? error.name : 'unknown',
+      });
+    }
   }
   return savedResponse(saved);
 }

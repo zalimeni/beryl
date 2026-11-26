@@ -19,6 +19,10 @@ The page is `/import/log`, linked from the bottom of Import. Admins and editors 
 
 The browser makes the run id (Paprika, Instagram) or the server does (link), so the batches of one run share one log entry. A recipe that an import wrote but did not change (`unchanged`) is not logged.
 
+A replace is logged only for a recipe that an earlier logged run created. A recipe from before the log has no creating run, so replacing it is not listed.
+
+Undoing a run while it is still importing is not safe to rely on: undo stamps the run, and a later batch of that run is then refused by `record_import_batch` (the run is undone), so its recipes stay unlogged. Wait for an import to finish before undoing it.
+
 ## Undo rules
 
 - Undo deletes the recipes the run **created** and that nobody changed since. A recipe has one creating run.
@@ -28,11 +32,12 @@ The browser makes the run id (Paprika, Instagram) or the server does (link), so 
 - Undo works on any run, in any order. `import_run_recipes.last_run_id` is the run that last wrote a recipe. A later replace moves it on the creating run's row, which is how undo sees it.
 - A deleted recipe takes its lines, planned meals, cooked meals, grocery links, and To fix items with it (the existing cascades). Its picture files are deleted after the rows are gone.
 - Catalog ingredients that the run recorded are deleted too, when nothing else uses them: no remaining recipe line, alias, preference, or grocery row. Starter entries and entries another recipe uses stay.
+- The confirm step counts planned and cooked meals for the untouched recipes only. Ticked recipes are deleted with theirs too.
 - Undo is one database transaction. A run may be undone again while a created recipe of it is still in the book.
 
 ### Catalog ingredients in the log
 
-Today no importer creates a catalog entry: they only match. Entries come from "New ingredient" in To fix. So a run's list is usually empty. The log records an entry when it was created at or after the earliest recipe the run created, and one of the run's recipes uses it. Entries a person adds later in To fix are not recorded. The catalog cleanup page (part 2) is for those.
+Today no importer creates a catalog entry: they only match. Entries come from "New ingredient" in To fix. So a run's list is usually empty. The log records an entry when it was created at or after the recipe that uses it (per recipe, not per run). Entries a person adds later in To fix are not recorded. The catalog cleanup page (part 2) is for those.
 
 ## Tables
 
@@ -42,17 +47,17 @@ Today no importer creates a catalog entry: they only match. Entries come from "N
 | `import_run_recipes`     | A recipe the run `created` or `replaced`, with `last_run_id`. `recipe_id` becomes null when the recipe is deleted, so counts stay true. |
 | `import_run_ingredients` | The catalog entries the run recorded.                                                                                                   |
 
-All three have row-level security. Admins and editors read them. They insert in a column-limited way, into runs they started. Nobody can update the undo fields or delete a row through the API. `anon` and `service_role` have no rights on the tables.
+All three have row-level security. Admins and editors read them. Nobody writes them directly: every write goes through the definer functions below, so a log row cannot be forged for a recipe a run never made. `anon` and `service_role` have no rights on the tables.
 
 ## Functions
 
-| Function                                               | Mode    | Who                             | Does                                                                                                      |
-| ------------------------------------------------------ | ------- | ------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `record_import_batch`                                  | invoker | `authenticated`                 | Logs one batch. Row-level security decides who may. Called by the importers' server actions, best effort. |
-| `import_run_preview`                                   | definer | `authenticated` (admin, editor) | The confirm step's numbers.                                                                               |
-| `undo_import_run`                                      | definer | `authenticated` (admin, editor) | Undoes a run in one transaction. Returns the removed recipe ids.                                          |
-| `recipes_record_import`                                | definer | `service_role` only             | For the Add recipes Edge Function: checks the device, logs a recipe made in the last ten minutes.         |
-| `import_run_state`, `import_run_removable_ingredients` | definer | nobody (owner)                  | Internal. `import_run_state` is the one definition of "changed since".                                    |
+| Function                                               | Mode    | Who                             | Does                                                                                                                                                                                                                                                              |
+| ------------------------------------------------------ | ------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `record_import_batch`                                  | definer | `authenticated` (admin, editor) | Logs one batch, into the caller's own open run. A created recipe must be under ten minutes old with no creating row; a replaced one must have a creating row and have been written in the last ten minutes. Called by the importers' server actions, best effort. |
+| `import_run_preview`                                   | definer | `authenticated` (admin, editor) | The confirm step's numbers.                                                                                                                                                                                                                                       |
+| `undo_import_run`                                      | definer | `authenticated` (admin, editor) | Undoes a run in one transaction. Returns the removed recipe ids.                                                                                                                                                                                                  |
+| `recipes_record_import`                                | definer | `service_role` only             | For the Add recipes Edge Function: checks the device, logs a recipe made in the last ten minutes.                                                                                                                                                                 |
+| `import_run_state`, `import_run_removable_ingredients` | definer | nobody (owner)                  | Internal. `import_run_state` is the one definition of "changed since".                                                                                                                                                                                            |
 
 Undo is a definer function because it writes the undo fields, which no API role may write, and deletes across recipes and the catalog. It checks `current_member_role()` itself. Every function revokes execute from `public` and `anon` and grants exactly the roles above.
 

@@ -111,7 +111,13 @@ describe('access', () => {
         run1,
         [r(1)],
       ]),
-    ).not.toBe('ok');
+    ).toBe(INSUFFICIENT_PRIVILEGE);
+    expect(
+      await code(anon, `select public.record_import_batch($1,'paprika',null,$2,'{}')`, [
+        run1,
+        [r(1)],
+      ]),
+    ).toBe(INSUFFICIENT_PRIVILEGE);
     expect(await code(actors.outsider, `select public.undo_import_run($1)`, [run1])).toBe(
       INSUFFICIENT_PRIVILEGE,
     );
@@ -138,6 +144,83 @@ describe('access', () => {
         [r(2)],
       ]),
     ).toBe(NOT_FOUND);
+  });
+});
+
+describe('forged log rows', () => {
+  const direct: [string, string][] = [
+    ['insert a run', `insert into public.import_runs (id, source) values ('${run2}', 'paprika')`],
+    [
+      'insert a created row',
+      `insert into public.import_run_recipes (run_id, recipe_id, kind, last_run_id)
+       values ('${run1}', '${r(1)}', 'created', '${run1}')`,
+    ],
+    [
+      'insert a recorded ingredient',
+      `insert into public.import_run_ingredients (run_id, ingredient_id)
+       values ('${run1}', '${ing(1)}')`,
+    ],
+    ['update last_run_id', `update public.import_run_recipes set last_run_id = '${run1}'`],
+    ['delete a link', `delete from public.import_run_recipes`],
+  ];
+
+  it.each(direct)('refuses an editor to %s directly', async (_label, sql) => {
+    await addRecipes(1);
+    await db.query(`insert into public.canonical_ingredients (id, name) values ($1, 'x')`, [
+      ing(1),
+    ]);
+    await record(actors.editor, run1, [r(1)]);
+    expect(await code(actors.editor, sql)).toBe(INSUFFICIENT_PRIVILEGE);
+    expect(await code(actors.admin, sql)).toBe(INSUFFICIENT_PRIVILEGE);
+  });
+
+  it('does not log a recipe made before the run as created', async () => {
+    await addRecipes(1, 2);
+    await db.query(
+      `update public.recipes set created_at = now() - interval '1 hour' where id = $1`,
+      [r(1)],
+    );
+    await record(actors.editor, run1, [r(1), r(2)]);
+    const logged = await q(actors.admin, `select recipe_id from public.import_run_recipes`);
+    expect(logged).toEqual([{ recipe_id: r(2) }]);
+    expect((await undo(actors.editor, run1)).removed).toEqual([r(2)]);
+    expect(await remaining()).toEqual([r(1)]);
+  });
+
+  it('does not take a recipe another run created', async () => {
+    await addRecipes(1);
+    await record(actors.admin, run1, [r(1)]);
+    await record(actors.editor, run2, [r(1)]);
+    expect(await q(actors.admin, `select run_id from public.import_run_recipes`)).toEqual([
+      { run_id: run1 },
+    ]);
+  });
+
+  it('logs a replaced recipe only when it has a creating row and was just written', async () => {
+    await addRecipes(1, 3);
+    // Recipe 2 was written an hour ago (the update trigger would reset updated_at).
+    await db.query(
+      `insert into public.recipes (id, title, updated_at)
+       values ($1, 'Recipe 2', now() - interval '1 hour')`,
+      [r(2)],
+    );
+    await record(actors.admin, run1, [r(1), r(2)]);
+    await record(actors.editor, run2, [], [r(1), r(2), r(3)]);
+    const logged = await q(
+      actors.admin,
+      `select recipe_id, kind from public.import_run_recipes where run_id = $1`,
+      [run2],
+    );
+    expect(logged).toEqual([{ recipe_id: r(1), kind: 'replaced' }]);
+    const moved = await q(
+      actors.admin,
+      `select recipe_id, last_run_id from public.import_run_recipes where kind = 'created'
+       order by recipe_id`,
+    );
+    expect(moved).toEqual([
+      { recipe_id: r(1), last_run_id: run2 },
+      { recipe_id: r(2), last_run_id: run1 },
+    ]);
   });
 });
 
@@ -371,6 +454,39 @@ describe('catalog ingredients', () => {
     const result = await undo(actors.admin, run1);
     expect(result.removed).toEqual([]);
     expect(await names()).toHaveLength(4);
+  });
+});
+
+describe('ingredient window', () => {
+  it('records an entry only when it is no older than the recipe that uses it', async () => {
+    await addRecipes(1, 2);
+    await db.query(
+      `update public.recipes set created_at = now() - interval '5 minutes' where id = $1`,
+      [r(1)],
+    );
+    // Older than recipe 2, newer than recipe 1: a run-wide window would take it.
+    await db.query(
+      `insert into public.canonical_ingredients (id, name, created_at)
+       values ($1, 'older than its recipe', now() - interval '2 minutes')`,
+      [ing(1)],
+    );
+    await db.query(`insert into public.canonical_ingredients (id, name) values ($1, 'new')`, [
+      ing(2),
+    ]);
+    for (const [recipe, ingredient] of [
+      [2, 1],
+      [2, 2],
+    ] as const) {
+      await db.query(
+        `insert into public.recipe_ingredients (recipe_id, position, original_text, canonical_ingredient_id)
+         values ($1, $2, 'x', $3)`,
+        [r(recipe), ingredient, ing(ingredient)],
+      );
+    }
+    await record(actors.admin, run1, [r(1), r(2)]);
+    expect(
+      await q(actors.admin, `select ingredient_id from public.import_run_ingredients`),
+    ).toEqual([{ ingredient_id: ing(2) }]);
   });
 });
 

@@ -151,6 +151,24 @@ describe('a recipe link', () => {
     expect(logs).toEqual([{ event: 'recipes record import failed', fields: { code: '57014' } }]);
   });
 
+  it('still answers "saved" when the import log call throws', async () => {
+    const logs: unknown[] = [];
+    const handler = createRecipesHandler({
+      rpc: async (fn) => {
+        if (fn === 'recipes_record_import') throw new TypeError('network down with a secret');
+        return DEFAULT_ANSWERS[fn];
+      },
+      fetchPage: async () => page(RECIPE_PAGE),
+      logError: (event, fields) => logs.push({ event, fields }),
+    });
+    const response = await handler(post({ url: PAGE_URL }));
+    expect(response.status).toBe(200);
+    expect(await read(response)).toMatchObject({ ok: true, result: 'saved' });
+    expect(logs).toEqual([
+      { event: 'recipes record import threw', fields: { error: 'TypeError' } },
+    ]);
+  });
+
   it('does not log a recipe that was already saved', async () => {
     const { handler, calls } = setup(page(RECIPE_PAGE), {
       recipes_begin: { ok: true, data: { existing: { id: RECIPE_ID, title: 'Old soup' } } },

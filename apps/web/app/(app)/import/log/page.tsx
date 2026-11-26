@@ -133,7 +133,10 @@ async function ConfirmUndo({ runId }: { runId: string }) {
               {REASON_LABELS[recipe.reason] ?? 'changed'})
             </label>
           ))}
-          <p className="hint">The count above leaves out any you tick.</p>
+          <p className="hint">
+            The count above is for the untouched recipes. Any you tick are deleted too, with their
+            planned and cooked meals.
+          </p>
         </fieldset>
       ) : null}
       <SubmitButton pendingLabel="Undoing">Delete and undo</SubmitButton>{' '}

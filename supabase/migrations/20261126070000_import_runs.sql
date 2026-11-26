@@ -15,10 +15,11 @@
 -- - Catalog ingredients that the run created and that nothing else uses
 --   are deleted with it.
 --
--- Writes by the web app go through record_import_batch() (security invoker,
--- so row-level security decides). The Add recipes Edge Function has its own
--- security definer function, recipes_record_import(). Undo is security
--- definer (see undo_import_run).
+-- No API role writes the log tables. The web app logs through
+-- record_import_batch() and the Add recipes Edge Function through
+-- recipes_record_import(), both security definer, and undo is
+-- undo_import_run(), also security definer. Each checks its caller and
+-- what it is asked to log.
 
 -- ---------------------------------------------------------------------
 -- Tables
@@ -111,59 +112,33 @@ revoke all on table public.import_runs, public.import_run_recipes, public.import
   from anon, authenticated, service_role;
 grant select on table public.import_runs, public.import_run_recipes,
   public.import_run_ingredients to authenticated;
-grant insert (id, source, label) on table public.import_runs to authenticated;
-grant insert (run_id, recipe_id, kind, last_run_id) on table public.import_run_recipes
-  to authenticated;
-grant update (last_run_id) on table public.import_run_recipes to authenticated;
-grant insert (run_id, ingredient_id) on table public.import_run_ingredients to authenticated;
+-- Select only. Every write goes through the security definer functions
+-- below, which check the caller, the run, and the recipes. A direct insert
+-- could forge a log row for a recipe the run never made, and undo would then
+-- delete it.
 
 create policy import_runs_select_admin_editor on public.import_runs
   for select to authenticated
   using ((select public.current_member_role()) in ('admin', 'editor'));
-create policy import_runs_insert_admin_editor on public.import_runs
-  for insert to authenticated
-  with check (
-    (select public.current_member_role()) in ('admin', 'editor')
-    and created_by = (select auth.uid())
-  );
-
 create policy import_run_recipes_select_admin_editor on public.import_run_recipes
   for select to authenticated
   using ((select public.current_member_role()) in ('admin', 'editor'));
-create policy import_run_recipes_insert_admin_editor on public.import_run_recipes
-  for insert to authenticated
-  with check (
-    (select public.current_member_role()) in ('admin', 'editor')
-    and exists (
-      select 1 from public.import_runs as r
-      where r.id = run_id and r.created_by = (select auth.uid())
-    )
-  );
-create policy import_run_recipes_update_admin_editor on public.import_run_recipes
-  for update to authenticated
-  using ((select public.current_member_role()) in ('admin', 'editor'))
-  with check ((select public.current_member_role()) in ('admin', 'editor'));
-
 create policy import_run_ingredients_select_admin_editor on public.import_run_ingredients
   for select to authenticated
   using ((select public.current_member_role()) in ('admin', 'editor'));
-create policy import_run_ingredients_insert_admin_editor on public.import_run_ingredients
-  for insert to authenticated
-  with check (
-    (select public.current_member_role()) in ('admin', 'editor')
-    and exists (
-      select 1 from public.import_runs as r
-      where r.id = run_id and r.created_by = (select auth.uid())
-    )
-  );
 
 -- ---------------------------------------------------------------------
 -- record_import_batch (web app)
 -- ---------------------------------------------------------------------
 
--- Security invoker: the inserts and the last_run_id update run as the
--- caller, so only admin and editor members can log, and only into a run
--- they started. A run id comes from the caller, so a run can take many
+-- Security definer, because no API role may write the log tables. It checks
+-- the caller itself, first: admin or editor only. The run must be the
+-- caller's own, of this source, and not undone. A created recipe must have
+-- been made in the last ten minutes and have no creating row yet (as in
+-- recipes_record_import), so a recipe that was already there cannot be put
+-- into a run and then undone. A replaced recipe must already have a creating
+-- row and have been written in the last ten minutes. last_run_id is set
+-- only here. A run id comes from the caller, so a run can take many
 -- batches. A repeated batch changes nothing.
 create function public.record_import_batch(
   p_run_id uuid,
@@ -175,12 +150,14 @@ create function public.record_import_batch(
 returns void
 language plpgsql
 volatile
-security invoker
+security definer
 set search_path = ''
 as $$
-declare
-  window_start timestamptz;
 begin
+  if (select public.current_member_role()) is null
+     or (select public.current_member_role()) not in ('admin', 'editor') then
+    raise exception 'not allowed' using errcode = '42501';
+  end if;
   if p_run_id is null then
     raise exception 'run id is required' using errcode = '22023';
   end if;
@@ -189,8 +166,8 @@ begin
     raise exception 'too many recipes in one batch' using errcode = '22023';
   end if;
 
-  insert into public.import_runs (id, source, label)
-  values (p_run_id, p_source, nullif(p_label, ''))
+  insert into public.import_runs (id, source, label, created_by)
+  values (p_run_id, p_source, nullif(p_label, ''), (select auth.uid()))
   on conflict (id) do nothing;
 
   -- The run must be the caller's own, of this source, and not undone.
@@ -208,12 +185,24 @@ begin
   select p_run_id, rec.id, 'created', p_run_id
   from public.recipes as rec
   where rec.id = any (coalesce(p_created, '{}'))
+    and rec.created_at > pg_catalog.now() - interval '10 minutes'
+    and not exists (
+      select 1 from public.import_run_recipes as c
+      where c.recipe_id = rec.id and c.kind = 'created'
+    )
   on conflict do nothing;
 
+  -- Only a recipe that has a creating row can be replaced into the log, and
+  -- only one written just now.
   insert into public.import_run_recipes (run_id, recipe_id, kind, last_run_id)
   select p_run_id, rec.id, 'replaced', p_run_id
   from public.recipes as rec
   where rec.id = any (coalesce(p_replaced, '{}'))
+    and rec.updated_at > pg_catalog.now() - interval '10 minutes'
+    and exists (
+      select 1 from public.import_run_recipes as c
+      where c.recipe_id = rec.id and c.kind = 'created'
+    )
   on conflict do nothing;
 
   -- A later run wrote these recipes: their creating run no longer owns them.
@@ -221,29 +210,27 @@ begin
   set last_run_id = p_run_id
   where l.kind = 'created'
     and l.run_id <> p_run_id
-    and l.recipe_id = any (coalesce(p_replaced, '{}'));
+    and l.recipe_id in (
+      select r.recipe_id from public.import_run_recipes as r
+      where r.run_id = p_run_id and r.kind = 'replaced'
+    );
 
-  -- Ingredients that came into being with the recipes this batch created.
-  select pg_catalog.min(rec.created_at) into window_start
+  -- Ingredients that came into being with the recipe that uses them: the
+  -- entry is no older than that recipe.
+  insert into public.import_run_ingredients (run_id, ingredient_id)
+  select distinct p_run_id, ci.id
   from public.import_run_recipes as l
   join public.recipes as rec on rec.id = l.recipe_id
-  where l.run_id = p_run_id and l.kind = 'created';
-
-  if window_start is not null then
-    insert into public.import_run_ingredients (run_id, ingredient_id)
-    select distinct p_run_id, ci.id
-    from public.import_run_recipes as l
-    join public.recipe_ingredients as ri on ri.recipe_id = l.recipe_id
-    join public.canonical_ingredients as ci on ci.id = ri.canonical_ingredient_id
-    where l.run_id = p_run_id
-      and l.kind = 'created'
-      and ci.created_at >= window_start
-    on conflict do nothing;
-  end if;
+  join public.recipe_ingredients as ri on ri.recipe_id = rec.id
+  join public.canonical_ingredients as ci on ci.id = ri.canonical_ingredient_id
+  where l.run_id = p_run_id
+    and l.kind = 'created'
+    and ci.created_at >= rec.created_at
+  on conflict do nothing;
 end;
 $$;
 comment on function public.record_import_batch(uuid, text, text, uuid[], uuid[]) is
-  'Logs one batch of an import run (a blank label is stored as null): starts the run if it is new, records the recipes it created and replaced (at most 1000 each), moves last_run_id on recipes it replaced, and records catalog ingredients that appeared with the created recipes. Runs as the caller, so row-level security applies. Raises P0002 when the run is not the caller''s or was undone.';
+  'Logs one batch of an import run (a blank label is stored as null). Admin or editor only (42501). Starts the run if it is new; P0002 when the run is not the caller''s, of another source, or undone. Records created recipes (at most 1000) only when made in the last ten minutes with no creating row; records replaced recipes only when they have a creating row and were written in the last ten minutes, and moves last_run_id on that creating row. Records the catalog ingredients each created recipe uses that are no older than that recipe.';
 
 revoke execute on function public.record_import_batch(uuid, text, text, uuid[], uuid[])
   from public, anon, service_role;
