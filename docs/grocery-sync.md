@@ -77,6 +77,15 @@ Skipped component lines show in a collapsed "Made in the recipe" list under the 
 7. **Recipes.** The group keeps the list of recipes it serves.
 8. **Pantry total.** A `pantry` group keeps its combined amount, so the review step can show it. The line carries it only when the person ticks "include amount".
 
+### Batch size
+
+A batch (#381) is a factor of ½, 1, 2, 3, or 4 for a recipe. It comes from the review address (`?batch=<recipe id>:<n>,...`), which the recipe page sets from its chip and the plan sets from each planned meal. The page and the send action read it the same way, and the server checks every value against the five sizes.
+
+- **Scale, then combine.** Each recipe line's amount is multiplied by its recipe's batch before lines are grouped and summed (`lineAmount` in `combine.ts`). So two recipes with the same measured ingredient combine after scaling: 200 g at ×½ and 300 g at ×2 give 700 g. Safe unit conversions happen after scaling. Scaled amounts round with `scaleAmount` (the same steps as the recipe page); at ×1 the amount is untouched.
+- **Kinds.** `measured` and `whole` groups carry the scaled amounts. A `pantry` group sends no amount unless "include amount" is ticked, and then it is the scaled amount. Nothing about the kind rules changes.
+- **Flagged lines.** A flagged line (`needs_review`) that has an amount cannot be scaled safely. At a batch other than 1 it is held out of the draft, and the review shows it under "Cannot scale" with two actions. **Fix line** opens the Fix line sheet on the recipe page (`fixLineHref`). **Add as written** sends the line's text with the batch appended, such as `bunch of asparagus • x2` (`x½` for a half), as a `whole` item with no amount. A line that is not chosen is not sent, and the page says so. The choice is sent as `asWritten` (recipe id and position), and the server checks again that the line is still held. A flagged line with no amount ("salt to taste") has nothing to scale and is sent as before. Equipment and made-in-recipe lines are never held.
+- **Send function.** `grocery_queue_send` is unchanged: it stores the amounts it is given.
+
 ### 3. Compare with open Beryl lines
 
 Beryl looks only at its own open lines (states `pending`, `claimed`, `on_list`). It never looks at hand-added items.

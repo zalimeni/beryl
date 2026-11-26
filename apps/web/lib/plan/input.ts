@@ -1,6 +1,6 @@
 // Reads and checks the plan forms. Pure.
 
-import { isPlanDate } from '@beryl/core';
+import { BATCHES, isPlanDate } from '@beryl/core';
 import { DAY_OFF, canHoldNote, cleanNote } from './notes';
 import { isPlanSlot, type PlanSlot } from './options';
 
@@ -20,6 +20,7 @@ export type AddInput =
     };
 export type AddExtraInput = { readonly mealId: string; readonly recipeId: string };
 export type SwapInput = { readonly entryId: string; readonly recipeId: string };
+export type BatchInput = { readonly entryId: string; readonly batch: number };
 export type RemoveInput = { readonly entryId: string };
 
 export type Parsed<T> =
@@ -86,4 +87,12 @@ export function parseRemoveInput(formData: FormData): Parsed<RemoveInput> {
   const entryId = text(formData, 'entry_id');
   if (!isUuid(entryId)) return { ok: false, message: BAD_FORM };
   return { ok: true, value: { entryId } };
+}
+
+/** The batch form: the planned meal and one of the five batch sizes. */
+export function parseBatchInput(formData: FormData): Parsed<BatchInput> {
+  const entryId = text(formData, 'entry_id');
+  const batch = Number(text(formData, 'batch'));
+  if (!isUuid(entryId) || !BATCHES.includes(batch)) return { ok: false, message: BAD_FORM };
+  return { ok: true, value: { entryId, batch } };
 }

@@ -133,7 +133,7 @@ Goal: send a recipe's ingredients to the household's Reminders list. Design: [Gr
 | Step | What the person does                                                                                                     | Page                      | Taps | State                                                                                |
 | ---- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------- | ---- | ------------------------------------------------------------------------------------ |
 | 0    | Once per phone: install the Shortcut, paste the token, and pick the Reminders list.                                      | iOS Shortcuts             | n/a  | Planned: #19. Spike: #124.                                                           |
-| 1    | On a recipe, press "Add to groceries".                                                                                   | `/recipes/[id]`           | 1    | Exists: #22.                                                                         |
+| 1    | On a recipe, pick a batch if needed, then press "Add to groceries".                                                      | `/recipes/[id]`           | 1    | Exists: #22. Batch: #381.                                                            |
 | 2    | Check the list: pantry items are unticked and show the total needed, amounts can be edited, "Not sure" items get a kind. | `/groceries/review`       | 1–3  | Exists: #22 (page), #294 (combine), #293 (kinds).                                    |
 | 3    | Press "Send to list". Beryl queues one line per ingredient, combined with lines already waiting.                         | `/groceries/review`       | 1    | Exists: #22, #296.                                                                   |
 | 4    | Press "Send now" and pick "Beryl to Groceries". It adds the lines, marked "via Beryl", and confirms them.                | iOS Shortcut              | 1    | Planned: #126 (pull), #127 (routes), #19 (Shortcut).                                 |
@@ -174,6 +174,7 @@ Goal: choose meals for the week and see what was cooked.
 | 4    | Mark a meal as cooked. Compare plan and actual. | `/plan` | 1    | Exists. Not checked on a phone.                                                                        |
 | 5    | Add a side or a dessert to a meal.              | `/plan` | 3    | Exists (#307). Not checked on a phone.                                                                 |
 | 6    | Add the week's ingredients to the grocery list. | `/plan` | 2    | Exists (#299): "Add the week to groceries" opens the review for the week's uncooked meals, extras too. |
+| 7    | Make a meal in a bigger or smaller batch.       | `/plan` | 2    | Exists (#381): the batch multiplies the amounts that go to groceries. Not checked on a phone.          |
 
 Done when: a person plans seven dinners, sends the ingredients to the list, and later marks meals as cooked.
 

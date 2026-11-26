@@ -783,6 +783,7 @@ export type Database = {
       };
       plan_entries: {
         Row: {
+          batch: number;
           created_at: string;
           id: string;
           is_extra: boolean | null;
@@ -797,6 +798,7 @@ export type Database = {
           updated_at: string;
         };
         Insert: {
+          batch?: number;
           created_at?: string;
           id?: string;
           is_extra?: never;
@@ -811,6 +813,7 @@ export type Database = {
           updated_at?: string;
         };
         Update: {
+          batch?: number;
           created_at?: string;
           id?: string;
           is_extra?: never;

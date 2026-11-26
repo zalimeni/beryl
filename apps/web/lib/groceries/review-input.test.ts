@@ -7,7 +7,10 @@ import {
 import { describe, expect, it } from 'vitest';
 import { collectChoices } from './review-view';
 import {
+  applyBatches,
   applyPicks,
+  batchParam,
+  parseBatches,
   parseRecipeIds,
   parseReviewInput,
   planSend,
@@ -91,7 +94,10 @@ describe('parseReviewInput', () => {
       picks: [{ recipeId: A, position: 1, kind: 'whole' }],
       choices: { g: { ticked: true, includeAmount: false, amountText: null } },
     };
-    expect(parseReviewInput(raw)).toEqual({ ok: true, value: { ...raw, buyInstead: [] } });
+    expect(parseReviewInput(raw)).toEqual({
+      ok: true,
+      value: { ...raw, buyInstead: [], batches: {}, asWritten: [] },
+    });
   });
 });
 
@@ -258,5 +264,116 @@ describe('buy instead', () => {
     ['a bad position', [{ recipeId: A2, position: 1.5 }]],
   ])('refuses %s', (_name, buyInstead) => {
     expect(parseReviewInput({ ...base, buyInstead }).ok).toBe(false);
+  });
+});
+
+describe('batches (#381)', () => {
+  it.each([
+    ['one', `${A}:2`, { [A]: 2 }],
+    ['a half', `${A}:0.5`, { [A]: 0.5 }],
+    ['two', `${A}:2,${B}:4`, { [A]: 2, [B]: 4 }],
+    ['batch 1 is the default', `${A}:1`, {}],
+    ['a size that is not offered', `${A}:5`, {}],
+    ['not a number', `${A}:x`, {}],
+    ['a recipe that is not in the review', `9f2b8c1e-5d4a-4e7b-9a60-1c2d3e4f5a6b:2`, {}],
+    ['extra parts', `${A}:2:3`, {}],
+    ['upper case id', `${A.toUpperCase()}:3`, { [A]: 3 }],
+    ['missing', undefined, {}],
+  ])('parses %s', (_n, value, expected) => {
+    expect({ ...parseBatches(value, [A, B]) }).toEqual(expected);
+  });
+
+  it('writes the address value and skips batch 1', () => {
+    expect(batchParam({ [A]: 2, [B]: 1 })).toBe(`${A}:2`);
+    expect(batchParam({})).toBe('');
+  });
+
+  it('sets the batch on each line from its recipe', () => {
+    const out = applyBatches([line({ recipeId: A }), line({ recipeId: B })], { [A]: 2 });
+    expect(out.map((l) => l.batch)).toEqual([2, 1]);
+  });
+
+  it.each([
+    [{ [A]: 2 }, true],
+    [{ [A]: 5 }, false],
+    [{ [A]: '2' }, false],
+    [{ [B]: 2 }, false],
+  ])('checks batches %j: %s', (batches, ok) => {
+    const raw = { recipeIds: [A], picks: [], choices: {}, batches };
+    expect(parseReviewInput(raw).ok).toBe(ok);
+  });
+
+  it('checks the as-written list', () => {
+    const base = { recipeIds: [A], picks: [], choices: {} };
+    expect(parseReviewInput({ ...base, asWritten: [{ recipeId: A, position: 1 }] }).ok).toBe(true);
+    expect(parseReviewInput({ ...base, asWritten: [{ recipeId: B, position: 1 }] }).ok).toBe(false);
+    expect(parseReviewInput({ ...base, asWritten: [{ recipeId: A, position: 1.5 }] }).ok).toBe(
+      false,
+    );
+    expect(parseReviewInput({ ...base, asWritten: 'x' }).ok).toBe(false);
+  });
+});
+
+describe('planSend with a batch (#381)', () => {
+  const ticked = { ticked: true, includeAmount: false, amountText: null };
+  const pasta = (o: Partial<RecipeLineInput> = {}) =>
+    line({
+      canonicalIngredientId: 'pasta',
+      ingredientName: 'pasta',
+      item: 'pasta',
+      quantity: 200,
+      unit: 'g',
+      ...o,
+    });
+
+  it('sends scaled amounts, combined across recipes', () => {
+    const lines = [
+      pasta({ recipeId: A, position: 0 }),
+      pasta({ recipeId: B, position: 0, quantity: 300 }),
+    ];
+    const id = groupId(buildGroceryDraft(lines)[0]!);
+    const r = planSend(lines, [], {
+      picks: [],
+      choices: { [id]: ticked },
+      batches: { [A]: 0.5, [B]: 2 },
+    });
+    expect(r.build).toMatchObject({ ok: true, entries: [{ amountText: '700 g' }] });
+  });
+
+  const flagged = line({
+    canonicalIngredientId: null,
+    ingredientName: null,
+    item: null,
+    originalText: '1 bunch of asparagus',
+    quantity: 1,
+    buyAs: null,
+    flagged: true,
+  });
+
+  it('adds a flagged line as written with the batch when chosen', () => {
+    const r = planSend([flagged], [], {
+      picks: [],
+      choices: {},
+      batches: { [A]: 2 },
+      asWritten: [{ recipeId: A, position: 0 }],
+    });
+    expect(r.build).toMatchObject({
+      ok: true,
+      entries: [{ title: '1 bunch of asparagus • x2', buyAs: 'whole', recipeIds: [A] }],
+    });
+  });
+
+  it('sends nothing for a flagged line that was not chosen', () => {
+    const r = planSend([flagged], [], { picks: [], choices: {}, batches: { [A]: 2 } });
+    expect(r.build).toMatchObject({ ok: true, entries: [] });
+  });
+
+  it('ignores an as-written choice at batch 1, where the line is not held', () => {
+    const r = planSend([flagged], [], {
+      picks: [],
+      choices: {},
+      asWritten: [{ recipeId: A, position: 0 }],
+    });
+    expect(r.build).toMatchObject({ ok: true, entries: [] });
   });
 });
