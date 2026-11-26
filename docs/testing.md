@@ -17,6 +17,16 @@ The browser tests never touch production. They run against a Vercel preview that
 
 The workflow skips, and passes, with a notice while the `VERCEL_AUTOMATION_BYPASS_SECRET` repository secret is not set.
 
+### Forks
+
+For `deployment_status`, GitHub takes the workflow file from the deployed commit. So a pull request from a fork that Vercel builds could carry its own `e2e.yml`, `package.json` scripts, or tests, and try to read the bypass secret. The secret opens every protected deployment of the project. Defences, in layers:
+
+1. **Guard step.** The first step runs before checkout and runs no repository code. It uses `gh api` with `GITHUB_TOKEN` to list the pull requests for the deployed commit and to check the commit heads a branch of this repository. It skips the job if any pull request comes from a fork, if the commit is on no branch here, or if a lookup fails.
+2. **Secret scope.** `VERCEL_AUTOMATION_BYPASS_SECRET` is not in the job env. Only the setup check and the step that runs the journeys get it, both after the guard. `pnpm install` and the browser install never see it.
+3. **Environment `e2e`.** The job declares `environment: e2e`. This is the only layer that holds against a fork that edits the workflow to remove the guard. Once the secret is an environment secret, a workflow that does not name the environment cannot read it, and required reviewers can stop a run that does.
+
+Layer 1 is only as good as the workflow file. A fork can edit it away. Layers 2 and 3 are why the secret should live in the environment, not the repository. Until the owner does that (see the owner steps), a hostile fork workflow can still read the repository secret. While the repository is private, only our own branches deploy, which is today's case.
+
 ## The seed
 
 `supabase/seed.sql` adds synthetic data only:
@@ -89,7 +99,8 @@ An agent in a cloud session can run the same commands. Put the secret in the ses
 2. **Supabase dashboard:** connect the Vercel integration so previews get the branch keys. Check that Auth on preview branches allows email and password sign-in.
 3. **Vercel:** in the project's Deployment Protection settings, create a Protection Bypass for Automation secret.
 4. **GitHub:** add that secret to the repository's Actions secrets as `VERCEL_AUTOMATION_BYPASS_SECRET`.
-5. Optional, for agents in a cloud session: set the same secret in the session environment.
+5. **GitHub, fork safety:** create the environment `e2e` (Settings, Environments). Move `VERCEL_AUTOMATION_BYPASS_SECRET` from the repository secrets into it. Add yourself as a required reviewer, and limit deployment branches if you like. Then rotate the secret in Vercel. Do this before the repository goes public.
+6. Optional, for agents in a cloud session: set the same secret in the session environment.
 
 Cost: a preview branch bills by the hour while it exists. Branches pause or go when the pull request closes.
 

@@ -7,6 +7,12 @@ name: E2E
 # at the Supabase preview branch of the pull request, which has the seed
 # data. Production is never a target: the job runs only for the Preview
 # environment.
+#
+# Fork safety (#402). The first step decides whether the deployed commit
+# belongs to this repository, using only the GitHub API. Nothing is checked
+# out and no repository code runs before it. The bypass secret is given only
+# to the steps that use it. See "Forks" in docs/testing.md for what this
+# does and does not protect.
 
 on:
   deployment_status:
@@ -26,17 +32,52 @@ jobs:
       github.event.deployment_status.environment == 'Preview'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # The owner can scope the secret to this environment and add required
+    # reviewers (docs/testing.md). Until then the repository secret is used.
+    environment: e2e
     env:
       # Values pass through the environment, never into the script text.
+      # The bypass secret is deliberately not here: only the steps that
+      # need it get it.
       E2E_BASE_URL: ${{ github.event.deployment_status.target_url }}
-      VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
       E2E_ALLOW_WRITES: 'true'
       NEXT_TELEMETRY_DISABLED: '1'
     steps:
+      # Runs before checkout and runs no repository code. Allow only a commit
+      # that is on a branch of this repository. Fail closed: any API error,
+      # a fork pull request, or no match skips the job.
+      - name: Guard against fork commits
+        id: guard
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.event.deployment.sha }}
+        run: |
+          set -euo pipefail
+          skip() {
+            echo "allowed=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=E2E skipped::$1"
+            exit 0
+          }
+          [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || skip "Deployment commit is not a full SHA."
+          prs=$(gh api "repos/$REPO/commits/$SHA/pulls" --paginate) || skip "Could not look up pull requests."
+          # Any pull request from a fork that contains this commit.
+          forks=$(jq -s --arg repo "$REPO" '[.[][] | select(.head.repo == null or .head.repo.full_name != $repo)] | length' <<<"$prs")
+          [ "$forks" = "0" ] || skip "Commit belongs to a pull request from a fork."
+          own=$(jq -s --arg repo "$REPO" --arg sha "$SHA" '[.[][] | select(.head.repo.full_name == $repo and .head.sha == $sha)] | length' <<<"$prs")
+          branches=$(gh api "repos/$REPO/commits/$SHA/branches-where-head" --jq 'length') || skip "Could not look up branches."
+          if [ "$own" = "0" ] && [ "$branches" = "0" ]; then
+            skip "Commit is not the head of a branch in this repository."
+          fi
+          echo "allowed=true" >> "$GITHUB_OUTPUT"
+
       # Skip cleanly until the owner has set the bypass secret. Without it a
       # protected preview answers every request with a login page.
       - name: Check setup
         id: setup
+        if: steps.guard.outputs.allowed == 'true'
+        env:
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
         run: |
           if [ -z "$VERCEL_AUTOMATION_BYPASS_SECRET" ]; then
             echo "run=false" >> "$GITHUB_OUTPUT"
@@ -70,6 +111,8 @@ jobs:
 
       - name: Run the journeys
         if: steps.setup.outputs.run == 'true'
+        env:
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
         run: pnpm --filter @beryl/web e2e
 
       - name: Upload report and traces
