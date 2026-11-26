@@ -22,6 +22,9 @@ import { removeRecipeLine, restoreRecipeLines } from '../../../lib/recipes/remov
 import { parseReviewInput, planSend } from '../../../lib/groceries/review-input';
 import { createSendGuard } from '../../../lib/groceries/send-guard';
 import { sendGroceryLines } from '../../../lib/groceries/send';
+import { loadGroceries } from '../../../lib/groceries/queries';
+import type { GroceryLineRow } from '../../../lib/groceries/types';
+import { loadSharePayload } from '../../../lib/groceries/share';
 import { requireRole } from '../../../lib/auth/session';
 import { TAB_ROLES } from '../../../lib/nav/tabs';
 
@@ -51,6 +54,10 @@ export type SendReviewResult =
       skipped: number;
       /** True when a kind picked under "Not sure" could not be saved to the catalog. */
       kindNotSaved: boolean;
+      /** The text to share to the Shortcut, or null when it could not be read. */
+      share: { text: string; count: number; rest: number } | null;
+      /** Queued (pending, claimed) and on-list lines, or null when they could not be read. */
+      sync: { queued: GroceryLineRow[]; onList: GroceryLineRow[] } | null;
     }
   | { status: 'error'; message: string };
 
@@ -115,6 +122,17 @@ export async function sendReview(raw: unknown): Promise<SendReviewResult> {
         code: (error as { cause?: { code?: string } }).cause?.code,
       });
     }
+    let share: Extract<SendReviewResult, { status: 'sent' }>['share'] = null;
+    let sync: Extract<SendReviewResult, { status: 'sent' }>['sync'] = null;
+    try {
+      const [payload, view] = await Promise.all([loadSharePayload(), loadGroceries()]);
+      share = payload;
+      sync = { queued: view.waiting, onList: view.onList };
+    } catch (error) {
+      console.error('groceries: load sync box failed', {
+        code: (error as { cause?: { code?: string } }).cause?.code,
+      });
+    }
     revalidatePath(PATH);
     revalidatePath('/groceries/review');
     return {
@@ -123,6 +141,8 @@ export async function sendReview(raw: unknown): Promise<SendReviewResult> {
       merged: sent.merged,
       skipped: sent.skipped,
       kindNotSaved,
+      share,
+      sync,
     };
   });
   return result ?? { status: 'error', message: BUSY };
