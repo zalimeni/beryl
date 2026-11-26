@@ -135,6 +135,10 @@ const contentTables = {
 
 type Expectation = 'full' | 'blocked' | 'denied';
 
+// Catalog entries are deleted only by `delete_unused_catalog_entry` and
+// `undo_import_run` (#416), so no signed-in role holds table-level delete.
+const noDirectDelete: readonly string[] = ['canonical_ingredients'];
+
 // full: every operation works. blocked: reads see nothing, writes change
 // nothing or fail RLS. denied: no table privilege at all.
 const contentAccess: Record<ActorName, Expectation> = {
@@ -174,12 +178,14 @@ describe('recipe data policies', () => {
       expect(select).toEqual(ok(1));
       expect(insert).toEqual(ok(1));
       expect(update).toEqual(ok(2));
-      expect(remove).toEqual(ok(2));
+      if (noDirectDelete.includes(table)) expect(remove).toMatchObject(denied);
+      else expect(remove).toEqual(ok(2));
     } else if (access === 'blocked') {
       expect(select).toEqual(ok(0));
       expect(insert).toMatchObject(denied);
       expect(update).toEqual(ok(0));
-      expect(remove).toEqual(ok(0));
+      if (noDirectDelete.includes(table)) expect(remove).toMatchObject(denied);
+      else expect(remove).toEqual(ok(0));
     } else {
       expect(select).toMatchObject(denied);
       expect(insert).toMatchObject(denied);
@@ -187,6 +193,25 @@ describe('recipe data policies', () => {
       expect(remove).toMatchObject(denied);
     }
   });
+
+  it.each(['admin', 'editor', 'editor2'] as const)(
+    'refuse a direct delete of a catalog entry for %s',
+    async (name) => {
+      expect(
+        await attempt(actors[name], 'delete from public.canonical_ingredients where id = $1', [
+          ids.canonical,
+        ]),
+      ).toMatchObject(denied);
+      expect(
+        await attempt(
+          actors[name],
+          'select count(*)::int as n from public.canonical_ingredients',
+          [],
+          'count',
+        ),
+      ).toEqual(ok(1));
+    },
+  );
 
   it('leave rows untouched after blocked writes', async () => {
     for (const name of ['outsider', 'guest', 'anon'] as const) {

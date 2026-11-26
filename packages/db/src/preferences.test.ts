@@ -578,14 +578,16 @@ describe('on delete set null', () => {
     ]);
   });
 
-  it('lets a signed-in editor delete an ingredient that a preference uses', async () => {
-    expect(
-      await attempt(actors.editor, 'delete from public.canonical_ingredients where id = $1', [
-        ids.canonical,
-      ]),
-    ).toEqual(ok(1));
+  it('refuses a direct delete of an ingredient that a preference uses, for admin and editor', async () => {
+    for (const actor of [actors.admin, actors.editor]) {
+      expect(
+        await attempt(actor, 'delete from public.canonical_ingredients where id = $1', [
+          ids.canonical,
+        ]),
+      ).toMatchObject(denied);
+    }
     const { rows } = await db.query('select canonical_ingredient_id from public.preferences');
-    expect(rows).toEqual([{ canonical_ingredient_id: null }]);
+    expect(rows).toEqual([{ canonical_ingredient_id: ids.canonical }]);
   });
 
   it.each(listTableNames)(
