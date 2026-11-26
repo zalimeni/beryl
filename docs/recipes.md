@@ -18,6 +18,18 @@ Admins and editors can see and change recipes. Nobody else can. The database enf
 | `/recipes/[id]`      | Read a recipe. Change its status and rating with one tap. Each course and each tag links to the list filtered by it. The picture, if there is one, is at the top.                                                          |
 | `/recipes/[id]/edit` | Change any field. Delete the recipe here, after a second confirmation.                                                                                                                                                     |
 
+### Batch size
+
+The recipe page has a row of batch chips above the ingredients: ×½, ×1, ×2, ×3, ×4. The default is ×1. Choosing one rescales the amounts at once, in the browser. The choice is not stored: a reload goes back to ×1.
+
+- Only the leading amount of a line changes, so the wording stays as written. A range scales at both ends. The unit and a counted item agree with the new amount ("1 cup" at ×2 is "2 cups").
+- Amounts round to a step a cook can measure: eighths below 1, then quarters and thirds up to 4, then halves up to 10, then whole numbers. They read as ½, ¼, ⅓, ⅔, ¾, ⅛ and whole numbers ("1½").
+- A line with no amount is not changed. A flagged line is shown as written. A line whose amount is not at the start keeps its text and gets "(×2)".
+- Units are not converted (see #292).
+- When the recipe has servings, the page shows "Serves 4", and at another batch "Serves 4 · ×2 = 8". With no servings, only the chips show.
+
+The scaling is `scaleLineText` in `packages/core/src/ingredients/scale.ts`. "Add to groceries" does not use the batch yet (#381, part 2).
+
 The home page `/` sends every member (admin or editor) to `/recipes`.
 
 ## Fields
@@ -34,6 +46,7 @@ The home page `/` sends every member (admin or editor) to `/recipes`.
 | Ingredients           | One ingredient per line. See [Typing ingredients](#typing-ingredients).                                                                                 |
 | Steps                 | One step per line. See [Typing steps](#typing-steps).                                                                                                   |
 | Notes                 | Free text. Optional.                                                                                                                                    |
+| How you buy it        | Optional, collapsed, under Ingredients. A kind for each ingredient line. See [How you buy it](#how-you-buy-it).                                         |
 | Courses               | Chips to tick, any number. Optional. See [Courses](#courses).                                                                                           |
 | Tags                  | Separated by commas, such as `soup, weeknight`. Optional. See [Tags](#tags).                                                                            |
 | Source name           | Where the recipe came from, such as a book or site name. Optional.                                                                                      |
@@ -107,6 +120,15 @@ The synonym map is in one place, `packages/core/src/recipes/courses.ts` (`COURSE
 ### Storage
 
 `recipes.courses` is `public.recipe_course[] not null default '{}'`. The enum `public.recipe_course` has the eight values in the order above. The check constraint `recipes_courses_valid` uses `public.is_course_set(recipe_course[])`: one dimension, no null, no repeats. The list filters with `courses @> array[course]`. The `recipe_list` view has `courses` as its last column.
+
+## How you buy it
+
+Each catalog ingredient has a default buy-as kind (see [Grocery sync](grocery-sync.md#buy-as-kinds)). A few ingredients differ by recipe: garlic as a head or a jar, stock as cubes or a carton. A line can carry its own kind, and the grocery review then uses it for that recipe only.
+
+- **Editor.** A collapsed "How you buy it" control under the ingredients box. It never opens by itself and never asks. Inside, each ingredient line has a menu: "Catalog default" first, then pantry, whole, and measured in plain words. A line with a kind is named under the control while it is closed, and the summary counts them ("1 set").
+- **Keyed by the line's text.** The ingredients are one block of text, so a kind belongs to a line's exact text and its place among lines with the same text (the second "garlic"). Changing a line's text drops its kind. Typing the same text again brings it back while the form is open. The kinds travel in a hidden `buyAs` field (JSON), so the draft on the device keeps them. A draft kept before this existed has none.
+- **Storage.** `recipe_ingredients.buy_as` (`grocery_buy_as`, nullable; null means the catalog kind). The table's grants already cover it: admins and editors write it under the existing policies.
+- **`save_recipe`.** A line may carry `buyAs`. The key absent keeps the kind of the old line with the same text and place. Null clears it. A kind sets it. Anything else fails with `22023`. The editor always sends the key for every line. The importers, the capture function, and the review step's "Remove from recipe" never send it, so a re-import or a removal keeps the overrides on the other lines.
 
 ## Typing ingredients
 

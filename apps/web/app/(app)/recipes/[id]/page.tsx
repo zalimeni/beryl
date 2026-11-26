@@ -29,6 +29,7 @@ import { SAVED_PARAM } from '../../../../lib/recipes/draft';
 import { CoursePills } from '../course-pills';
 import { QuickActions } from '../quick-actions';
 import { ClearRecipeDraft } from './clear-draft';
+import { BatchProvider, ScaledLine } from './batch';
 import { RecipePicture } from './recipe-picture';
 import { CookedToday } from './cooked-today';
 import { getCookStats } from '../../../../lib/cooked/queries';
@@ -112,12 +113,6 @@ export default async function RecipePage({
               : 'Not yet'}
           </dd>
         </div>
-        {recipe.servings !== null ? (
-          <div>
-            <dt>Servings</dt>
-            <dd>{recipe.servings}</dd>
-          </div>
-        ) : null}
         {source ? (
           <div>
             <dt>Source</dt>
@@ -154,67 +149,80 @@ export default async function RecipePage({
 
       <QuickActions recipeId={recipe.id} status={recipe.status} rating={recipe.rating} />
 
-      {groups.length > 0 ? (
-        <p>
-          <Link href={`/groceries/review?recipes=${recipe.id}`} className="btn btn-secondary">
-            Add to groceries
-          </Link>
-        </p>
-      ) : null}
+      <BatchProvider servings={recipe.servings}>
+        {groups.length > 0 ? (
+          <p>
+            <Link href={`/groceries/review?recipes=${recipe.id}`} className="btn btn-secondary">
+              Add to groceries
+            </Link>
+          </p>
+        ) : null}
 
-      <section aria-labelledby="ingredients-heading">
-        <h2 id="ingredients-heading">Ingredients</h2>
-        {groups.length === 0 ? <p className="hint">{VOICE.noneWrittenDown}</p> : null}
-        {groups.length > 0 ? (
-          <Suspense fallback={null}>
-            <IngredientDatalist id={INGREDIENT_LIST_ID} />
-          </Suspense>
-        ) : null}
-        {groups.length > 0 ? (
-          <Card>
-            {groups.map((group, index) => (
-              <div key={`${group.section ?? 'none'}-${index}`}>
-                {group.section ? <h3 className="section-name">{group.section}</h3> : null}
-                <ul className="ingredients">
-                  {group.lines.map((line) => {
-                    const flag = describeFlag(line);
-                    const fix = fixLinkFor(line.id, linesToFix);
-                    return (
-                      <li key={line.id}>
-                        <div className="line-row">
-                          <span className="line-text">{line.original_text}</span>
-                          <LineCheck
-                            lineId={line.id}
-                            recipeId={recipe.id}
-                            text={line.original_text}
-                            initial={valuesForLine(line)}
-                            listId={INGREDIENT_LIST_ID}
-                            flagged={line.needs_review}
-                          />
-                        </div>
-                        {flag ? (
-                          <p className="flag">
-                            Check: {flag}.{' '}
-                            <Link
-                              href={
-                                fix.target === 'to-fix'
-                                  ? recipeFixHref(recipe.id)
-                                  : newIngredientsHref()
-                              }
-                            >
-                              {fix.label}
-                            </Link>
-                          </p>
-                        ) : null}
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            ))}
-          </Card>
-        ) : null}
-      </section>
+        <section aria-labelledby="ingredients-heading">
+          <h2 id="ingredients-heading">Ingredients</h2>
+          {groups.length === 0 ? <p className="hint">{VOICE.noneWrittenDown}</p> : null}
+          {groups.length > 0 ? (
+            <Suspense fallback={null}>
+              <IngredientDatalist id={INGREDIENT_LIST_ID} />
+            </Suspense>
+          ) : null}
+          {groups.length > 0 ? (
+            <Card>
+              {groups.map((group, index) => (
+                <div key={`${group.section ?? 'none'}-${index}`}>
+                  {group.section ? <h3 className="section-name">{group.section}</h3> : null}
+                  <ul className="ingredients">
+                    {group.lines.map((line) => {
+                      const flag = describeFlag(line);
+                      const fix = fixLinkFor(line.id, linesToFix);
+                      return (
+                        <li key={line.id}>
+                          <div className="line-row">
+                            <span className="line-text">
+                              <ScaledLine
+                                line={{
+                                  originalText: line.original_text,
+                                  quantity: line.quantity,
+                                  quantityMax: line.quantity_max,
+                                  unit: line.unit,
+                                  item: line.canonical_name?.toLowerCase() ?? null,
+                                }}
+                                flagged={line.needs_review}
+                              />
+                            </span>
+                            <LineCheck
+                              lineId={line.id}
+                              recipeId={recipe.id}
+                              text={line.original_text}
+                              initial={valuesForLine(line)}
+                              listId={INGREDIENT_LIST_ID}
+                              flagged={line.needs_review}
+                            />
+                          </div>
+                          {flag ? (
+                            <p className="flag">
+                              Check: {flag}.{' '}
+                              <Link
+                                href={
+                                  fix.target === 'to-fix'
+                                    ? recipeFixHref(recipe.id)
+                                    : newIngredientsHref()
+                                }
+                              >
+                                {fix.label}
+                              </Link>
+                            </p>
+                          ) : null}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              ))}
+            </Card>
+          ) : null}
+        </section>
+      </BatchProvider>
 
       <section aria-labelledby="steps-heading">
         <h2 id="steps-heading">Steps</h2>

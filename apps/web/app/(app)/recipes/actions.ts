@@ -64,7 +64,7 @@ export async function saveRecipeAction(
   }
 
   const index = buildIndex(await loadCatalog());
-  const rows = buildIngredientRows(parsed.data.ingredients, index);
+  const rows = buildIngredientRows(parsed.data.ingredients, index, parsed.data.buyAs ?? []);
   // A new recipe from a preview-only page is saved not reviewed, with a To fix
   // item that links to it. The recipe page shows its flag while the item is open.
   const incomplete = id === null && isIncompleteImport(formData.get(INCOMPLETE_FIELD));

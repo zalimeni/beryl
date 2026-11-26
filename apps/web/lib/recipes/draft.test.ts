@@ -96,6 +96,17 @@ describe('parseStoredDraft', () => {
     expect(parseDraft(v2(before))).toEqual({ ...typed, courses: '' });
   });
 
+  it('reads a draft kept before buy-as overrides existed as having none', () => {
+    const before: Partial<RecipeFormValues> = { ...typed };
+    delete before.buyAs;
+    expect(parseDraft(v2(before))).toEqual({ ...typed, buyAs: '' });
+  });
+
+  it('keeps the buy-as overrides of a draft', () => {
+    const buyAs = JSON.stringify([['garlic', 1, 'pantry']]);
+    expect(parseDraft(serializeDraft({ ...typed, buyAs }))?.buyAs).toBe(buyAs);
+  });
+
   it('keeps the courses of a draft', () => {
     expect(parseDraft(serializeDraft({ ...typed, courses: 'main,side' }))?.courses).toBe(
       'main,side',

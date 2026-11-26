@@ -120,7 +120,7 @@ export const getRecipe = cache(async (id: string): Promise<RecipeWithIngredients
     supabase
       .from('recipe_ingredients')
       .select(
-        'id, recipe_id, position, section, original_text, quantity, quantity_max, unit, canonical_ingredient_id, note, needs_review, canonical_ingredients(name)',
+        'id, recipe_id, position, section, original_text, quantity, quantity_max, unit, canonical_ingredient_id, note, needs_review, buy_as, canonical_ingredients(name)',
       )
       .eq('recipe_id', id)
       .order('position'),
