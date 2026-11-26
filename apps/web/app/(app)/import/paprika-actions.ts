@@ -8,6 +8,8 @@ import { buildIndex } from '../../../lib/recipes/build-rows';
 import { replaceRecipe, saveRecipe } from '../../../lib/recipes/mutations';
 import { attachRecipeImageBytes } from '../../../lib/recipes/images/attach';
 import { isUuid, loadCatalog } from '../../../lib/recipes/queries';
+import { collectSaves } from '../../../lib/import-log/collect';
+import { recordImport } from '../../../lib/import-log/record';
 import { importPaprikaBatch } from '../../../lib/paprika/import-batch';
 import { parsePaprikaBatch } from '../../../lib/paprika/schema';
 import { findSavedRecipes } from '../../../lib/paprika/saved';
@@ -27,18 +29,30 @@ export async function importPaprikaBatchAction(input: unknown): Promise<BatchRes
   if (batch === null)
     return { ok: false, message: 'That batch was not valid, so it was not imported.' };
 
+  // Collect what is saved, to log it even if the batch stops part way.
+  const saves = collectSaves(
+    (recipe: Parameters<typeof saveRecipe>[1], rows: Parameters<typeof saveRecipe>[2]) =>
+      saveRecipe(null, recipe, rows, { reviewed: false }),
+    (id: string, recipe: Parameters<typeof saveRecipe>[1], rows: Parameters<typeof saveRecipe>[2]) =>
+      replaceRecipe(id, recipe, rows),
+  );
+  const log = () =>
+    batch.runId === undefined
+      ? Promise.resolve()
+      : recordImport({ id: batch.runId, source: 'paprika' }, saves.collected);
   try {
     const result = await importPaprikaBatch(batch, {
       findSaved: findSavedRecipes,
       loadIndex: async () => buildIndex(await loadCatalog()),
-      save: (recipe, rows) => saveRecipe(null, recipe, rows, { reviewed: false }),
-      replace: (id, recipe, rows) => replaceRecipe(id, recipe, rows),
+      save: saves.save,
+      replace: saves.replace,
       recordFailure: async (item) => {
         await recordAttentionItem(item);
       },
     });
     // Saved recipes and failed items change the count on the Import tab,
     // which sits in the shared layout.
+    await log();
     if (result.imported > 0 || result.replaced > 0 || result.failed > 0) {
       revalidatePath('/', 'layout');
     }
@@ -46,6 +60,7 @@ export async function importPaprikaBatchAction(input: unknown): Promise<BatchRes
   } catch {
     // Nothing was saved before the failing step, or what was saved is kept.
     console.error('paprika batch failed');
+    await log();
     // Part of the batch may have been saved. Keep the tab count right.
     revalidatePath('/', 'layout');
     return {
