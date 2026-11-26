@@ -37,7 +37,7 @@ A recipe save keeps the reading of a fixed line whose text is unchanged. See [Th
 | `confirmed_right`    | You press "Looks right". The flag was a false alarm.                                         |
 | `matched_ingredient` | You use "Match to ingredient", or "New ingredient" with a name that already existed.         |
 | `new_ingredient`     | You use "New ingredient" and a new ingredient is made.                                       |
-| `fixed_reading`      | You save the "Fix reading" form.                                                             |
+| `fixed_reading`      | You save the Fix line sheet.                                                                 |
 | `reported_wrong`     | You use "Report wrong reading" on a line that had no flag.                                   |
 | `line_edited`        | You save the recipe editor after rewriting a line's text. See [Edited lines](#edited-lines). |
 
@@ -51,31 +51,31 @@ The corrected reading is built by the database from the line as it is after the 
 
 ## The actions
 
-All of these are in the To fix sub tab of Recipes. "Fix reading" and "Report wrong reading" are also on the recipe page.
+All of these are in the To fix sub tab of Recipes. "Fix line" and "Report wrong reading" are also on the recipe page.
 
 - **Looks right.** Calls `record_line_correction` with `confirmed_right`. The same call clears the flag, so the record and the flag change together.
 - **Match to ingredient.** Calls `match_ingredient_line`. In one transaction it points the line at the ingredient, clears the flag, records `matched_ingredient`, and remembers the wording if asked. If any step fails, nothing changes. It returns `{"alias": ..., "also_matched": ...}`. `alias` says what happened to the wording: `none`, `added`, `kept` (already on this ingredient), or `taken` (already on another ingredient, so left alone). When it is `added` or `kept`, or when the wording is the ingredient's own name (`alias` is `none`), the same call also matches the other unmatched, unfixed lines with that item, and `also_matched` counts them. It matches none when the wording is the name of another ingredient. Those lines are matched by the system: they get no record and no `fixed_at`. See [Needs attention](needs-attention.md#other-lines-with-the-same-wording).
 - **New ingredient.** Calls `create_ingredient_for_line`. In one transaction it finds the ingredient by name or alias, or creates it, then does what `match_ingredient_line` does. It returns `ingredient_id`, `name`, `created`, `alias`, and `also_matched`. The record is `new_ingredient` when it was created and `matched_ingredient` when it existed. If any step fails, no ingredient is left behind.
-- **Fix reading.** Calls `fix_ingredient_line`. In one transaction it updates the amount, upper amount, unit, note, and ingredient, clears the flag, and records `fixed_reading`. If the database rejects a value, nothing changes and nothing is recorded.
+- **Fix line.** Calls `fix_ingredient_line`. In one transaction it updates the amount, upper amount, unit, note, and ingredient, clears the flag, and records `fixed_reading`. If the database rejects a value, nothing changes and nothing is recorded. The app then rewrites the line's text from the fields (see [Fix line](needs-attention.md#fix-line)). The record keeps the text the line had before.
 - **Report wrong reading.** Calls `record_line_correction` with `reported_wrong`. The same call sets the flag and clears `fixed_at`, so the line shows up in "To fix". The app then confirms and links to the fix. A later save reads the line again but keeps the flag, as long as its text is unchanged and the report is its latest correction.
 
-### Fix reading
+### Fix line fields
 
-The form has five fields. It starts with the stored values.
+The sheet has these fields (the amount field holds the amount and the upper amount). It starts with the stored values.
 
-| Field        | Rule                                                                                        |
-| ------------ | ------------------------------------------------------------------------------------------- |
-| Amount       | A positive number, such as `2`, `1.5`, or `1/2`. Empty means no amount.                     |
-| Upper amount | For a range. It needs an amount, and it must not be below it. Equal ends become one amount. |
-| Unit         | One of the units in the core unit table, or "None".                                         |
-| Ingredient   | A name or alias from the ingredient list. Empty means no match.                             |
-| Note         | At most 300 characters.                                                                     |
+| Field        | Rule                                                                                                       |
+| ------------ | ---------------------------------------------------------------------------------------------------------- |
+| Amount       | A positive number, such as `2`, `1.5`, `1 1/2`, or `1/2`, or a range such as `3-4`. Empty means no amount. |
+| Upper amount | For a range. It needs an amount, and it must not be below it. Equal ends become one amount.                |
+| Unit         | One of the units in the core unit table, or "None".                                                        |
+| Ingredient   | A name or alias from the ingredient list. Empty means no match.                                            |
+| Note         | At most 300 characters.                                                                                    |
 
-A bad field shows a short message next to it. Everything you typed stays. The button shows "Saving…" and cannot be pressed twice.
+A bad field shows a short message next to it. Everything you typed stays. The preview "Will read as" shows the line the fields give. The button shows "Saving…" and cannot be pressed twice.
 
 ### Report wrong reading
 
-The worst errors are the ones no flag catches. On the recipe page, each line has a small "Check" control. It opens a panel with "Fix reading" and, for a line with no flag, "Report wrong reading". The report is inside two disclosures and its button says "Report this line", so a stray tap cannot report a line.
+The worst errors are the ones no flag catches. On the recipe page, each line has a small "Check" control. It opens a panel with "Fix line" and, for a line with no flag, "Report wrong reading". The report is inside two disclosures and its button says "Report this line", so a stray tap cannot report a line.
 
 ### Edited lines
 

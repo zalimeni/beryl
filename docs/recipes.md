@@ -155,7 +155,7 @@ A header can be `For the sauce:` or just `Sauce:`. Blank lines are ignored. A he
 
 When you edit a recipe, the box shows each line's original text. Header lines are added where the section changes. Nothing you typed is lost. A section header may read slightly differently from how you first typed it (`For the sauce:` becomes `Sauce:`). It means the same section.
 
-When you save, every line is read again, except a line you fixed. A line you fixed with "Fix reading", "Match to ingredient", "New ingredient", or "Looks right" keeps its amount, unit, ingredient, note, and flag, as long as its text is exactly the same. So you can change the title, the steps, or other lines without losing your fixes. If you change the text of a fixed line, even by one letter, it is a new line and is read again. "Report wrong reading" undoes the fix, so the next save reads that line again. The line stays flagged, though, so it stays in "To fix" until someone fixes it or presses "Looks right".
+When you save, every line is read again, except a line you fixed. A line you fixed with "Fix line", "Match to ingredient", "New ingredient", or "Looks right" keeps its amount, unit, ingredient, note, and flag, as long as its text is exactly the same. So you can change the title, the steps, or other lines without losing your fixes. If you change the text of a fixed line, even by one letter, it is a new line and is read again. "Report wrong reading" undoes the fix, so the next save reads that line again. The line stays flagged, though, so it stays in "To fix" until someone fixes it or presses "Looks right".
 
 ## How lines are read
 
@@ -197,13 +197,21 @@ The reasons, in plain words:
 
 The database stores only a yes or no for each line (`needs_review`). The recipe page works out the reasons again from the original text when it shows them.
 
-To fix a flagged line, use the [needs-attention list](needs-attention.md), which is the To fix sub tab of Recipes. A flagged line on a recipe page links to it. Each line there has a quiet action to keep it, fix its reading, match it to a known ingredient, or add a new ingredient. You can also edit the line's text.
+To fix a flagged line, use the [needs-attention list](needs-attention.md), which is the To fix sub tab of Recipes. A flagged line on a recipe page links to it. Each line there has a quiet action to keep it, fix the line in the sheet, match it to a known ingredient, or add a new ingredient.
+
+### Fix a line in the editor
+
+Below "How you buy it", the editor has a collapsed "Fix a line" list. Each ingredient line (not a section header) has a "Fix" button, and a line the parser is unsure about says "Needs a check." It opens the same Fix line sheet, without "How you buy it" (the list above has it). Save rewrites that line of the text from the fields. Split replaces it with two lines. Nothing is stored until you save the recipe, and the usual save rules then apply (the changed line is read again and recorded as `line_edited`).
+
+### Links to one line
+
+`/recipes/<id>?fix=<line id>` opens the recipe with the Fix line sheet open for that line, and `&focus=ingredient` puts the cursor in the ingredient field. Closing the sheet takes the parameter off the address. `fixLineHref` and `readFixParams` in `lib/nav/redirects.ts` build and read these links. The grocery review's "Fix line" (#381) is to use `fixLineHref` and the sheet component.
 
 ### The Check control
 
 Every ingredient line on a recipe page has a small, muted "Check" control at its end. It opens a panel with two things:
 
-- **Fix reading.** A small form to correct the amount, upper amount, unit, ingredient, and note. It starts with the stored values.
+- **Fix line.** Opens the [Fix line sheet](needs-attention.md#fix-line): the original text, the amount, unit, ingredient pills, note, how you buy it, and a live "Will read as" preview. It starts with the stored values. Saving rewrites the line's text from the fields; because a fixed line is kept by its text, the new text keeps the fix.
 - **Report wrong reading.** Only on a line with no flag. It flags the line and records that the reading was wrong. It is inside its own disclosure, so a stray tap cannot report a line.
 
 Both record a correction for the parser. See [corrections.md](corrections.md).

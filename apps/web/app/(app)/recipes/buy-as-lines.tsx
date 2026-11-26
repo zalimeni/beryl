@@ -25,7 +25,7 @@ interface BuyAsLinesProps {
 }
 
 /** The text of the ingredients textarea, read again on every input. */
-function useTextareaText(id: string, initialText: string): string {
+export function useTextareaText(id: string, initialText: string): string {
   return useSyncExternalStore(
     (onChange) => {
       const el = document.getElementById(id);
