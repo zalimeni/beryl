@@ -60,6 +60,7 @@ const DEFAULT_ANSWERS: Required<Answers> = {
   recipes_catalog: { ok: true, data: [{ id: RECIPE_ID, name: 'onion', aliases: ['onions'] }] },
   recipes_save_recipe: { ok: true, data: { id: RECIPE_ID, title: 'Lentil soup', already: false } },
   recipes_record_import: { ok: true, data: null },
+  recipes_save_source: { ok: true, data: null },
   recipes_record_failure: { ok: true, data: { recorded: true } },
 };
 
@@ -114,6 +115,7 @@ describe('a recipe link', () => {
       'recipes_catalog',
       'recipes_save_recipe',
       'recipes_record_import',
+      'recipes_save_source',
     ]);
 
     const save = argsOf(calls, 'recipes_save_recipe')!;
@@ -139,6 +141,43 @@ describe('a recipe link', () => {
     const logged = argsOf(calls, 'recipes_record_import')!;
     expect(logged.device_token_hash).toMatch(/^[0-9a-f]{64}$/);
     expect(logged.recipe_id).toBe(RECIPE_ID);
+  });
+
+  it('keeps the reader view of the page as the source of a new recipe', async () => {
+    const { handler, calls } = setup(page(RECIPE_PAGE));
+    await handler(post({ url: PAGE_URL }));
+    const kept = argsOf(calls, 'recipes_save_source')!;
+    expect(kept.device_token_hash).toMatch(/^[0-9a-f]{64}$/);
+    expect(kept.recipe_id).toBe(RECIPE_ID);
+    expect(kept.source_url).toBe(PAGE_URL);
+    expect(kept.content).toContain('# Lentil soup');
+    expect(kept.content).toContain('- 200 g red lentils');
+    expect(kept.content).not.toContain('<script');
+  });
+
+  it('keeps the caption of an Instagram post as the source', async () => {
+    const { handler, calls } = setup(page(instagramPage(CAPTION), POST_URL));
+    await handler(post({ url: POST_URL }));
+    const kept = argsOf(calls, 'recipes_save_source')!;
+    expect(kept.source_url).toBe(POST_URL);
+    expect(kept.content).toContain('200 g spaghetti');
+  });
+
+  it('still answers "saved" when keeping the source fails', async () => {
+    const { handler, logs } = setup(page(RECIPE_PAGE), {
+      recipes_save_source: { ok: false, code: '22023' },
+    });
+    const response = await handler(post({ url: PAGE_URL }));
+    expect(await read(response)).toMatchObject({ ok: true, result: 'saved' });
+    expect(logs).toEqual([{ event: 'recipes save source failed', fields: { code: '22023' } }]);
+  });
+
+  it('does not keep a source for a recipe that was already saved', async () => {
+    const { handler, calls } = setup(page(RECIPE_PAGE), {
+      recipes_begin: { ok: true, data: { existing: { id: RECIPE_ID, title: 'Old soup' } } },
+    });
+    await handler(post({ url: PAGE_URL }));
+    expect(fnsOf(calls)).not.toContain('recipes_save_source');
   });
 
   it('still answers "saved" when the import log call fails', async () => {
