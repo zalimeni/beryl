@@ -882,7 +882,6 @@ export type Database = {
           id: string;
           image_path: string | null;
           notes: string | null;
-          rating: number | null;
           reviewed_at: string | null;
           role: Database['public']['Enums']['recipe_role'];
           servings: number | null;
@@ -903,7 +902,6 @@ export type Database = {
           id?: string;
           image_path?: string | null;
           notes?: string | null;
-          rating?: number | null;
           reviewed_at?: string | null;
           role?: Database['public']['Enums']['recipe_role'];
           servings?: number | null;
@@ -924,7 +922,6 @@ export type Database = {
           id?: string;
           image_path?: string | null;
           notes?: string | null;
-          rating?: number | null;
           reviewed_at?: string | null;
           role?: Database['public']['Enums']['recipe_role'];
           servings?: number | null;
@@ -1130,7 +1127,6 @@ export type Database = {
           id: string | null;
           image_path: string | null;
           needs_review: boolean | null;
-          rating: number | null;
           reviewed_at: string | null;
           role: Database['public']['Enums']['recipe_role'] | null;
           search_text: string | null;
@@ -1147,7 +1143,6 @@ export type Database = {
           id?: string | null;
           image_path?: string | null;
           needs_review?: never;
-          rating?: number | null;
           reviewed_at?: string | null;
           role?: Database['public']['Enums']['recipe_role'] | null;
           search_text?: never;
@@ -1164,7 +1159,6 @@ export type Database = {
           id?: string | null;
           image_path?: string | null;
           needs_review?: never;
-          rating?: number | null;
           reviewed_at?: string | null;
           role?: Database['public']['Enums']['recipe_role'] | null;
           search_text?: never;

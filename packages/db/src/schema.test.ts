@@ -317,23 +317,24 @@ describe('recipes', () => {
       'negative unattended_minutes',
       `insert into recipes (title, unattended_minutes) values ('t', -1)`,
     ],
-    ['rating 0', `insert into recipes (title, rating) values ('t', 0)`],
-    ['rating 6', `insert into recipes (title, rating) values ('t', 6)`],
   ])('rejects %s', async (_name, sql) => {
     await expect(db.query(sql)).rejects.toMatchObject({ code: CHECK_VIOLATION });
   });
 
-  it.each([[1], [3], [5]])('accepts rating %i', async (rating) => {
-    await db.query(`insert into recipes (title, rating) values ('t', $1)`, [rating]);
-    expect(await count('recipes', `rating = ${rating}`)).toBe(1);
+  it('has no rating column', async () => {
+    const { rows } = await db.query(
+      `select 1 from information_schema.columns
+       where table_schema = 'public' and table_name = 'recipes' and column_name = 'rating'`,
+    );
+    expect(rows).toEqual([]);
   });
 
   it('accepts zero minutes and null optional fields', async () => {
     await db.query(
       `insert into recipes (title, active_minutes, unattended_minutes) values ('t', 0, 0)`,
     );
-    const { rows } = await db.query(`select servings, rating, reviewed_at from recipes`);
-    expect(rows).toEqual([{ servings: null, rating: null, reviewed_at: null }]);
+    const { rows } = await db.query(`select servings, reviewed_at from recipes`);
+    expect(rows).toEqual([{ servings: null, reviewed_at: null }]);
   });
 
   it('stores steps as an ordered array', async () => {

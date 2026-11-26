@@ -249,6 +249,27 @@ describe('recipe_list search_text', () => {
     return rows.map((row) => row.id);
   }
 
+  it('is a security invoker view that only authenticated can read', async () => {
+    const { rows } = await db.query<{ role: string; allowed: boolean }>(
+      `select r as role, has_table_privilege(r, 'public.recipe_list', 'select') as allowed
+       from unnest(array['anon', 'authenticated', 'service_role']) as r
+       order by r`,
+    );
+    expect(rows).toEqual([
+      { role: 'anon', allowed: false },
+      { role: 'authenticated', allowed: true },
+      { role: 'service_role', allowed: false },
+    ]);
+    const { rows: options } = await db.query<{ options: string[] }>(
+      `select reloptions as options from pg_class where oid = 'public.recipe_list'::regclass`,
+    );
+    expect(options[0]!.options).toContain('security_invoker=true');
+    const { rows: acl } = await db.query<{ acl: string[] }>(
+      `select relacl::text[] as acl from pg_class where oid = 'public.recipe_list'::regclass`,
+    );
+    expect(acl[0]!.acl.filter((entry) => entry.startsWith('='))).toEqual([]);
+  });
+
   it('keeps the earlier columns in order, then search_text, tags, courses, image_path, and unmatched_only', async () => {
     const { rows } = await db.query<{ column_name: string }>(
       `select column_name from information_schema.columns
@@ -259,7 +280,6 @@ describe('recipe_list search_text', () => {
       'title',
       'status',
       'role',
-      'rating',
       'active_minutes',
       'unattended_minutes',
       'reviewed_at',
