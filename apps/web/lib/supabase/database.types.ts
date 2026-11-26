@@ -457,6 +457,7 @@ export type Database = {
           option_count: number;
           planning_day: number | null;
           recency_window_days: number;
+          stock_check_days: number;
           timezone: string | null;
           updated_at: string;
         };
@@ -471,6 +472,7 @@ export type Database = {
           option_count?: number;
           planning_day?: number | null;
           recency_window_days?: number;
+          stock_check_days?: number;
           timezone?: string | null;
           updated_at?: string;
         };
@@ -485,6 +487,7 @@ export type Database = {
           option_count?: number;
           planning_day?: number | null;
           recency_window_days?: number;
+          stock_check_days?: number;
           timezone?: string | null;
           updated_at?: string;
         };
@@ -689,6 +692,45 @@ export type Database = {
             foreignKeyName: 'members_user_id_fkey';
             columns: ['user_id'];
             isOneToOne: true;
+            referencedRelation: 'users';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      pantry_checks: {
+        Row: {
+          canonical_ingredient_id: string;
+          checked_at: string;
+          checked_by: string | null;
+          have: boolean;
+          id: string;
+        };
+        Insert: {
+          canonical_ingredient_id: string;
+          checked_at?: string;
+          checked_by?: string | null;
+          have: boolean;
+          id?: string;
+        };
+        Update: {
+          canonical_ingredient_id?: string;
+          checked_at?: string;
+          checked_by?: string | null;
+          have?: boolean;
+          id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'pantry_checks_canonical_ingredient_id_fkey';
+            columns: ['canonical_ingredient_id'];
+            isOneToOne: false;
+            referencedRelation: 'canonical_ingredients';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'pantry_checks_checked_by_fkey';
+            columns: ['checked_by'];
+            isOneToOne: false;
             referencedRelation: 'users';
             referencedColumns: ['id'];
           },
