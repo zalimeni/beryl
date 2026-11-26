@@ -1,7 +1,7 @@
 // The part of a Paprika recipe this import reads. Pure.
 //
 // A Paprika export holds much more: photos as base64 text, nutrition, a
-// hash, and more. The browser keeps only these thirteen fields (twelve text
+// hash, and more. The browser keeps only these twelve fields (eleven text
 // fields and the list of categories) and drops the rest as soon as an entry
 // is parsed. So a photo never goes on to
 // memory-heavy steps, and never goes to the server.
@@ -24,7 +24,6 @@ export interface PaprikaTextFields {
   total_time: PaprikaValue;
   source: PaprikaValue;
   source_url: PaprikaValue;
-  rating: PaprikaValue;
 }
 
 /** The fields read from a Paprika recipe: the text fields and the categories. */
@@ -46,7 +45,6 @@ export const PAPRIKA_FIELD_MAX: Readonly<Record<keyof PaprikaTextFields, number>
   total_time: PAPRIKA_LIMITS.rawShort,
   source: PAPRIKA_LIMITS.rawShort,
   source_url: PAPRIKA_LIMITS.rawShort,
-  rating: PAPRIKA_LIMITS.rawShort,
 };
 
 /** The names of the text fields. */

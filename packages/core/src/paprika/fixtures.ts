@@ -58,7 +58,6 @@ export const emptyStrings = {
   total_time: '',
   source: '',
   source_url: '',
-  rating: 0,
 };
 
 /** Times written the way people type them. */
@@ -136,10 +135,6 @@ export const numberedSteps = {
   total_time: '30 min',
 };
 
-/** A rating of 5, and one out of range. */
-export const topRating = { name: 'Best Pancakes', ingredients: '1 cup flour', rating: 5 };
-export const wildRating = { name: 'Odd Rating', ingredients: '1 cup flour', rating: 9 };
-
 /** Source addresses that are not safe to keep. */
 export const scriptAddress = {
   name: 'Script Address',
@@ -170,7 +165,6 @@ export const wrongTypes = {
   total_time: false,
   source: 12,
   source_url: ['https://recipes.example'],
-  rating: '4 stars',
 };
 
 /** The title is not text. */
@@ -214,8 +208,6 @@ export const ALL_RECIPE_FIXTURES: Readonly<Record<string, unknown>> = {
   withHtml,
   withSections,
   numberedSteps,
-  topRating,
-  wildRating,
   scriptAddress,
   relativeAddress,
   addressWithPassword,

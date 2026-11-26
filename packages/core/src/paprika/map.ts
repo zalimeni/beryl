@@ -35,8 +35,6 @@ export interface PaprikaDraft {
   sourceName: string | null;
   /** An http or https address, or null. */
   sourceUrl: string | null;
-  /** 1 to 5, or null. Paprika's 0 means "not rated". */
-  rating: number | null;
   /**
    * Paprika's categories as tags: cleaned, with no repeats, at most 20.
    * A category that is a course name or synonym is a course instead.
@@ -77,16 +75,6 @@ function fitChars(list: LimitedList, maxChars: number): { list: LimitedList; cut
     used = next;
   }
   return { list, cut: false };
-}
-
-function readRating(value: PaprikaValue, warnings: string[]): number | null {
-  if (value === null || value === '') return null;
-  const number =
-    typeof value === 'number' ? value : /^\s*\d{1,2}\s*$/.test(value) ? Number(value) : NaN;
-  if (number === 0) return null; // Paprika's 0 means "not rated".
-  if (Number.isInteger(number) && number >= 1 && number <= 5) return number;
-  warnings.push('The rating could not be read.');
-  return null;
 }
 
 /** An http or https address with no fragment and no user name or password, or null. */
@@ -170,7 +158,6 @@ function readTags(
  * - `servings` is read with the web page import's servings reader.
  * - Times: `prep_time` plus `cook_time` is the active time. When only
  *   `total_time` is given, that is used. Unattended time is left empty.
- * - `rating` is 1 to 5. Paprika's 0 means "not rated", so it is null.
  * - `source` is the source name. `source_url` is the source address when it
  *   is an http or https address.
  * - `categories` become tags, cleaned with the tag rules, except that one
@@ -268,7 +255,6 @@ export function paprikaToRecipeDraft(value: unknown): PaprikaMapResult {
       activeMinutes,
       sourceName: sourceName?.text ?? null,
       sourceUrl,
-      rating: readRating(fields.rating, warnings),
       tags,
       courses,
     },
