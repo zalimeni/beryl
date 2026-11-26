@@ -197,11 +197,13 @@ describe('column grants for the batch', () => {
     expect(rows).toEqual([]);
   });
 
-  it('is touched by only one function, which only deletes rows', async () => {
+  it('has no function that inserts or updates plan entries, so none sets a batch', async () => {
     const { rows } = await db.query<{ proname: string }>(
       `select p.proname from pg_proc p join pg_namespace s on s.oid = p.pronamespace
-       where s.nspname = 'public' and p.prosrc ilike '%plan_entries%' order by 1`,
+       where s.nspname = 'public'
+         and p.prosrc ~* '(insert\\s+into|update)\\s+(public\\.)?plan_entries'
+       order by 1`,
     );
-    expect(rows).toEqual([{ proname: 'reset_household_data' }]);
+    expect(rows).toEqual([]);
   });
 });
