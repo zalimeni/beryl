@@ -78,6 +78,9 @@ volatile
 security definer
 set search_path = ''
 as $$
+declare
+  -- A blank address is stored as null.
+  v_url text := nullif(p_url, '');
 begin
   if (select public.current_member_role()) is null
      or (select public.current_member_role()) not in ('admin', 'editor') then
@@ -86,8 +89,8 @@ begin
   if p_recipe_id is null or p_kind is null or p_content is null
      or pg_catalog.char_length(p_content) not between 1 and 100000
      or p_kind not in ('link', 'paprika', 'instagram', 'shared')
-     or (p_url is not null
-       and (pg_catalog.char_length(p_url) > 2000 or p_url !~* '^https?://')) then
+     or (v_url is not null
+       and (pg_catalog.char_length(v_url) > 2000 or v_url !~* '^https?://')) then
     raise exception 'recipe source is outside the limits' using errcode = '22023';
   end if;
   if not exists (select 1 from public.recipes as r where r.id = p_recipe_id) then
@@ -95,7 +98,7 @@ begin
   end if;
 
   insert into public.recipe_sources as s (recipe_id, source_kind, source_url, content)
-  values (p_recipe_id, p_kind, p_url, p_content)
+  values (p_recipe_id, p_kind, v_url, p_content)
   on conflict (recipe_id) do update
   set source_kind = excluded.source_kind,
       source_url = excluded.source_url,
@@ -104,7 +107,7 @@ begin
 end;
 $$;
 comment on function public.save_recipe_source(uuid, text, text, text) is
-  'Stores or replaces the source data of a recipe. Admin or editor only (42501). 22023 when the kind, the address (http or https, at most 2000), or the content (1 to 100000 characters) is outside the limits; P0002 when the recipe does not exist.';
+  'Stores or replaces the source data of a recipe (a blank address is stored as null). Admin or editor only (42501). 22023 when the kind, the address (http or https, at most 2000), or the content (1 to 100000 characters) is outside the limits; P0002 when the recipe does not exist.';
 revoke execute on function public.save_recipe_source(uuid, text, text, text)
   from public, anon, service_role;
 grant execute on function public.save_recipe_source(uuid, text, text, text) to authenticated;

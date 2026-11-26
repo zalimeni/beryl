@@ -12,6 +12,7 @@ export {
 export { LIMITS as RECIPE_IMPORT_LIMITS, type LimitedList } from './limits';
 export { flattenInstructions, ingredientLines } from './lines';
 export {
+  capMarkdown,
   plainTextToMarkdown,
   READER_VIEW_MAX_CHARS,
   readerView,

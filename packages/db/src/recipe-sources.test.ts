@@ -106,6 +106,11 @@ describe('save_recipe_source', () => {
     ]);
   });
 
+  it('stores a blank address as null', async () => {
+    expect(await save(actors.editor, r(1), 'instagram', '', 'Caption')).toBe('ok');
+    expect(await stored()).toMatchObject([{ source_url: null }]);
+  });
+
   it('refuses a signed-in non-member and anon', async () => {
     expect(await save(actors.outsider, r(1), 'link', null, 'x')).toBe(INSUFFICIENT_PRIVILEGE);
     expect(await save(anon, r(1), 'link', null, 'x')).toBe(INSUFFICIENT_PRIVILEGE);

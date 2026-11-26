@@ -477,7 +477,7 @@ export function plainTextToMarkdown(
 }
 
 /** Collapse blank runs, and cut to `maxChars` with a marker line. */
-function capMarkdown(joined: string, maxChars: number): ReaderView {
+export function capMarkdown(joined: string, maxChars: number): ReaderView {
   const markdown = joined.replace(/\n{3,}/g, '\n\n').trim();
   if (markdown.length <= maxChars) return { markdown, truncated: false };
   const marker = `\n\n[Cut here: the source is longer than ${maxChars} characters.]`;
