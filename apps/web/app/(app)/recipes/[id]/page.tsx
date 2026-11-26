@@ -11,6 +11,7 @@ import { valuesForLine } from '../../../../lib/corrections/fix-reading';
 import { requireRole } from '../../../../lib/auth/session';
 import { RECIPE_EDITOR_ROLES } from '../../../../lib/recipes/access';
 import { formatMinutes, isWebAddress, sourceLabel } from '../../../../lib/recipes/format';
+import { BUY_AS_SHORT } from '../../../../lib/recipes/buy-as-overrides';
 import { groupBySection } from '../../../../lib/recipes/ingredients-text';
 import { tagHref } from '../../../../lib/recipes/filters';
 import { createRecipesClient } from '../../../../lib/recipes/db';
@@ -196,6 +197,12 @@ export default async function RecipePage({
                                 flagged={line.needs_review}
                               />
                             </span>
+                            {line.buy_as ? (
+                              <span className="kind-marker">
+                                <span className="visually-hidden">Bought as: </span>
+                                {BUY_AS_SHORT[line.buy_as]}
+                              </span>
+                            ) : null}
                             <LineCheck
                               lineId={line.id}
                               text={line.original_text}
