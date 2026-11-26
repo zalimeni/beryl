@@ -22,7 +22,7 @@ export default async function DevicesPage() {
         A device token lets a Shortcut on a phone reach Beryl. Pick what it is for when you issue
         it. Grocery sync only syncs the grocery list. Add recipes only adds recipes from the share
         sheet. To change it, revoke the token and issue a new one. Issue one token for each phone.
-        Revoke a token when a phone is lost or replaced.
+        Revoke a token when a phone is lost or replaced. Revoking removes the device for good.
       </p>
       {member.role === 'admin' ? null : (
         <p className="hint">You see the devices you added. An admin sees every device.</p>

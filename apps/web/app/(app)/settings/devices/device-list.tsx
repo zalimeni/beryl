@@ -11,8 +11,8 @@ import { RevokeDeviceButton } from './device-forms';
 
 /**
  * The device list. Each device shows what it is for. A revoke button shows
- * only on an active device the viewer may revoke: an admin any device, an
- * editor their own. RLS enforces the same rule.
+ * on a device the viewer may revoke: an admin any device, an editor their
+ * own. Revoking deletes the device. RLS enforces the same rule.
  */
 export function DeviceList(props: {
   devices: readonly GroceryDeviceRow[];
@@ -31,7 +31,6 @@ export function DeviceList(props: {
     <ul className="settings-list">
       {props.devices.map((device) => {
         const used = formatSince(device.last_used_at, props.now);
-        const revoked = formatSince(device.revoked_at, props.now);
         return (
           <li key={device.id} className="settings-item card">
             <h3>{device.name}</h3>
@@ -39,14 +38,8 @@ export function DeviceList(props: {
               Used for: {DEVICE_PURPOSE_LABELS[device.purpose]}.{' '}
               {DEVICE_PURPOSE_HINTS[device.purpose]}
             </p>
-            <p className="hint">
-              {revoked !== null
-                ? `Revoked ${revoked}.`
-                : used !== null
-                  ? `Last used ${used}.`
-                  : 'Not used yet.'}
-            </p>
-            {device.revoked_at === null && canRevokeDevice(props.viewer, device) ? (
+            <p className="hint">{used !== null ? `Last used ${used}.` : 'Not used yet.'}</p>
+            {canRevokeDevice(props.viewer, device) ? (
               <RevokeDeviceButton id={device.id} name={device.name} />
             ) : null}
           </li>
