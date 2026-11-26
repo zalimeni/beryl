@@ -66,13 +66,13 @@ beforeEach(async () => {
     [ids.admin, ids.editor, ids.former],
   );
   await db.query(
-    `insert into public.grocery_devices (id, name, token_hash, created_by, purpose, revoked_at) values
-       ($1, 'Admin phone', $2, $3, 'recipes', null),
-       ($4, 'Editor phone', $5, $6, 'recipes', null),
-       ($7, 'Former phone', $8, $9, 'recipes', null),
-       ($10, 'Orphan phone', $11, $3, 'recipes', null),
-       ($12, 'Old phone', $13, $3, 'recipes', now()),
-       ($14, 'Shop phone', $15, $3, 'sync', null)`,
+    `insert into public.grocery_devices (id, name, token_hash, created_by, purpose) values
+       ($1, 'Admin phone', $2, $3, 'recipes'),
+       ($4, 'Editor phone', $5, $6, 'recipes'),
+       ($7, 'Former phone', $8, $9, 'recipes'),
+       ($10, 'Orphan phone', $11, $3, 'recipes'),
+       ($12, 'Old phone', $13, $3, 'recipes'),
+       ($14, 'Shop phone', $15, $3, 'sync')`,
     [
       ids.adminDevice,
       hashes.admin,
@@ -92,6 +92,8 @@ beforeEach(async () => {
     ],
   );
   await db.query(`delete from public.members where user_id = $1`, [ids.former]);
+  // A device that was revoked: revoking deletes the row, the token is unknown.
+  await db.query(`delete from public.grocery_devices where id = $1`, [ids.revokedDevice]);
   await db.query(`update public.grocery_devices set created_by = null where id = $1`, [
     ids.orphanDevice,
   ]);
@@ -265,7 +267,7 @@ describe('which devices may add recipes', () => {
     ['a sync device, issued by an admin', 'shop', ROLE_REFUSED],
     ['someone who is no longer a member', 'former', ROLE_REFUSED],
     ['nobody (issuer deleted)', 'orphan', ROLE_REFUSED],
-    ['a revoked device', 'revoked', INVALID_AUTHORIZATION],
+    ['a deleted device', 'revoked', INVALID_AUTHORIZATION],
     ['an unknown token', 'unknown', INVALID_AUTHORIZATION],
   ] as const)('%s is refused', async (_name, token, code) => {
     expect(await begin(token)).toEqual(failed(code));
