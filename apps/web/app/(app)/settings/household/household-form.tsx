@@ -20,6 +20,7 @@ export interface HouseholdFormValues {
   optionCount: string;
   recencyWindowDays: string;
   stockCheckDays: string;
+  askLeftovers: boolean;
 }
 
 /** Id of the `<datalist>` of time zone names. The page renders it. */
@@ -247,6 +248,24 @@ export function HouseholdForm({ saved }: { saved: HouseholdFormValues }) {
         'How long the grocery review keeps a "Have it" or "Need it" answer before it asks again. From 1 to 90.',
         true,
       )}
+
+      <div className="field">
+        <label className="check">
+          <input
+            type="checkbox"
+            name="askLeftovers"
+            aria-describedby="household-askLeftovers-help"
+            defaultChecked={
+              state.status === 'error' ? state.values?.askLeftovers === 'on' : saved.askLeftovers
+            }
+          />
+          Ask about leftovers after Cooked
+        </label>
+        <p id="household-askLeftovers-help" className="hint">
+          After you mark a weeknight meal cooked, ask whether to plan or freeze the leftovers. With
+          adults and children set, it only asks when the recipe makes more servings than people.
+        </p>
+      </div>
 
       <FormMessage state={state} id="household-message" />
       <button type="submit" className="btn btn-primary" disabled={pending}>

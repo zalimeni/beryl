@@ -49,6 +49,7 @@ export async function saveHousehold(
       option_count: input.optionCount,
       recency_window_days: input.recencyWindowDays,
       stock_check_days: input.stockCheckDays,
+      ask_leftovers: input.askLeftovers,
     })
     .eq('id', true)
     .select('id');

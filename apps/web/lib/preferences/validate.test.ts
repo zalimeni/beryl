@@ -48,6 +48,7 @@ describe('parseHouseholdForm', () => {
         optionCount: 4,
         recencyWindowDays: 14,
         stockCheckDays: 7,
+        askLeftovers: false,
       },
     });
   });
@@ -78,6 +79,7 @@ describe('parseHouseholdForm', () => {
         optionCount: 4,
         recencyWindowDays: 14,
         stockCheckDays: 7,
+        askLeftovers: false,
       },
     });
   });
@@ -99,6 +101,7 @@ describe('parseHouseholdForm', () => {
         optionCount: 3,
         recencyWindowDays: 7,
         stockCheckDays: 30,
+        askLeftovers: false,
       },
     });
   });
@@ -176,6 +179,21 @@ describe('parseHouseholdForm', () => {
     expect(parseHouseholdForm(form({ ...validHousehold, [field]: value }))).toEqual({
       ok: false,
       errors: { [field]: message },
+    });
+  });
+
+  it.each([
+    ['on', true],
+    ['true', true],
+    ['', false],
+    ['off', false],
+    [undefined, false],
+  ])('reads the leftovers checkbox %j as %s', (value, expected) => {
+    const fields: Record<string, string | string[]> = { ...validHousehold };
+    if (value !== undefined) fields.askLeftovers = value;
+    expect(parseHouseholdForm(form(fields))).toMatchObject({
+      ok: true,
+      data: { askLeftovers: expected },
     });
   });
 
