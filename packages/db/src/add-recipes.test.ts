@@ -463,10 +463,10 @@ describe('recipes_save_recipe', () => {
       await scalar<string>(`select title as v from public.recipes where id = $1`, [other]),
     ).toBe('Keep me');
     const { rows } = await db.query<Record<string, unknown>>(
-      `select status, reviewed_at, rating, tags from public.recipes where source_url = $1`,
+      `select status, reviewed_at, tags from public.recipes where source_url = $1`,
       [URL_A],
     );
-    expect(rows).toEqual([{ status: 'to_try', reviewed_at: null, rating: null, tags: [] }]);
+    expect(rows).toEqual([{ status: 'to_try', reviewed_at: null, tags: [] }]);
   });
 
   it('keeps an existing recipe with the same link', async () => {

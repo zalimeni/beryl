@@ -18,7 +18,6 @@ export interface StoredRecipe {
   unattended_minutes: number | null;
   role: string;
   status: string;
-  rating: number | null;
   tags: string[];
   courses: string[];
   exclude_from_fixtures: boolean;
@@ -53,7 +52,6 @@ export function isUnchanged(
     stored.unattended_minutes !== input.unattendedMinutes ||
     stored.role !== input.role ||
     stored.status !== input.status ||
-    stored.rating !== input.rating ||
     stored.exclude_from_fixtures !== input.excludeFromFixtures
   ) {
     return false;

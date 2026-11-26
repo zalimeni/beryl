@@ -116,7 +116,7 @@ export function ImportForm({ initialUrl = '' }: ImportFormProps) {
                   ? 'A recipe with this source address is already saved.'
                   : 'Recipes with this source address are already saved.'}{' '}
                 Replace swaps in this page&rsquo;s title, source, servings, times, ingredients and
-                method. Your notes, status, rating, tags, and picture stay.
+                method. Your notes, status, tags, and picture stay.
               </p>
               {replaceState.status === 'error' ? (
                 <p role="alert" className="error">

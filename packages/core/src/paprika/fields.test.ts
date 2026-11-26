@@ -9,11 +9,11 @@ import {
 import { PAPRIKA_LIMITS } from './limits';
 
 describe('pickPaprikaFields', () => {
-  it('keeps only the thirteen fields this import reads', () => {
+  it('keeps only the twelve fields this import reads', () => {
     const picked = pickPaprikaFields(fixtures.full);
     expect(picked).not.toBeNull();
     expect(Object.keys(picked!).sort()).toEqual([...PAPRIKA_FIELD_NAMES, 'categories'].sort());
-    expect(PAPRIKA_FIELD_NAMES).toHaveLength(12);
+    expect(PAPRIKA_FIELD_NAMES).toHaveLength(11);
     expect(picked!.categories).toEqual(['Soup', 'Weeknight']);
   });
 
@@ -39,8 +39,10 @@ describe('pickPaprikaFields', () => {
   });
 
   it('turns a number that is not finite into null', () => {
-    expect(pickPaprikaFields({ name: 'A', rating: Number.NaN })?.rating).toBeNull();
-    expect(pickPaprikaFields({ name: 'A', rating: Number.POSITIVE_INFINITY })?.rating).toBeNull();
+    expect(pickPaprikaFields({ name: 'A', servings: Number.NaN })?.servings).toBeNull();
+    expect(
+      pickPaprikaFields({ name: 'A', servings: Number.POSITIVE_INFINITY })?.servings,
+    ).toBeNull();
   });
 
   it('cuts long text to the limit for its field', () => {

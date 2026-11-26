@@ -42,7 +42,6 @@ describe('recipeToInput', () => {
       unattended_minutes: null,
       role: 'dinner',
       status: 'keep',
-      rating: 4,
       notes: 'n',
       steps: ['Chop.', 'Cook.'],
       tags: ['spicy'],
@@ -55,7 +54,6 @@ describe('recipeToInput', () => {
       steps: 'Chop.\nCook.',
       tags: ['spicy'],
       courses: ['main'],
-      rating: 4,
     });
   });
 });

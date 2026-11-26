@@ -22,14 +22,7 @@ export function isUuid(value: string): boolean {
 
 export type RecipeListItem = Pick<
   RecipeRow,
-  | 'id'
-  | 'title'
-  | 'status'
-  | 'role'
-  | 'rating'
-  | 'active_minutes'
-  | 'unattended_minutes'
-  | 'image_path'
+  'id' | 'title' | 'status' | 'role' | 'active_minutes' | 'unattended_minutes' | 'image_path'
 > & {
   /** True when any ingredient line of the recipe is flagged. */
   needs_review: boolean;
@@ -44,7 +37,7 @@ export interface RecipeList {
 }
 
 const LIST_COLUMNS =
-  'id, title, status, role, rating, active_minutes, unattended_minutes, image_path, needs_review, unmatched_only';
+  'id, title, status, role, active_minutes, unattended_minutes, image_path, needs_review, unmatched_only';
 
 // PostgREST returns at most 1000 rows per request by default.
 const MAX_ROWS_PER_REQUEST = 1000;

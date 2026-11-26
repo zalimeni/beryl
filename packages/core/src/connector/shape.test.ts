@@ -80,7 +80,6 @@ describe('shapeRecipe', () => {
     role: 'prep',
     tags: [],
     servings: 4,
-    rating: null,
     active_minutes: 30,
     unattended_minutes: 90,
     source_name: 'A site',

@@ -10,13 +10,13 @@ Admins and editors can see and change recipes. Nobody else can. The database enf
 
 ## Pages
 
-| Page                 | What it does                                                                                                                                                                                                                                                   |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/recipes`           | The list. Search by title or ingredient and filter by status, role, course, review, active time, and tag. Change the status of many recipes at once. Each card shows the recipe's picture, or its letter when it has none.                                     |
-| `/recipes/new`       | Add a recipe.                                                                                                                                                                                                                                                  |
-| `/import`            | Add a recipe from a web address or a Paprika file, and fix flagged items. See [Import from a URL](#import-from-a-url) and [Import from Paprika](#import-from-paprika).                                                                                         |
-| `/recipes/[id]`      | Read a recipe. Change its status and rating with one tap. Tick off steps and start timers (see [Ticking steps and timers](#ticking-steps-and-timers)). Each course and each tag links to the list filtered by it. The picture, if there is one, is at the top. |
-| `/recipes/[id]/edit` | Change any field. Delete the recipe here, after a second confirmation.                                                                                                                                                                                         |
+| Page                 | What it does                                                                                                                                                                                                                                        |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/recipes`           | The list. Search by title or ingredient and filter by status, role, course, review, active time, and tag. Change the status of many recipes at once. Each card shows the recipe's picture, or its letter when it has none.                          |
+| `/recipes/new`       | Add a recipe.                                                                                                                                                                                                                                       |
+| `/import`            | Add a recipe from a web address or a Paprika file, and fix flagged items. See [Import from a URL](#import-from-a-url) and [Import from Paprika](#import-from-paprika).                                                                              |
+| `/recipes/[id]`      | Read a recipe. Change its status with one tap. Tick off steps and start timers (see [Ticking steps and timers](#ticking-steps-and-timers)). Each course and each tag links to the list filtered by it. The picture, if there is one, is at the top. |
+| `/recipes/[id]/edit` | Change any field. Delete the recipe here, after a second confirmation.                                                                                                                                                                              |
 
 ### Batch size
 
@@ -62,7 +62,6 @@ The home page `/` sends every member (admin or editor) to `/recipes`.
 | Role                  | `prep`, `quick`, or `either`. See below. The default is `either`.                                                                                       |
 | Status                | `to_try`, `keep`, or `retired`. See below. The default is `to_try`.                                                                                     |
 | Servings              | A whole number from 1 to 1000. Optional.                                                                                                                |
-| Rating                | 1 to 5, or none.                                                                                                                                        |
 | Ingredients           | One ingredient per line. See [Typing ingredients](#typing-ingredients).                                                                                 |
 | Steps                 | One step per line. See [Typing steps](#typing-steps).                                                                                                   |
 | Notes                 | Free text. Optional.                                                                                                                                    |
@@ -340,6 +339,7 @@ Saving a recipe replaces all of its ingredient lines. That must be all or nothin
 - `tags` is an array of text. A missing or null key keeps the current tags on update and gives none on a new recipe. The editor always sends it, so clearing the field removes the tags. A tag that breaks the rules fails the save (`recipes_tags_valid`).
 - `courses` is an array of course names. A missing or null key keeps the current courses on update and gives none on a new recipe. The editor always sends it, so clearing every chip removes the courses. A name that is not a course fails the save (`22P02`), and so does a repeat (`recipes_courses_valid`). The function does not apply the tag rule. The editor and the importers do, before they call it.
 - `"exclude_from_fixtures": true` keeps the recipe's line fixes out of shared test data. A missing key means false on a new recipe. The editor always sends it.
+- Recipes have no rating (removed in #380). Only the listed keys are read, so a `rating` key from an older client is ignored and stores nothing.
 - `"reviewed": true` sets `reviewed_at` to now. The editor sends it on every save, because a person just looked at the recipe. Without it, `reviewed_at` does not change.
 - `ingredients` must be a JSON array. A `null` is refused, so a mistake cannot wipe a recipe's lines. Each element may have `position`, `section`, `original_text`, `quantity`, `quantity_max`, `unit`, `canonical_ingredient_id`, `note`, `needs_review`, `item`, and `flag_only_unmatched`. A missing `position` uses the place in the array. Other keys are ignored.
 - If any line breaks a rule, such as a repeated position or a blank `original_text`, the whole save is rolled back. The recipe and its old lines stay as they were.
@@ -349,7 +349,7 @@ Saving a recipe replaces all of its ingredient lines. That must be all or nothin
 - The text is compared exactly, with no trimming or case folding. A line whose text changed takes the new reading.
 - Lines still get new ids on every save. A `parse_corrections` row stays, with its text, reading, and recipe, but its `recipe_ingredient_id` becomes null, as before. Attention items point to the recipe, not to a line, so a save does not touch them.
 
-Quick changes of status and rating on the recipe page are plain updates to the `recipes` row. They do not touch the ingredient lines or `reviewed_at`, and neither does bulk status. Only a save in the editor marks a recipe reviewed.
+Quick changes of status on the recipe page are plain updates to the `recipes` row. They do not touch the ingredient lines or `reviewed_at`, and neither does bulk status. Only a save in the editor marks a recipe reviewed.
 
 ## Drafts on the device
 
@@ -600,7 +600,7 @@ We checked the format against public sources. Details are in [Sources](#sources)
 
 - A `.paprikarecipes` file is a zip archive. Each entry is a `.paprikarecipe` file.
 - A `.paprikarecipe` file is gzip-compressed JSON. It holds one recipe.
-- The JSON has fields such as `name`, `ingredients` (one text with line breaks), `directions`, `notes`, `description`, `servings`, `prep_time`, `cook_time`, `total_time`, `source`, `source_url`, `categories`, `rating`, `difficulty`, `nutritional_info`, `uid`, `created`, and `hash`. Photos are `photo`, `photo_data`, and `photo_large`. The photo data is base64 text inside the JSON, so a file can be tens of megabytes.
+- The JSON has fields such as `name`, `ingredients` (one text with line breaks), `directions`, `notes`, `description`, `servings`, `prep_time`, `cook_time`, `total_time`, `source`, `source_url`, `categories`, `difficulty`, `nutritional_info`, `uid`, `created`, and `hash`. Photos are `photo`, `photo_data`, and `photo_large`. The photo data is base64 text inside the JSON, so a file can be tens of megabytes.
 - Zip entries may be stored or deflated. We read both.
 
 We did not have a real export to test with, and the file picker has not been tried on an iPhone yet (issue #105). The tests use small archives made in code, from invented recipes.
@@ -611,7 +611,7 @@ The file never goes to the server whole. A server request body is limited to a f
 
 1. The browser reads the file in slices. It finds the zip directory at the end of the file. It never loads the whole file into memory.
 2. It reads one entry at a time. It unpacks the entry with the browser's `DecompressionStream`, then parses the JSON.
-3. It keeps twelve text fields and the categories, and drops the rest at once. The photo is read at that moment (`readPaprikaPhoto`) and held in the browser only. It never goes in a batch.
+3. It keeps eleven text fields and the categories, and drops the rest at once. The photo is read at that moment (`readPaprikaPhoto`) and held in the browser only. It never goes in a batch.
 4. It sends the recipes to the server in small batches. A batch has at most 15 recipes and about 200,000 characters. The server accepts at most 20 recipes in a batch.
 5. The server checks the batch, maps each recipe, and saves new ones, replaces saved ones that were not edited, and leaves edited ones for the review step. It answers with the counts and the recipes that may take a picture. Then the browser uploads those pictures one at a time (see [Paprika photos](#paprika-photos)) and sends the next batch.
 
@@ -632,7 +632,6 @@ If you cancel, or the phone sleeps, or the network stops, no further batches are
 | `total_time`                | Active minutes, only when there is no prep or cook time                                                          |
 | `source`                    | Source name                                                                                                      |
 | `source_url`                | Source web address. Only `http` and `https`. A user name, password, and `#fragment` are removed                  |
-| `rating`                    | Rating. Paprika uses 0 to 5. 0 means "not rated", so it becomes none                                             |
 | `categories`                | Courses and tags. See below                                                                                      |
 
 Every imported recipe has the role "either". Unattended minutes is left empty, as in the [time rule](#the-time-rule) for web pages. The status is the one you chose. Each recipe is saved as "not yet reviewed" (`reviewed: false`), so it can be found later.
@@ -674,13 +673,13 @@ Issue: #334. Owner decision, 22 November: importing a recipe that is already sav
 2. A row in `parse_corrections` names the recipe: a line was fixed, confirmed, matched, or reported in To fix.
 3. A line has `fixed_at` set.
 
-If a time cannot be read, the recipe counts as edited (fail closed). A status change, a rating, a cooked log entry, and a plan entry are not edits.
+If a time cannot be read, the recipe counts as edited (fail closed). A status change, a cooked log entry, and a plan entry are not edits.
 
 **Bulk imports ask more.** A Paprika or Instagram import always saves with `reviewed` off, so any set `reviewed_at` means a person or a link import made the recipe. A bulk import therefore asks about every recipe with a `reviewed_at` set (`needsAsk`), and about those with line work. This keeps a hand-typed recipe, saved once, from being replaced as if it were a copy. The link panel uses the first rule only, because a link import's own first save is an editor save.
 
 **What is replaced.** Title, source name and address, servings, active time, method, and the ingredient lines. The lines are read again with the current parser and catalog, so the To fix items they raise are refreshed and the old ones for those lines are gone. A line that was fixed in To fix and has the same text keeps its fix (that is `save_recipe`'s own rule). The save goes through `save_recipe` with the same recipe id, with `reviewed` off, and without recording the new lines as edits (`replaceRecipe` in `apps/web/lib/recipes/mutations.ts`). So `reviewed_at` does not move, and a replaced recipe is not made "edited" by the replace.
 
-**What is kept.** The recipe id, so plan entries, the cooked log, and share links stay. Status, role, the privacy switch, the unattended time, and the rating. Notes: the import's notes are used only when the recipe has none. Tags and courses: the recipe's own, plus any the import adds. The picture: kept, unless the import brings one and the recipe has none (see [Paprika photos](#paprika-photos)).
+**What is kept.** The recipe id, so plan entries, the cooked log, and share links stay. Status, role, the privacy switch, and the unattended time. Notes: the import's notes are used only when the recipe has none. Tags and courses: the recipe's own, plus any the import adds. The picture: kept, unless the import brings one and the recipe has none (see [Paprika photos](#paprika-photos)).
 
 **Paprika: the review step.** A recipe that matches an edited one is left as it is and counted as "kept". When the run ends, the summary shows "Recipes you have edited". Each one has "Replace" and "Keep mine" (the default is "Keep mine"), and there are "Replace all" and "Keep all" buttons. The last button says how many will be replaced. The browser then reads the file again for those recipes only, and sends them marked "replace edited". The server never replaces an edited recipe without that mark. Choosing "Keep mine" changes nothing. An edited recipe stays edited, so the next import of the same file asks again.
 
@@ -739,7 +738,7 @@ A Paprika file is untrusted, like a fetched web page. Imported text is data, not
 - The file is read in the browser, one entry at a time. A size cap applies at each step. The cap is checked on the bytes as they come out, so a hostile file cannot unpack more than the cap before it is stopped.
 - Unpacking stops on a bad ratio (a zip bomb), too much data in total, or JSON nested too deep.
 - The zip reader refuses a directory that is damaged, uses zip64, is encrypted, or lists entries whose data overlap. Entry names are never used as file names.
-- JSON is read with `JSON.parse`. Only thirteen named properties of an object are read (twelve text fields and `categories`, a list in which only text entries are kept), and only if the object has them itself. A key such as `__proto__` has no effect. A value of the wrong type is treated as missing.
+- JSON is read with `JSON.parse`. Only twelve named properties of an object are read (eleven text fields and `categories`, a list in which only text entries are kept), and only if the object has them itself. A key such as `__proto__` has no effect. A value of the wrong type is treated as missing.
 - Text becomes plain text. Tags are removed. Character references are decoded once. Control, zero-width, direction-changing, and tag characters are removed. Text is made NFC.
 - A source address is kept only when it is an `http` or `https` address. A user name and password in it are removed.
 - The server does not trust the browser. It checks every batch with `zod`. It refuses unknown keys, so a photo cannot be sent. It limits every field. It maps every recipe again with the same core function, and then it applies the editor's own form rules. Only then does it save.

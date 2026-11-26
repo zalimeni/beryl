@@ -26,7 +26,6 @@ export function recipeToFormValues(
     unattendedMinutes: recipe.unattended_minutes?.toString() ?? '',
     role: recipe.role,
     status: recipe.status,
-    rating: recipe.rating?.toString() ?? '',
     notes: recipe.notes ?? '',
     ingredients: ingredientsToText(textLines),
     steps: joinSteps(recipe.steps),

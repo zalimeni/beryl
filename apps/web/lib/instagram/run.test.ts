@@ -90,7 +90,6 @@ const existing = (over: Partial<ExistingRecipe> = {}): ExistingRecipe => ({
   createdAt: '2026-11-01T10:00:00Z',
   reviewedAt: null,
   notes: null,
-  rating: null,
   status: 'keep',
   role: 'either',
   unattendedMinutes: null,

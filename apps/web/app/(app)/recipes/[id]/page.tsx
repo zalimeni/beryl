@@ -10,12 +10,7 @@ import { RolePill, StatusPill } from '../../../../components/ui/pill';
 import { valuesForLine } from '../../../../lib/corrections/fix-reading';
 import { requireRole } from '../../../../lib/auth/session';
 import { RECIPE_EDITOR_ROLES } from '../../../../lib/recipes/access';
-import {
-  formatMinutes,
-  formatRating,
-  isWebAddress,
-  sourceLabel,
-} from '../../../../lib/recipes/format';
+import { formatMinutes, isWebAddress, sourceLabel } from '../../../../lib/recipes/format';
 import { groupBySection } from '../../../../lib/recipes/ingredients-text';
 import { tagHref } from '../../../../lib/recipes/filters';
 import { createRecipesClient } from '../../../../lib/recipes/db';
@@ -90,7 +85,6 @@ export default async function RecipePage({
       <div className="pill-row detail-pills">
         <StatusPill status={recipe.status} />
         <RolePill role={recipe.role} />
-        <span className="hint">{formatRating(recipe.rating)}</span>
       </div>
 
       {recipe.active_minutes !== null || recipe.unattended_minutes !== null ? (
@@ -147,7 +141,7 @@ export default async function RecipePage({
 
       <CookedToday recipeId={recipe.id} />
 
-      <QuickActions recipeId={recipe.id} status={recipe.status} rating={recipe.rating} />
+      <QuickActions recipeId={recipe.id} status={recipe.status} />
 
       <BatchProvider servings={recipe.servings}>
         {groups.length > 0 ? (

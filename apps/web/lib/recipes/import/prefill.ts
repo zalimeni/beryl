@@ -26,7 +26,6 @@ export function prefillValues(recipe: ExtractedRecipe): RecipeFormValues {
     unattendedMinutes: '',
     role: DEFAULT_ROLE,
     status: IMPORT_STATUS,
-    rating: '',
     notes: '',
     ingredients: recipe.ingredients.join('\n'),
     steps: joinSteps(recipe.steps),

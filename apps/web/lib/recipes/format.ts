@@ -20,11 +20,6 @@ export function formatTimes(active: number | null, unattended: number | null): s
   return parts.length > 0 ? parts.join(' · ') : null;
 }
 
-/** A rating as text for screen readers, for example "4 out of 5". */
-export function formatRating(rating: number | null): string {
-  return rating === null ? 'Not rated' : `${rating} out of 5`;
-}
-
 /**
  * Text for a recipe's source link: the source name if there is one,
  * otherwise the site's host name, otherwise the web address as written.

@@ -16,7 +16,6 @@ import {
 } from '../../../lib/recipes/draft';
 import {
   COURSE_LABELS,
-  RATINGS,
   RECIPE_COURSES,
   RECIPE_ROLES,
   RECIPE_STATUSES,
@@ -235,18 +234,6 @@ export function RecipeForm({
             autoComplete="off"
           />
           {fieldError('servings')}
-        </div>
-        <div className="field">
-          <label htmlFor="rating">Rating</label>
-          <select {...fieldProps('rating')} defaultValue={values.rating}>
-            <option value="">Not rated</option>
-            {RATINGS.map((rating) => (
-              <option key={rating} value={rating}>
-                {rating} out of 5
-              </option>
-            ))}
-          </select>
-          {fieldError('rating')}
         </div>
       </div>
 

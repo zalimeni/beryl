@@ -17,7 +17,6 @@ const row = (id: string, over: Record<string, unknown> = {}) => ({
   created_at: T0,
   reviewed_at: null,
   notes: null,
-  rating: null,
   status: 'keep' as const,
   role: 'either' as const,
   unattended_minutes: null,

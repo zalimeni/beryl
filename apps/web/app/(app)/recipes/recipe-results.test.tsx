@@ -29,7 +29,6 @@ function recipe(n: number, overrides: Partial<RecipeListItem> = {}): RecipeListI
     title: `Recipe ${n}`,
     status: 'keep',
     role: 'quick',
-    rating: n === 1 ? 4 : null,
     active_minutes: 20,
     unattended_minutes: null,
     image_path: `r/${n}.webp`,

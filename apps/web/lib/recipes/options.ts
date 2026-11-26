@@ -49,8 +49,6 @@ export const COURSE_LABELS: Readonly<Record<RecipeCourse, string>> = {
   component: 'Component',
 };
 
-export const RATINGS = [1, 2, 3, 4, 5] as const;
-
 export const DEFAULT_STATUS: RecipeStatus = 'to_try';
 export const DEFAULT_ROLE: RecipeRole = 'either';
 

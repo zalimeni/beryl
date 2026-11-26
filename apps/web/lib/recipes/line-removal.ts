@@ -46,7 +46,6 @@ export function recipeToInput(row: RecipeRow, ingredients: string): RecipeInput 
     unattendedMinutes: row.unattended_minutes,
     role: row.role,
     status: row.status,
-    rating: row.rating,
     notes: row.notes,
     ingredients,
     steps: joinSteps(row.steps),

@@ -189,7 +189,6 @@ export interface RecipeDetail {
   /** What the recipe is for: main, side, dessert, breakfast, baking, snack, drink, component. May be empty. */
   courses: string[];
   servings: number | null;
-  rating: number | null;
   active_minutes: number | null;
   total_minutes: number | null;
   last_cooked_on: string | null;
@@ -246,7 +245,6 @@ export function shapeRecipe(
     role: text(recipe, 'role'),
     courses: cleanCourses(texts(recipe, 'courses')),
     servings: int(recipe, 'servings'),
-    rating: int(recipe, 'rating'),
     active_minutes: active,
     total_minutes: totalMinutes(active, int(recipe, 'unattended_minutes')),
     last_cooked_on: cooked?.last ?? null,

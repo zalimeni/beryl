@@ -275,10 +275,10 @@ describe('undo rules', () => {
     expect(run!.undone_at).not.toBeNull();
   });
 
-  it('is not changed by a status, rating, or cooked log', async () => {
+  it('is not changed by a status or cooked log', async () => {
     await addRecipes(1);
     await record(actors.admin, run1, [r(1)]);
-    await db.query(`update public.recipes set status = 'keep', rating = 5`);
+    await db.query(`update public.recipes set status = 'keep'`);
     await db.query(`insert into public.cooked_meals (recipe_id) values ($1)`, [r(1)]);
     expect((await undo(actors.admin, run1)).removed).toEqual([r(1)]);
   });

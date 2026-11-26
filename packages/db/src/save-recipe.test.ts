@@ -139,7 +139,6 @@ const fullRecipe = {
   unattended_minutes: 30,
   role: 'quick',
   status: 'keep',
-  rating: 4,
 };
 
 describe('save_recipe create', () => {
@@ -165,7 +164,6 @@ describe('save_recipe create', () => {
       unattended_minutes: 30,
       role: 'quick',
       status: 'keep',
-      rating: 4,
       reviewed_at: null,
     });
     expect(await lines(id)).toEqual([
@@ -269,11 +267,11 @@ describe('save_recipe update', () => {
     const id = await seedRecipe();
     const returned = await save(
       actors[name],
-      { ...fullRecipe, id, title: 'Renamed', rating: 5, reviewed: true },
+      { ...fullRecipe, id, title: 'Renamed', reviewed: true },
       [{ position: 0, original_text: 'new one', needs_review: true }],
     );
     expect(returned).toBe(id);
-    expect(await recipeRow(id)).toMatchObject({ title: 'Renamed', rating: 5 });
+    expect(await recipeRow(id)).toMatchObject({ title: 'Renamed' });
     expect((await recipeRow(id))!.reviewed_at).toBeInstanceOf(Date);
     expect(await lines(id)).toEqual([
       expect.objectContaining({ position: 0, original_text: 'new one', needs_review: true }),
@@ -304,7 +302,6 @@ describe('save_recipe update', () => {
       notes: null,
       active_minutes: null,
       unattended_minutes: null,
-      rating: null,
       role: 'quick',
       status: 'keep',
       steps: ['Chop.', 'Simmer.'],
@@ -436,8 +433,6 @@ describe('save_recipe constraints and input', () => {
     ['zero servings', { title: 'x', servings: 0 }, CHECK_VIOLATION],
     ['negative active minutes', { title: 'x', active_minutes: -1 }, CHECK_VIOLATION],
     ['negative unattended minutes', { title: 'x', unattended_minutes: -5 }, CHECK_VIOLATION],
-    ['rating 0', { title: 'x', rating: 0 }, CHECK_VIOLATION],
-    ['rating 6', { title: 'x', rating: 6 }, CHECK_VIOLATION],
     ['an unknown role', { title: 'x', role: 'sometimes' }, INVALID_TEXT_REPRESENTATION],
     ['an unknown status', { title: 'x', status: 'gone' }, INVALID_TEXT_REPRESENTATION],
   ])('rejects %s on create', async (_label, recipe, code) => {
@@ -447,11 +442,22 @@ describe('save_recipe constraints and input', () => {
   });
 
   it('rejects a bad value on update and leaves the recipe', async () => {
-    const id = await save(actors.editor, { title: 'Fine', rating: 3 });
-    const error = await saveError(actors.editor, { id, title: 'Fine', rating: 9 });
+    const id = await save(actors.editor, { title: 'Fine', servings: 3 });
+    const error = await saveError(actors.editor, { id, title: 'Fine', servings: 0 });
     expect(error.code).toBe(CHECK_VIOLATION);
-    expect(await recipeRow(id)).toMatchObject({ rating: 3 });
+    expect(await recipeRow(id)).toMatchObject({ servings: 3 });
   });
+
+  it.each([[4], [0], [9], ['four'], [null]])(
+    'ignores a rating key of %j on create and update',
+    async (rating) => {
+      const id = await save(actors.editor, { title: 'Rated', rating });
+      await save(actors.editor, { id, title: 'Rated again', rating });
+      const row = await recipeRow(id);
+      expect(row).toMatchObject({ title: 'Rated again' });
+      expect(row).not.toHaveProperty('rating');
+    },
+  );
 
   it.each([
     ['a null recipe', null, [], INVALID_PARAMETER],

@@ -262,7 +262,6 @@ export function captionFormValues(
     unattendedMinutes: '',
     role: DEFAULT_ROLE,
     status: 'to_try',
-    rating: '',
     notes: '',
     ingredients: recipe.ingredients.join('\n'),
     steps: recipe.steps.join('\n'),

@@ -16,7 +16,6 @@ interface FakeRow {
   title: string;
   status: RecipeStatus;
   role: RecipeRole;
-  rating: number | null;
   active_minutes: number | null;
   unattended_minutes: number | null;
   needs_review: boolean;
@@ -168,7 +167,6 @@ function makeRecipes(count: number): FakeRow[] {
       `${WORDS[n % WORDS.length]} ${n} 1 lb ${MAINS[Math.floor(n / 2) % MAINS.length]} 2 cups ${SIDES[Math.floor(n / 7) % SIDES.length]}`.toLowerCase(),
     status: STATUSES[n % STATUSES.length]!,
     role: ROLES[Math.floor(n / 3) % ROLES.length]!,
-    rating: null,
     active_minutes: n % 4 === 0 ? null : (n % 90) + 5,
     unattended_minutes: null,
     needs_review: n % 5 === 0,

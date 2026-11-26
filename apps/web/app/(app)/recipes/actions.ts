@@ -17,7 +17,6 @@ import { buildIndex, buildIngredientRows } from '../../../lib/recipes/build-rows
 import {
   deleteRecipe,
   saveRecipe,
-  setRecipeRating,
   setRecipesStatus,
   setRecipeStatus,
 } from '../../../lib/recipes/mutations';
@@ -145,22 +144,6 @@ export async function setStatusesAction(
   if (!result.ok) return failure(result.message);
   revalidatePath('/recipes');
   return success(bulkStatusMessage(result.value, input.ids.length, input.status));
-}
-
-/** Set or clear a recipe's rating from the detail page. */
-export async function setRatingAction(
-  _previous: FormState,
-  formData: FormData,
-): Promise<FormState> {
-  await requireRole(RECIPE_EDITOR_ROLES);
-  const input = parseActionInput('rating', formData);
-  if (!input.ok) return failure('Choose a rating from 1 to 5, or clear it.');
-
-  const result = await setRecipeRating(input.data.id, input.data.rating);
-  if (!result.ok) return failure(result.message);
-  revalidatePath('/recipes');
-  revalidatePath(`/recipes/${input.data.id}`);
-  return success(input.data.rating === null ? 'Rating cleared.' : 'Rating saved.');
 }
 
 /**

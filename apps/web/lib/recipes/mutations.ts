@@ -80,7 +80,6 @@ export async function saveRecipe(
     unattended_minutes: input.unattendedMinutes,
     role: input.role,
     status: input.status,
-    rating: input.rating,
     // Always sent, so clearing the field removes the tags.
     tags: input.tags,
     // Always sent, so clearing every chip removes the courses.
@@ -137,7 +136,7 @@ export async function replaceRecipe(
 /** Change one or more columns of a recipe. A missing or hidden row is an error. */
 async function updateRecipe(
   id: string,
-  changes: { status: RecipeStatus } | { rating: number | null },
+  changes: { status: RecipeStatus },
   action: string,
 ): Promise<MutationResult> {
   const supabase = await createRecipesClient();
@@ -187,10 +186,6 @@ export async function setRecipesStatus(
 function failedAfter(message: string, changed: number, total: number): string {
   if (changed === 0) return message;
   return `${message} ${changed} of ${total} recipes were changed before that.`;
-}
-
-export function setRecipeRating(id: string, rating: number | null): Promise<MutationResult> {
-  return updateRecipe(id, { rating }, 'set recipe rating');
 }
 
 /**

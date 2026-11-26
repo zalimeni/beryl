@@ -26,7 +26,6 @@ describe('prefillValues', () => {
       unattendedMinutes: '',
       role: 'either',
       status: 'to_try',
-      rating: '',
       notes: '',
       ingredients: '2 tbsp olive oil\n1 onion, diced\nFor the topping:\n1 tbsp parsley',
       steps: 'Warm the oil.\nCook the onion.',

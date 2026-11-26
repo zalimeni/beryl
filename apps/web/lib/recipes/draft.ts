@@ -22,7 +22,6 @@ export const DRAFT_FIELDS = [
   'unattendedMinutes',
   'role',
   'status',
-  'rating',
   'notes',
   'ingredients',
   'steps',

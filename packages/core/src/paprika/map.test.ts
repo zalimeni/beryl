@@ -34,7 +34,6 @@ describe('a full recipe', () => {
       activeMinutes: 60,
       sourceName: 'Example Kitchen',
       sourceUrl: 'https://recipes.example/lemon-barley-soup',
-      rating: 4,
       tags: ['soup', 'weeknight'],
       courses: [],
     });
@@ -52,7 +51,6 @@ describe('a full recipe', () => {
         'courses',
         'ingredients',
         'notes',
-        'rating',
         'servings',
         'sourceName',
         'sourceUrl',
@@ -76,7 +74,6 @@ describe('missing fields', () => {
       activeMinutes: null,
       sourceName: null,
       sourceUrl: null,
-      rating: null,
       tags: [],
       courses: [],
     });
@@ -90,9 +87,8 @@ describe('missing fields', () => {
     expect(warnings).toContain('No ingredients found.');
   });
 
-  it('empty strings mean missing, and a rating of 0 means not rated', () => {
+  it('empty strings mean missing', () => {
     const { draft, warnings } = mapped(fixtures.emptyStrings);
-    expect(draft.rating).toBeNull();
     expect(draft.sourceName).toBeNull();
     expect(draft.sourceUrl).toBeNull();
     expect(draft.notes).toBeNull();
@@ -234,26 +230,6 @@ describe('ingredient sections and steps', () => {
   });
 });
 
-describe('rating', () => {
-  it.each([
-    [5, 5],
-    [1, 1],
-    [0, null],
-    ['3', 3],
-    ['0', null],
-    ['', null],
-    [null, null],
-  ])('reads %j as %j', (rating, expected) => {
-    expect(mapped({ name: 'A', rating }).draft.rating).toBe(expected);
-  });
-
-  it.each([9, -1, 2.5, 'four', '4 stars'])('rejects %j and warns', (rating) => {
-    const { draft, warnings } = mapped({ name: 'A', rating });
-    expect(draft.rating).toBeNull();
-    expect(warnings).toContain('The rating could not be read.');
-  });
-});
-
 describe('source address', () => {
   it('keeps an http or https address and drops the fragment', () => {
     expect(mapped({ name: 'A', source_url: 'http://recipes.example/a#x' }).draft.sourceUrl).toBe(
@@ -366,7 +342,6 @@ describe('hostile values', () => {
     expect(draft.servings).toBeNull();
     expect(draft.sourceName).toBeNull();
     expect(draft.sourceUrl).toBeNull();
-    expect(draft.rating).toBeNull();
     expect(warnings).toContain('No ingredients found.');
   });
 

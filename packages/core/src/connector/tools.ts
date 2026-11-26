@@ -261,7 +261,7 @@ async function getRecipe(db: Db, args: Args): Promise<object> {
       'recipes',
       new URLSearchParams({
         select:
-          'id,title,status,role,courses,tags,servings,rating,active_minutes,unattended_minutes,source_name,source_url,notes,steps',
+          'id,title,status,role,courses,tags,servings,active_minutes,unattended_minutes,source_name,source_url,notes,steps',
         id: `eq.${id}`,
         limit: '1',
       }),

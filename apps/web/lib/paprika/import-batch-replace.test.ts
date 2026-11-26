@@ -27,7 +27,6 @@ const fields = (over: Partial<PaprikaFields> = {}): PaprikaFields => ({
   total_time: null,
   source: 'Example Kitchen',
   source_url: 'https://recipes.example/soup',
-  rating: 4,
   categories: ['Dinner', 'Weeknight'],
   ...over,
 });
@@ -47,7 +46,6 @@ const saved = (over: Partial<Row> = {}): Row => ({
   createdAt: '2026-11-01T10:00:00Z',
   reviewedAt: null,
   notes: null,
-  rating: null,
   status: 'keep',
   role: 'either',
   unattendedMinutes: null,
@@ -85,7 +83,6 @@ function server(initial: Row[], flagged = false) {
           sourceName: input.sourceName,
           sourceUrl: input.sourceUrl,
           notes: input.notes,
-          rating: input.rating,
           status: input.status,
           tags: input.tags,
           courses: input.courses,
@@ -103,7 +100,6 @@ function server(initial: Row[], flagged = false) {
         sourceName: input.sourceName,
         sourceUrl: input.sourceUrl,
         notes: input.notes,
-        rating: input.rating,
         status: input.status,
         tags: input.tags,
         courses: input.courses,
@@ -124,7 +120,6 @@ describe('importing a recipe that is already saved', () => {
       saved({
         notes: 'Less salt',
         status: 'to_try',
-        rating: 5,
         tags: ['kids'],
         courses: ['main'],
         unattendedMinutes: 30,
@@ -142,7 +137,6 @@ describe('importing a recipe that is already saved', () => {
       // Kept.
       notes: 'Less salt',
       status: 'to_try',
-      rating: 5,
       role: 'quick',
       unattendedMinutes: 30,
       tags: ['kids', 'weeknight'],
@@ -303,7 +297,7 @@ describe('importing a recipe that is already saved', () => {
   });
 
   it('merges the way the rules say, for the same input', () => {
-    const existing = saved({ notes: '  ', rating: null, tags: ['a'], courses: ['side'] });
+    const existing = saved({ notes: '  ', tags: ['a'], courses: ['side'] });
     const merged = mergeForReplace(existing, {
       title: 'T',
       sourceName: null,
@@ -313,7 +307,6 @@ describe('importing a recipe that is already saved', () => {
       unattendedMinutes: null,
       role: 'either',
       status: 'keep',
-      rating: 3,
       notes: 'Imported note',
       ingredients: '1 egg',
       steps: 'Cook.',
@@ -323,7 +316,6 @@ describe('importing a recipe that is already saved', () => {
     });
     expect(merged).toMatchObject({
       notes: 'Imported note',
-      rating: 3,
       tags: ['a', 'b'],
       courses: ['side', 'dessert'],
     });
