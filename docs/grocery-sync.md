@@ -52,9 +52,40 @@ Each catalog ingredient (`canonical_ingredients`) has a buy-as kind. The kind is
 
 ## From a recipe to the list
 
+### The basket
+
+"Add to groceries" (a recipe page) and "Add the week to groceries" (Plan) do not open the review step. They put recipes in the household's **basket** (#390), so a person can keep planning and send once at the end. Every member can add. A member is an admin or an editor.
+
+- **Where it lives.** The table `grocery_basket` (migration `20261129040000_grocery_basket.sql`) has one row for each recipe: `recipe_id`, `batch`, and who and when. The batch is one of 0.5, 1, 2, 3, 4, the same as `plan_entries.batch`. It holds recipes, not lines: the lines are built from fresh recipe data when the basket is reviewed or sent, as for any review. Both phones read the same table, so both see the same basket.
+- **Adding twice.** A recipe is in the basket once. Adding it again keeps its place and takes the new batch, so it is never counted twice. To buy a recipe twice, set the batch.
+- **Access.** Admins and editors read, add, change the batch of, and remove rows, through row-level security. `service_role` and `anon` hold nothing. No function was added. Deleting a recipe takes it out of the basket (`on delete cascade`). `reset_household_data()` deletes the basket too.
+- **Limit.** The basket holds at most `SEND_RECIPES_LIMIT` (50) recipes, the most that the review takes. Past that, the add says "The basket is full. Review and send it first."
+- **Confirmation.** After an add, a small sheet (`AddToBasketButton` in `apps/web/app/(app)/groceries/basket-confirmation.tsx`, on the shared `<Sheet>`) shows a check mark and one plain line: "Added 8 items from Chilli" (`addedText` in `packages/core/src/groceries/basket.ts`). With several recipes it counts them: "Added 12 items from 5 recipes". The number is the lines that "Send now" would send for this add, plus any flagged lines that a batch holds back (they go as written). Under it is a second line in the house voice ("Noted. 2 recipes in the basket. …") and three actions: **Review and send**, **Send now**, and **Keep adding**. Nothing is sent by the add.
+- **The badge.** The Groceries tab shows the number of recipes in the basket, in the same badge as the To fix count on Recipes (`BasketBadge`). No badge at zero. The hidden words say "3 recipes in the basket".
+- **Review and send.** `/groceries/review` with no `recipes` address reviews the whole basket: the lines of every recipe combine as they do for any review, each recipe at its batch. A list "In the basket" at the top has **Take out** for each recipe, so one added by mistake can leave without a send. A `?recipes=` address still works and reviews just those recipes, as before.
+- **Leaving the basket.** The recipes of a send leave the basket after `grocery_queue_send` succeeds, whichever way it was sent (`sendReview` and `sendBasketNow` both call `clearBasket`). Only the recipes sent are removed: one that another phone added while the send ran stays. A failed send leaves the basket as it was. If the send worked but the basket could not be emptied, the send still counts. "Send now" tells the person; the review's after-send box does not, so the failure is logged by code only.
+
+#### Send now
+
+"Send now" in the confirmation sends the whole basket with no review page. It runs the same path as the review: `planSend`, then `sendGroceryLines` (`grocery_queue_send`), in `sendBasketNow` (`apps/web/app/(app)/groceries/basket-actions.ts`). It rebuilds the draft from fresh recipe lines and open lines, so a send by another phone is seen, and a merge carries the combined amounts. One send runs at a time for each person. Then the sheet shows the same share-sheet step as the Groceries page (`SendNow`, "Send now" or "Copy for Shortcut"), with the counts.
+
+The choices are the review's own defaults with nothing changed (`sendNowDefaults` in `packages/core/src/groceries/basket.ts`):
+
+| Case                                                | What "Send now" does                                                                                                                                                                          |
+| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `whole` and `measured` groups                       | Sent, ticked. A `measured` amount is the combined amount, not edited.                                                                                                                         |
+| `pantry` groups                                     | Not sent (unticked), unless a kept stock answer says "Need it" (below).                                                                                                                       |
+| A kept stock answer ([Stock check](stock-check.md)) | Applied as the review applies it: within the household interval, "Have it" unticks the group and "Need it" ticks it. An answer past the interval does nothing.                                |
+| Already on the list                                 | Not sent. The recipe is not linked to the open line. The review would show it unticked as well.                                                                                               |
+| "Not sure" (no kind yet)                            | **Sent by name only**, as a `whole` line with no amount. The kind is not saved to the catalog. The sheet says how many went this way, so the person can fix the kind in the review next time. |
+| A flagged line that a batch cannot scale            | **Sent as written** with the batch, such as `bunch of asparagus • x2`, the same as the review's "Add as written".                                                                             |
+| Lines the recipe makes itself ("the sauce")         | Not sent, as in the review.                                                                                                                                                                   |
+
+Why "Not sure" goes by name and is not left out: the recipes leave the basket after the send, so a line that was left out would be lost with no sign. A plain name on the list costs one glance in the shop. The same reason sends flagged lines as written. The send refuses, and keeps the basket, when nothing would be sent ("Nothing to send by default. Open the review to tick items."), when the basket is empty, and when a recipe is gone.
+
 ### 1. Collect
 
-A person opens the review step from a recipe ("Add to groceries") or from the week plan ("Add the week to groceries"). Every member can do this. A member is an admin or an editor.
+A person reviews the basket (see above), or opens the review step with `?recipes=`. Every member can do this.
 
 Beryl reads the recipe lines (`recipe_ingredients`) of each chosen recipe. It skips a line when:
 
@@ -138,6 +169,7 @@ The review page and its action (#22) keep to these rules:
 - **One send at a time.** The button is disabled while a send runs, and the action refuses a second call from the same person while one runs (within one server instance; the database takes its own lock). Sending the same measured amount again after a send finished adds it again, because the amounts of a repeat cannot be told apart from new ones.
 - **Limits.** `title` and `itemNorm` are cut to 200 characters. A group with an empty name is not sent. Every ticked "Not sure" group needs a kind first: the action refuses otherwise, and so does the button.
 - **Saving a kind.** A kind picked under "Not sure" for a catalog ingredient is saved with `update canonical_ingredients set buy_as = ... where buy_as is null`, after the send succeeds. A save that fails does not undo the send; the page says the kind was not saved. A line with no catalog ingredient saves nothing.
+- **The basket.** The recipes sent leave the basket (see [The basket](#the-basket)).
 - **After the send** the page shows the counts in a box headed "Sync Groceries with Reminders". The box lists the queued lines (`pending` and `claimed`) and the lines on the list, and has a primary button, "Send now". It calls `navigator.share({ text })` with the [share payload](#the-share-payload). The send action builds the text (`loadSharePayload` in `apps/web/lib/groceries/share.ts`) and returns it with the lists, so the press itself starts the share, as iOS requires. Where `navigator.share` is missing (desktop), the button reads "Copy for Shortcut" and copies the same text. "Send now" is disabled (`aria-disabled`, no action) when no line is `pending`. A plain hint says to pick "Beryl to Groceries" in the share sheet. A cancelled share does nothing.
 - **The Groceries page** has the same "Send now" button in its "Waiting" section. The "Beryl Groceries Pull" Shortcut is not started from Beryl; a person runs it on the phone.
 
