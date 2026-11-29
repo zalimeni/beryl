@@ -27,7 +27,8 @@ export function EarlierDays({
       const target = document.getElementById(id);
       if (target && details.contains(target)) {
         details.open = true;
-        target.scrollIntoView();
+        // After the browser's own jump to the address, which found the day hidden.
+        window.requestAnimationFrame(() => target.scrollIntoView());
       }
     }
     openForHash();
