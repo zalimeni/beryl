@@ -1679,6 +1679,20 @@ export type Database = {
         };
         Returns: Json;
       };
+      recipe_is_edited: {
+        Args: {
+          p_recipe_id: string;
+        };
+        Returns: boolean;
+      };
+      recipes_ask_replace: {
+        Args: {
+          device_token_hash: string;
+          recipe_id: string;
+          url: string;
+        };
+        Returns: Json;
+      };
       recipes_begin: {
         Args: {
           device_token_hash: string;
@@ -1698,6 +1712,13 @@ export type Database = {
         };
         Returns: string;
       };
+      recipes_file_replace_item: {
+        Args: {
+          p_recipe_id: string;
+          p_url: string;
+        };
+        Returns: boolean;
+      };
       recipes_record_failure: {
         Args: {
           device_token_hash: string;
@@ -1714,6 +1735,18 @@ export type Database = {
           recipe_id: string;
         };
         Returns: undefined;
+      };
+      recipes_replace_recipe: {
+        Args: {
+          device_token_hash: string;
+          ingredients: Json;
+          recipe: Json;
+          recipe_id: string;
+          source_content?: string;
+          source_url?: string;
+          source_urls: string[];
+        };
+        Returns: Json;
       };
       recipes_save_recipe: {
         Args: {
@@ -1803,7 +1836,8 @@ export type Database = {
       };
     };
     Enums: {
-      attention_kind: 'import_failed' | 'recipe_incomplete' | 'grocery_unmapped' | 'other';
+      attention_kind:
+        'import_failed' | 'recipe_incomplete' | 'grocery_unmapped' | 'other' | 'import_again';
       correction_kind:
         | 'confirmed_right'
         | 'fixed_reading'
@@ -1864,7 +1898,13 @@ export type CompositeTypes<TypeName extends keyof DefaultSchema['CompositeTypes'
 export const Constants = {
   public: {
     Enums: {
-      attention_kind: ['import_failed', 'recipe_incomplete', 'grocery_unmapped', 'other'],
+      attention_kind: [
+        'import_failed',
+        'recipe_incomplete',
+        'grocery_unmapped',
+        'other',
+        'import_again',
+      ],
       correction_kind: [
         'confirmed_right',
         'fixed_reading',

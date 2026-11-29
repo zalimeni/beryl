@@ -401,7 +401,11 @@ describe('recipes_begin', () => {
     expect(found).toEqual({
       status: 'ok',
       value: {
-        existing: { id: saved.status === 'ok' ? saved.value.id : '', title: 'Lentil soup' },
+        existing: {
+          id: saved.status === 'ok' ? saved.value.id : '',
+          title: 'Lentil soup',
+          edited: false,
+        },
       },
     });
   });
