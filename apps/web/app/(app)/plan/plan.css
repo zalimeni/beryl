@@ -211,3 +211,64 @@
   gap: var(--space-2);
   margin: 0 0 var(--space-2);
 }
+
+/* One main button per meal, the same size on every card. */
+.plan-main-action {
+  margin: 0;
+}
+
+.plan-main-action > .btn {
+  width: 100%;
+}
+
+.plan-batch {
+  margin: 0;
+}
+
+.plan-leftovers-of {
+  margin: 0;
+}
+
+/* The ⋯ button and the actions behind it. The button is a 44px square. The
+   actions open under it, over the card, one full-width button each. */
+.plan-meal-main {
+  position: relative;
+  flex-wrap: nowrap;
+  align-items: flex-start;
+}
+
+.plan-menu > .plan-menu-button {
+  justify-content: center;
+  width: var(--tap-min);
+  padding: 0;
+  border: var(--outline-width) solid var(--outline);
+  border-radius: var(--radius-button);
+  background: var(--surface);
+  font-size: 1.5rem;
+  line-height: 1;
+}
+
+.plan-menu > .plan-menu-button::before {
+  display: none;
+}
+
+.plan-menu-body {
+  position: absolute;
+  top: calc(var(--tap-min) + var(--space-1));
+  right: 0;
+  z-index: 2;
+  display: grid;
+  gap: var(--space-2);
+  min-width: 12rem;
+  max-width: 100%;
+  padding: var(--space-2);
+  border: var(--outline-width) solid var(--outline);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.plan-menu-body .btn,
+.plan-menu-body button,
+.plan-menu-body form {
+  width: 100%;
+}

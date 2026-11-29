@@ -17,6 +17,7 @@ export function MealActionButton({
   label,
   title,
   primary = false,
+  wide = false,
 }: {
   action: Action;
   name: string;
@@ -25,10 +26,12 @@ export function MealActionButton({
   /** The meal's recipe title, read out after the label. */
   title: string;
   primary?: boolean;
+  /** Fill the width of the card: the one main button of a meal. */
+  wide?: boolean;
 }) {
   const [state, formAction, pending] = useActionState(action, idle);
   return (
-    <form action={formAction} className="plan-remove">
+    <form action={formAction} className={wide ? 'plan-main-action' : 'plan-remove'}>
       <input type="hidden" name={name} value={value} />
       <button
         type="submit"
