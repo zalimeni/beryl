@@ -1,4 +1,4 @@
-import { hashDeviceToken, prepareSnapshot } from '@beryl/core';
+import { hashDeviceToken } from '@beryl/core';
 import type { PGlite } from '@electric-sql/pglite';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createMigratedDb } from './migrated-db';
@@ -6,7 +6,6 @@ import { anon, createAuthUser, queryAs, service, user, type Actor } from './rls'
 
 const INSUFFICIENT_PRIVILEGE = '42501';
 const INVALID_AUTHORIZATION = '28000';
-const INVALID_PARAMETER = '22023';
 const CHECK_VIOLATION = '23514';
 const NOT_NULL_VIOLATION = '23502';
 
@@ -32,8 +31,6 @@ let hash: string;
 let revokedHash: string;
 let unknownHash: string;
 let editorHash: string;
-
-const NOW = new Date('2026-11-15T12:00:00Z');
 
 const actors = {
   admin: user(ids.admin),
@@ -61,8 +58,8 @@ beforeAll(async () => {
 // Runs as the owner, which bypasses RLS.
 beforeEach(async () => {
   await db.exec(`
-    truncate public.members, public.grocery_devices, public.grocery_list_items,
-      public.grocery_queue, public.grocery_purchases cascade;
+    truncate public.members, public.grocery_devices, public.grocery_queue,
+      public.grocery_purchases cascade;
   `);
   await db.query(
     `insert into public.members (user_id, role) values
@@ -87,14 +84,11 @@ beforeEach(async () => {
   );
   // Revoking deletes the row: the token is unknown from then on.
   await db.query(`delete from public.grocery_devices where id = $1`, [ids.revokedDevice]);
-  // The v1 functions know nothing of `status`, so a line they deliver keeps
-  // status 'pending'. The seed sets the delivered row to 'on_list' by hand,
-  // as the v2 functions will. See 'keeps status pending on a v1 delivery'.
   await db.query(
-    `insert into public.grocery_queue (id, title, created_at, delivered_at, delivered_device_id, status)
-     values ($1, 'Rice', now() - interval '1 hour', null, null, 'pending'),
-            ($2, 'Beans', now() - interval '2 hours', now(), $3, 'on_list')`,
-    [ids.queued, ids.delivered, ids.device],
+    `insert into public.grocery_queue (id, title, created_at, status)
+     values ($1, 'Rice', now() - interval '1 hour', 'pending'),
+            ($2, 'Beans', now() - interval '2 hours', 'on_list')`,
+    [ids.queued, ids.delivered],
   );
 });
 
@@ -130,7 +124,7 @@ async function scalar<T>(sql: string, params: unknown[] = []): Promise<T> {
 // Shape
 // ---------------------------------------------------------------------
 
-const TABLES = ['grocery_devices', 'grocery_list_items', 'grocery_queue', 'grocery_purchases'];
+const TABLES = ['grocery_devices', 'grocery_queue', 'grocery_purchases'];
 
 describe('grocery tables', () => {
   it.each(TABLES)('%s has row-level security on', async (table) => {
@@ -371,36 +365,12 @@ const policyCases: [string, string, Access][] = [
       service: denied,
     },
   ],
-  ['read the queue', 'select id, title, delivered_at from public.grocery_queue', readers(2)],
+  ['read the queue', 'select id, title, status from public.grocery_queue', readers(2)],
   [
     'queue an item',
     `insert into public.grocery_queue (title) values ('Lentils')`,
     {
       // #295: only grocery_queue_send writes a line, so nobody inserts.
-      admin: denied,
-      editor: denied,
-      editor2: denied,
-      outsider: denied,
-      anon: denied,
-      service: denied,
-    },
-  ],
-  [
-    'queue an item as delivered',
-    `insert into public.grocery_queue (title, delivered_at) values ('Lentils', now())`,
-    {
-      admin: denied,
-      editor: denied,
-      editor2: denied,
-      outsider: denied,
-      anon: denied,
-      service: denied,
-    },
-  ],
-  [
-    'mark a queue item delivered',
-    'update public.grocery_queue set delivered_at = now()',
-    {
       admin: denied,
       editor: denied,
       editor2: denied,
@@ -417,19 +387,6 @@ const policyCases: [string, string, Access][] = [
       editor: ok(1),
       editor2: ok(1),
       outsider: ok(0),
-      anon: denied,
-      service: denied,
-    },
-  ],
-  ['read the mirror', 'select title from public.grocery_list_items', readers(1)],
-  [
-    'write the mirror',
-    `insert into public.grocery_list_items (item_key, title, title_norm) values ('t:x', 'x', 'x')`,
-    {
-      admin: denied,
-      editor: denied,
-      editor2: denied,
-      outsider: denied,
       anon: denied,
       service: denied,
     },
@@ -461,7 +418,6 @@ const policyMatrix = policyCases.flatMap(([action, sql, access]) =>
 describe('grocery policies', () => {
   beforeEach(async () => {
     await db.exec(`
-      insert into public.grocery_list_items (item_key, title, title_norm) values ('t:milk', 'Milk', 'milk');
       insert into public.grocery_purchases (item_key, title, completed_at, completed_at_source)
         values ('t:milk', 'Milk', now(), 'observed');
     `);
@@ -486,6 +442,10 @@ describe('grocery policies', () => {
   });
 
   it('keeps queue and purchase rows, with no device, when a device is deleted', async () => {
+    await db.query(`update public.grocery_queue set claimed_device_id = $1 where id = $2`, [
+      ids.device,
+      ids.delivered,
+    ]);
     await db.query(
       `insert into public.grocery_purchases (item_key, title, completed_at, completed_at_source, device_id)
        values ('rice', 'Rice', now(), 'reminders', $1)`,
@@ -495,10 +455,10 @@ describe('grocery policies', () => {
       await attempt(actors.admin, `delete from public.grocery_devices where id = '${ids.device}'`),
     ).toEqual(ok(1));
     const queue = await db.query(
-      `select title, delivered_device_id from public.grocery_queue where id = $1`,
+      `select title, claimed_device_id from public.grocery_queue where id = $1`,
       [ids.delivered],
     );
-    expect(queue.rows).toEqual([{ title: 'Beans', delivered_device_id: null }]);
+    expect(queue.rows).toEqual([{ title: 'Beans', claimed_device_id: null }]);
     const purchases = await db.query(
       `select title, device_id from public.grocery_purchases order by title`,
     );
@@ -515,8 +475,8 @@ describe('grocery policies', () => {
 
 describe('grocery function privileges', () => {
   it.each<[string, Partial<Record<ActorName, boolean>>]>([
-    ['grocery_sync_pull(text, integer)', { service: true }],
-    ['grocery_sync_push(text, jsonb, uuid[])', { service: true }],
+    ['grocery_sync_pull_v2(text, integer)', { service: true }],
+    ['grocery_sync_push_v2(text, text, jsonb, jsonb)', { service: true }],
     ['grocery_sync_device(text)', {}],
     ['grocery_last_sync()', { admin: true }],
   ])('%s', async (signature, allowed) => {
@@ -545,18 +505,18 @@ describe('grocery function privileges', () => {
   });
 
   it.each(['admin', 'anon'] as const)('%s cannot pull or push', async (name) => {
-    expect(await attempt(actors[name], `select public.grocery_sync_pull($1)`, [hash])).toEqual(
+    expect(await attempt(actors[name], `select public.grocery_sync_pull_v2($1)`, [hash])).toEqual(
       denied,
     );
-    expect(
-      await attempt(actors[name], `select public.grocery_sync_push($1, '[]')`, [hash]),
-    ).toEqual(denied);
+    expect(await attempt(actors[name], ACK_ONLY, [hash])).toEqual(denied);
   });
 });
 
 // ---------------------------------------------------------------------
 // Token checks
 // ---------------------------------------------------------------------
+
+const ACK_ONLY = `select public.grocery_sync_push_v2($1, 'Groceries', null, '[]'::jsonb)`;
 
 const badHashes: [string, () => string | null][] = [
   ['unknown', () => unknownHash],
@@ -566,432 +526,43 @@ const badHashes: [string, () => string | null][] = [
   ['null', () => null],
 ];
 
-describe('the device token check', () => {
-  it.each(badHashes)('refuses a %s hash on pull and push alike', async (_name, bad) => {
-    expect(await attempt(service, `select public.grocery_sync_pull($1)`, [bad()])).toEqual({
-      status: 'error',
-      code: INVALID_AUTHORIZATION,
-    });
-    expect(await attempt(service, `select public.grocery_sync_push($1, '[]')`, [bad()])).toEqual({
-      status: 'error',
-      code: INVALID_AUTHORIZATION,
-    });
-  });
+const refused: Outcome = { status: 'error', code: INVALID_AUTHORIZATION };
 
-  it('changes nothing when the token is refused', async () => {
-    const before = await dump();
-    await attempt(service, `select public.grocery_sync_push($1, $2::jsonb, $3::uuid[])`, [
-      revokedHash,
-      JSON.stringify(entries([{ title: 'Milk' }])),
-      [ids.queued],
-    ]);
-    expect(await dump()).toEqual(before);
-  });
-
-  it('records the last use of a device', async () => {
-    await pull();
-    const after = await db.query<{ used: boolean; pulled: boolean; pushed: boolean }>(
-      `select last_used_at is not null as used, last_pull_at is not null as pulled,
-              last_push_at is not null as pushed
-       from public.grocery_devices where id = $1`,
-      [ids.device],
-    );
-    expect(after.rows[0]).toEqual({ used: true, pulled: true, pushed: false });
-    await push([]);
-    expect(
-      await scalar<boolean>(
-        `select last_push_at is not null as v from public.grocery_devices where id = $1`,
-        [ids.device],
-      ),
-    ).toBe(true);
-  });
-});
-
-// ---------------------------------------------------------------------
-// Pull
-// ---------------------------------------------------------------------
-
-async function pull(
-  max?: number,
-): Promise<{ items: { id: string; title: string }[]; more: boolean }> {
+async function pull(): Promise<{ items: { id: string; title: string }[]; more: boolean }> {
   const { rows } = await queryAs<{ v: { items: { id: string; title: string }[]; more: boolean } }>(
     db,
     service,
-    max === undefined
-      ? `select public.grocery_sync_pull($1) as v`
-      : `select public.grocery_sync_pull($1, $2) as v`,
-    max === undefined ? [hash] : [hash, max],
+    `select public.grocery_sync_pull_v2($1) as v`,
+    [hash],
   );
   return rows[0]!.v;
 }
 
-describe('grocery_sync_pull', () => {
-  it('returns pending items only, oldest first, and changes no queue item', async () => {
-    await db.exec(`insert into public.grocery_queue (title) values ('Oats')`);
-    expect(await pull()).toEqual({
-      items: [
-        { id: ids.queued, title: 'Rice' },
-        { id: expect.any(String), title: 'Oats' },
-      ],
-      more: false,
-    });
-    expect(await pull()).toMatchObject({ more: false });
-    expect(
-      await scalar<number>(
-        `select count(*)::int as v from public.grocery_queue where delivered_at is null`,
-      ),
-    ).toBe(2);
-  });
-
-  it.each([
-    [1, 1, true],
-    [2, 2, false],
-    [0, 1, true],
-    [1000, 2, false],
-  ])('with max %i returns %i items, more %s', async (max, count, more) => {
-    await db.exec(`insert into public.grocery_queue (title) values ('Oats')`);
-    const result = await pull(max);
-    expect(result.items).toHaveLength(count);
-    expect(result.more).toBe(more);
-  });
-});
-
-// ---------------------------------------------------------------------
-// Push: the snapshot diff
-// ---------------------------------------------------------------------
-
-interface Counts {
-  added: number;
-  reopened: number;
-  renamed: number;
-  removed: number;
-  bought: number;
-  delivered: number;
-  open: number;
-  completed: number;
+async function ackOnly(): Promise<void> {
+  await queryAs(db, service, ACK_ONLY, [hash]);
 }
 
-const zero: Counts = {
-  added: 0,
-  reopened: 0,
-  renamed: 0,
-  removed: 0,
-  bought: 0,
-  delivered: 0,
-  open: 0,
-  completed: 0,
-};
-
-function entries(items: unknown[]) {
-  return prepareSnapshot(items, NOW).entries;
-}
-
-async function push(items: unknown[], delivered: string[] = []): Promise<Counts> {
-  const { rows } = await queryAs<{ v: Counts }>(
-    db,
-    service,
-    `select public.grocery_sync_push($1, $2::jsonb, $3::uuid[]) as v`,
-    [hash, JSON.stringify(entries(items)), delivered],
-  );
-  return rows[0]!.v;
-}
-
-/** Everything a push may change, with each row's version (xmin). */
-async function dump() {
-  const list = await db.query(
-    `select xmin::text as version, item_key, title, title_norm, notes, completed, completed_at,
-            updated_at
-     from public.grocery_list_items order by item_key`,
-  );
-  const purchases = await db.query(
-    `select item_key, title, completed_at, completed_at_source from public.grocery_purchases
-     order by item_key, completed_at`,
-  );
+async function queueState() {
   const queue = await db.query(
-    `select id, delivered_at, delivered_device_id from public.grocery_queue order by id`,
+    `select id, status::text as status, claimed_device_id from public.grocery_queue order by id`,
   );
-  return { list: list.rows, purchases: purchases.rows, queue: queue.rows };
+  const purchases = await db.query(`select item_key from public.grocery_purchases`);
+  return { queue: queue.rows, purchases: purchases.rows };
 }
 
-async function mirror() {
-  const { rows } = await db.query<{ title: string; completed: boolean }>(
-    `select title, completed from public.grocery_list_items order by title`,
-  );
-  return rows;
-}
-
-const D1 = '2026-11-14T09:00:00Z';
-const D2 = '2026-11-15T08:00:00Z';
-
-interface Scenario {
-  name: string;
-  before: unknown[][];
-  snapshot: unknown[];
-  counts: Partial<Counts>;
-  list: { title: string; completed: boolean }[];
-  purchases: number;
-}
-
-const scenarios: Scenario[] = [
-  {
-    name: 'empty list on first sync',
-    before: [],
-    snapshot: [],
-    counts: {},
-    list: [],
-    purchases: 0,
-  },
-  {
-    name: 'add',
-    before: [[]],
-    snapshot: [{ title: 'Milk' }],
-    counts: { added: 1, open: 1 },
-    list: [{ title: 'Milk', completed: false }],
-    purchases: 0,
-  },
-  {
-    name: 'complete, with a completion date',
-    before: [[{ title: 'Milk' }]],
-    snapshot: [{ title: 'Milk', completed: true, completedAt: D1 }],
-    counts: { bought: 1, completed: 1 },
-    list: [{ title: 'Milk', completed: true }],
-    purchases: 1,
-  },
-  {
-    name: 'complete, with no completion date',
-    before: [[{ title: 'Milk' }]],
-    snapshot: [{ title: 'Milk', completed: true }],
-    counts: { bought: 1, completed: 1 },
-    list: [{ title: 'Milk', completed: true }],
-    purchases: 1,
-  },
-  {
-    name: 'added and completed between syncs, with a date',
-    before: [[]],
-    snapshot: [{ title: 'Milk', completed: true, completedAt: D1 }],
-    counts: { bought: 1, completed: 1 },
-    list: [{ title: 'Milk', completed: true }],
-    purchases: 1,
-  },
-  {
-    name: 'added and completed between syncs, with no date (not seen as bought)',
-    before: [[]],
-    snapshot: [{ title: 'Milk', completed: true }],
-    counts: { completed: 1 },
-    list: [{ title: 'Milk', completed: true }],
-    purchases: 0,
-  },
-  {
-    name: 're-add: a completed item is opened again',
-    before: [[{ title: 'Milk' }], [{ title: 'Milk', completed: true, completedAt: D1 }]],
-    snapshot: [{ title: 'Milk' }],
-    counts: { reopened: 1, open: 1 },
-    list: [{ title: 'Milk', completed: false }],
-    purchases: 1,
-  },
-  {
-    name: 're-add: a new copy next to the completed one',
-    before: [[{ title: 'Milk' }], [{ title: 'Milk', completed: true, completedAt: D1 }]],
-    snapshot: [{ title: 'Milk', completed: true, completedAt: D1 }, { title: 'milk' }],
-    counts: { reopened: 1, open: 1 },
-    list: [{ title: 'milk', completed: false }],
-    purchases: 1,
-  },
-  {
-    name: 're-add, then bought again',
-    before: [
-      [{ title: 'Milk' }],
-      [{ title: 'Milk', completed: true, completedAt: D1 }],
-      [{ title: 'Milk', completed: true, completedAt: D1 }, { title: 'Milk' }],
-    ],
-    snapshot: [
-      { title: 'Milk', completed: true, completedAt: D1 },
-      { title: 'Milk', completed: true, completedAt: D2 },
-    ],
-    counts: { bought: 1, completed: 1 },
-    list: [{ title: 'Milk', completed: true }],
-    purchases: 2,
-  },
-  {
-    name: 'rename, with a Reminders id',
-    before: [[{ title: 'Milk', id: 'R-1' }]],
-    snapshot: [{ title: 'Oat milk', id: 'R-1' }],
-    counts: { renamed: 1, open: 1 },
-    list: [{ title: 'Oat milk', completed: false }],
-    purchases: 0,
-  },
-  {
-    name: 'rename, with no id (seen as a remove and an add)',
-    before: [[{ title: 'Milk' }]],
-    snapshot: [{ title: 'Oat milk' }],
-    counts: { added: 1, removed: 1, open: 1 },
-    list: [{ title: 'Oat milk', completed: false }],
-    purchases: 0,
-  },
-  {
-    name: 'case and whitespace change',
-    before: [[{ title: 'milk' }]],
-    snapshot: [{ title: '  MILK ' }],
-    counts: { open: 1 },
-    list: [{ title: 'MILK', completed: false }],
-    purchases: 0,
-  },
-  {
-    name: 'duplicate titles are one item',
-    before: [[]],
-    snapshot: [{ title: 'Eggs' }, { title: 'eggs' }, { title: 'Bread' }],
-    counts: { added: 2, open: 2 },
-    list: [
-      { title: 'Bread', completed: false },
-      { title: 'Eggs', completed: false },
-    ],
-    purchases: 0,
-  },
-  {
-    name: 'duplicate titles with different ids stay apart',
-    before: [[]],
-    snapshot: [
-      { title: 'Eggs', id: 'R-1' },
-      { title: 'Eggs', id: 'R-2' },
-    ],
-    counts: { added: 2, open: 2 },
-    list: [
-      { title: 'Eggs', completed: false },
-      { title: 'Eggs', completed: false },
-    ],
-    purchases: 0,
-  },
-  {
-    name: 'removed from the list',
-    before: [[{ title: 'Milk' }, { title: 'Eggs' }]],
-    snapshot: [{ title: 'Eggs' }],
-    counts: { removed: 1, open: 1 },
-    list: [{ title: 'Eggs', completed: false }],
-    purchases: 0,
-  },
-  {
-    name: 'list emptied',
-    before: [[{ title: 'Milk' }, { title: 'Eggs', completed: true, completedAt: D1 }]],
-    snapshot: [],
-    counts: { removed: 2 },
-    list: [],
-    purchases: 1,
-  },
-];
-
-describe('grocery_sync_push', () => {
-  it.each(scenarios)('$name', async ({ before, snapshot, counts, list, purchases }) => {
-    for (const earlier of before) await push(earlier);
-    expect(await push(snapshot)).toEqual({ ...zero, ...counts });
-    expect(await mirror()).toEqual(list);
-    expect(await scalar<number>(`select count(*)::int as v from public.grocery_purchases`)).toBe(
-      purchases,
+describe('the device token check', () => {
+  it.each(badHashes)('refuses a %s hash on pull and push alike', async (_name, bad) => {
+    expect(await attempt(service, `select public.grocery_sync_pull_v2($1)`, [bad()])).toEqual(
+      refused,
     );
+    expect(await attempt(service, ACK_ONLY, [bad()])).toEqual(refused);
   });
 
-  it.each(scenarios)('repeating the snapshot of "$name" changes nothing', async (scenario) => {
-    for (const earlier of scenario.before) await push(earlier);
-    await push(scenario.snapshot);
-    const before = await dump();
-    const counts = await push(scenario.snapshot);
-    expect(counts).toEqual({
-      ...zero,
-      open: scenario.list.filter((item) => !item.completed).length,
-      completed: scenario.list.filter((item) => item.completed).length,
-    });
-    expect(await dump()).toEqual(before);
-  });
-
-  it('records where each purchase date came from', async () => {
-    await push([{ title: 'Milk' }, { title: 'Eggs' }]);
-    await push([
-      { title: 'Milk', completed: true, completedAt: D1 },
-      { title: 'Eggs', completed: true },
-    ]);
-    const { rows } = await db.query(
-      `select title, completed_at_source as source, device_id::text as device,
-              completed_at = $1::timestamptz as on_date
-       from public.grocery_purchases order by title`,
-      [D1],
-    );
-    expect(rows).toEqual([
-      { title: 'Eggs', source: 'observed', device: ids.device, on_date: false },
-      { title: 'Milk', source: 'reminders', device: ids.device, on_date: true },
-    ]);
-  });
-
-  it('acknowledges delivered queue items once, and ignores unknown ids', async () => {
-    const unknown = '80000000-0000-4000-8000-0000000000ff';
-    const first = await push([{ title: 'Rice' }], [ids.queued, ids.delivered, unknown]);
-    expect(first.delivered).toBe(1);
-    const row = await db.query(
-      `select delivered_at is not null as done, delivered_device_id::text as device
-       from public.grocery_queue where id = $1`,
-      [ids.queued],
-    );
-    expect(row.rows[0]).toEqual({ done: true, device: ids.device });
-    expect((await push([{ title: 'Rice' }], [ids.queued])).delivered).toBe(0);
-    expect((await pull()).items).toEqual([]);
-  });
-
-  // Accepted until #300 removes v1: the v1 push sets delivered_at but not
-  // status, so the line stays 'pending' and the delete policy (which checks
-  // status, not delivered_at) lets an editor delete it.
-  it('keeps status pending on a v1 delivery, so an editor can delete the line', async () => {
-    await push([{ title: 'Rice' }], [ids.queued]);
-    expect(
-      await scalar<string>(`select status::text as v from public.grocery_queue where id = $1`, [
-        ids.queued,
-      ]),
-    ).toBe('pending');
-    const result = await queryAs(
-      db,
-      actors.editor,
-      `delete from public.grocery_queue where id = $1`,
-      [ids.queued],
-    );
-    expect(result.affectedRows).toBe(1);
-  });
-
-  it.each<[string, unknown]>([
-    ['not an array', { key: 't:milk' }],
-    ['a bad key', [{ key: 'milk', title: 'Milk', norm: 'milk', completed: false }]],
-    ['a blank title', [{ key: 't:milk', title: ' ', norm: 'milk', completed: false }]],
-    ['a long title', [{ key: 't:milk', title: 'a'.repeat(201), norm: 'milk', completed: false }]],
-    ['no norm', [{ key: 't:milk', title: 'Milk', completed: false }]],
-    [
-      'a repeated key',
-      [
-        { key: 't:milk', title: 'Milk', norm: 'milk', completed: false },
-        { key: 't:milk', title: 'milk', norm: 'milk', completed: true },
-      ],
-    ],
-    [
-      'too many entries',
-      Array.from({ length: 501 }, (_, i) => ({
-        key: `t:${i}`,
-        title: String(i),
-        norm: String(i),
-        completed: false,
-      })),
-    ],
-  ])('refuses a snapshot with %s, and changes nothing', async (_name, raw) => {
-    await push([{ title: 'Milk' }]);
-    const before = await dump();
-    expect(
-      await attempt(service, `select public.grocery_sync_push($1, $2::jsonb)`, [
-        hash,
-        JSON.stringify(raw),
-      ]),
-    ).toEqual({ status: 'error', code: INVALID_PARAMETER });
-    expect(await dump()).toEqual(before);
-  });
-
-  it('refuses more than 100 delivered ids', async () => {
-    const many = Array.from({ length: 101 }, () => ids.queued);
-    expect(
-      await attempt(service, `select public.grocery_sync_push($1, '[]', $2::uuid[])`, [hash, many]),
-    ).toEqual({ status: 'error', code: INVALID_PARAMETER });
+  it('changes nothing when the token is refused', async () => {
+    const before = await queueState();
+    await attempt(service, `select public.grocery_sync_pull_v2($1)`, [revokedHash]);
+    await attempt(service, ACK_ONLY, [revokedHash]);
+    expect(await queueState()).toEqual(before);
   });
 });
 
@@ -1007,7 +578,7 @@ describe('grocery_last_sync', () => {
     ['outsider', false],
   ])('%s sees the times: %s', async (name, sees) => {
     await pull();
-    await push([]);
+    await ackOnly();
     const { rows } = await queryAs<{ pulled: boolean; pushed: boolean }>(
       db,
       actors[name],
@@ -1063,33 +634,28 @@ describe('device purpose', () => {
   });
 
   it('refuses a recipes device on pull and push, like an unknown token', async () => {
-    const refused = { status: 'error', code: INVALID_AUTHORIZATION };
-    expect(await attempt(service, 'select public.grocery_sync_pull($1)', [editorHash])).toEqual(
+    expect(await attempt(service, 'select public.grocery_sync_pull_v2($1)', [editorHash])).toEqual(
       refused,
     );
-    expect(
-      await attempt(service, `select public.grocery_sync_push($1, '[]')`, [editorHash]),
-    ).toEqual(refused);
+    expect(await attempt(service, ACK_ONLY, [editorHash])).toEqual(refused);
   });
 
   it('refuses a sync device once its issuer is removed, like an unknown token', async () => {
-    expect(await attempt(service, 'select public.grocery_sync_pull($1)', [hash])).toEqual(ok(1));
+    expect(await attempt(service, 'select public.grocery_sync_pull_v2($1)', [hash])).toEqual(ok(1));
     await db.query(`update public.members set role = 'admin' where user_id = $1`, [ids.editor]);
     await db.query('delete from public.members where user_id = $1', [ids.admin]);
-    const refused = { status: 'error', code: INVALID_AUTHORIZATION };
-    expect(await attempt(service, 'select public.grocery_sync_pull($1)', [hash])).toEqual(refused);
-    expect(await attempt(service, `select public.grocery_sync_push($1, '[]')`, [hash])).toEqual(
+    expect(await attempt(service, 'select public.grocery_sync_pull_v2($1)', [hash])).toEqual(
       refused,
     );
+    expect(await attempt(service, ACK_ONLY, [hash])).toEqual(refused);
   });
 
   it('refuses a sync device whose issuer was deleted', async () => {
     await db.query('update public.grocery_devices set created_by = null where id = $1', [
       ids.device,
     ]);
-    expect(await attempt(service, 'select public.grocery_sync_pull($1)', [hash])).toEqual({
-      status: 'error',
-      code: INVALID_AUTHORIZATION,
-    });
+    expect(await attempt(service, 'select public.grocery_sync_pull_v2($1)', [hash])).toEqual(
+      refused,
+    );
   });
 });

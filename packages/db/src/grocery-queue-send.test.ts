@@ -781,7 +781,7 @@ async function queryHeldLocks(): Promise<{ send: number; push: number }> {
       );
     return {
       send: (await count('public.grocery_queue_send')).rows[0]!.n,
-      push: (await count('public.grocery_sync_push')).rows[0]!.n,
+      push: (await count('public.grocery_sync_push_v2')).rows[0]!.n,
     };
   });
 }
