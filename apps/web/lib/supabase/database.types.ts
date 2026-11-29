@@ -1370,6 +1370,13 @@ export type Database = {
         };
         Relationships: [];
       };
+      fixture_export_import_fixes: {
+        Row: {
+          corrections: Json | null;
+          day: string | null;
+        };
+        Relationships: [];
+      };
       fixture_export_lines: {
         Row: {
           corrected: Json | null;

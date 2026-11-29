@@ -6,7 +6,7 @@ A workflow reads new corrections from this deployment's database. It writes them
 
 - Workflow: `.github/workflows/export-corrections.yml`
 - Tool: `tools/corrections-export/`
-- Migration: `supabase/migrations/20261115090000_fixture_export_login.sql`
+- Migrations: `supabase/migrations/20261115090000_fixture_export_login.sql`, `supabase/migrations/20261129203000_fixture_export_import_fixes.sql`
 - Output folder: `packages/core/testdata/ingredients/`
 
 See [Parsing corrections](corrections.md) for how the app records corrections.
@@ -36,6 +36,12 @@ The files in the repo keep no dates per line and no order. Lines are sorted by a
 | `corrections-report.md`       | The last report. It is also the pull request body. Counts only.          |
 
 The tool writes these files and nothing else. Prettier skips them (see `.prettierignore`), so the blind file's bytes, and so its hash, never change after the tool writes them.
+
+### Shared import fixes
+
+"Share these fixes" in the app stores a `feedback` row of kind `import_fixes` (see [Feedback](feedback.md#import-reports), #470). Its payload holds the recipe's corrections: the same fields as `parse_corrections`. The export reads them through the view `fixture_export_import_fixes`, which shows only the `corrections` array and the UTC day of the row. No id, sender, recipe, note, or source text is in it, and the role cannot read `feedback` itself. The view runs with its owner's rights, so row-level security does not apply to it; only `fixture_export` is granted it.
+
+Each correction becomes a row in the same form as a `fixture_export_lines` row, with the feedback row's day as its date. It then goes through the same checks, the same 80/20 rule, the same merge rules and the same report counts as any other row, so a shared fix reaches a blind set only by the hash of its text, and the export never reads or prints a blind line. A recipe set to stay out of shared test data cannot share fixes, but the payload is untrusted, so every field is checked again. If the login cannot read the view (the migration is not applied), the run goes on without it and the report says so. A feedback row older than the last export is not read again, so fixes shared before the view existed are missed.
 
 ### The 80/20 rule
 
@@ -119,6 +125,8 @@ It can:
 - select from `public.fixture_export_lines`;
 - select `original_text`, `parsed`, `corrected`, `kind`, `parser_version`, `flag_reasons`, `created_on`, and `exportable` from `public.parse_corrections`, on exportable rows only. The view needs these, because it runs with the reader's rights.
 
+- select `corrections` and `day` from `public.fixture_export_import_fixes`, the shared import fixes.
+
 It cannot:
 
 - select `id`, `recipe_id`, `recipe_ingredient_id`, `created_by`, or `created_at`;
@@ -181,7 +189,7 @@ Do these steps once, after the pull request with the migration is merged. You ca
 
 ### Check what the login can reach
 
-Run this in the SQL Editor. It should list exactly `public.fixture_export_lines` and `public.parse_corrections`:
+Run this in the SQL Editor. It should list exactly `public.fixture_export_import_fixes`, `public.fixture_export_lines` and `public.parse_corrections`:
 
 ```sql
 select n.nspname || '.' || c.relname as readable

@@ -929,7 +929,10 @@ describe('the fixture_export role after this migration', () => {
        from information_schema.role_table_grants
        where grantee = 'fixture_export' order by 1, 2`,
     );
-    expect(tables).toEqual([{ object: 'public.fixture_export_lines', privilege: 'SELECT' }]);
+    expect(tables).toEqual([
+      { object: 'public.fixture_export_import_fixes', privilege: 'SELECT' },
+      { object: 'public.fixture_export_lines', privilege: 'SELECT' },
+    ]);
 
     const columns = await rows<{ column_name: string }>(
       `select column_name from information_schema.column_privileges

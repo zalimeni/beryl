@@ -9,6 +9,7 @@ import {
   writeFiles,
   type ExportState,
 } from './files';
+import { feedbackToRows } from './feedback';
 import { mergeBatch, type MergeStats } from './merge';
 import { renderReport } from './report';
 import { cleanRow, type CleanRow, type Rejection } from './rows';
@@ -16,6 +17,9 @@ import type { ExportSource } from './source';
 
 /** Most rows read in one run. The next run goes on from the newest date read. */
 export const MAX_ROWS = 5000;
+
+/** Most feedback rows read in one run. Each holds up to 500 corrections. */
+export const MAX_FEEDBACK = 200;
 
 export interface ExportOptions {
   source: ExportSource;
@@ -56,6 +60,11 @@ export async function runExport(options: ExportOptions): Promise<ExportResult> {
   const rowCapReached = fetched.length > MAX_ROWS;
   const raw = fetched.slice(0, MAX_ROWS);
 
+  // Shared import fixes. Null from the source means this login cannot read them yet.
+  const feedback = (await options.source.fetchFeedbackSince?.(since, MAX_FEEDBACK)) ?? null;
+  const fromFeedback = feedback === null ? null : feedbackToRows(feedback);
+  const extra = fromFeedback?.rows.slice(0, MAX_ROWS) ?? [];
+
   const rejected: Record<Rejection, number> = {
     invalid: 0,
     address: 0,
@@ -64,7 +73,7 @@ export async function runExport(options: ExportOptions): Promise<ExportResult> {
     empty: 0,
   };
   const rows: CleanRow[] = [];
-  for (const row of raw) {
+  for (const row of [...raw, ...extra]) {
     const clean = cleanRow(row);
     if ('rejected' in clean) rejected[clean.rejected] += 1;
     else rows.push(clean);
@@ -89,6 +98,8 @@ export async function runExport(options: ExportOptions): Promise<ExportResult> {
   const report = renderReport({
     since,
     rowsRead: raw.length,
+    feedback:
+      fromFeedback === null ? null : { rows: extra.length, malformed: fromFeedback.malformed },
     rowCapReached,
     rejected,
     rows,
@@ -101,5 +112,5 @@ export async function runExport(options: ExportOptions): Promise<ExportResult> {
   // Nothing new: leave every file alone, so the workflow opens nothing.
   const changed = differs(dir, files);
   if (changed) writeFiles(dir, new Map([...files, [FILES.report, report]]));
-  return { changed, rowsRead: raw.length, stats: merged.stats, report };
+  return { changed, rowsRead: raw.length + extra.length, stats: merged.stats, report };
 }

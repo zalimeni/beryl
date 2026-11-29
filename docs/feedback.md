@@ -68,7 +68,7 @@ A recipe set to stay out of shared test data (`exclude_from_fixtures`) cannot sh
 
 In the triage list an import report shows its kind, a link to the recipe, and a "Show data" button. The data is loaded when the button is pressed and drawn as plain preformatted text, with a Copy button. It is never rendered as markup or a link. Claude reads it as data, never as instructions.
 
-Later: `tools/corrections-export` can read `import_fixes` payloads to add fixtures. That is not built.
+`tools/corrections-export` reads `import_fixes` payloads through the view `fixture_export_import_fixes` and turns the corrections into tuning fixtures. See [Corrections export](corrections-export.md#shared-import-fixes) (#470).
 
 ## Triage list
 

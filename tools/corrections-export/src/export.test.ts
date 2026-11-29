@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CORRECTIONS_TUNE_SHARE, shareOf } from '@beryl/core/src/ingredients/eval/split';
 import { dayBefore, MAX_ROWS, runExport } from './export';
 import { FILES, sha256 } from './files';
+import type { FeedbackRow } from './feedback';
 import type { RawRow } from './rows';
 import type { ExportSource } from './source';
 import { raw, reading } from './testing';
@@ -152,6 +153,48 @@ describe('runExport', () => {
     await expect(runExport({ source: stub([]), dir, curatedKeys: new Set() })).rejects.toThrow(
       'bad date',
     );
+  });
+});
+
+describe('runExport: shared import fixes', () => {
+  const entry = (text: string) => ({
+    kind: 'fixed_reading',
+    original_text: text,
+    parser_version: '9',
+    parsed: reading({ unit: 'tbsp', item: 'invented sauce' }),
+    corrected: { quantity: 4, quantityMax: null, unit: 'tbsp', note: null },
+    flag_reasons: [],
+  });
+  const withFeedback = (feedback: FeedbackRow[] | null): ExportSource => ({
+    ...stub([]),
+    fetchFeedbackSince: vi.fn(async () => feedback),
+  });
+
+  it('turns shared fixes into fixtures in the tune or blind share, and counts them', async () => {
+    const source = withFeedback([
+      {
+        corrections: JSON.stringify([entry(tuneLines[0]!), entry(blindLines[0]!), 'junk']),
+        day: '2026-11-20',
+      },
+    ]);
+    const result = await runExport({ source, dir, curatedKeys: new Set() });
+    expect(json<{ raw: string; shape: string }[]>(FILES.tune).map((f) => f.raw)).toEqual([
+      tuneLines[0],
+    ]);
+    expect(json<{ raw: string }[]>(FILES.blind).map((f) => f.raw)).toEqual([blindLines[0]]);
+    expect(json(FILES.state)).toMatchObject({ newestExported: '2026-11-20' });
+    expect(result.report).toContain('Shared import fixes: 2 corrections read');
+    expect(result.report).toContain('1 entries had the wrong shape');
+    for (const text of [tuneLines[0]!, blindLines[0]!]) expect(result.report).not.toContain(text);
+  });
+
+  it('carries on and says so when this login cannot read the view', async () => {
+    const { report } = await runExport({
+      source: withFeedback(null),
+      dir,
+      curatedKeys: new Set(),
+    });
+    expect(report).toContain('not readable by this login');
   });
 });
 

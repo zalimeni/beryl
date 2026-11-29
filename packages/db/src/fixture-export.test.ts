@@ -216,7 +216,7 @@ describe('everything else is closed to fixture_export', () => {
       `select format('%I.%I', n.nspname, c.relname) as name
        from pg_class c join pg_namespace n on n.oid = c.relnamespace
        where n.nspname = 'public' and c.relkind in ('r', 'v', 'm', 'p', 'f')
-         and c.relname not in ('parse_corrections', 'fixture_export_lines')
+         and c.relname not in ('parse_corrections', 'fixture_export_lines', 'fixture_export_import_fixes')
        order by 1`,
     );
     const names = [...rows.map((r) => r.name), 'auth.users'];
@@ -228,7 +228,7 @@ describe('everything else is closed to fixture_export', () => {
     }
   });
 
-  it('has no right on any table other than its own two', async () => {
+  it('has no right on any table other than its own three', async () => {
     const { rows } = await db.query(
       `select format('%I.%I', n.nspname, c.relname) as name
        from pg_class c join pg_namespace n on n.oid = c.relnamespace
@@ -240,6 +240,7 @@ describe('everything else is closed to fixture_export', () => {
       [ROLE],
     );
     expect(rows).toEqual([
+      { name: 'public.fixture_export_import_fixes' },
       { name: 'public.fixture_export_lines' },
       { name: 'public.parse_corrections' },
     ]);

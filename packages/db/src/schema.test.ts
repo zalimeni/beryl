@@ -83,6 +83,7 @@ describe('migrations', () => {
       'catalog_usage',
       'cooked_meals',
       'feedback',
+      'fixture_export_import_fixes',
       'fixture_export_lines',
       'grocery_basket',
       'grocery_devices',
