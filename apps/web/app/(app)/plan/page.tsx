@@ -11,6 +11,7 @@ import { requireRole } from '../../../lib/auth/session';
 import { TAB_ROLES } from '../../../lib/nav/tabs';
 import { dayLabel, planVersusActualLabel, weekRangeLabel } from '../../../lib/plan/format';
 import { dayAnchor, logHref, pickHref, weekHref } from '../../../lib/plan/links';
+import { leftoversSource } from '../../../lib/plan/leftovers-source';
 import { groupMeals, isCountedMeal } from '../../../lib/plan/meals';
 import { weekBasketEntries, weekBatches, weekRecipes } from '../../../lib/plan/week-groceries';
 import { listPlanEntries, loadPlanWeek, type PlanEntry } from '../../../lib/plan/queries';
@@ -22,7 +23,8 @@ import { AddToBasketButton } from '../groceries/basket-confirmation';
 import { undoCookedAction } from './actions';
 import { MealActionButton } from './meal-action-button';
 import { LeftoversPrompt } from './leftovers-prompt';
-import { PlannedMeal } from './planned-meal';
+import { MealMenu } from './meal-menu';
+import { PlannedMeal, type DayTiming } from './planned-meal';
 
 export const metadata: Metadata = { title: 'Plan · Beryl' };
 
@@ -119,6 +121,8 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
             key={day}
             date={day}
             today={week.today}
+            weekStart={week.start}
+            weekEntries={entries}
             entries={entries.filter((entry) => entry.plannedOn === day)}
             unplanned={unplanned.filter((meal) => meal.cookedOn === day)}
           />
@@ -131,15 +135,20 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
 function Day({
   date,
   today,
+  weekStart,
+  weekEntries,
   entries,
   unplanned,
 }: {
   date: string;
   today: string;
+  weekStart: string;
+  weekEntries: readonly PlanEntry[];
   entries: readonly PlanEntry[];
   unplanned: readonly UnplannedMeal[];
 }) {
   const hasMeals = entries.length > 0 || unplanned.length > 0;
+  const timing: DayTiming = date < today ? 'past' : date === today ? 'today' : 'future';
   return (
     <Card as="li" className="plan-day">
       <h2 id={dayAnchor(date)} className="card-title plan-day-title">
@@ -148,9 +157,18 @@ function Day({
       </h2>
       {hasMeals ? (
         <ul className="plan-meals">
-          {groupMeals(entries).map((meal) => (
-            <PlannedMeal key={meal.main.id} meal={meal} isPast={date < today} />
-          ))}
+          {groupMeals(entries).map((meal) => {
+            const source = leftoversSource(meal.main, weekEntries);
+            return (
+              <PlannedMeal
+                key={meal.main.id}
+                meal={meal}
+                when={timing}
+                leftoversOf={source}
+                leftoversHref={source ? weekHref(weekStart, source.day) : null}
+              />
+            );
+          })}
           {unplanned.map((meal) => (
             <li key={meal.id} className="plan-meal">
               <div className="plan-meal-main">
@@ -159,7 +177,7 @@ function Day({
                   <Pill tone="keep">Cooked</Pill>
                   <Pill>Not planned</Pill>
                 </div>
-                <div className="plan-meal-actions">
+                <MealMenu title={meal.recipeTitle}>
                   <MealActionButton
                     action={undoCookedAction}
                     name="cooked_id"
@@ -167,7 +185,7 @@ function Day({
                     label="Undo cooked"
                     title={meal.recipeTitle}
                   />
-                </div>
+                </MealMenu>
               </div>
             </li>
           ))}
