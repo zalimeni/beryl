@@ -542,6 +542,7 @@ export type Database = {
           stock_check_days: number;
           stock_mode: Database['public']['Enums']['stock_mode'];
           timezone: string | null;
+          timezone_source: string | null;
           updated_at: string;
         };
         Insert: {
@@ -559,6 +560,7 @@ export type Database = {
           stock_check_days?: number;
           stock_mode?: Database['public']['Enums']['stock_mode'];
           timezone?: string | null;
+          timezone_source?: string | null;
           updated_at?: string;
         };
         Update: {
@@ -576,6 +578,7 @@ export type Database = {
           stock_check_days?: number;
           stock_mode?: Database['public']['Enums']['stock_mode'];
           timezone?: string | null;
+          timezone_source?: string | null;
           updated_at?: string;
         };
         Relationships: [];

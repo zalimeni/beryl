@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { AppShell } from '../../components/app-shell';
+import { FillTimeZone } from '../../components/fill-time-zone';
 import { RefreshOnReturn } from '../../components/refresh-on-return';
 
 /**
@@ -22,6 +23,7 @@ export default function AppLayout({
     <>
       <AppShell title={title} action={action} />
       <RefreshOnReturn />
+      <FillTimeZone />
       {children}
     </>
   );
