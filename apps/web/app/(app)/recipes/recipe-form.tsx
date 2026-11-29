@@ -411,7 +411,7 @@ function useRecipeDraft(
       recipeId,
       initialValues,
       emptyValues,
-      storage === null ? { ok: false } : readStoredDraft(storage, recipeId),
+      storage === null ? { ok: false } : readStoredDraft(storage, recipeId, initialValues),
     );
     // A one-time read from the device after hydration. The server cannot see
     // it, so it cannot be part of the first render.

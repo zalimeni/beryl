@@ -12,7 +12,9 @@ vi.mock('../../../lib/groceries/db', () => ({
   describeDbError: () => 'x',
 }));
 const setCatalogKind = vi.fn();
+const setLineKinds = vi.fn();
 vi.mock('../../../lib/groceries/review', () => ({
+  setLineKinds: (...a: unknown[]) => setLineKinds(...a),
   loadReview: vi.fn(),
   saveCatalogKinds: vi.fn(),
   setCatalogKind: (...a: unknown[]) => setCatalogKind(...a),
@@ -25,7 +27,8 @@ vi.mock('../../../lib/recipes/remove-line', () => ({
   restoreRecipeLines: (...a: unknown[]) => restoreRecipeLines(...a),
 }));
 
-const { setKindAlways, removeLineFromRecipe, undoRemoveLine } = await import('./actions');
+const { setKindAlways, setKindForRecipe, removeLineFromRecipe, undoRemoveLine } =
+  await import('./actions');
 
 const ID = '3f2b8c1e-5d4a-4e7b-9a60-1c2d3e4f5a6b';
 
@@ -67,11 +70,54 @@ describe('setKindAlways', () => {
   });
 });
 
+describe('setKindForRecipe', () => {
+  const lines = [
+    { position: 0, originalText: '1 head garlic' },
+    { position: 1, originalText: '2 cloves garlic' },
+  ];
+
+  it('says saved when every line changed', async () => {
+    setLineKinds.mockResolvedValue(2);
+    expect(await setKindForRecipe({ recipeId: ID, lines, kind: 'pantry' })).toEqual({
+      status: 'ok',
+      message: 'Saved for this recipe.',
+    });
+    expect(revalidatePath).toHaveBeenCalledWith(`/recipes/${ID}`);
+  });
+
+  it('says plainly when only some lines changed', async () => {
+    setLineKinds.mockResolvedValue(1);
+    const res = await setKindForRecipe({ recipeId: ID, lines, kind: 'pantry' });
+    expect(res).toEqual({
+      status: 'ok',
+      message:
+        'Saved for 1 of 2 lines. The others had changed meanwhile. Reload the page and check them.',
+    });
+    // The lines that did change are on the page now, so it still refreshes.
+    expect(revalidatePath).toHaveBeenCalledWith(`/recipes/${ID}`);
+  });
+
+  it('errors when no line changed, and refreshes nothing', async () => {
+    setLineKinds.mockResolvedValue(0);
+    const res = await setKindForRecipe({ recipeId: ID, lines, kind: 'pantry' });
+    expect(res.status).toBe('error');
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it('clears with a null kind', async () => {
+    setLineKinds.mockResolvedValue(2);
+    const res = await setKindForRecipe({ recipeId: ID, lines, kind: null });
+    expect(setLineKinds).toHaveBeenCalledWith(ID, lines, null);
+    expect(res).toEqual({ status: 'ok', message: 'Cleared for this recipe.' });
+  });
+});
+
 describe('removeLineFromRecipe and undoRemoveLine', () => {
   it('removes, returns the Undo text, and refreshes the recipe too', async () => {
-    removeRecipeLine.mockResolvedValue({ ok: true, value: { undoText: 'before' } });
+    const removed = { position: 2, originalText: 'zzz', buyAs: 'pantry' };
+    removeRecipeLine.mockResolvedValue({ ok: true, value: { undoText: 'before', removed } });
     const res = await removeLineFromRecipe({ recipeId: ID, position: 2, originalText: 'zzz' });
-    expect(res).toMatchObject({ status: 'ok', undoText: 'before', recipeId: ID });
+    expect(res).toMatchObject({ status: 'ok', undoText: 'before', removed, recipeId: ID });
     expect(removeRecipeLine).toHaveBeenCalledWith(ID, 2, 'zzz');
     expect(revalidatePath).toHaveBeenCalledWith(`/recipes/${ID}`);
   });
@@ -93,6 +139,13 @@ describe('removeLineFromRecipe and undoRemoveLine', () => {
     restoreRecipeLines.mockResolvedValue({ ok: true, value: undefined });
     const res = await undoRemoveLine({ recipeId: ID, text: 'before' });
     expect(res.status).toBe('ok');
-    expect(restoreRecipeLines).toHaveBeenCalledWith(ID, 'before');
+    expect(restoreRecipeLines).toHaveBeenCalledWith(ID, 'before', undefined);
+  });
+
+  it('passes the removed line on, so Undo restores its kind', async () => {
+    restoreRecipeLines.mockResolvedValue({ ok: true, value: undefined });
+    const removed = { position: 1, originalText: 'garlic', buyAs: 'pantry' };
+    await undoRemoveLine({ recipeId: ID, text: 'before', removed });
+    expect(restoreRecipeLines).toHaveBeenCalledWith(ID, 'before', removed);
   });
 });
