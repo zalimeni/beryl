@@ -13,6 +13,7 @@ import {
   normalizeText,
   STOCK_CHECK_DAYS_MAX,
   STOCK_CHECK_DAYS_MIN,
+  STOCK_MODES,
 } from '@beryl/core';
 import { z } from 'zod';
 import type { FieldErrors } from './state';
@@ -200,6 +201,11 @@ const householdSchema = z.object({
   recencyWindowDays: requiredWholeNumber('Recency window', 1),
   // A checkbox: present ('on') when ticked, missing when not.
   askLeftovers: z.preprocess((value) => value === 'on' || value === 'true', z.boolean()),
+  // A missing value means the default, so an older form keeps working.
+  stockMode: z.preprocess(
+    (value) => (value === undefined || value === '' ? 'smart' : value),
+    z.enum(STOCK_MODES, { error: 'Choose Smart, Always ask, or Never ask.' }),
+  ),
   stockCheckDays: z.preprocess(
     orEmpty,
     z
@@ -239,6 +245,7 @@ export const HOUSEHOLD_FIELDS = [
   'recencyWindowDays',
   'stockCheckDays',
   'askLeftovers',
+  'stockMode',
 ] as const;
 
 export function parseHouseholdForm(input: Input): ParseResult<HouseholdSettingsInput> {

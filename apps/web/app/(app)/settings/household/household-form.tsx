@@ -1,6 +1,7 @@
 'use client';
 
 import { useActionState, useRef, useState, useSyncExternalStore } from 'react';
+import { STOCK_MODE_LABELS, STOCK_MODES } from '@beryl/core';
 import { idleState } from '../../../../lib/preferences/state';
 import { WEEKDAYS } from '../../../../lib/preferences/weekdays';
 import { OPTION_COUNT_MAX, OPTION_COUNT_MIN } from '../../../../lib/preferences/validate';
@@ -21,6 +22,7 @@ export interface HouseholdFormValues {
   recencyWindowDays: string;
   stockCheckDays: string;
   askLeftovers: boolean;
+  stockMode: string;
 }
 
 /** Id of the `<datalist>` of time zone names. The page renders it. */
@@ -248,6 +250,28 @@ export function HouseholdForm({ saved }: { saved: HouseholdFormValues }) {
         'How long the grocery review keeps a "Have it" or "Need it" answer before it asks again. From 1 to 90.',
         true,
       )}
+
+      <div className="field">
+        <label htmlFor="household-stockMode">Stock question</label>
+        <select
+          id="household-stockMode"
+          name="stockMode"
+          aria-describedby="household-stockMode-help"
+          defaultValue={textValue(state, 'stockMode', saved.stockMode)}
+        >
+          {STOCK_MODES.map((mode) => (
+            <option key={mode} value={mode}>
+              {STOCK_MODE_LABELS[mode]}
+            </option>
+          ))}
+        </select>
+        <p id="household-stockMode-help" className="hint">
+          Smart asks about stock when it is due and uses an estimate from what you cook. Always ask
+          asks in every review. Never ask leaves stock to you in the review: no question, no
+          estimate, and nothing ticked for you.
+        </p>
+        <FieldError id="household-stockMode-error" message={fieldError(state, 'stockMode')} />
+      </div>
 
       <div className="field">
         <label className="check">

@@ -49,6 +49,7 @@ describe('parseHouseholdForm', () => {
         recencyWindowDays: 14,
         stockCheckDays: 7,
         askLeftovers: false,
+        stockMode: 'smart',
       },
     });
   });
@@ -80,6 +81,7 @@ describe('parseHouseholdForm', () => {
         recencyWindowDays: 14,
         stockCheckDays: 7,
         askLeftovers: false,
+        stockMode: 'smart',
       },
     });
   });
@@ -102,6 +104,7 @@ describe('parseHouseholdForm', () => {
         recencyWindowDays: 7,
         stockCheckDays: 30,
         askLeftovers: false,
+        stockMode: 'smart',
       },
     });
   });
@@ -415,5 +418,27 @@ describe('echoValues', () => {
     const data = new FormData();
     data.set('adults', new Blob(['x']), 'x.txt');
     expect(echoValues(data, ['adults'])).toEqual({});
+  });
+});
+
+describe('stock mode', () => {
+  it.each([
+    ['smart', 'smart'],
+    ['always', 'always'],
+    ['never', 'never'],
+    ['', 'smart'],
+    [undefined, 'smart'],
+  ])('reads %j as %s', (value, expected) => {
+    const fields: Record<string, string | string[]> = { ...validHousehold };
+    if (value !== undefined) fields.stockMode = value;
+    expect(parseHouseholdForm(form(fields))).toMatchObject({
+      ok: true,
+      data: { stockMode: expected },
+    });
+  });
+
+  it('refuses another value', () => {
+    const result = parseHouseholdForm(form({ ...validHousehold, stockMode: 'sometimes' }));
+    expect(result).toMatchObject({ ok: false, errors: { stockMode: expect.any(String) } });
   });
 });
