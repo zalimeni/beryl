@@ -38,7 +38,7 @@ afterAll(async () => {
 beforeEach(async () => {
   await db.exec(`
     truncate public.members, public.grocery_devices, public.recipes, public.plan_entries,
-      public.attention_items, public.grocery_queue, public.grocery_list_items,
+      public.attention_items, public.grocery_queue,
       public.grocery_purchases, public.preferences, public.preference_notes,
       public.canonical_ingredients, public.parse_corrections, public.import_runs,
       public.pantry_checks, public.grocery_basket, public.feedback cascade;
@@ -126,8 +126,6 @@ beforeEach(async () => {
     ids.recipeB,
   ]);
   await db.exec(`
-    insert into public.grocery_list_items (item_key, title, title_norm)
-    values ('t:milk', 'Milk', 'milk');
     insert into public.grocery_purchases (item_key, title, completed_at, completed_at_source)
     values ('t:milk', 'Milk', now(), 'reminders');
     insert into public.preferences (rule_text) values ('fixture rule');
@@ -165,7 +163,6 @@ const DELETED = [
   'public.parse_corrections',
   'public.grocery_queue',
   'public.grocery_queue_recipes',
-  'public.grocery_list_items',
   'public.grocery_purchases',
   'public.import_runs',
   'public.import_run_recipes',
@@ -256,7 +253,6 @@ describe('an admin resets', () => {
       cooked_meals: 2,
       grocery_lines: 1,
       grocery_purchases: 1,
-      grocery_mirror_items: 1,
       to_fix_items: 2,
       failed_imports: 1,
       corrections: 1,

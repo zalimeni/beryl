@@ -4,43 +4,13 @@ import { BERYL_MARKER } from './combine';
 import {
   lineIdFromUrl,
   MARKER,
-  normalizeGroceryTitle,
   parseCompleted,
   parseCompletionDate,
   PUSH_ISO_DATE_TIME,
   preparePush,
-  prepareSnapshot,
-  SNAPSHOT_LIMITS,
-  type SnapshotEntry,
 } from './snapshot';
 
 const NOW = new Date('2026-11-15T12:00:00Z');
-
-function open(title: string, extra: Partial<SnapshotEntry> = {}): SnapshotEntry {
-  const norm = normalizeGroceryTitle(title);
-  return {
-    key: `t:${norm}`,
-    title,
-    norm,
-    notes: null,
-    completed: false,
-    completed_at: null,
-    ...extra,
-  };
-}
-
-describe('normalizeGroceryTitle', () => {
-  it.each([
-    ['Milk', 'milk'],
-    ['  Whole   Milk ', 'whole milk'],
-    ['EGGS\t(12)', 'eggs (12)'],
-    ['Ba​nanas', 'bananas'],
-    ['Café', 'café'],
-    ['‮Oats', 'oats'],
-  ])('%j becomes %j', (input, expected) => {
-    expect(normalizeGroceryTitle(input)).toBe(expected);
-  });
-});
 
 describe('parseCompleted', () => {
   it.each([
@@ -76,117 +46,6 @@ describe('parseCompletionDate', () => {
     ['', null],
   ])('%j reads as %j', (input, expected) => {
     expect(parseCompletionDate(input, NOW)).toBe(expected);
-  });
-});
-
-describe('prepareSnapshot', () => {
-  it.each<[string, unknown[], SnapshotEntry[], number]>([
-    ['empty list', [], [], 0],
-    ['one open item', [{ title: 'Milk' }], [open('Milk')], 0],
-    ['a bare string is an open item', ['Milk'], [open('Milk')], 0],
-    [
-      'a completed item with a date',
-      [{ title: 'Milk', completed: true, completedAt: '2026-11-14T09:30:00Z' }],
-      [open('Milk', { completed: true, completed_at: '2026-11-14T09:30:00.000Z' })],
-      0,
-    ],
-    [
-      'a completed item with no date',
-      [{ title: 'Milk', completed: 'Yes' }],
-      [open('Milk', { completed: true })],
-      0,
-    ],
-    [
-      'a date with no flag means completed',
-      [{ title: 'Milk', completedAt: '2026-11-14T09:30:00Z' }],
-      [open('Milk', { completed: true, completed_at: '2026-11-14T09:30:00.000Z' })],
-      0,
-    ],
-    [
-      'an open item drops a stray date',
-      [{ title: 'Milk', completed: false, completedAt: '2026-11-14T09:30:00Z' }],
-      [open('Milk')],
-      0,
-    ],
-    [
-      'case and whitespace copies are one item, first open copy names it',
-      [{ title: 'milk' }, { title: '  MILK ' }],
-      [open('milk')],
-      0,
-    ],
-    [
-      'duplicate open titles are one item',
-      [{ title: 'Eggs' }, { title: 'Eggs' }, { title: 'Bread' }],
-      [open('Eggs'), open('Bread')],
-      0,
-    ],
-    [
-      're-added after buying: open, and the purchase date is kept',
-      [
-        { title: 'Milk', completed: true, completedAt: '2026-11-14T09:30:00Z' },
-        { title: 'Milk', completed: false },
-      ],
-      [open('Milk', { completed_at: '2026-11-14T09:30:00.000Z' })],
-      0,
-    ],
-    [
-      'two completed copies keep the latest date',
-      [
-        { title: 'Milk', completed: true, completedAt: '2026-11-10T09:30:00Z' },
-        { title: 'Milk', completed: true, completedAt: '2026-11-14T09:30:00Z' },
-      ],
-      [open('Milk', { completed: true, completed_at: '2026-11-14T09:30:00.000Z' })],
-      0,
-    ],
-    [
-      'an id makes the key, so a rename keeps the item',
-      [{ title: 'Oat milk', id: 'R-1' }],
-      [open('Oat milk', { key: 'id:R-1' })],
-      0,
-    ],
-    [
-      'two items with the same title and different ids stay apart',
-      [
-        { title: 'Milk', id: 'R-1' },
-        { title: 'Milk', id: 'R-2' },
-      ],
-      [open('Milk', { key: 'id:R-1' }), open('Milk', { key: 'id:R-2' })],
-      0,
-    ],
-    [
-      'a blank or overlong id falls back to the title',
-      [
-        { title: 'Milk', id: '  ' },
-        { title: 'Eggs', id: 'x'.repeat(SNAPSHOT_LIMITS.id + 1) },
-      ],
-      [open('Milk'), open('Eggs')],
-      0,
-    ],
-    [
-      'notes are cleaned and kept',
-      [{ title: 'Milk', notes: ' 2\u0007 litres ' }],
-      [open('Milk', { notes: '2 litres' })],
-      0,
-    ],
-    [
-      'items with no usable title are skipped',
-      [{ title: '' }, { title: '​' }, { name: 'Milk' }, 42, null, ['Milk'], { title: 'Tea' }],
-      [open('Tea')],
-      6,
-    ],
-  ])('%s', (_name, input, entries, skipped) => {
-    expect(prepareSnapshot(input, NOW)).toEqual({ entries, skipped });
-  });
-
-  it('cuts long titles and notes to the limits', () => {
-    const { entries } = prepareSnapshot([{ title: 'a'.repeat(300), notes: 'b'.repeat(600) }], NOW);
-    expect(entries[0]?.title).toHaveLength(SNAPSHOT_LIMITS.title);
-    expect(entries[0]?.notes).toHaveLength(SNAPSHOT_LIMITS.notes);
-  });
-
-  it('gives the same entries for the same input', () => {
-    const input = [{ title: 'Milk' }, { title: 'Eggs', completed: true }];
-    expect(prepareSnapshot(input, NOW)).toEqual(prepareSnapshot(structuredClone(input), NOW));
   });
 });
 
