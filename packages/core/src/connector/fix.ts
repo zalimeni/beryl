@@ -129,7 +129,9 @@ export function parseFix(raw: unknown): FixRequest {
     throw new FixInputError(`unit must be one of the listed unit keys, or empty`);
   }
   // Hidden characters are dropped, so the note reads the same in the app and for Claude.
-  const note = cleanUntrusted(text(args, 'note', FIX_LIMITS.note), FIX_LIMITS.note) ?? '';
+  const note = (cleanUntrusted(text(args, 'note', FIX_LIMITS.note), FIX_LIMITS.note) ?? '')
+    .replace(/\s+/g, ' ')
+    .trim();
 
   const ingredientId = text(args, 'ingredient_id', 36);
   const name = text(args, 'ingredient', FIX_LIMITS.ingredient * 2);

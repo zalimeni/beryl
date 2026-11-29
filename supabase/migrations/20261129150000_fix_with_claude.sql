@@ -40,13 +40,16 @@ begin
     if pg_catalog.jsonb_typeof(fix) <> 'object'
        or pg_catalog.jsonb_typeof(fix -> 'line_id') is distinct from 'string'
        or pg_catalog.jsonb_typeof(fix -> 'original_text') is distinct from 'string'
-       or pg_catalog.jsonb_typeof(fix -> 'item') not in ('string', 'null') then
+       or coalesce(pg_catalog.jsonb_typeof(fix -> 'item'), 'missing') not in ('string', 'null') then
       raise exception 'each fix needs line_id, reading, correction, original_text, and item'
         using errcode = '22023';
     end if;
     fixed_id := (fix ->> 'line_id')::uuid;
     fix_text := fix ->> 'original_text';
     fix_item := fix ->> 'item';
+    if char_length(fix_item) > 100 then
+      raise exception 'item must be 100 characters or fewer' using errcode = '22023';
+    end if;
     if char_length(fix_text) < 1 or char_length(fix_text) > 300 then
       raise exception 'line text must be 1 to 300 characters' using errcode = '22023';
     end if;

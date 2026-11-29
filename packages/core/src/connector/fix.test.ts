@@ -122,3 +122,10 @@ describe('hidden characters in a note', () => {
     expect(fix.note).toBe('to taste');
   });
 });
+
+describe('whitespace in a note', () => {
+  it('collapses to single spaces, so the line text has none doubled', () => {
+    const fix = parseFix({ line_id: ID, ingredient: 'salt', note: ' to\n\n  taste\t ' });
+    expect(fix.note).toBe('to taste');
+  });
+});
