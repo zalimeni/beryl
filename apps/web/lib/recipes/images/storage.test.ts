@@ -172,3 +172,31 @@ describe('signRecipeImages', () => {
     expect(urls.size).toBe(0);
   });
 });
+
+describe('removeRecipeImagesExcept', () => {
+  it('removes every file in the folder except the kept ones', async () => {
+    const { removeRecipeImagesExcept } = await import('./storage');
+    bucket.list.mockResolvedValue({
+      data: [{ name: `${HASH}.webp` }, { name: `${HASH}-thumb.webp` }, { name: 'older.webp' }],
+      error: null,
+    });
+    expect(await removeRecipeImagesExcept(client(), ID, [MAIN, THUMB])).toBe(true);
+    expect(bucket.remove).toHaveBeenCalledWith([`${ID}/older.webp`]);
+  });
+
+  it('removes nothing when only kept files are there', async () => {
+    const { removeRecipeImagesExcept } = await import('./storage');
+    bucket.list.mockResolvedValue({ data: [{ name: `${HASH}.webp` }], error: null });
+    expect(await removeRecipeImagesExcept(client(), ID, [MAIN, THUMB])).toBe(true);
+    expect(bucket.remove).not.toHaveBeenCalled();
+  });
+
+  it('gives false when the list or the removal fails', async () => {
+    const { removeRecipeImagesExcept } = await import('./storage');
+    bucket.list.mockResolvedValueOnce({ data: null, error: { message: 'x' } });
+    expect(await removeRecipeImagesExcept(client(), ID, [])).toBe(false);
+    bucket.list.mockResolvedValueOnce({ data: [{ name: 'a.webp' }], error: null });
+    bucket.remove.mockResolvedValueOnce({ error: { message: 'x' } });
+    expect(await removeRecipeImagesExcept(client(), ID, [])).toBe(false);
+  });
+});
