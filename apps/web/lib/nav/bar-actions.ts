@@ -54,7 +54,7 @@ export const BAR_ACTIONS: readonly BarActionRule[] = [
     route: '/recipes',
     label: 'Add recipe',
     href: '/recipes/new',
-    // A shortcut to the Import tab, beside the other way to add a recipe.
+    // A shortcut to the Import page, beside the other way to add a recipe.
     secondary: {
       label: 'Import from web',
       href: '/import',
