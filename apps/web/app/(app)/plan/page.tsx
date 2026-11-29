@@ -12,12 +12,13 @@ import { TAB_ROLES } from '../../../lib/nav/tabs';
 import { dayLabel, planVersusActualLabel, weekRangeLabel } from '../../../lib/plan/format';
 import { dayAnchor, logHref, pickHref, weekHref } from '../../../lib/plan/links';
 import { groupMeals, isCountedMeal } from '../../../lib/plan/meals';
-import { reviewHref, weekBatches, weekRecipes } from '../../../lib/plan/week-groceries';
+import { weekBasketEntries, weekBatches, weekRecipes } from '../../../lib/plan/week-groceries';
 import { listPlanEntries, loadPlanWeek, type PlanEntry } from '../../../lib/plan/queries';
 import { isUuid } from '../../../lib/plan/input';
 import { loadLeftoversPrompt } from '../../../lib/plan/leftovers-prompt';
 import { VOICE } from '../../../lib/voice/phrases';
 import { listUnplannedMeals, type UnplannedMeal } from '../../../lib/cooked/queries';
+import { AddToBasketButton } from '../groceries/basket-confirmation';
 import { undoCookedAction } from './actions';
 import { MealActionButton } from './meal-action-button';
 import { LeftoversPrompt } from './leftovers-prompt';
@@ -82,15 +83,14 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
       </p>
       {toAdd.ids.length > 0 ? (
         <div className="plan-week-groceries">
-          <Link
+          <AddToBasketButton
             className="btn btn-primary"
-            href={reviewHref(toAdd.ids, weekBatches(entries, toAdd.ids))}
-          >
-            Add the week to groceries
-          </Link>
+            label="Add the week to groceries"
+            entries={weekBasketEntries(toAdd.ids, weekBatches(entries, toAdd.ids))}
+          />
           {toAdd.truncated ? (
             <p className="hint">
-              That is a lot of recipes. Only the first {toAdd.ids.length} go to the review.
+              That is a lot of recipes. Only the first {toAdd.ids.length} are added.
             </p>
           ) : null}
         </div>

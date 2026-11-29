@@ -1,6 +1,9 @@
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
-import { AddToGroceriesLink, BatchProvider, groceriesHref, ScaledLine } from './batch';
+import { describe, expect, it, vi } from 'vitest';
+
+// The basket button calls server actions, which need the server.
+vi.mock('../../groceries/basket-actions', () => ({ addToBasket: vi.fn(), sendBasketNow: vi.fn() }));
+import { AddToGroceriesLink, BatchProvider, ScaledLine } from './batch';
 
 const line = { originalText: '200 g pasta', quantity: 200, quantityMax: null, unit: 'g' };
 
@@ -27,21 +30,13 @@ describe('BatchProvider', () => {
 });
 
 describe('Add to groceries', () => {
-  it.each([
-    [1, '/groceries/review?recipes=r1'],
-    [0.5, '/groceries/review?recipes=r1&batch=r1:0.5'],
-    [2, '/groceries/review?recipes=r1&batch=r1:2'],
-    [4, '/groceries/review?recipes=r1&batch=r1:4'],
-  ])('batch %s links to %s', (batch, href) => {
-    expect(groceriesHref('r1', batch)).toBe(href);
-  });
-
-  it('links at batch 1 before a chip is pressed', () => {
+  it('is a button, not a link to the review', () => {
     const markup = renderToStaticMarkup(
       <BatchProvider servings={4}>
         <AddToGroceriesLink recipeId="r1" />
       </BatchProvider>,
     );
-    expect(markup).toContain('href="/groceries/review?recipes=r1"');
+    expect(markup).toMatch(/<button[^>]*>Add to groceries<\/button>/);
+    expect(markup).not.toContain('/groceries/review');
   });
 });

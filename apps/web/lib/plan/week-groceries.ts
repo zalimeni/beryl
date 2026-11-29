@@ -61,6 +61,14 @@ export function weekBatches(
   return out;
 }
 
+/** The week's recipes as basket entries, each with its batch (1 when it has none). */
+export function weekBasketEntries(
+  ids: readonly string[],
+  batches: Readonly<Record<string, number>>,
+): { recipeId: string; batch: number }[] {
+  return ids.map((recipeId) => ({ recipeId, batch: batches[recipeId] ?? 1 }));
+}
+
 /** The review address for some recipes and their batches. */
 export function reviewHref(
   ids: readonly string[],

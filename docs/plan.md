@@ -86,7 +86,7 @@ With no search, the picker shows two sections, each with its own `h2` and the no
 
 A plan week starts on the household's planning day (Settings, Household). With no planning day, it runs Monday to Sunday. This is the same week the temporary notes use (`weekEndsOnFor` in `packages/core/src/preferences/note-expiry.ts`). "Today" is the household date from `household_today()`, so the week turns over at midnight in the household time zone. The date maths is pure code in `packages/core/src/plan/week.ts`.
 
-**Add the week to groceries.** A primary button under the week range opens the grocery review (`/groceries/review?recipes=...`) with the recipes of the week's meals: each main and its extras, in plan order. A meal already marked cooked is left out, and a recipe that shows twice counts once. The review takes at most `SEND_RECIPES_LIMIT` recipes. With more, the first ones go and a small note says so. A week with nothing to add has no button. The pure part is `weekRecipes` in `apps/web/lib/plan/week-groceries.ts`.
+**Add the week to groceries.** A primary button under the week range puts the recipes of the week's meals in the grocery basket (#390): each main and its extras, in plan order, each at its planned batch. A sheet confirms and offers "Review and send" and "Send now" (see [Grocery sync](grocery-sync.md#the-basket)). A meal already marked cooked is left out, and a recipe that shows twice counts once. The basket takes at most `SEND_RECIPES_LIMIT` recipes. With more, the first ones are added and a small note says so. A week with nothing to add has no button. The pure part is `weekRecipes` in `apps/web/lib/plan/week-groceries.ts`.
 
 An address with a bad date, or a date outside 2000 to 2199, shows the current week.
 

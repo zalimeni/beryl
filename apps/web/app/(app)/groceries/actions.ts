@@ -26,6 +26,7 @@ import { sendGroceryLines } from '../../../lib/groceries/send';
 import { loadGroceries } from '../../../lib/groceries/queries';
 import type { GroceryLineRow } from '../../../lib/groceries/types';
 import { loadSharePayload } from '../../../lib/groceries/share';
+import { clearBasket, sendBasketLines } from '../../../lib/groceries/basket';
 import { requireRole } from '../../../lib/auth/session';
 import { TAB_ROLES } from '../../../lib/nav/tabs';
 
@@ -111,7 +112,12 @@ export async function sendReview(raw: unknown): Promise<SendReviewResult> {
       return { status: 'error', message: 'Nothing is ticked to send.' };
     }
 
-    const sent = await sendGroceryLines(plan.build.entries);
+    // A basket review claims its rows in the same transaction as the send, so
+    // a second phone that sends the same basket is refused (#390).
+    const claimed = input.basket.length > 0;
+    const sent = claimed
+      ? await sendBasketLines(plan.build.entries, input.basket)
+      : await sendGroceryLines(plan.build.entries);
     if (!sent.ok) return { status: 'error', message: sent.message };
 
     let kindNotSaved = false;
@@ -120,6 +126,16 @@ export async function sendReview(raw: unknown): Promise<SendReviewResult> {
     } catch (error) {
       kindNotSaved = true;
       console.error('groceries: save catalog kind failed', {
+        code: (error as { cause?: { code?: string } }).cause?.code,
+      });
+    }
+    // The recipes are sent, so they leave the basket (#390). A failure here
+    // does not undo the send: the recipes stay in the basket until someone
+    // takes them out.
+    try {
+      if (!claimed) await clearBasket(input.recipeIds);
+    } catch (error) {
+      console.error('groceries: clear basket failed', {
         code: (error as { cause?: { code?: string } }).cause?.code,
       });
     }
@@ -136,6 +152,8 @@ export async function sendReview(raw: unknown): Promise<SendReviewResult> {
     }
     revalidatePath(PATH);
     revalidatePath('/groceries/review');
+    // The count on the Groceries tab sits in the layout.
+    revalidatePath('/', 'layout');
     return {
       status: 'sent',
       queued: sent.queued,

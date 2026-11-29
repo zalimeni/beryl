@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import {
   BATCHES,
@@ -10,6 +9,7 @@ import {
   servesText,
   type ScalableLine,
 } from '@beryl/core';
+import { AddToBasketButton } from '../../groceries/basket-confirmation';
 
 const BatchContext = createContext<number>(DEFAULT_BATCH);
 
@@ -64,18 +64,12 @@ export function ScaledLine({ line, flagged }: { line: ScalableLine; flagged: boo
   return <>{flagged ? line.originalText : scaleLineText(line, batch)}</>;
 }
 
-/** The grocery review address for one recipe at a batch. Batch 1 adds nothing. */
-export function groceriesHref(recipeId: string, batch: number): string {
-  const base = `/groceries/review?recipes=${recipeId}`;
-  return batch === DEFAULT_BATCH ? base : `${base}&batch=${recipeId}:${batch}`;
-}
-
-/** "Add to groceries" for the batch picked on this page. */
+/**
+ * "Add to groceries" for the batch picked on this page (#390): puts the
+ * recipe in the household's basket at that batch and confirms. It does not
+ * open the review step.
+ */
 export function AddToGroceriesLink({ recipeId }: { recipeId: string }) {
   const batch = useContext(BatchContext);
-  return (
-    <Link href={groceriesHref(recipeId, batch)} className="btn btn-secondary">
-      Add to groceries
-    </Link>
-  );
+  return <AddToBasketButton entries={[{ recipeId, batch }]} label="Add to groceries" />;
 }

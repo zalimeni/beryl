@@ -9,6 +9,8 @@ export interface ReviewStock {
   timeZone: string | null;
   /** The newest answer for each catalog ingredient that has one. */
   checks: Record<string, StockCheck>;
+  /** True when the read failed and `checks` is empty for that reason. */
+  readFailed?: boolean;
 }
 
 /** Used when the read fails: ask about everything, and say nothing is kept. */
@@ -16,6 +18,7 @@ const NO_STOCK: ReviewStock = {
   intervalDays: DEFAULT_STOCK_CHECK_DAYS,
   timeZone: null,
   checks: {},
+  readFailed: true,
 };
 
 /**

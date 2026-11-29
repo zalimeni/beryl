@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   reviewHref,
+  weekBasketEntries,
   weekBatches,
   weekGroceriesHref,
   weekRecipes,
@@ -89,5 +90,14 @@ describe('batches in the week', () => {
   it('adds nothing at batch 1', () => {
     expect(reviewHref(['a'], {})).toBe('/groceries/review?recipes=a');
     expect(reviewHref(['a'], { a: 1 })).toBe('/groceries/review?recipes=a');
+  });
+});
+
+describe('weekBasketEntries', () => {
+  it('gives each recipe its batch, or 1', () => {
+    expect(weekBasketEntries(['a', 'b'], { a: 2 })).toEqual([
+      { recipeId: 'a', batch: 2 },
+      { recipeId: 'b', batch: 1 },
+    ]);
   });
 });
