@@ -6,7 +6,20 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('next/navigation', () => ({ usePathname: () => '/plan' }));
 vi.mock('../app/(app)/settings/feedback/actions', () => ({ sendFeedback: vi.fn() }));
 
-import { FeedbackButton } from './feedback-button';
+import { FeedbackButton, ReportImportButton } from './feedback-button';
+
+describe('ReportImportButton', () => {
+  const markup = renderToStaticMarkup(<ReportImportButton recipeId={null} />);
+
+  it('is a button named "Report this import" with a sheet of the same name', () => {
+    expect(markup).toMatch(/<button[^>]*type="button"[^>]*>Report this import<\/button>/);
+    expect(markup).toContain('aria-label="Report this import"');
+  });
+
+  it('draws no form until it is open', () => {
+    expect(markup).not.toContain('<textarea');
+  });
+});
 
 const css = readFileSync(join(__dirname, 'feedback-button.css'), 'utf8');
 

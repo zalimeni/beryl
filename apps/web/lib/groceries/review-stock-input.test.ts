@@ -70,7 +70,16 @@ describe('latestChecks', () => {
     ['a bad time is skipped', [row('a', 'some', 'nope')], {}],
     ['no rows', [], {}],
   ])('%s', (_name, rows, expected) => {
-    expect({ ...latestChecks(rows) }).toEqual(expected);
+    expect(latestChecks(rows)).toEqual(expected);
+  });
+
+  it.each([
+    ['rows', [row('a', 'some', '2026-11-25T09:00:00Z')]],
+    ['no rows', []],
+  ])('is a plain object that crosses to the client, %s (#437)', (_n, rows) => {
+    const out = latestChecks(rows);
+    expect(Object.getPrototypeOf(out)).toBe(Object.prototype);
+    expect(JSON.parse(JSON.stringify(out))).toEqual(out);
   });
 });
 
@@ -125,6 +134,17 @@ describe('usesSince', () => {
       catalog,
     );
     expect(out.c).toEqual([2]);
+  });
+
+  it('is a plain object that crosses to the client (#437)', () => {
+    const out = usesSince(
+      checks,
+      [cook('2026-11-26T18:00:00Z', 'r1')],
+      [line('c', 'r1', null, null)],
+      catalog,
+    );
+    expect(Object.getPrototypeOf(out)).toBe(Object.prototype);
+    expect(JSON.parse(JSON.stringify(out))).toEqual(out);
   });
 
   it('never counts salt', () => {

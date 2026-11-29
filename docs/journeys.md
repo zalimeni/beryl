@@ -25,13 +25,13 @@ Use these rules:
 
 ## State of the app
 
-| Tab       | Page         | Works end to end today? | What it waits for                                                                                 |
-| --------- | ------------ | ----------------------- | ------------------------------------------------------------------------------------------------- |
-| Plan      | `/plan`      | Yes, in code and tests  | A check on a phone. Ranked options (#25) and the week's ingredients to the list (#299).           |
-| Recipes   | `/recipes`   | Yes, in code and tests  | A check on a phone with real data. Open items: #122 (Load more past 200), #49, #78.               |
-| Groceries | `/groceries` | No                      | The `v2` design (#291) and its build issues, the phone spike (#124), and the `v2` Shortcut (#19). |
-| Import    | `/import`    | Yes, in code and tests  | A real Paprika export (#131) and twenty real links (#138). Not checked on a phone.                |
-| More      | `/settings`  | Yes, in code and tests  | A check on a phone. The Devices page makes the token that the sync Shortcut needs.                |
+| Tab                 | Page         | Works end to end today? | What it waits for                                                                                               |
+| ------------------- | ------------ | ----------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Plan                | `/plan`      | Yes, in code and tests  | A check on a phone. Ranked options (#25) and the week's ingredients to the list (#299).                         |
+| Recipes             | `/recipes`   | Yes, in code and tests  | A check on a phone with real data. Open items: #122 (Load more past 200), #49, #78.                             |
+| Groceries           | `/groceries` | No                      | The `v2` design (#291) and its build issues, the phone spike (#124), and the `v2` Shortcut (#19).               |
+| Import (in Recipes) | `/import`    | Yes, in code and tests  | A real Paprika export (#131) and twenty real links (#138). Not checked on a phone. Opened from the Recipes bar. |
+| More                | `/settings`  | Yes, in code and tests  | A check on a phone. The Devices page makes the token that the sync Shortcut needs.                              |
 
 Notes:
 

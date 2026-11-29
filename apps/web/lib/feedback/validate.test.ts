@@ -5,6 +5,9 @@ import {
   parseAppVersion,
   parseFeedbackBody,
   parseIssueNumber,
+  parseKind,
+  parseOptionalNotes,
+  parseRecipeId,
   parsePagePath,
   parseStatusFilter,
 } from './validate';
@@ -96,5 +99,42 @@ describe('parseIssueNumber', () => {
     const result = parseIssueNumber(input);
     if (expected === 'error') expect(result.ok).toBe(false);
     else expect(result).toEqual({ ok: true, value: expected });
+  });
+});
+
+describe('parseKind', () => {
+  it.each<[FormDataEntryValue | null, string]>([
+    ['import_problem', 'import_problem'],
+    ['import_fixes', 'import_fixes'],
+    ['general', 'general'],
+    ['nope', 'general'],
+    [null, 'general'],
+  ])('%j gives %j', (input, expected) => {
+    expect(parseKind(input)).toBe(expected);
+  });
+});
+
+describe('parseRecipeId', () => {
+  it.each<[FormDataEntryValue | null, string | null]>([
+    ['00000000-0000-4000-8000-0000000000F1', '00000000-0000-4000-8000-0000000000f1'],
+    ['not-an-id', null],
+    ['', null],
+    [null, null],
+  ])('%j gives %j', (input, expected) => {
+    expect(parseRecipeId(input)).toBe(expected);
+  });
+});
+
+describe('parseOptionalNotes', () => {
+  it.each<[FormDataEntryValue | null, boolean, string]>([
+    ['', true, ''],
+    ['  ', true, ''],
+    [null, true, ''],
+    [' the unit is wrong ', true, 'the unit is wrong'],
+    ['x'.repeat(FEEDBACK_MAX + 1), false, ''],
+  ])('%j ok: %s', (input, ok, value) => {
+    const result = parseOptionalNotes(input);
+    expect(result.ok).toBe(ok);
+    if (result.ok) expect(result.value).toBe(value);
   });
 });

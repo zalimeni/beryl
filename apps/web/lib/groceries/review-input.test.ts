@@ -266,8 +266,35 @@ describe('parseReviewInput bounds', () => {
     const r = parseReviewInput(raw);
     expect(r.ok).toBe(true);
     if (!r.ok) return;
-    expect(Object.getPrototypeOf(r.value.choices)).toBeNull();
+    expect(Object.getPrototypeOf(r.value.choices)).toBe(Object.prototype);
     expect(Object.keys(r.value.choices)).toEqual(['__proto__']);
+  });
+});
+
+describe('maps that reach the client', () => {
+  // Next.js refuses a null-prototype object as a prop of a client component (#437).
+  it.each([
+    ['no batch', undefined],
+    ['one batch', `${A}:2`],
+  ])('parseBatches, %s, is a plain object', (_n, value) => {
+    const out = parseBatches(value, [A, B]);
+    expect(Object.getPrototypeOf(out)).toBe(Object.prototype);
+    expect(JSON.parse(JSON.stringify(out))).toEqual(out);
+  });
+
+  it('parseReviewInput maps are plain objects', () => {
+    const r = parseReviewInput({
+      recipeIds: [A],
+      picks: [],
+      batches: { [A]: 2 },
+      choices: { x: { ticked: true, includeAmount: false, amountText: null } },
+    });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    for (const map of [r.value.batches, r.value.choices]) {
+      expect(Object.getPrototypeOf(map)).toBe(Object.prototype);
+      expect(JSON.parse(JSON.stringify(map))).toEqual(map);
+    }
   });
 });
 
@@ -303,7 +330,7 @@ describe('batches (#381)', () => {
     ['upper case id', `${A.toUpperCase()}:3`, { [A]: 3 }],
     ['missing', undefined, {}],
   ])('parses %s', (_n, value, expected) => {
-    expect({ ...parseBatches(value, [A, B]) }).toEqual(expected);
+    expect(parseBatches(value, [A, B])).toEqual(expected);
   });
 
   it('writes the address value and skips batch 1', () => {

@@ -16,6 +16,7 @@ import {
   saveSheetLine,
   splitLine,
 } from '../../../lib/corrections/line-sheet-server';
+import { recipeOfFlaggedLine, shareOfferFor } from '../../../lib/feedback/share-offer';
 import { RECIPE_EDITOR_ROLES } from '../../../lib/recipes/access';
 import { createRecipesClient } from '../../../lib/recipes/db';
 import { loadCatalog } from '../../../lib/recipes/queries';
@@ -27,7 +28,12 @@ import { loadCatalog } from '../../../lib/recipes/queries';
 const BAD_REQUEST = 'That did not look right. Reload the page and try again.';
 
 export type SheetResult =
-  | { readonly status: 'success'; readonly message: string }
+  | {
+      readonly status: 'success';
+      readonly message: string;
+      /** Set when this fix finished the recipe's last To fix item: offer to share the fixes. */
+      readonly shareRecipeId?: string;
+    }
   | {
       readonly status: 'error';
       readonly message: string;
@@ -84,12 +90,17 @@ export async function saveSheetAction(input: unknown): Promise<SheetResult> {
     canonicalId = found.value.id;
   }
 
+  const flaggedIn = await recipeOfFlaggedLine(request.data.line);
   const saved = await saveSheetLine(request.data.line, parsed, canonicalId, {
     setBuyAs: request.data.includeBuyAs,
   });
   if (!saved.ok) return error(saved.message);
   refresh();
-  return { status: 'success', message: 'Saved. The line is fixed.' };
+  const message = 'Saved. The line is fixed.';
+  const shareRecipeId = await shareOfferFor(flaggedIn);
+  return shareRecipeId
+    ? { status: 'success', message, shareRecipeId }
+    : { status: 'success', message };
 }
 
 /** Split one stored line into two lines. Each part is read again. */
@@ -97,10 +108,15 @@ export async function splitSheetAction(input: unknown): Promise<SheetResult> {
   await requireRole(RECIPE_EDITOR_ROLES);
   const split = parseSplit(input);
   if (split === null) return error('Write both lines, one item each.');
+  const flaggedIn = await recipeOfFlaggedLine(split.line);
   const result = await splitLine(split.line, split.first, split.second);
   if (!result.ok) return error(result.message);
   refresh();
-  return { status: 'success', message: 'Split into two lines.' };
+  const message = 'Split into two lines.';
+  const shareRecipeId = await shareOfferFor(flaggedIn);
+  return shareRecipeId
+    ? { status: 'success', message, shareRecipeId }
+    : { status: 'success', message };
 }
 
 export interface SheetHints {

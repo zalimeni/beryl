@@ -47,16 +47,18 @@ export function parseBatches(
   recipeIds: readonly string[],
 ): Record<string, number> {
   const raw = Array.isArray(value) ? value.join(',') : (value ?? '');
-  const out: Record<string, number> = Object.create(null);
+  // Built with `Object.fromEntries`: a plain object (it crosses to the client),
+  // and a "__proto__" key is only a key. Keys are recipe ids, so they are UUIDs.
+  const out = new Map<string, number>();
   for (const part of raw.split(',')) {
     const [id, n, ...extra] = part.split(':');
     if (id === undefined || n === undefined || extra.length > 0) continue;
     const key = id.trim().toLowerCase();
     const batch = Number(n);
     if (!recipeIds.includes(key) || !BATCHES.includes(batch) || batch === 1) continue;
-    out[key] = batch;
+    out.set(key, batch);
   }
-  return out;
+  return Object.fromEntries(out);
 }
 
 /** The `batch` value for an address: `id:2,id:0.5`. Empty when every batch is 1. */
@@ -146,14 +148,15 @@ export function parseReviewInput(raw: unknown): ParsedInput {
     buyInstead.push({ recipeId: recipeId.toLowerCase(), position });
   }
 
-  const batches: Record<string, number> = Object.create(null);
+  const batchMap = new Map<string, number>();
   const rawBatches = raw.batches ?? {};
   if (!isObject(rawBatches)) return BAD;
   for (const [id, batch] of Object.entries(rawBatches)) {
     if (!recipeIds.includes(id.toLowerCase())) return BAD;
     if (typeof batch !== 'number' || !BATCHES.includes(batch)) return BAD;
-    if (batch !== 1) batches[id.toLowerCase()] = batch;
+    if (batch !== 1) batchMap.set(id.toLowerCase(), batch);
   }
+  const batches: Record<string, number> = Object.fromEntries(batchMap);
 
   const asWritten: BuyInstead[] = [];
   const rawWritten = raw.asWritten ?? [];
@@ -177,8 +180,8 @@ export function parseReviewInput(raw: unknown): ParsedInput {
     basket.push({ id: id.toLowerCase(), batch });
   }
 
-  // No prototype, so a "__proto__" key is only a key.
-  const choices: Record<string, GroupChoice> = Object.create(null);
+  // `Object.fromEntries` makes own properties, so a "__proto__" key is only a key.
+  const choiceMap = new Map<string, GroupChoice>();
   if (!isObject(raw.choices)) return BAD;
   const entries = Object.entries(raw.choices);
   if (entries.length > MAX_CHOICES) return BAD;
@@ -191,8 +194,9 @@ export function parseReviewInput(raw: unknown): ParsedInput {
     if (typeof text === 'string' && Array.from(text).length > MAX_AMOUNT_TEXT) {
       return { ok: false, message: `Keep each amount to ${MAX_AMOUNT_TEXT} characters or fewer.` };
     }
-    choices[id] = { ticked: c.ticked, includeAmount: c.includeAmount, amountText: text };
+    choiceMap.set(id, { ticked: c.ticked, includeAmount: c.includeAmount, amountText: text });
   }
+  const choices: Record<string, GroupChoice> = Object.fromEntries(choiceMap);
   return { ok: true, value: { recipeIds, picks, buyInstead, batches, asWritten, choices, basket } };
 }
 

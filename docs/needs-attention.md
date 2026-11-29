@@ -168,6 +168,14 @@ If the name already exists as an ingredient or an alias, nothing new is created.
 
 "See it in To fix" on a recipe's partial-import notice goes to `/recipes/to-fix?only=<recipe id>`. The list then shows only that recipe's flagged lines and open items, with a "Show all" link. New ingredients and recently resolved items are left out. Other links to the tab (`toFixHref`) show the whole list. The Paprika and Instagram summaries still go to the whole list until #378 gives each import a run id.
 
+### Sharing the fixes
+
+Issue: #462. When the Fix line sheet saves a flagged line and that was the last thing to fix in the recipe (no flagged line and no open To fix item is left), a small sheet asks "Share these fixes to help improve imports?" with an optional notes box, **Share** and **Not now**. Share sends an `import_fixes` report (see [Feedback](feedback.md#import-reports)), with the source and the line fixes built on the server. The check is made by the save action (`lib/feedback/share-offer.ts`), which returns `shareRecipeId`. The prompt lives above the To fix list (`components/share-fixes.tsx`), so it stays when the fixed line leaves the list. It also works from the recipe page. Closing the sheet counts as Not now. After Share or Not now it does not ask again for that recipe in the same browser (local storage). It is not offered for a recipe set to stay out of shared test data. The other To fix actions ("Looks right", the match forms) do not offer it yet.
+
+### Report this import
+
+A failed import item, and a recipe with a source, have a "Report this import" button in the list. The Paprika and Instagram summaries have "Report these failed imports" when some failed. See [Feedback](feedback.md#import-reports).
+
 ### Fix line
 
 One sheet fixes one line. It is a bottom sheet on a phone and a dialog on a wide screen (`components/ui/sheet.tsx`, a modal `<dialog>`). It opens from "Fix line" on a To fix item, from "Fix line" under the recipe page's "Check" control, from the flag links on the recipe page, and from "Fix a line" in the recipe editor (see [Recipes](recipes.md#fix-a-line-in-the-editor)).

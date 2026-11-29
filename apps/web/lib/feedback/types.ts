@@ -1,4 +1,4 @@
-import type { FeedbackStatus } from './validate';
+import type { FeedbackKind, FeedbackStatus } from './validate';
 
 /** How many rows one page of the triage list holds. */
 export const FEEDBACK_PAGE_SIZE = 50;
@@ -12,6 +12,10 @@ export interface FeedbackItem {
   app_version: string | null;
   status: FeedbackStatus;
   issue_number: number | null;
+  kind: FeedbackKind;
+  recipe_id: string | null;
+  /** The recipe's title, when it still exists. Untrusted text. */
+  recipe_title: string | null;
 }
 
 export interface FeedbackList {

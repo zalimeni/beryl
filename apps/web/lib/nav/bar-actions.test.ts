@@ -107,7 +107,7 @@ describe('the secondary action', () => {
     expect(second === null ? null : `${second.label} -> ${second.href}`).toBe(expected);
   });
 
-  it('leads to the Import tab from the recipe list, with the tab picture', () => {
+  it('leads to the Import page from the recipe list, with the tab picture', () => {
     expect(barActionFor(segments('/recipes'), 'editor')?.secondary).toEqual({
       label: 'Import from web',
       href: '/import',
