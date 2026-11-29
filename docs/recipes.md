@@ -2,7 +2,7 @@
 
 This page explains how recipes work in Beryl: the pages, the fields, how ingredient lines are typed and read, and how saving works.
 
-Issues: #11, #15, #91, #136, #141, #306. The code is in `apps/web/app/(app)/recipes/` and `apps/web/lib/recipes/`.
+Issues: #11, #15, #33, #91, #136, #141, #306. The code is in `apps/web/app/(app)/recipes/` and `apps/web/lib/recipes/`.
 
 ## Who can use it
 
@@ -49,6 +49,17 @@ A step that names a time gets a "Timer 20 min" button under its text. One tap st
 Running timers show in a bar under the app bar. It stays in view while the recipe scrolls. Each has Pause or Resume, and Cancel. A timer stores its end time, in `sessionStorage` under `beryl:timers:<recipe id>`, and is dropped 3 hours after it ended. When one ends, the page shows an alert with Dismiss, plays a short beep (the sound is allowed after the first tap on a timer button), and vibrates where the browser supports it. A system notification is sent only if the person has already allowed notifications for the site. The page never asks.
 
 iOS Safari stops timers in a background tab. The end time is kept, so when the page is shown again it catches up, and a timer that ended meanwhile shows as done. No alert sounds while the page is in the background.
+
+### Cooking in focus mode
+
+Issue: #33. A "Start cooking" button on the recipe page turns on focus mode, for cooking from the phone.
+
+- **What changes.** The app bar, the tab bar, the feedback button, and every link in the page are hidden (`.cook-focus` on the body, in `cook-focus.css`). A slim strip at the top holds the recipe title (the page's `h1`) and **Done**. The ingredients and steps use larger text (`--text-cook`, 20px). Batch chips, step ticks, and timers work as before. Timers stay in view under the strip.
+- **Address.** Focus mode is `?cook=1` on the recipe address, so a reload stays in it. Nothing is stored in the database. The helpers are in `lib/recipes/cook-focus.ts`.
+- **Back gesture.** Start pushes a history entry. The back gesture (or browser back) pops it, and focus mode ends with the page still open. After a reload there is no pushed entry to pop, so Done and Escape rewrite the address in place.
+- **Keeping the screen awake.** The page asks for a screen wake lock (`lib/recipes/wake-lock.ts`) and asks again when the page becomes visible, because the browser drops the lock when the page is hidden. Where the API is missing or refuses, a small note says "Your phone may sleep. Turn off auto-lock in Settings if needed." and cooking goes on. The lock is released when focus mode ends.
+- **Done.** Done ends focus mode and shows "All done?" with **Mark cooked** (the same action as "Cooked today", which logs one meal) and **Not now**. Escape on a keyboard, and the back gesture, leave focus mode without the prompt.
+- **Focus.** Focus moves to Done when focus mode starts.
 
 The home page `/` sends every member (admin or editor) to `/recipes`.
 

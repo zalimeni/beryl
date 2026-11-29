@@ -82,6 +82,7 @@ If you change a token, run the tests. If a pair fails, change the lighter or the
 | Section title | 24px (1.5rem)                                        | 900        |
 | Card title    | 18px (1.125rem)                                      | 800        |
 | Body          | 16px (1rem)                                          | 500 to 700 |
+| Cook focus    | 20px (1.25rem), `--text-cook`                        | 500 to 700 |
 | Small         | 13px                                                 | 700        |
 | Minimum       | 12px                                                 | any        |
 
@@ -259,6 +260,10 @@ There are five tabs, in this order. The rules for how they are built, loaded, an
 - Plan and Groceries are placeholder pages. They say plainly that the feature is coming.
 - More opens Settings. Settings lists Members (admin), Household and Preferences (admin and editor), Appearance, and Account, and it holds Sign out. Every member can open Settings, so every role can reach Account and Sign out.
 - A signed-in visitor who is not a member sees the app bar with no links. The no-access page and the Account page carry the Account link and Sign out in their content.
+
+### Cook focus
+
+On a recipe in focus mode (#33, see [Recipes](recipes.md#cooking-in-focus-mode)), the body has the class `cook-focus`. CSS hides the app bar, the tab bar, the feedback button, and the page's links, and shows a slim strip: the title (the `h1`) and a Done button. The ingredients and steps use `--text-cook`. The strip is sticky at the top and pads for the top safe area.
 
 ## Appearance settings
 

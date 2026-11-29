@@ -30,6 +30,7 @@ import { ClearRecipeDraft } from './clear-draft';
 import { AddToGroceriesLink, BatchProvider, ScaledLine } from './batch';
 import { RecipePicture } from './recipe-picture';
 import { CookedToday } from './cooked-today';
+import { CookFocus } from './cook-focus';
 import { CookSteps } from './cook-steps';
 import { TimerBar } from './cook-timers';
 import { getCookStats } from '../../../../lib/cooked/queries';
@@ -84,6 +85,7 @@ export default async function RecipePage({
   return (
     <Page title={recipe.title} back={{ href: '/recipes', label: 'All recipes' }}>
       <ClearRecipeDraft recipeId={recipe.id} flag={query[SAVED_PARAM]} />
+      <CookFocus recipeId={recipe.id} title={recipe.title} />
       <TimerBar recipeId={recipe.id} />
       <RecipePicture src={pictures.get(recipe.id)} />
       {incomplete ? (
