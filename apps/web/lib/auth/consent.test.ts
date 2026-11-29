@@ -76,6 +76,8 @@ describe('allowedRedirect', () => {
     ['http claude.ai', 'http://claude.ai/api/mcp/auth_callback', false],
     ['https on another port', 'https://claude.ai:8443/cb', false],
     ['credentials', 'https://user:pw@claude.ai/cb', false],
+    ['look-alike letter', 'https://\u03f2laude.ai/cb', false],
+    ['trailing dot', 'https://claude.ai./cb', false],
     ['https loopback', 'https://localhost/cb', false],
     ['ipv6 loopback', 'http://[::1]:5000/cb', false],
     ['javascript', 'javascript:alert(1)', false],
@@ -120,6 +122,8 @@ describe('redirectHost', () => {
     ['https://claude.ai/api/mcp/auth_callback', 'claude.ai'],
     ['http://localhost:5000/cb', 'localhost:5000'],
     ['https://evil.example/cb', null],
+    ['https://\u03f2laude.ai/cb', null],
+    ['https://claude.ai./cb', null],
   ])('%s', (uri, expected) => {
     expect(redirectHost(uri)).toBe(expected);
   });
@@ -152,6 +156,10 @@ describe('clientDisplayName', () => {
     ['plain', 'Claude', 'Claude'],
     ['control characters', 'Cla\u0000ude\n\tApp', 'Cla ude App'],
     ['blank', '   ', 'An unnamed app'],
+    ['right-to-left override', 'Cla\u202eude', 'Claude'],
+    ['zero-width space', 'Cla\u200bude', 'Claude'],
+    ['isolate', 'Cla\u2066ude', 'Claude'],
+    ['no-break space', 'Claude\u00a0App', 'Claude App'],
     ['not a string', undefined, 'An unnamed app'],
     ['long', 'x'.repeat(100), `${'x'.repeat(80)}…`],
   ])('%s', (_name, input, expected) => {
@@ -163,15 +171,15 @@ describe('clientDisplayId', () => {
   const uuid = '0b6f0c1e-9a3f-4f53-8a64-3f1f6f0a2b11';
   it.each([
     ['a uuid', uuid, uuid],
-    [
-      'control characters and spaces removed',
-      ` ${uuid.slice(0, 8)}\u0000\n${uuid.slice(8)} `,
-      uuid,
-    ],
-    ['bidirectional override removed', `ab\u202ecd`, 'abcd'],
-    ['blank', '  ', 'Unknown'],
+    ['underscore', 'a_b-C9', 'a_b-C9'],
+    ['control character', `${uuid}\u0000`, 'Unknown'],
+    ['space', ` ${uuid}`, 'Unknown'],
+    ['bidirectional override', 'ab\u202ecd', 'Unknown'],
+    ['markup', '<b>x</b>', 'Unknown'],
+    ['empty', '', 'Unknown'],
     ['not a string', undefined, 'Unknown'],
-    ['long', 'x'.repeat(200), `${'x'.repeat(128)}…`],
+    ['too long', 'x'.repeat(129), 'Unknown'],
+    ['longest', 'x'.repeat(128), 'x'.repeat(128)],
   ])('%s', (_name, input, expected) => {
     expect(clientDisplayId(input)).toBe(expected);
   });
@@ -211,11 +219,11 @@ describe('clientRows', () => {
     ],
     [
       'markup stays as text',
-      { id: '<b>x</b>', name: '<img src=x>' },
+      { id: 'x-1', name: '<img src=x>' },
       'claude.ai',
       [
         ['App name', '<img src=x>'],
-        ['App ID', '<b>x</b>'],
+        ['App ID', 'x-1'],
         ['Sends you back to', 'claude.ai'],
       ],
     ],

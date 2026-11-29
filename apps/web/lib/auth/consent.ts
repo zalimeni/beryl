@@ -72,8 +72,8 @@ export function decideConsentAccess(viewer: Viewer): ConsentAccess {
  * Where an approved app may send the browser back to. Claude's web, desktop
  * and mobile apps use `https://claude.ai/api/mcp/auth_callback`. Claude Code
  * uses a loopback address on any port. Anything else is refused, even if
- * Supabase accepted it, because dynamic client registration lets anyone
- * register a client with any redirect URI.
+ * Supabase accepted it, because dynamic client registration would let anyone
+ * register a client with any redirect URI if it were turned on.
  */
 export const ALLOWED_HTTPS_HOSTS: readonly string[] = ['claude.ai'];
 export const ALLOWED_LOOPBACK_HOSTS: readonly string[] = ['localhost', '127.0.0.1'];
@@ -170,25 +170,25 @@ export function clientDisplayName(name: unknown): string {
     const code = char.codePointAt(0) ?? 0;
     clean += code <= 0x1f || (code >= 0x7f && code <= 0x9f) ? ' ' : char;
   }
-  clean = clean.replace(/\s+/g, ' ').trim();
+  clean = clean
+    .replace(/[\p{Cf}\p{Co}\p{Cn}]/gu, '')
+    .replace(/\p{Z}/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
   if (clean === '') return 'An unnamed app';
   const chars = [...clean];
   return chars.length > MAX_CLIENT_NAME ? `${chars.slice(0, MAX_CLIENT_NAME).join('')}…` : clean;
 }
 
-const MAX_CLIENT_ID = 128;
+const CLIENT_ID = /^[A-Za-z0-9_-]{1,128}$/;
 
 /**
- * The client id as Supabase returned it, to show as text. Supabase makes
- * the id, so it is normally a UUID. Control characters are removed and a
- * long value is cut, so an odd value cannot fill the page.
+ * The client id as Supabase made it, to show as text. Supabase ids are
+ * UUIDs. Anything outside letters, digits, `_` and `-` shows as "Unknown",
+ * so an odd value is never shown as if it were an id.
  */
 export function clientDisplayId(id: unknown): string {
-  if (typeof id !== 'string') return 'Unknown';
-  const clean = [...id].filter((char) => !/[\p{C}\p{Z}]/u.test(char)).join('');
-  if (clean === '') return 'Unknown';
-  const chars = [...clean];
-  return chars.length > MAX_CLIENT_ID ? `${chars.slice(0, MAX_CLIENT_ID).join('')}…` : clean;
+  return typeof id === 'string' && CLIENT_ID.test(id) ? id : 'Unknown';
 }
 
 export type ConsentRow = { readonly label: string; readonly value: string };

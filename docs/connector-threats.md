@@ -64,7 +64,7 @@ Not covered: a person who approves a wrong table. The tool cannot judge a readin
 
 A fake client with a trusted-looking name could trick a person into approving it on the consent page. The risk is low:
 
-- Dynamic client registration is off (see [connector.md](connector.md#supabase-auth-settings)). Only the one client the owner registered by hand exists, as a confidential client with a secret.
+- Dynamic client registration is off (see [connector.md](connector.md#supabase-auth-settings)). Only clients the owner registered exist. The owner checks that the list holds just the Claude client. It is a confidential client with a secret.
 - The consent page shows the client ID and the callback host beside the name, as text. Beryl sends the browser only to `https://claude.ai` (and loopback hosts for Claude Code), and only to the callback Supabase showed.
 - If registration is ever turned on again, this risk returns. Review this page first.
 

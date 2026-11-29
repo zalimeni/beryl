@@ -175,9 +175,13 @@ Dashboard labels change now and then. If a label differs, look for the setting w
 4. **Sign-up.** Check that "Allow new users to sign up" and anonymous sign-ins are both off.
 5. **Sessions.** Open Authentication, then Sessions. Check that the time-box, the inactivity timeout, and single session per user are all off.
 6. **Discovery check.** Open `https://<project-ref>.supabase.co/.well-known/oauth-authorization-server/auth/v1` in a browser. It should list an `authorization_endpoint`, a `token_endpoint`, and `S256` under `code_challenge_methods_supported`. It should not list a `registration_endpoint`, because dynamic registration is off.
-7. **Register the Claude client.** Open Authentication, then OAuth Server (OAuth Apps). Add an app with the name `Claude`. Set the redirect URI to exactly `https://claude.ai/api/mcp/auth_callback`. Make it a confidential client, so it has a client secret. Copy the client ID and the client secret. Never paste them in chat, issues, or the repo. Keep them in a password manager.
+7. **Register the Claude client.** Open Authentication, then OAuth Server (OAuth Apps). Add an app with the name `Claude`. Set the redirect URI to exactly `https://claude.ai/api/mcp/auth_callback`. Make it a confidential client, so it has a client secret. Copy the client ID and the client secret. Never paste them in chat, issues, or the repo. Keep them in a password manager. Check that OAuth Apps lists only the Claude client. Delete any other.
 8. **Deploy** this pull request's preview or production build, so `/oauth/consent` exists at the Site URL.
 9. **Run the connector checklist** in [spikes/mcp-hosting.md](spikes/mcp-hosting.md#manual-verification-checklist-owner), and the checks below. Record the results on issue #3. Never paste tokens, codes, or authorization ids into issues or chat.
+
+## If the client secret leaks
+
+Regenerate the client secret in Supabase (Authentication, OAuth Server, OAuth Apps). Then remove the connector in Claude and add it again with the new secret, because Claude stores the secret and does not let you change it. PKCE stays on for every request, so a leaked secret alone does not let someone sign in. Claude stores the secret, so treat any device or account that holds the connector as a place the secret can leak from.
 
 ## Manual checks
 

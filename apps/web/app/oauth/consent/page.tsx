@@ -95,14 +95,18 @@ export default async function ConsentPage({
       <AppBar showName />
       <Page title="Connect an app" lead={<LogoBadge />}>
         <p>
-          <strong>{clientDisplayName(data.client.name)}</strong> wants to use Beryl as you. It can
-          do what your role in Beryl allows.
+          <strong>
+            <bdi>{clientDisplayName(data.client.name)}</bdi>
+          </strong>{' '}
+          wants to use Beryl as you. It can do what your role in Beryl allows.
         </p>
         <dl className="stack">
           {clientRows(data.client, host).map((row) => (
             <div key={row.label}>
               <dt>{row.label}</dt>
-              <dd>{row.value}</dd>
+              <dd>
+                <bdi>{row.value}</bdi>
+              </dd>
             </div>
           ))}
           <div>
@@ -111,8 +115,8 @@ export default async function ConsentPage({
           </div>
         </dl>
         <p>
-          The app chose its own name, and Beryl does not check it. Check that the app ID and the
-          address match what you set up.
+          Whoever registered the app chose its name, and Beryl does not check it. The app ID should
+          match the Claude client in Supabase, and the address should be claude.ai.
         </p>
         <h2>It asks to</h2>
         {scopes.length > 0 ? (
