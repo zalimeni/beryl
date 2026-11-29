@@ -9,13 +9,17 @@ import {
   writeFiles,
   type ExportState,
 } from './files';
+import { feedbackToRows } from './feedback';
 import { mergeBatch, type MergeStats } from './merge';
-import { renderReport } from './report';
+import { renderReport, type ReportInput } from './report';
 import { cleanRow, type CleanRow, type Rejection } from './rows';
 import type { ExportSource } from './source';
 
 /** Most rows read in one run. The next run goes on from the newest date read. */
 export const MAX_ROWS = 5000;
+
+/** Most shared corrections read in one run. The next run goes on from the newest shared day. */
+export const MAX_FEEDBACK = 5000;
 
 export interface ExportOptions {
   source: ExportSource;
@@ -69,14 +73,58 @@ export async function runExport(options: ExportOptions): Promise<ExportResult> {
     if ('rejected' in clean) rejected[clean.rejected] += 1;
     else rows.push(clean);
   }
-
-  const merged = mergeBatch(rows, existing, options.curatedKeys ?? curatedKeys());
+  // The date mark for corrections comes from these rows only.
   const newest = rows.reduce<string | null>(
     (max, r) => (max === null || r.createdOn > max ? r.createdOn : max),
     state.newestExported,
   );
+
+  // Shared import fixes. Null from the source means this login cannot read them yet.
+  let feedbackReport: ReportInput['feedback'];
+  let newestFeedback = state.newestFeedback;
+  if (options.source.fetchFeedbackSince !== undefined) {
+    const sinceFeedback = state.newestFeedback === null ? null : dayBefore(state.newestFeedback);
+    const shared = await options.source.fetchFeedbackSince(sinceFeedback, MAX_FEEDBACK + 1);
+    if (shared === null) {
+      feedbackReport = null;
+    } else {
+      const capReached = shared.length > MAX_FEEDBACK;
+      const taken = feedbackToRows(shared.slice(0, MAX_FEEDBACK));
+      newestFeedback = taken.newestShared ?? newestFeedback;
+      // Add-only: a shared fix never replaces a line that is already known, from an
+      // earlier export or from this batch's corrections. Its day is the day it was
+      // shared, so it cannot say whether it is newer than what is already there.
+      const known = new Set<string>([
+        ...rows.map((r) => r.key),
+        ...[...existing.tune, ...existing.blind, ...existing.unlabelled].map((f) =>
+          normalizeForSplit(f.raw),
+        ),
+      ]);
+      let alreadyKnown = 0;
+      let kept = 0;
+      for (const row of taken.rows) {
+        const clean = cleanRow(row);
+        if ('rejected' in clean) rejected[clean.rejected] += 1;
+        else if (known.has(clean.key)) alreadyKnown += 1;
+        else {
+          rows.push(clean);
+          kept += 1;
+        }
+      }
+      feedbackReport = {
+        rows: taken.rows.length,
+        kept,
+        alreadyKnown,
+        malformed: taken.malformed,
+        capReached,
+      };
+    }
+  }
+
+  const merged = mergeBatch(rows, existing, options.curatedKeys ?? curatedKeys());
   const nextState: ExportState = {
     newestExported: newest,
+    newestFeedback,
     lines: {
       'corrections-tune': merged.generated.tune.length,
       'corrections-blind': merged.generated.blind.length,
@@ -89,6 +137,7 @@ export async function runExport(options: ExportOptions): Promise<ExportResult> {
   const report = renderReport({
     since,
     rowsRead: raw.length,
+    feedback: feedbackReport,
     rowCapReached,
     rejected,
     rows,

@@ -6,7 +6,10 @@ import {
   CATALOG_GROWTH_MIGRATIONS,
   STARTER_CATALOG_MIGRATION,
 } from '../../catalog/starter-catalog-sql';
+import { componentParts, NO_PARTS } from '../component';
 import { buildCatalogIndex } from '../match';
+import { parseIngredientLine } from '../parse';
+import { flagging, reviewReasonsWithMatch } from '../rows';
 import type { Fixture } from './fixtures';
 import { appFlagStats, evaluateFixtures } from './evaluate';
 import { catalogEntries, renderReport, type CatalogFileEntry } from './report';
@@ -116,5 +119,40 @@ describe('equipment lines in the tuning sets', () => {
       expect(o.appReasons, o.fixture.id).not.toContain('unmatched-item');
     }
     expect(appFlagStats(outcomes)).toMatchObject({ unmatched: 0, equipment: outcomes.length });
+  });
+});
+
+describe('component lines in the tuning sets', () => {
+  // Lines that name a part the recipe makes itself. They are uncertain, so they are not in
+  // the headline tables. Only tuning sets are read here.
+  const componentLines = CURATED_SETS.filter((set) => !set.blind)
+    .flatMap((set) => loadFixtures(set.name))
+    .filter((f) => f.shape === 'component');
+  const parts = componentParts({ sectionNames: ['sauce', 'dressing', 'marinade'] });
+
+  it('finds some', () => {
+    expect(componentLines.length).toBeGreaterThan(0);
+  });
+
+  it('gives each one `component` and no flag, with the recipe headings known', () => {
+    for (const f of componentLines) {
+      const parsed = parseIngredientLine(f.raw);
+      // "the above" needs the line's own section: say it sits under the last heading.
+      const reasons = reviewReasonsWithMatch(
+        { ...parsed, section: 'marinade' },
+        { id: null, method: 'none' },
+        parts,
+      );
+      expect(reasons, f.raw).toContain('component');
+      expect(flagging(reasons), f.raw).toEqual([]);
+    }
+  });
+
+  it('flags every one as not in the catalog when no heading is known', () => {
+    for (const f of componentLines) {
+      const parsed = parseIngredientLine(f.raw);
+      const reasons = reviewReasonsWithMatch(parsed, { id: null, method: 'none' }, NO_PARTS);
+      expect(reasons, f.raw).toContain('unmatched-item');
+    }
   });
 });

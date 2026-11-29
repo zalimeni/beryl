@@ -244,6 +244,8 @@ Other facts:
 
 **Views** use `security_invoker = true`, so a view applies the caller's RLS. These are `recipe_list`, `recipe_cook_stats`, `lines_to_fix`, `unmatched_wordings`, `attention_summary`, `active_preference_notes`, and `fixture_export_lines`.
 
+One view is the exception: `fixture_export_api.fixture_export_import_fixes` runs with its owner's rights, so RLS on `feedback` and `recipes` does not apply to it. The export role cannot read those tables, and the view is the only way in for shared import fixes. The view's own `where` is the boundary: it needs a recipe, drops dismissed feedback and recipes that stay out of shared test data, and projects only the correction keys and two days. It sits in its own schema so the API does not list it, and only `fixture_export` has usage on that schema and select on the view.
+
 ### 4.4 The migration workflow
 
 1. Name the file `<YYYYMMDDHHMMSS>_<snake_case_description>.sql`. Get the stamp from `date -u +%Y%m%d%H%M%S`.

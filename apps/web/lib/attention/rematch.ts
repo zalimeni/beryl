@@ -7,10 +7,13 @@
 // touches a line a person fixed.
 
 import {
+  componentParts,
   matchLineItem,
+  NO_PARTS,
   parseIngredientLine,
   toRecipeIngredientRows,
   type CatalogIndex,
+  type ComponentParts,
 } from '@beryl/core';
 import { countPhrase } from './plural';
 
@@ -20,11 +23,17 @@ export const REMATCH_BATCH = 100;
 /** The columns of a stored line that the rematch reads. */
 export interface StoredLine {
   id: string;
+  recipe_id?: string;
+  section?: string | null;
   original_text: string;
   item: string | null;
   flag_only_unmatched: boolean;
   needs_review: boolean;
 }
+
+/** The parts of a recipe that a line may refer to, from the section headings of its lines. */
+export const partsOf = (sections: readonly (string | null)[]): ComponentParts =>
+  componentParts({ sectionNames: sections });
 
 /** What to write to one line. Only these columns are ever written. */
 export interface LineUpdate {
@@ -42,11 +51,15 @@ export interface LineUpdate {
  * - A match sets the ingredient. The flag is cleared only when the line was
  *   flagged, the fresh reading has no reason left, and nobody reported the
  *   line wrong. A line is never newly flagged here.
+ * - `parts` are the recipe's section headings. A line that names one ("all of
+ *   the sauce") is made in the recipe, so an old `unmatched-item` flag on it
+ *   is cleared by the same rule.
  */
 export function planRematch(
   line: StoredLine,
   index: CatalogIndex,
   reportedWrong: boolean,
+  parts: ComponentParts = NO_PARTS,
 ): LineUpdate | null {
   const parsed = parseIngredientLine(line.original_text);
   if (parsed.isSectionHeader) return null;
@@ -54,17 +67,20 @@ export function planRematch(
     parsed.item === null
       ? { id: null, method: 'none' as const }
       : matchLineItem(parsed.item, index);
-  const [row] = toRecipeIngredientRows([parsed], [match]);
+  const [row] = toRecipeIngredientRows(
+    [{ ...parsed, section: line.section ?? null }],
+    [match],
+    parts,
+  );
   if (row === undefined) return null;
 
-  const matched = row.canonical_ingredient_id !== null;
   const update: LineUpdate = {
     item: row.item,
     canonical_ingredient_id: row.canonical_ingredient_id,
     flag_only_unmatched: row.flag_only_unmatched,
-    needs_review: matched
-      ? line.needs_review && (row.needs_review || reportedWrong)
-      : line.needs_review,
+    // An unmatched line only loses its flag when it is a component: any other
+    // unmatched line is flagged afresh as `unmatched-item`.
+    needs_review: line.needs_review && (row.needs_review || reportedWrong),
   };
   const same =
     update.item === line.item &&

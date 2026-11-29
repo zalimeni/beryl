@@ -3,11 +3,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CORRECTIONS_TUNE_SHARE, shareOf } from '@beryl/core/src/ingredients/eval/split';
-import { dayBefore, MAX_ROWS, runExport } from './export';
+import { dayBefore, MAX_FEEDBACK, MAX_ROWS, runExport } from './export';
 import { FILES, sha256 } from './files';
+import type { FeedbackRow } from './feedback';
 import type { RawRow } from './rows';
 import type { ExportSource } from './source';
-import { raw, reading } from './testing';
+import { raw, reading, shared } from './testing';
 
 let dir: string;
 beforeEach(() => {
@@ -95,6 +96,7 @@ describe('runExport', () => {
     expect(json(FILES.hashes)).toEqual({ 'corrections-blind': sha256(read(FILES.blind)) });
     expect(json(FILES.state)).toEqual({
       newestExported: '2026-11-11',
+      newestFeedback: null,
       lines: { 'corrections-tune': 4, 'corrections-blind': 1, 'corrections-unlabelled': 2 },
       synonymCandidates: 1,
     });
@@ -152,6 +154,100 @@ describe('runExport', () => {
     await expect(runExport({ source: stub([]), dir, curatedKeys: new Set() })).rejects.toThrow(
       'bad date',
     );
+  });
+});
+
+describe('runExport: shared import fixes', () => {
+  const withFeedback = (
+    feedback: FeedbackRow[] | null,
+    lines: RawRow[] = [],
+  ): ExportSource & { sinces: (string | null)[] } => {
+    const sinces: (string | null)[] = [];
+    return {
+      ...stub(lines),
+      sinces,
+      fetchFeedbackSince: vi.fn(async (since: string | null) => {
+        sinces.push(since);
+        return feedback;
+      }),
+    };
+  };
+
+  it('turns shared fixes into fixtures in the tune or blind share, and counts them', async () => {
+    const source = withFeedback([shared(tuneLines[0]!), shared(blindLines[0]!)]);
+    const result = await runExport({ source, dir, curatedKeys: new Set() });
+    expect(json<{ raw: string }[]>(FILES.tune).map((f) => f.raw)).toEqual([tuneLines[0]]);
+    expect(json<{ raw: string }[]>(FILES.blind).map((f) => f.raw)).toEqual([blindLines[0]]);
+    // Two separate date marks: shared fixes do not move the corrections mark.
+    expect(json(FILES.state)).toMatchObject({ newestExported: null, newestFeedback: '2026-11-20' });
+    expect(result.report).toContain('Shared import fixes: 2 corrections read, 2 new lines');
+    for (const text of [tuneLines[0]!, blindLines[0]!]) expect(result.report).not.toContain(text);
+  });
+
+  it('reads from the start the first time, then from the day before the newest shared day', async () => {
+    const source = withFeedback([shared(tuneLines[0]!)]);
+    await runExport({ source, dir, curatedKeys: new Set() });
+    await runExport({ source, dir, curatedKeys: new Set() });
+    expect(source.sinces).toEqual([null, '2026-11-19']);
+  });
+
+  it('never replaces a line that is already known, from the batch or an earlier export', async () => {
+    const line = tuneLines[0]!;
+    const source = withFeedback(
+      [
+        shared(line, {
+          corrected: JSON.stringify({ quantity: 9, quantityMax: null, unit: 'tbsp', note: null }),
+        }),
+      ],
+      [
+        raw({
+          text: line,
+          parsed: reading({ unit: 'tbsp', item: 'invented sauce' }),
+          on: '2026-11-01',
+        }),
+      ],
+    );
+    const first = await runExport({ source, dir, curatedKeys: new Set() });
+    expect(first.report).toContain('1 already known');
+    const [fixture] = json<{ shape: string; quantity: unknown }[]>(FILES.tune);
+    expect(fixture).toMatchObject({ shape: 'confirmed_right' });
+    // A second run, with the shared fix alone, still does not change the line.
+    const second = await runExport({
+      source: withFeedback([shared(line)]),
+      dir,
+      curatedKeys: new Set(),
+    });
+    expect(second.report).toContain('1 already known');
+    expect(json<{ shape: string }[]>(FILES.tune)[0]).toMatchObject({ shape: 'confirmed_right' });
+  });
+
+  it('orders shared fixes of one line by the day of each correction', async () => {
+    const line = tuneLines[1]!;
+    const newer = shared(line, {
+      created_on: '2026-11-19',
+      corrected: JSON.stringify({ quantity: 8, quantityMax: null, unit: 'tbsp', note: null }),
+    });
+    const older = shared(line, { created_on: '2026-11-05', shared_on: '2026-11-21' });
+    await runExport({ source: withFeedback([older, newer]), dir, curatedKeys: new Set() });
+    expect(json<{ quantity: unknown }[]>(FILES.tune)[0]?.quantity).toBe(8);
+  });
+
+  it('says so when the cap is reached', async () => {
+    const many = Array.from({ length: MAX_FEEDBACK + 1 }, (_, i) =>
+      shared(`${i + 1} g invented salt`),
+    );
+    const { report } = await runExport({ source: withFeedback(many), dir, curatedKeys: new Set() });
+    expect(report).toContain('The cap was reached');
+    expect(report).toContain(`${MAX_FEEDBACK} corrections read`);
+  });
+
+  it('carries on and says so when the view is missing', async () => {
+    const { report } = await runExport({
+      source: withFeedback(null),
+      dir,
+      curatedKeys: new Set(),
+    });
+    expect(report).toContain('not readable by this login');
   });
 });
 

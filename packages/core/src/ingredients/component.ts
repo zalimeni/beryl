@@ -80,6 +80,17 @@ const AMOUNT_WORDS: ReadonlySet<string> = new Set([
 const TRAILING_MARKER =
   /[\s,(-]*\(?\s*(?:(?:from|see|as|made|prepared|listed|given|in)\s+)?(?:the\s+)?(?:above|below|earlier|recipe|method|steps?)\s*\)?\s*$/i;
 
+/**
+ * "the sauce mixture", "the dry ingredients": a trailing word that says "the parts made here".
+ * Stripped only after a leader ("the", "your", "reserved"), and only when the whole words
+ * found nothing, so a heading such as "Spice mix" still matches as written. Bare "mix" is no
+ * marker: "cake mix" and "trail mix" are bought.
+ */
+const TRAILING_PARTS = /\s+(?:mixture|ingredients)\s*$/;
+
+/** "the above" with nothing else: the part listed just before this line. */
+const ABOVE = /\babove\s*\)?\s*$/;
+
 const NUMERIC = /^[\d./½¼¾⅓⅔-]+$/;
 
 /**
@@ -135,17 +146,34 @@ function stripAmount(words: string[], units: boolean): string[] {
   return i === words.length ? words : words.slice(i);
 }
 
+/** An amount, a unit, "the" and the like: nothing that names a part. */
+const isFiller = (word: string): boolean =>
+  AMOUNT_WORDS.has(word) || LEADERS.has(word) || NUMERIC.test(word) || normalizeUnit(word) !== null;
+
 /**
  * The part of the recipe that an ingredient line refers to, as the recipe
- * names it, or null when the line is a plain ingredient.
+ * names it, or null when the line is a plain ingredient. `section` is the
+ * heading the line sits under: "the above" means the heading before it. Leave
+ * it out when unknown, and "the above" means the last heading.
  */
-export function findComponent(originalText: string, parts: ComponentParts): string | null {
+export function findComponent(
+  originalText: string,
+  parts: ComponentParts,
+  section?: string | null,
+): string | null {
   if (parts.names.size === 0 && parts.titles.size === 0) return null;
   let text = originalText.toLowerCase().replace(/\s+/g, ' ').trim();
   const marked = TRAILING_MARKER.test(text);
+  const above = marked && ABOVE.test(text);
   text = text.replace(TRAILING_MARKER, '');
   text = text.replace(/\([^)]*\)/g, ' ').split(',')[0] as string;
   const all = text.split(/\s+/).filter(Boolean);
+  const stripped = TRAILING_PARTS.test(text)
+    ? text.replace(TRAILING_PARTS, '').split(/\s+/).filter(Boolean)
+    : null;
+  if (above && parts.names.size > 0 && all.every(isFiller)) {
+    return nearestBefore(parts, section);
+  }
 
   const lookup = (words: string[], bare: boolean): string | null => {
     let led = false;
@@ -164,5 +192,18 @@ export function findComponent(originalText: string, parts: ComponentParts): stri
     if (title !== undefined && (led || marked || bare)) return title;
     return null;
   };
-  return lookup(stripAmount(all, true), false) ?? lookup(stripAmount(all, false), true);
+  const read = (words: string[]): string | null =>
+    lookup(stripAmount([...words], true), false) ?? lookup(stripAmount([...words], false), true);
+  // The words as written first. Then without a trailing "mixture" or "ingredients",
+  // which counts only behind a leader or a "from above".
+  return read(all) ?? (stripped === null ? null : read(stripped));
+}
+
+/** The heading before `section` in the recipe's order; the last heading when it is unknown. */
+function nearestBefore(parts: ComponentParts, section: string | null | undefined): string | null {
+  const names = [...parts.names];
+  if (section === undefined) return names.pop()?.[1] ?? null;
+  if (section === null) return null;
+  const at = names.findIndex(([key]) => key === normalizePart(section));
+  return at > 0 ? (names[at - 1] as [string, string])[1] : null;
 }

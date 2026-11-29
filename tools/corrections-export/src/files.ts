@@ -24,6 +24,8 @@ export type FileName = (typeof FILES)[keyof typeof FILES];
 /** Only a date and counts. */
 export interface ExportState {
   newestExported: string | null;
+  /** The newest day shared import fixes were read up to. Null reads them all. */
+  newestFeedback: string | null;
   lines: {
     'corrections-tune': number;
     'corrections-blind': number;
@@ -69,6 +71,7 @@ export function readState(dir: string): ExportState {
   const path = pathIn(dir, FILES.state);
   const empty: ExportState = {
     newestExported: null,
+    newestFeedback: null,
     lines: { 'corrections-tune': 0, 'corrections-blind': 0, 'corrections-unlabelled': 0 },
     synonymCandidates: 0,
   };
@@ -77,7 +80,12 @@ export function readState(dir: string): ExportState {
   if (state.newestExported !== null && !/^\d{4}-\d{2}-\d{2}$/.test(state.newestExported)) {
     throw new Error('the state file holds a bad date');
   }
-  return state;
+  // A state file from before shared fixes has no such date.
+  const newestFeedback = state.newestFeedback ?? null;
+  if (newestFeedback !== null && !/^\d{4}-\d{2}-\d{2}$/.test(newestFeedback)) {
+    throw new Error('the state file holds a bad date');
+  }
+  return { ...state, newestFeedback };
 }
 
 /** The file contents for one export, keyed by name. The report is added later. */

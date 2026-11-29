@@ -42,14 +42,17 @@ export interface RecipeIngredientRow {
  * that name the part ("all of", "from above") are not leftover words.
  */
 export function reviewReasonsWithMatch(
-  parsed: Pick<ParsedIngredient, 'item' | 'reviewReasons'> & { originalText?: string },
+  parsed: Pick<ParsedIngredient, 'item' | 'reviewReasons'> & {
+    originalText?: string;
+    section?: string | null;
+  },
   match: CanonicalMatch,
   parts: ComponentParts = NO_PARTS,
 ): ReviewReason[] {
   const reasons = [...parsed.reviewReasons];
   if (parsed.item === null || match.id !== null) return reasons;
   if (isEquipmentItem(parsed.item)) return [...reasons, 'equipment'];
-  if (parsed.originalText && findComponent(parsed.originalText, parts) !== null) {
+  if (parsed.originalText && findComponent(parsed.originalText, parts, parsed.section) !== null) {
     // "all of the sauce": the reference words are no stray words.
     return [...reasons.filter((reason) => reason !== 'leftover-words'), 'component'];
   }
@@ -87,12 +90,14 @@ function validAmount(quantity: number | null, max: number | null): boolean {
 export function toRecipeIngredientRows(
   parsed: readonly (ParsedIngredient & { position?: number })[],
   matches: readonly CanonicalMatch[],
+  knownParts?: ComponentParts,
 ): RecipeIngredientRow[] {
   if (parsed.length !== matches.length) {
     throw new RangeError(`got ${parsed.length} parsed lines but ${matches.length} matches`);
   }
   // The parts a line can refer to: the section headings of this batch.
-  const parts = componentParts({ sectionNames: parsed.map((line) => line.section) });
+  // A caller that reads one line alone (Match again) passes the recipe's parts.
+  const parts = knownParts ?? componentParts({ sectionNames: parsed.map((line) => line.section) });
   return parsed.map((line, index) => {
     if (line.isSectionHeader) throw new RangeError(`line ${index} is a section header, not a row`);
     const match = matches[index] as CanonicalMatch;

@@ -22,6 +22,14 @@ export interface ReportInput {
   since: string | null;
   rowsRead: number;
   rowCapReached: boolean;
+  /** Shared import fixes: rows taken and entries skipped, or null when this login cannot read them. */
+  feedback?: {
+    rows: number;
+    kept: number;
+    alreadyKnown: number;
+    malformed: number;
+    capReached: boolean;
+  } | null;
   rejected: Record<Rejection, number>;
   rows: readonly CleanRow[];
   stats: MergeStats;
@@ -109,6 +117,17 @@ const SET_FILES: Record<SetName, string> = {
   unlabelled: 'corrections-unlabelled',
 };
 
+function feedbackNote(feedback: ReportInput['feedback']): string[] {
+  if (feedback === undefined) return [];
+  return [
+    feedback === null
+      ? 'Shared import fixes: not readable by this login (the view `fixture_export_api.fixture_export_import_fixes` is missing). Skipped.'
+      : `Shared import fixes: ${feedback.rows} corrections read, ${feedback.kept} new lines after the checks, ${feedback.alreadyKnown} already known (shared fixes never replace a known line), ${feedback.malformed} skipped for a bad shared day.` +
+        (feedback.capReached ? ' The cap was reached. The next run reads the rest.' : ''),
+    '',
+  ];
+}
+
 export function renderReport(input: ReportInput): string {
   const { stats, generated } = input;
   const kinds = KINDS.map((k): [string, number] => [
@@ -126,6 +145,7 @@ export function renderReport(input: ReportInput): string {
     `Rows read: ${input.rowsRead}, from ${input.since ?? 'the start'} onward (one day of overlap with the last export).` +
       (input.rowCapReached ? ' The row cap was reached. The next run reads the rest.' : ''),
     '',
+    ...feedbackNote(input.feedback),
     '### Rows by kind',
     '',
     table(['Kind', 'Rows'], kinds),

@@ -3095,5 +3095,71 @@
     "item": "potato",
     "note": "scrubbed and cut into chunks",
     "shape": "prep-trailing"
+  },
+  {
+    "id": "f334",
+    "raw": "all of the sauce",
+    "quantity": null,
+    "unit": null,
+    "item": "sauce",
+    "note": null,
+    "shape": "component",
+    "uncertain": true,
+    "uncertainReason": "Component line: made in the recipe, not bought."
+  },
+  {
+    "id": "f335",
+    "raw": "the sauce mixture",
+    "quantity": null,
+    "unit": null,
+    "item": "sauce mixture",
+    "note": null,
+    "shape": "component",
+    "uncertain": true,
+    "uncertainReason": "Component line: made in the recipe, not bought."
+  },
+  {
+    "id": "f336",
+    "raw": "the sauce ingredients",
+    "quantity": null,
+    "unit": null,
+    "item": "sauce ingredient",
+    "note": null,
+    "shape": "component",
+    "uncertain": true,
+    "uncertainReason": "Component line: made in the recipe, not bought."
+  },
+  {
+    "id": "f337",
+    "raw": "1 portion of the dressing from above",
+    "quantity": null,
+    "unit": null,
+    "item": "dressing",
+    "note": null,
+    "shape": "component",
+    "uncertain": true,
+    "uncertainReason": "Component line: made in the recipe, not bought."
+  },
+  {
+    "id": "f338",
+    "raw": "all of the above",
+    "quantity": null,
+    "unit": null,
+    "item": "above",
+    "note": null,
+    "shape": "component",
+    "uncertain": true,
+    "uncertainReason": "Component line: made in the recipe, not bought."
+  },
+  {
+    "id": "f339",
+    "raw": "reserved marinade",
+    "quantity": null,
+    "unit": null,
+    "item": "reserved marinade",
+    "note": null,
+    "shape": "component",
+    "uncertain": true,
+    "uncertainReason": "Component line: made in the recipe, not bought."
   }
 ]
