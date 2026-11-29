@@ -488,7 +488,7 @@ Item text is untrusted. Before Beryl uses any text, it removes control character
 
 Beryl stores its own lines, their states, and one purchase per bought line. It stores nothing about hand-added items: no title, no count per item, no notes, no URL.
 
-This section is the data plan. The #295 changes are built (`supabase/migrations/20261122170000_grocery_sync_v2_tables.sql`): the `grocery_line_status` enum, the new `grocery_queue`, `grocery_devices`, and `grocery_purchases` columns, and the `grocery_queue_recipes` table. The functions come in #296, #126, and #125. Each change below names its build issue. Every migration follows `CLAUDE.md` rules 4 to 6 and [the migration workflow](../supabase/README.md).
+This section is the data plan. The #295 changes are built (`supabase/migrations/20261122170000_grocery_sync_v2_tables.sql`): the `grocery_line_status` enum, the new `grocery_queue`, `grocery_devices`, and `grocery_purchases` columns, and the `grocery_queue_recipes` table. The functions come in #296, #126, and #125. Each change below names its build issue. Every migration follows `AGENTS.md` rules 4 to 6 and [the migration workflow](../supabase/README.md).
 
 ### New enums
 
@@ -534,7 +534,7 @@ Production has no grocery data, so no data migration is needed. Each new column 
 
 ### New functions
 
-Each function revokes execute from `public` and `anon`, and grants execute only to the roles below, in the same migration (`CLAUDE.md` rule 5). Each is `security definer` with `set search_path = ''`, except the internal helper, which is `security invoker` with the same search path.
+Each function revokes execute from `public` and `anon`, and grants execute only to the roles below, in the same migration (`AGENTS.md` rule 5). Each is `security definer` with `set search_path = ''`, except the internal helper, which is `security invoker` with the same search path.
 
 | Function                                                                                               | Execute         | What it does                                                                                                                                                                                                                                                                                                                                                                                                            | Issue |
 | ------------------------------------------------------------------------------------------------------ | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
