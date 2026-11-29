@@ -14,9 +14,8 @@ export const dynamic = 'force-dynamic';
 
 export default async function PantryPage() {
   const [, pantry] = await Promise.all([requireRole(TAB_ROLES.groceries), loadPantry()]);
-  const back = { href: '/groceries', label: 'Groceries' };
   return (
-    <Page back={back}>
+    <Page>
       {pantry.mode === 'never' ? (
         <Notice role="status">
           <p>

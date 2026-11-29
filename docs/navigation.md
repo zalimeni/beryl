@@ -24,7 +24,7 @@ Issues: #82, #94, #98, #99.
 - The title and the action are rendered on the server. They read the cached `getViewer()`, so they add no query. Their rules are in `lib/nav/bar-title.ts` and `lib/nav/bar-actions.ts`. They only choose what to show: the page checks its own role, and row-level security enforces access.
 - To give a page a title, add a rule to `BAR_TITLES`. Mark it `heading: true` for a fixed title, which is the page's `h1`, and pass no `title` to `<Page>`. Mark it `heading: false` for a title that comes from data. The bar then shows the section name as plain text, and the page passes its full title to `<Page>`. Every page has exactly one `h1`. A fixed title also means its `loading.tsx` has no heading, and a data title means its `loading.tsx` uses `titlePlaceholder`.
 - To give a page an action, add a rule to `BAR_ACTIONS`. A page with no rule has an empty slot.
-- A rule may carry one `secondary` action: a label, an address, an icon name, and its own roles. It is a shortcut to a page that has another way in, and it never stands alone. The recipe list has one, "Import from web", which leads to the Import tab. The Import tab is still the main way in. A role sees the secondary action only if it sees the primary one and is in the secondary action's own roles, which are the roles of the page it leads to. `components/bar-actions.tsx` draws it as an icon button with the label as its accessible name and tooltip. The bar has room for one on a 360px phone, beside a short title. Do not add a second.
+- A rule may carry one `secondary` action: a label, an address, an icon name, and its own roles. It is a shortcut to a page that has another way in, and it never stands alone. The recipe list has one, "Import from web", which leads to the Import page. It is the way in: Import has no tab. A role sees the secondary action only if it sees the primary one and is in the secondary action's own roles, which are the roles of the page it leads to. `components/bar-actions.tsx` draws it as an icon button with the label as its accessible name and tooltip. The bar has room for one on a 360px phone, beside a short title. Do not add a second.
 - A recipe action or heading needs the recipe. It shows only when the recipe exists and the viewer can see it, so a missing recipe has no Edit button, and the not-found page keeps one `h1`. The slots call `getRecipe`, the cached lookup the recipe page makes too, so the normal path adds no query. Not found is a normal answer. A failed lookup draws no action and the bar never throws. On the edit page a failed lookup keeps "Edit recipe" as the bar's `h1`, because the error page then holds no heading of its own. The page shows the error itself.
 - A test lists every page in `app/(app)/` with its action and its secondary action for each role, and its title. It fails when a new page is not in the list, so each new page gets a decision. It also reads each page and loading file to check where the `h1` lives.
 
@@ -54,11 +54,19 @@ The Recipes tab has two sub tabs, "Recipes" (`/recipes`) and "To fix" (`/recipes
 
 ## The Pantry page
 
-`/groceries/pantry` (#436) lists the pantry items that recipes use, each with its level now and controls that save on tap. It sits under Groceries: it marks the Groceries tab, has a back link to Groceries, and the bar title "Pantry" (`BAR_TITLES`, a fixed `h1`) and no action. It has no row in More. Its tab or sub tab entry comes with the Groceries sub tabs. It has no text field, so Coming back to the app may refresh it. See [Stock check](stock-check.md#the-pantry-page).
+`/groceries/pantry` (#436) lists the pantry items that recipes use, each with its level now and controls that save on tap. It sits under Groceries: it marks the Groceries tab and has the bar title "Pantry" (`BAR_TITLES`, a fixed `h1`) and no action. It has no row in More. It is the Pantry sub tab of Groceries, so it has no back link. It has no text field, so Coming back to the app may refresh it. See [Stock check](stock-check.md#the-pantry-page).
+
+## Sub tabs of Groceries
+
+Groceries has two sub tabs, "List" (`/groceries`) and "Pantry" (`/groceries/pantry`), drawn by `groceries/grocery-tabs.tsx` from `groceries/layout.tsx`. They use the same pills as the Recipes sub tabs. A layout cannot read the path, so the tabs are a small client component that does, and they draw only on those two pages. The review page keeps its back link. Each is its own page with its own address and `loading.tsx`.
+
+## Import
+
+Import has no tab. Its way in is the "Import from web" button in the Recipes app bar, and `/import` marks the Recipes tab (`activeTab` in `lib/nav/tabs.ts`). The page has a back link to Recipes. All `/import/...` addresses still work.
 
 ## The tab bar
 
-- The tab list and role rules are in `lib/nav/tabs.ts`. The current tab comes from the path. A page inside a section marks the section tab.
+- The four tabs are Plan, Recipes, Groceries, and More. The tab list and role rules are in `lib/nav/tabs.ts`. The current tab comes from the path. A page inside a section marks the section tab.
 - A press marks the tab current at once and softens it until the new path arrives. This is the only client state in the bar. A press with a modifier key, or on the page already shown, does not wait (`lib/nav/press.ts`).
 - Tab links use the default prefetch. For these dynamic pages, Next prefetches the loading state and not the data, so a tab costs no queries until it is pressed. Do not set `prefetch={true}` on tabs: that would fetch every tab's data.
 - The count is a server component passed into the client bar, behind `Suspense`.
