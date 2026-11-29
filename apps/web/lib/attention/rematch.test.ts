@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildCatalogIndex } from '@beryl/core';
-import { planRematch, readCursor, rematchMessage, type StoredLine } from './rematch';
+import { partsOf, planRematch, readCursor, rematchMessage, type StoredLine } from './rematch';
 
 const ONION = '11111111-1111-4111-8111-111111111111';
 const index = buildCatalogIndex([{ id: ONION, name: 'onion', aliases: ['yellow onion'] }]);
@@ -71,6 +71,37 @@ describe('planRematch', () => {
   it('keeps the flag when another reason is left', () => {
     const update = planRematch(line({ original_text: '1 lg. onion' }), index, false);
     expect(update?.needs_review).toBe(true);
+  });
+});
+
+describe('planRematch: component lines', () => {
+  const parts = partsOf(['sauce', null]);
+
+  it.each(['all of the sauce', 'the sauce mixture', 'sauce (see below)'])(
+    'clears the old flag on "%s"',
+    (text) => {
+      const stored = line({ original_text: text, item: null });
+      expect(planRematch(stored, index, false, parts)).toMatchObject({
+        canonical_ingredient_id: null,
+        flag_only_unmatched: false,
+        needs_review: false,
+      });
+    },
+  );
+
+  it('keeps the flag when a person reported the line', () => {
+    const update = planRematch(line({ original_text: 'all of the sauce' }), index, true, parts);
+    expect(update?.needs_review ?? true).toBe(true);
+  });
+
+  it('keeps the flag without the section heading', () => {
+    const update = planRematch(line({ original_text: 'all of the sauce' }), index, false);
+    expect(update?.needs_review ?? true).toBe(true);
+  });
+
+  it('does not clear "soy sauce"', () => {
+    const update = planRematch(line({ original_text: '2 tbsp soy sauce' }), index, false, parts);
+    expect(update?.needs_review ?? true).toBe(true);
   });
 });
 
