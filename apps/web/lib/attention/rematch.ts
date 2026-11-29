@@ -69,7 +69,6 @@ export function planRematch(
   const [row] = toRecipeIngredientRows([parsed], [match], parts);
   if (row === undefined) return null;
 
-  const matched = row.canonical_ingredient_id !== null;
   const update: LineUpdate = {
     item: row.item,
     canonical_ingredient_id: row.canonical_ingredient_id,
