@@ -4,11 +4,11 @@ vi.mock('server-only', () => ({}));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 
 const order: string[] = [];
-const matchLine = vi.fn(async (..._args: unknown[]) => {
+const matchLine = vi.fn<(...args: unknown[]) => Promise<unknown>>(async () => {
   order.push('match');
   return { ok: true as const, value: { alsoMatched: 3 } };
 });
-const saveSheetLine = vi.fn(async (..._args: unknown[]) => {
+const saveSheetLine = vi.fn<(...args: unknown[]) => Promise<unknown>>(async () => {
   order.push('save');
   return { ok: true as const, value: undefined };
 });

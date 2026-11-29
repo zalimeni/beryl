@@ -16,11 +16,21 @@ import {
 const repoRoot = fileURLToPath(new URL('../../../../', import.meta.url));
 const read = (file: string): string => readFileSync(join(repoRoot, file), 'utf8');
 
+const headFile = fileURLToPath(new URL('./starter-tables.sql', import.meta.url));
+const resetFunctionFile = fileURLToPath(new URL('./reset-function.sql', import.meta.url));
+
 const rows = mergeStarterList(
   read(STARTER_CATALOG_MIGRATION),
   CATALOG_GROWTH_MIGRATIONS.map(read),
   CATALOG_ALIAS_MIGRATIONS.map(read),
   read(BUY_AS_MIGRATION),
 );
-writeFileSync(join(repoRoot, STARTER_TABLES_MIGRATION), renderStarterTablesSql(rows));
+writeFileSync(
+  join(repoRoot, STARTER_TABLES_MIGRATION),
+  renderStarterTablesSql(
+    rows,
+    readFileSync(headFile, 'utf8'),
+    readFileSync(resetFunctionFile, 'utf8'),
+  ),
+);
 console.log(`wrote ${STARTER_TABLES_MIGRATION}`);

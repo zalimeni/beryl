@@ -33,10 +33,12 @@ function fakeClient(opts: {
     }),
   };
   const client = {
-    rpc: vi.fn(async (_name: string, _args?: unknown) => {
-      calls.order.push('rpc');
-      return { error: opts.rpcError ?? null };
-    }),
+    rpc: vi.fn<(name: string, args?: unknown) => Promise<{ error: { code: string } | null }>>(
+      async () => {
+        calls.order.push('rpc');
+        return { error: opts.rpcError ?? null };
+      },
+    ),
     storage: { from: vi.fn(() => bucket) },
   } as unknown as Client;
   return { client, bucket, removed, calls };

@@ -1,9 +1,3 @@
-// The reset function of #397, as migration text. It is appended to the
-// starter tables migration by `renderStarterTablesSql`, so the migration is
-// one file. The body is the latest definition of reset_household_data()
-// (20261129130000_feedback_imports.sql) plus the optional catalog step.
-
-export const RESET_FUNCTION_SQL = `
 -- ---------------------------------------------------------------------
 -- reset_household_data(p_reset_catalog): optional catalog reset
 -- ---------------------------------------------------------------------
@@ -205,4 +199,3 @@ comment on function public.reset_household_data(boolean) is
 
 revoke execute on function public.reset_household_data(boolean) from public, anon, service_role;
 grant execute on function public.reset_household_data(boolean) to authenticated;
-`;

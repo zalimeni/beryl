@@ -15,6 +15,9 @@ import {
 const repoRoot = fileURLToPath(new URL('../../../../', import.meta.url));
 const read = (file: string): string => readFileSync(join(repoRoot, file), 'utf8');
 
+const head = readFileSync(new URL('./starter-tables.sql', import.meta.url), 'utf8');
+const resetFunction = readFileSync(new URL('./reset-function.sql', import.meta.url), 'utf8');
+
 const rows = () =>
   mergeStarterList(
     read(STARTER_CATALOG_MIGRATION),
@@ -27,7 +30,9 @@ describe('starter tables migration', () => {
   it('matches the generated SQL', () => {
     // When this fails, run `pnpm --filter @beryl/core catalog:starter-tables`.
     // Once the migration has merged, do not regenerate it: add a new migration.
-    expect(read(STARTER_TABLES_MIGRATION)).toBe(renderStarterTablesSql(rows()));
+    expect(read(STARTER_TABLES_MIGRATION)).toBe(
+      renderStarterTablesSql(rows(), head, resetFunction),
+    );
   });
 
   it('holds the whole catalog, with buy-as kinds and the orange pepper aliases', () => {
