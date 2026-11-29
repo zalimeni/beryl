@@ -19,7 +19,16 @@ export type AddInput =
       readonly recipeId?: undefined;
     };
 export type AddExtraInput = { readonly mealId: string; readonly recipeId: string };
-export type SwapInput = { readonly entryId: string; readonly recipeId: string };
+export type SwapInput = {
+  readonly entryId: string;
+  readonly recipeId: string;
+  /** True when the person saw the leftovers step (#448) before choosing. */
+  readonly leftoversStep: boolean;
+  /** The Keep leftovers tick. Only meaningful when `leftoversStep` is true. */
+  readonly keepLeftovers: boolean;
+  /** The batch chosen in the step, or undefined to work it out from servings. */
+  readonly batch?: number;
+};
 export type BatchInput = { readonly entryId: string; readonly batch: number };
 export type RemoveInput = { readonly entryId: string };
 
@@ -74,12 +83,22 @@ export function parseAddExtraInput(formData: FormData): Parsed<AddExtraInput> {
   return { ok: true, value: { mealId, recipeId } };
 }
 
-/** The swap form: the planned meal and its new recipe. */
+/**
+ * The swap form: the planned meal and its new recipe. The leftovers step
+ * (#448) adds `leftovers_step`, `keep_leftovers` (a ticked checkbox), and the
+ * chosen `batch`.
+ */
 export function parseSwapInput(formData: FormData): Parsed<SwapInput> {
   const entryId = text(formData, 'swap');
   const recipeId = text(formData, 'recipe_id');
   if (!isUuid(entryId) || !isUuid(recipeId)) return { ok: false, message: BAD_FORM };
-  return { ok: true, value: { entryId, recipeId } };
+  const leftoversStep = formData.has('leftovers_step');
+  const keepLeftovers = leftoversStep && formData.has('keep_leftovers');
+  if (!formData.has('batch'))
+    return { ok: true, value: { entryId, recipeId, leftoversStep, keepLeftovers } };
+  const batch = Number(text(formData, 'batch'));
+  if (!BATCHES.includes(batch)) return { ok: false, message: BAD_FORM };
+  return { ok: true, value: { entryId, recipeId, leftoversStep, keepLeftovers, batch } };
 }
 
 /** The remove form: the planned meal. */

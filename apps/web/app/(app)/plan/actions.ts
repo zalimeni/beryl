@@ -18,9 +18,9 @@ import {
   addPlanEntry,
   removePlanEntry,
   setPlanBatch,
-  swapPlanEntry,
   type MutationResult,
 } from '../../../lib/plan/mutations';
+import { swapPlanEntry } from '../../../lib/plan/swap';
 import { leftoversHref, weekHref } from '../../../lib/plan/links';
 import {
   freezeLeftovers,

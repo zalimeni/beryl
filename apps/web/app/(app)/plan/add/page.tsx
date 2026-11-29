@@ -12,7 +12,7 @@ import { loadEarlierNotes } from '../../../../lib/plan/notes-history';
 import { suggestNotes } from '../../../../lib/plan/notes';
 import { loadFrozenLeftovers } from '../../../../lib/plan/leftovers-prompt';
 import { loadLeftoverRecipeIds } from '../../../../lib/plan/leftovers';
-import { weekHref } from '../../../../lib/plan/links';
+import { pickHref, weekHref } from '../../../../lib/plan/links';
 import { courseForKind, isExtraKind, orderByCourse } from '../../../../lib/plan/meals';
 import { canHoldNote } from '../../../../lib/plan/notes';
 import { SLOT_LABELS, isPlanSlot } from '../../../../lib/plan/options';
@@ -22,7 +22,9 @@ import { offersInOrder } from '../../../../lib/plan/select';
 import { loadSuggestions } from '../../../../lib/plan/suggestions';
 import { MAX_LIMIT, parseFilters, type SearchParamsInput } from '../../../../lib/recipes/filters';
 import { listRecipes } from '../../../../lib/recipes/queries';
+import { loadDependentLeftovers, loadSwapStep } from '../../../../lib/plan/swap';
 import { PickRecipeForm } from './pick-recipe-form';
+import { SwapStep } from './swap-step';
 
 export const metadata: Metadata = { title: 'Add a meal · Beryl' };
 
@@ -60,6 +62,30 @@ export default async function AddMealPage({
   if (addingExtra && (meal === null || meal.mealId !== null || meal.recipeId === null)) notFound();
   const day = entry?.plannedOn ?? meal?.plannedOn ?? first(params.on);
   if (!isPlanDate(day)) notFound();
+
+  // A swap of a meal that later leftovers use asks about them first (#448).
+  // `to` is the chosen recipe. With no leftovers it is ignored.
+  const dependents = entry ? await loadDependentLeftovers(entry) : [];
+  const toParam = first(params.to);
+  if (entry && dependents.length > 0 && isUuid(toParam)) {
+    const step = await loadSwapStep(entry.id, toParam);
+    if (step === null) notFound();
+    return (
+      <Page back={{ href: pickHref(day, entry.id), label: 'Back to the recipes' }}>
+        <SwapStep
+          day={day}
+          entryId={entry.id}
+          recipeId={toParam}
+          oldTitle={entry.recipeTitle}
+          newTitle={step.newTitle}
+          leftoverDays={step.dependents.map((d) => dayLabel(d.plannedOn))}
+          hasBatch={step.hasBatch}
+          initialBatch={step.batch}
+          cancelHref={weekHref(day, day)}
+        />
+      </Page>
+    );
+  }
 
   // The picker lists recipes that are not retired, with the wanted course
   // first, then recipes with no course, then the rest. A meal wants a main.
@@ -149,6 +175,7 @@ export default async function AddMealPage({
         swapId={entry?.id ?? null}
         mealId={meal?.id ?? null}
         logging={logging}
+        swapStepHref={entry && dependents.length > 0 ? pickHref(day, entry.id) : null}
         currentRecipeId={entry?.recipeId ?? null}
         showNote={showNote}
         noteSuggestions={noteSuggestions}

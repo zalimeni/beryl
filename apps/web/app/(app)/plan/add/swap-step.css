@@ -1,0 +1,16 @@
+/* The step before a swap that has leftovers on later days (#448). */
+.swap-step-days {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.swap-step-batch {
+  margin: 0;
+}
+
+.swap-step-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+}

@@ -35,3 +35,4 @@ export {
   type AskInput,
   type AskSlot,
 } from './leftovers';
+export { swapBatch } from './swap-batch';

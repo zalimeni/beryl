@@ -85,6 +85,34 @@ describe('parseAddInput with a note', () => {
   });
 });
 
+describe('parseSwapInput step fields', () => {
+  it.each([
+    ['no step', { swap: ENTRY, recipe_id: RECIPE }, { leftoversStep: false, keepLeftovers: false }],
+    [
+      'step, ticked, with a batch',
+      { swap: ENTRY, recipe_id: RECIPE, leftovers_step: '1', keep_leftovers: '1', batch: '3' },
+      { leftoversStep: true, keepLeftovers: true, batch: 3 },
+    ],
+    [
+      'step, unticked',
+      { swap: ENTRY, recipe_id: RECIPE, leftovers_step: '1', batch: '0.5' },
+      { leftoversStep: true, keepLeftovers: false, batch: 0.5 },
+    ],
+    [
+      'a tick with no step is ignored',
+      { swap: ENTRY, recipe_id: RECIPE, keep_leftovers: '1' },
+      { leftoversStep: false, keepLeftovers: false },
+    ],
+  ])('%s', (_name, fields, expected) => {
+    const parsed = parseSwapInput(form(fields));
+    expect(parsed).toMatchObject({ ok: true, value: expected });
+  });
+
+  it('refuses a batch that is not a chip', () => {
+    expect(parseSwapInput(form({ swap: ENTRY, recipe_id: RECIPE, batch: '5' })).ok).toBe(false);
+  });
+});
+
 describe('parseSwapInput', () => {
   it.each([
     [{ swap: ENTRY, recipe_id: RECIPE }, true],
