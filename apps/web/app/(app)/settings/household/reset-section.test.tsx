@@ -25,6 +25,12 @@ describe('the reset section', () => {
     );
   });
 
+  it('offers the catalog reset as an unticked box', () => {
+    expect(markup).toContain('Also reset the ingredient catalog to the starter list');
+    expect(markup).toMatch(/<input type="checkbox" name="resetCatalog"\/?>/);
+    expect(markup).not.toMatch(/name="resetCatalog"[^>]*checked/);
+  });
+
   it('says the Reminders list is not changed', () => {
     expect(markup).toContain('Your Reminders list is not changed.');
   });

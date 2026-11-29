@@ -33,10 +33,12 @@ function fakeClient(opts: {
     }),
   };
   const client = {
-    rpc: vi.fn(async () => {
-      calls.order.push('rpc');
-      return { error: opts.rpcError ?? null };
-    }),
+    rpc: vi.fn<(name: string, args?: unknown) => Promise<{ error: { code: string } | null }>>(
+      async () => {
+        calls.order.push('rpc');
+        return { error: opts.rpcError ?? null };
+      },
+    ),
     storage: { from: vi.fn(() => bucket) },
   } as unknown as Client;
   return { client, bucket, removed, calls };
@@ -52,9 +54,25 @@ describe('resetHouseholdData', () => {
       folders: ['r1', 'r2'],
       files: { r1: ['a.webp', 'a-thumb.webp'], r2: ['b.webp'] },
     });
-    expect(await resetHouseholdData(f.client)).toEqual({ ok: true, picturesRemoved: true });
+    expect(await resetHouseholdData(f.client)).toEqual({
+      ok: true,
+      picturesRemoved: true,
+      catalogReset: false,
+    });
     expect(f.calls.order[0]).toBe('rpc');
     expect(f.removed).toEqual([['r1/a.webp', 'r1/a-thumb.webp'], ['r2/b.webp']]);
+  });
+
+  it.each([
+    ['no options', undefined, false],
+    ['the catalog option on', { resetCatalog: true }, true],
+    ['the catalog option off', { resetCatalog: false }, false],
+  ])('sends %s to the database function', async (_name, options, expected) => {
+    const f = fakeClient({});
+    await resetHouseholdData(f.client, options);
+    expect(f.client.rpc).toHaveBeenCalledWith('reset_household_data', {
+      p_reset_catalog: expected,
+    });
   });
 
   it('leaves storage alone when the database step fails', async () => {
@@ -83,7 +101,11 @@ describe('resetHouseholdData', () => {
 
   it('still succeeds when a picture cannot be removed, and says so', async () => {
     const f = fakeClient({ folders: ['r1'], files: { r1: ['a.webp'] }, removeError: true });
-    expect(await resetHouseholdData(f.client)).toEqual({ ok: true, picturesRemoved: false });
+    expect(await resetHouseholdData(f.client)).toEqual({
+      ok: true,
+      picturesRemoved: false,
+      catalogReset: false,
+    });
   });
 });
 

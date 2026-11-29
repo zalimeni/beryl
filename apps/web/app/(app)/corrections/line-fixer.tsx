@@ -22,6 +22,8 @@ interface SheetProps {
   onSaved?: (message: string) => void;
   /** The recipe to show the "Source data" link for, or null when it has no source. */
   sourceRecipeId?: string | null;
+  /** On a "New ingredients" row: also remember the wording and match the other lines. */
+  rememberWording?: boolean;
 }
 
 /** The Fix line sheet for one stored line, opened and closed by its parent. */
@@ -34,6 +36,7 @@ export function LineFixSheet({
   focus = null,
   onSaved,
   sourceRecipeId = null,
+  rememberWording = false,
 }: SheetProps) {
   const notify = useNotify();
   const offerShare = useOfferShare();
@@ -47,7 +50,9 @@ export function LineFixSheet({
       showBuyAs
       sourceRecipeId={sourceRecipeId}
       focus={focus}
-      save={(values, includeBuyAs) => saveSheetAction({ line: lineId, values, includeBuyAs })}
+      save={(values, includeBuyAs) =>
+        saveSheetAction({ line: lineId, values, includeBuyAs, rememberWording })
+      }
       split={(first, second) => splitSheetAction({ line: lineId, first, second })}
       onSaved={(message, shareRecipeId) => {
         onSaved?.(message);
@@ -92,6 +97,8 @@ interface LineFixerProps {
   label?: string;
   /** The recipe to show the "Source data" link for, or null when it has no source. */
   sourceRecipeId?: string | null;
+  /** On a "New ingredients" row: also remember the wording and match the other lines. */
+  rememberWording?: boolean;
 }
 
 /** The "Fix line" button of a stored line and the sheet it opens, for To fix. */
@@ -101,6 +108,7 @@ export function LineFixer({
   fixValues,
   label = 'Fix line',
   sourceRecipeId = null,
+  rememberWording = false,
 }: LineFixerProps) {
   const { open, setOpen, close } = useLinkedSheet(false);
   const [done, setDone] = useState('');
@@ -122,6 +130,7 @@ export function LineFixer({
         onClose={close}
         onSaved={setDone}
         sourceRecipeId={sourceRecipeId}
+        rememberWording={rememberWording}
       />
     </>
   );

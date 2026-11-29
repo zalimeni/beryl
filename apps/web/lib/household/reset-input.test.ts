@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { isResetConfirmed, isResetFormConfirmed, RESET_FIELD } from './reset-input';
+import {
+  isResetConfirmed,
+  isResetFormConfirmed,
+  RESET_CATALOG_FIELD,
+  RESET_FIELD,
+  wantsCatalogReset,
+} from './reset-input';
 
 describe('isResetConfirmed', () => {
   it.each([
@@ -37,5 +43,17 @@ describe('isResetFormConfirmed', () => {
     ],
   ])('%s', (_name, data, expected) => {
     expect(isResetFormConfirmed(data)).toBe(expected);
+  });
+});
+
+describe('wantsCatalogReset', () => {
+  it.each([
+    ['ticked', 'on', true],
+    ['another value', 'yes', false],
+    ['not sent', null, false],
+  ])('%s', (_name, value, expected) => {
+    const data = new FormData();
+    if (value !== null) data.set(RESET_CATALOG_FIELD, value);
+    expect(wantsCatalogReset(data)).toBe(expected);
   });
 });

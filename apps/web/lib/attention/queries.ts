@@ -2,6 +2,7 @@ import { PARTIAL_DETAIL_REASON } from '../recipes/import/attention';
 import 'server-only';
 import { createPreferencesClient } from '../preferences/client';
 import { createRecipesClient } from '../recipes/db';
+import { valuesForLine, type FixFormValues } from '../corrections/fix-reading';
 import type { AttentionKind, UnmatchedWordingRow } from './types';
 import type { FlaggedLine } from './line-view';
 
@@ -157,6 +158,48 @@ export async function listUnmatchedWordings(
     wordings: data.slice(0, limit).map(({ line_id, ...rest }) => ({ ...rest, lineId: line_id })),
     hasMore: data.length > limit,
   };
+}
+
+/** One wording's line, as the Fix line sheet needs it. */
+export interface WordingLine {
+  text: string;
+  fixValues: FixFormValues;
+}
+
+interface WordingLineRow {
+  id: string;
+  original_text: string;
+  quantity: number | null;
+  quantity_max: number | null;
+  unit: string | null;
+  note: string | null;
+}
+
+/**
+ * The text and stored reading of the lines that stand for the wordings, by
+ * line id, so each row can open the Fix line sheet. A line that cannot be
+ * read is left out, and its row has no sheet button.
+ */
+export async function loadWordingLines(
+  lineIds: readonly string[],
+): Promise<Map<string, WordingLine>> {
+  const lines = new Map<string, WordingLine>();
+  if (lineIds.length === 0) return lines;
+  const supabase = await createRecipesClient();
+  const { data, error } = await supabase
+    .from('recipe_ingredients')
+    .select('id, original_text, quantity, quantity_max, unit, note')
+    .in('id', [...lineIds])
+    .overrideTypes<WordingLineRow[], { merge: false }>();
+  if (error) throw new Error('load wording lines', { cause: error });
+  for (const row of data) {
+    // A new wording has no ingredient yet, so the field starts empty.
+    lines.set(row.id, {
+      text: row.original_text,
+      fixValues: valuesForLine({ ...row, canonical_name: null }),
+    });
+  }
+  return lines;
 }
 
 export interface AttentionListItem {

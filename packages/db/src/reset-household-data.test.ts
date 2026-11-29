@@ -180,6 +180,8 @@ const KEPT = [
   'public.preference_notes',
   'public.canonical_ingredients',
   'public.ingredient_aliases',
+  'public.starter_catalog',
+  'public.starter_aliases',
   'public.recipes_rate_limits',
   'public.feedback',
   'auth.users',
@@ -212,7 +214,7 @@ describe('function grants', () => {
   it('lets only authenticated run it', async () => {
     const { rows } = await db.query<{ role: string; allowed: boolean }>(
       `select r as role,
-              has_function_privilege(r, 'public.reset_household_data()', 'execute') as allowed
+              has_function_privilege(r, 'public.reset_household_data(boolean)', 'execute') as allowed
        from unnest(array['public', 'anon', 'authenticated', 'service_role']) as r order by r`,
     );
     expect(rows).toEqual([
@@ -226,7 +228,7 @@ describe('function grants', () => {
   it('is security definer with an empty search path', async () => {
     const { rows } = await db.query<{ definer: boolean; config: string[] }>(
       `select prosecdef as definer, proconfig as config
-       from pg_proc where oid = 'public.reset_household_data()'::regprocedure`,
+       from pg_proc where oid = 'public.reset_household_data(boolean)'::regprocedure`,
     );
     expect(rows[0]).toEqual({ definer: true, config: ['search_path=""'] });
   });
