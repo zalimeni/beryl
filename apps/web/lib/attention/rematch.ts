@@ -24,6 +24,7 @@ export const REMATCH_BATCH = 100;
 export interface StoredLine {
   id: string;
   recipe_id?: string;
+  section?: string | null;
   original_text: string;
   item: string | null;
   flag_only_unmatched: boolean;
@@ -66,7 +67,11 @@ export function planRematch(
     parsed.item === null
       ? { id: null, method: 'none' as const }
       : matchLineItem(parsed.item, index);
-  const [row] = toRecipeIngredientRows([parsed], [match], parts);
+  const [row] = toRecipeIngredientRows(
+    [{ ...parsed, section: line.section ?? null }],
+    [match],
+    parts,
+  );
   if (row === undefined) return null;
 
   const update: LineUpdate = {

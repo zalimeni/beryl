@@ -137,7 +137,12 @@ describe('component lines in the tuning sets', () => {
   it('gives each one `component` and no flag, with the recipe headings known', () => {
     for (const f of componentLines) {
       const parsed = parseIngredientLine(f.raw);
-      const reasons = reviewReasonsWithMatch(parsed, { id: null, method: 'none' }, parts);
+      // "the above" needs the line's own section: say it sits under the last heading.
+      const reasons = reviewReasonsWithMatch(
+        { ...parsed, section: 'marinade' },
+        { id: null, method: 'none' },
+        parts,
+      );
       expect(reasons, f.raw).toContain('component');
       expect(flagging(reasons), f.raw).toEqual([]);
     }

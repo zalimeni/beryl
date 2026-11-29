@@ -74,9 +74,10 @@ async function sectionsByRecipe(
   for (const ids of chunks([...new Set(recipeIds)], 10)) {
     const { data, error } = await supabase
       .from('recipe_ingredients')
-      .select('recipe_id, section')
+      .select('recipe_id, section, position')
       .in('recipe_id', ids)
-      .not('section', 'is', null);
+      .not('section', 'is', null)
+      .order('position');
     if (error) throw new Error('load recipe sections', { cause: error });
     for (const row of data) {
       if (row.section === null) continue;
@@ -120,7 +121,7 @@ export async function rematchBatch(
 ): Promise<RematchBatch> {
   let query = supabase
     .from('recipe_ingredients')
-    .select('id, recipe_id, original_text, item, flag_only_unmatched, needs_review')
+    .select('id, recipe_id, section, original_text, item, flag_only_unmatched, needs_review')
     .is('canonical_ingredient_id', null)
     .is('fixed_at', null)
     .order('id')

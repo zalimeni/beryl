@@ -42,14 +42,17 @@ export interface RecipeIngredientRow {
  * that name the part ("all of", "from above") are not leftover words.
  */
 export function reviewReasonsWithMatch(
-  parsed: Pick<ParsedIngredient, 'item' | 'reviewReasons'> & { originalText?: string },
+  parsed: Pick<ParsedIngredient, 'item' | 'reviewReasons'> & {
+    originalText?: string;
+    section?: string | null;
+  },
   match: CanonicalMatch,
   parts: ComponentParts = NO_PARTS,
 ): ReviewReason[] {
   const reasons = [...parsed.reviewReasons];
   if (parsed.item === null || match.id !== null) return reasons;
   if (isEquipmentItem(parsed.item)) return [...reasons, 'equipment'];
-  if (parsed.originalText && findComponent(parsed.originalText, parts) !== null) {
+  if (parsed.originalText && findComponent(parsed.originalText, parts, parsed.section) !== null) {
     // "all of the sauce": the reference words are no stray words.
     return [...reasons.filter((reason) => reason !== 'leftover-words'), 'component'];
   }
