@@ -50,7 +50,12 @@ describe('pickRecipeAction swap', () => {
     await expect(pickRecipeAction({ status: 'idle' }, form(fields))).rejects.toThrow(
       'NEXT_REDIRECT',
     );
-    expect(swapPlanEntry).toHaveBeenCalledWith({ entryId: ENTRY, recipeId: RECIPE, ...expected });
+    expect(swapPlanEntry).toHaveBeenCalledWith({
+      entryId: ENTRY,
+      recipeId: RECIPE,
+      shownLeftovers: [],
+      ...expected,
+    });
     expect(redirect).toHaveBeenCalledWith('/plan?week=2026-11-23#day-2026-11-23');
   });
 
@@ -59,6 +64,18 @@ describe('pickRecipeAction swap', () => {
     const state = await pickRecipeAction({ status: 'idle' }, form({ leftovers_step: '1' }));
     expect(state).toEqual({ status: 'error', message: 'Nope.' });
     expect(redirect).not.toHaveBeenCalled();
+  });
+
+  it('goes back to the step when the leftovers changed', async () => {
+    swapPlanEntry.mockResolvedValue({
+      ok: false,
+      message: 'The leftovers have changed. Look again, then swap.',
+      review: { plannedOn: '2026-11-23' },
+    });
+    await expect(pickRecipeAction({ status: 'idle' }, form({}))).rejects.toThrow('NEXT_REDIRECT');
+    expect(redirect).toHaveBeenCalledWith(
+      `/plan/add?on=2026-11-23&swap=${ENTRY}&to=${RECIPE}&changed=1`,
+    );
   });
 
   it('refuses a bad batch before any write', async () => {

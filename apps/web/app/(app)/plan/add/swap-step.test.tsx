@@ -15,6 +15,7 @@ const props = {
   leftoverDays: ['Wednesday 25 November', 'Thursday 26 November'],
   hasBatch: true,
   initialBatch: 3,
+  leftoverIds: ['l1', 'l2'],
   cancelHref: '/plan',
 };
 
@@ -28,6 +29,14 @@ describe('SwapStep', () => {
     expect(html).toMatch(/aria-pressed="true"[^>]*aria-label="Batch 3"/);
     expect(html).toContain('depend on the batch');
     expect(html).toContain('name="leftovers_step"');
+  });
+
+  it('sends back the shown ids and says when they changed', () => {
+    const html = renderToStaticMarkup(<SwapStep {...props} changed />);
+    expect(html).toContain('name="leftover_id" value="l1"');
+    expect(html).toContain('name="leftover_id" value="l2"');
+    expect(html).toContain('The leftovers have changed');
+    expect(html).toContain('aria-live="polite"');
   });
 
   it('has no batch for a meal that cannot have one', () => {

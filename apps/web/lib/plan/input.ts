@@ -26,6 +26,8 @@ export type SwapInput = {
   readonly leftoversStep: boolean;
   /** The Keep leftovers tick. Only meaningful when `leftoversStep` is true. */
   readonly keepLeftovers: boolean;
+  /** The leftovers entries the step showed. Compared with the server's, never used for a write. */
+  readonly shownLeftovers: readonly string[];
   /** The batch chosen in the step, or undefined to work it out from servings. */
   readonly batch?: number;
 };
@@ -94,11 +96,20 @@ export function parseSwapInput(formData: FormData): Parsed<SwapInput> {
   if (!isUuid(entryId) || !isUuid(recipeId)) return { ok: false, message: BAD_FORM };
   const leftoversStep = formData.has('leftovers_step');
   const keepLeftovers = leftoversStep && formData.has('keep_leftovers');
-  if (!formData.has('batch'))
-    return { ok: true, value: { entryId, recipeId, leftoversStep, keepLeftovers } };
+  const shownLeftovers = formData
+    .getAll('leftover_id')
+    .filter((v): v is string => typeof v === 'string');
+  if (
+    !shownLeftovers.every(isUuid) ||
+    shownLeftovers.length !== formData.getAll('leftover_id').length
+  ) {
+    return { ok: false, message: BAD_FORM };
+  }
+  const base = { entryId, recipeId, leftoversStep, keepLeftovers, shownLeftovers };
+  if (!formData.has('batch')) return { ok: true, value: base };
   const batch = Number(text(formData, 'batch'));
   if (!BATCHES.includes(batch)) return { ok: false, message: BAD_FORM };
-  return { ok: true, value: { entryId, recipeId, leftoversStep, keepLeftovers, batch } };
+  return { ok: true, value: { ...base, batch } };
 }
 
 /** The remove form: the planned meal. */

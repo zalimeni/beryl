@@ -68,6 +68,7 @@ export default async function AddMealPage({
   const dependents = entry ? await loadDependentLeftovers(entry) : [];
   const toParam = first(params.to);
   if (entry && dependents.length > 0 && isUuid(toParam)) {
+    if (toParam === entry.recipeId) notFound();
     const step = await loadSwapStep(entry.id, toParam);
     if (step === null) notFound();
     return (
@@ -81,6 +82,8 @@ export default async function AddMealPage({
           leftoverDays={step.dependents.map((d) => dayLabel(d.plannedOn))}
           hasBatch={step.hasBatch}
           initialBatch={step.batch}
+          leftoverIds={step.dependents.map((d) => d.id)}
+          changed={first(params.changed) === '1'}
           cancelHref={weekHref(day, day)}
         />
       </Page>

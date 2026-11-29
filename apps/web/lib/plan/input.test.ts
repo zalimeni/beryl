@@ -108,8 +108,16 @@ describe('parseSwapInput step fields', () => {
     expect(parsed).toMatchObject({ ok: true, value: expected });
   });
 
-  it('refuses a batch that is not a chip', () => {
-    expect(parseSwapInput(form({ swap: ENTRY, recipe_id: RECIPE, batch: '5' })).ok).toBe(false);
+  it.each(['5', '', 'abc'])('refuses the batch %j', (batch) => {
+    expect(parseSwapInput(form({ swap: ENTRY, recipe_id: RECIPE, batch })).ok).toBe(false);
+  });
+
+  it('reads the leftovers the step showed and refuses a bad id', () => {
+    const data = form({ swap: ENTRY, recipe_id: RECIPE, leftovers_step: '1' });
+    data.append('leftover_id', ENTRY);
+    expect(parseSwapInput(data)).toMatchObject({ ok: true, value: { shownLeftovers: [ENTRY] } });
+    data.append('leftover_id', 'nope');
+    expect(parseSwapInput(data).ok).toBe(false);
   });
 });
 

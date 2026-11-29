@@ -11,6 +11,17 @@ import { getPlanEntry, listPlanEntries, loadPlanWeek, type PlanEntry } from './q
 // from, so the ones that depend on a swapped meal are found by the rule the
 // week card uses (`leftoversSource`): see `leftoversOf`.
 
+/** A refused swap that should send the person back to the step (#448). */
+export type SwapResult =
+  | MutationResult
+  | {
+      readonly ok: false;
+      readonly message: string;
+      /** Set when the leftovers are not what the person saw: show the step again. */
+      readonly review: { readonly plannedOn: string };
+    };
+
+const CHANGED = 'The leftovers have changed. Look again, then swap.';
 const GONE = 'That meal is no longer on the plan. Reload the page to see the latest.';
 
 /** A Leftovers entry that depends on the swapped meal. */
@@ -28,7 +39,11 @@ export async function loadDependentLeftovers(entry: PlanEntry): Promise<Dependen
   if (entry.recipeId === null || entry.slot === 'leftovers') return [];
   const week = await loadPlanWeek(entry.plannedOn);
   const rows = await listPlanEntries(week.days[0]!, addDays(week.days[week.days.length - 1]!, 7));
-  return leftoversOf(entry, rows).map(({ id, plannedOn }) => ({ id, plannedOn }));
+  // Leftovers are never cooked, so a cooked one is not touched (defence).
+  const cooked = new Set(rows.filter((row) => row.cookedId !== null).map((row) => row.id));
+  return leftoversOf(entry, rows)
+    .filter((row) => !cooked.has(row.id))
+    .map(({ id, plannedOn }) => ({ id, plannedOn }));
 }
 
 /** What the swap step shows for one meal and its new recipe. */
@@ -89,15 +104,25 @@ export async function loadSwapStep(entryId: string, recipeId: string): Promise<S
  * write fails, the meal is put back, so the person sees one clear error and
  * the plan is as it was. If even that fails, the message says so.
  */
-export async function swapPlanEntry(input: SwapInput): Promise<MutationResult> {
+export async function swapPlanEntry(input: SwapInput): Promise<SwapResult> {
   const step = await loadSwapStep(input.entryId, input.recipeId);
   if (step === null) return { ok: false, message: GONE };
   const { entry, dependents } = step;
-  if (dependents.length > 0 && !input.leftoversStep) {
-    return { ok: false, message: 'Choose what happens to the leftovers first, then swap.' };
+  if (entry.recipeId === input.recipeId) {
+    return { ok: false, message: 'That meal already uses that recipe.' };
+  }
+  // The person decided about the leftovers they were shown. If the server now
+  // finds a different set (or the step was skipped), send them back to look.
+  // The shown ids are only compared, never used for a write.
+  const current = dependents.map((d) => d.id).sort();
+  const shown = input.leftoversStep ? [...input.shownLeftovers].sort() : [];
+  if (current.length !== shown.length || current.some((id, i) => id !== shown[i])) {
+    return { ok: false, message: CHANGED, review: { plannedOn: entry.plannedOn } };
   }
   const batch = step.hasBatch ? (input.batch ?? step.batch) : entry.batch;
-  if (!BATCHES.includes(batch)) return { ok: false, message: GONE };
+  if (!BATCHES.includes(batch)) {
+    return { ok: false, message: 'Choose a batch of ½, 1, 2, 3, or 4.' };
+  }
   const batchChanged = step.hasBatch && batch !== entry.batch;
 
   const supabase = await createClient();
@@ -131,7 +156,17 @@ export async function swapPlanEntry(input: SwapInput): Promise<MutationResult> {
     };
   }
   if (batchChanged) {
-    await supabase.from('plan_entries').update({ batch: entry.batch }).eq('meal_id', entry.id);
+    const extrasBack = await supabase
+      .from('plan_entries')
+      .update({ batch: entry.batch })
+      .eq('meal_id', entry.id);
+    if (extrasBack.error) {
+      console.error('swap undo of extras failed', { code: extrasBack.error.code });
+      return {
+        ok: false,
+        message: `${failed} The meal was swapped, so check the week and fix it by hand.`,
+      };
+    }
   }
   return { ok: false, message: `${failed} The swap was not saved.` };
 

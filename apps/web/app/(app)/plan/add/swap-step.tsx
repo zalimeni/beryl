@@ -20,7 +20,11 @@ interface SwapStepProps {
   hasBatch: boolean;
   /** The batch to start from. */
   initialBatch: number;
-  /** Back to the picker. */
+  /** The leftovers entries shown, sent back so the save can check they have not changed. */
+  leftoverIds: readonly string[];
+  /** True when the person is sent back because the leftovers changed. */
+  changed?: boolean;
+  /** Where Cancel goes: the week. */
   cancelHref: string;
 }
 
@@ -39,6 +43,8 @@ export function SwapStep({
   leftoverDays,
   hasBatch,
   initialBatch,
+  leftoverIds,
+  changed = false,
   cancelHref,
 }: SwapStepProps) {
   const [state, action, pending] = useActionState(pickRecipeAction, idle);
@@ -51,8 +57,16 @@ export function SwapStep({
       <input type="hidden" name="swap" value={entryId} />
       <input type="hidden" name="recipe_id" value={recipeId} />
       <input type="hidden" name="leftovers_step" value="1" />
+      {leftoverIds.map((id) => (
+        <input key={id} type="hidden" name="leftover_id" value={id} />
+      ))}
       {hasBatch ? <input type="hidden" name="batch" value={String(batch)} /> : null}
       <fieldset disabled={pending}>
+        {changed ? (
+          <p role="alert" className="error">
+            The leftovers have changed. Look again, then swap.
+          </p>
+        ) : null}
         <Card>
           <h2>{`Swap ${oldTitle} for ${newTitle}`}</h2>
           <p>{`${many ? 'These days use' : 'This day uses'} the leftovers of ${oldTitle}:`}</p>
@@ -71,10 +85,10 @@ export function SwapStep({
             />
             Keep leftovers
           </label>
-          <p className="hint">
+          <p className="hint" aria-live="polite">
             {keep
               ? `${many ? 'Those leftovers' : 'The leftovers'} will be of ${newTitle}.`
-              : `${many ? 'Those leftovers' : 'The leftovers'} will be removed from the plan.`}
+              : `${many ? 'Those leftovers' : 'The leftovers'} will be removed from the plan, with any sides and dessert on them.`}
           </p>
         </Card>
 
