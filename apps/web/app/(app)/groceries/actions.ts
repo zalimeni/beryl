@@ -26,7 +26,7 @@ import { sendGroceryLines } from '../../../lib/groceries/send';
 import { loadGroceries } from '../../../lib/groceries/queries';
 import type { GroceryLineRow } from '../../../lib/groceries/types';
 import { loadSharePayload } from '../../../lib/groceries/share';
-import { clearBasket } from '../../../lib/groceries/basket';
+import { clearBasket, sendBasketLines } from '../../../lib/groceries/basket';
 import { requireRole } from '../../../lib/auth/session';
 import { TAB_ROLES } from '../../../lib/nav/tabs';
 
@@ -112,7 +112,12 @@ export async function sendReview(raw: unknown): Promise<SendReviewResult> {
       return { status: 'error', message: 'Nothing is ticked to send.' };
     }
 
-    const sent = await sendGroceryLines(plan.build.entries);
+    // A basket review claims its rows in the same transaction as the send, so
+    // a second phone that sends the same basket is refused (#390).
+    const claimed = input.basket.length > 0;
+    const sent = claimed
+      ? await sendBasketLines(plan.build.entries, input.basket)
+      : await sendGroceryLines(plan.build.entries);
     if (!sent.ok) return { status: 'error', message: sent.message };
 
     let kindNotSaved = false;
@@ -128,7 +133,7 @@ export async function sendReview(raw: unknown): Promise<SendReviewResult> {
     // does not undo the send: the recipes stay in the basket until someone
     // takes them out.
     try {
-      await clearBasket(input.recipeIds);
+      if (!claimed) await clearBasket(input.recipeIds);
     } catch (error) {
       console.error('groceries: clear basket failed', {
         code: (error as { cause?: { code?: string } }).cause?.code,

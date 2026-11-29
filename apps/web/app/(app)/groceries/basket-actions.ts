@@ -15,15 +15,15 @@ import {
 import { requireRole } from '../../../lib/auth/session';
 import {
   addToBasket as addEntries,
-  clearBasket,
   loadBasket,
+  sendBasketLines,
+  type BasketRow,
   removeFromBasket as removeEntry,
 } from '../../../lib/groceries/basket';
 import { parseBasketAdd, parseBasketRecipeId } from '../../../lib/groceries/basket-input';
 import { loadReview } from '../../../lib/groceries/review';
 import { applyBatches, applyPicks, planSend } from '../../../lib/groceries/review-input';
 import { loadReviewStock } from '../../../lib/groceries/review-stock';
-import { sendGroceryLines } from '../../../lib/groceries/send';
 import { createSendGuard } from '../../../lib/groceries/send-guard';
 import { loadSharePayload } from '../../../lib/groceries/share';
 import { TAB_ROLES } from '../../../lib/nav/tabs';
@@ -64,10 +64,12 @@ async function itemsFor(
     const data = await loadReview(recipeIds);
     const lines = applyBatches(data.lines, batches);
     const draft = buildGroceryDraft(lines, data.openLines);
+    const now = new Date();
     const stock = await loadReviewStock(
       data.lines.flatMap((l) => (l.canonicalIngredientId ? [l.canonicalIngredientId] : [])),
+      now,
     );
-    const ticks = stockTicks(draft, stock.checks, new Date(), stock.intervalDays, stock.timeZone);
+    const ticks = stockTicks(draft, stock.checks, now, stock.intervalDays, stock.timeZone);
     return {
       items: defaultLineCount(draft, ticks) + heldLines(lines).length,
       titles: data.recipes.map((r) => r.title),
@@ -138,8 +140,6 @@ export type SendBasketResult =
       skipped: number;
       /** Lines with no kind yet that went by name only. */
       byName: number;
-      /** False when the recipes could not be taken out of the basket after the send. */
-      basketCleared: boolean;
       /** The text to share to the Shortcut, or null when it could not be read. */
       share: { text: string; count: number; rest: number } | null;
     }
@@ -163,13 +163,13 @@ const BUSY = 'A send is already running. Wait for it to finish.';
  * - A flagged line that a batch cannot scale goes as written, with the batch
  *   (`bunch of asparagus • x2`), the same as "Add as written".
  *
- * The recipes leave the basket after the send. The reply carries the share
+ * The basket rows are claimed in the same transaction as the send (`grocery_basket_send`). The reply carries the share
  * text, so the press of "Send now" on the page can open the share sheet.
  */
 export async function sendBasketNow(): Promise<SendBasketResult> {
   const member = await requireRole(TAB_ROLES.groceries);
   const result = await guard.run(member.userId, async (): Promise<SendBasketResult> => {
-    let entries: BasketEntry[];
+    let entries: BasketRow[];
     let data;
     try {
       entries = await loadBasket();
@@ -190,10 +190,16 @@ export async function sendBasketNow(): Promise<SendBasketResult> {
     let plan;
     let byName = 0;
     try {
+      const now = new Date();
       const stock = await loadReviewStock(
         data.lines.flatMap((l) => (l.canonicalIngredientId ? [l.canonicalIngredientId] : [])),
+        now,
       );
-      const now = new Date();
+      // Without the stock answers the defaults could send items that the
+      // household has. Refuse, and keep the basket.
+      if (stock.readFailed) {
+        return { status: 'error', message: 'The stock answers could not be read. Try again.' };
+      }
       const batched = applyBatches(data.lines, batches);
       const ticksOf = (draft: readonly DraftGroup[]) =>
         stockTicks(draft, stock.checks, now, stock.intervalDays, stock.timeZone);
@@ -230,16 +236,14 @@ export async function sendBasketNow(): Promise<SendBasketResult> {
       };
     }
 
-    const sent = await sendGroceryLines(plan.build.entries);
+    // The basket rows are claimed in the same transaction as the send, so a
+    // second phone that sends the same basket is refused and nothing is
+    // queued twice.
+    const sent = await sendBasketLines(
+      plan.build.entries,
+      entries.map((e) => ({ id: e.id, batch: e.batch })),
+    );
     if (!sent.ok) return { status: 'error', message: sent.message };
-
-    let basketCleared = true;
-    try {
-      await clearBasket(recipeIds);
-    } catch (error) {
-      basketCleared = false;
-      logCode('clear basket', error);
-    }
     let share: Extract<SendBasketResult, { status: 'sent' }>['share'] = null;
     try {
       share = await loadSharePayload();
@@ -254,7 +258,6 @@ export async function sendBasketNow(): Promise<SendBasketResult> {
       merged: sent.merged,
       skipped: sent.skipped,
       byName,
-      basketCleared,
       share,
     };
   });

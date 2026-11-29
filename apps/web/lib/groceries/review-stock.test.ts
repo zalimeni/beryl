@@ -108,7 +108,12 @@ describe('loadReviewStock', () => {
     fail();
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     const out = await loadReviewStock([A], NOW);
-    expect(out).toEqual({ intervalDays: DEFAULT_STOCK_CHECK_DAYS, timeZone: null, checks: {} });
+    expect(out).toEqual({
+      intervalDays: DEFAULT_STOCK_CHECK_DAYS,
+      timeZone: null,
+      checks: {},
+      readFailed: true,
+    });
     expect(log).toHaveBeenCalledTimes(1);
   });
 });

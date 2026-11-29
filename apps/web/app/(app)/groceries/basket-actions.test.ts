@@ -8,12 +8,12 @@ vi.mock('../../../lib/auth/session', () => ({
 }));
 const loadBasket = vi.fn();
 const addEntries = vi.fn();
-const clearBasket = vi.fn();
+const sendBasketLines = vi.fn();
 const removeEntry = vi.fn();
 vi.mock('../../../lib/groceries/basket', () => ({
   loadBasket: (...a: unknown[]) => loadBasket(...a),
   addToBasket: (...a: unknown[]) => addEntries(...a),
-  clearBasket: (...a: unknown[]) => clearBasket(...a),
+  sendBasketLines: (...a: unknown[]) => sendBasketLines(...a),
   removeFromBasket: (...a: unknown[]) => removeEntry(...a),
 }));
 const loadReview = vi.fn();
@@ -24,10 +24,6 @@ const loadReviewStock = vi.fn();
 vi.mock('../../../lib/groceries/review-stock', () => ({
   loadReviewStock: (...a: unknown[]) => loadReviewStock(...a),
 }));
-const sendGroceryLines = vi.fn();
-vi.mock('../../../lib/groceries/send', () => ({
-  sendGroceryLines: (...a: unknown[]) => sendGroceryLines(...a),
-}));
 const loadSharePayload = vi.fn();
 vi.mock('../../../lib/groceries/share', () => ({
   loadSharePayload: (...a: unknown[]) => loadSharePayload(...a),
@@ -36,6 +32,7 @@ vi.mock('../../../lib/groceries/share', () => ({
 const { addToBasket, sendBasketNow, takeOutOfBasket } = await import('./basket-actions');
 
 const A = '3f2b8c1e-5d4a-4e7b-9a60-1c2d3e4f5a6b';
+const ROW = '5b2b8c1e-5d4a-4e7b-9a60-1c2d3e4f5a6d';
 const B = '4a2b8c1e-5d4a-4e7b-9a60-1c2d3e4f5a6c';
 
 const row = (over: Record<string, unknown>) => ({
@@ -90,24 +87,16 @@ const review = (lines: unknown[], openLines: unknown[] = []) => ({
 });
 
 beforeEach(() => {
-  for (const m of [
-    loadBasket,
-    addEntries,
-    clearBasket,
-    removeEntry,
-    loadReview,
-    sendGroceryLines,
-  ]) {
+  for (const m of [loadBasket, addEntries, removeEntry, loadReview, sendBasketLines]) {
     m.mockReset();
   }
   revalidatePath.mockReset();
-  loadBasket.mockResolvedValue([{ recipeId: A, batch: 1 }]);
-  clearBasket.mockResolvedValue(undefined);
+  loadBasket.mockResolvedValue([{ id: ROW, recipeId: A, batch: 1 }]);
   removeEntry.mockResolvedValue(undefined);
   addEntries.mockResolvedValue({ ok: true, total: 1 });
   loadReviewStock.mockReset().mockResolvedValue({ intervalDays: 7, timeZone: null, checks: {} });
   loadSharePayload.mockReset().mockResolvedValue({ text: '{}', count: 3, rest: 0 });
-  sendGroceryLines.mockResolvedValue({ ok: true, queued: 3, merged: 0, skipped: 0 });
+  sendBasketLines.mockResolvedValue({ ok: true, queued: 3, merged: 0, skipped: 0 });
 });
 
 describe('addToBasket', () => {
@@ -179,12 +168,11 @@ describe('sendBasketNow', () => {
       status: 'sent',
       queued: 3,
       byName: 0,
-      basketCleared: true,
       share: { count: 3 },
     });
-    const sent = sendGroceryLines.mock.calls[0]?.[0] as { title: string }[];
+    const sent = sendBasketLines.mock.calls[0]?.[0] as { title: string }[];
     expect(sent.map((e) => e.title)).toEqual(['onion', 'Milk']);
-    expect(clearBasket).toHaveBeenCalledWith([A]);
+    expect(sendBasketLines.mock.calls[0]?.[1]).toEqual([{ id: ROW, batch: 1 }]);
   });
 
   it('sends a kept "Need it" pantry item', async () => {
@@ -195,7 +183,7 @@ describe('sendBasketNow', () => {
       checks: { cumin: { have: false, checkedAt: new Date().toISOString() } },
     });
     await sendBasketNow();
-    const sent = sendGroceryLines.mock.calls[0]?.[0] as { title: string; amountText: unknown }[];
+    const sent = sendBasketLines.mock.calls[0]?.[0] as { title: string; amountText: unknown }[];
     expect(sent.map((e) => [e.title, e.amountText])).toEqual([['Cumin', null]]);
   });
 
@@ -203,7 +191,7 @@ describe('sendBasketNow', () => {
     loadReview.mockResolvedValue(review([sumac, milk]));
     const res = await sendBasketNow();
     expect(res).toMatchObject({ status: 'sent', byName: 1 });
-    const sent = sendGroceryLines.mock.calls[0]?.[0] as Record<string, unknown>[];
+    const sent = sendBasketLines.mock.calls[0]?.[0] as Record<string, unknown>[];
     expect(sent).toHaveLength(2);
     expect(sent[0]).toMatchObject({
       title: 'sumac',
@@ -223,10 +211,10 @@ describe('sendBasketNow', () => {
       flagged: true,
       buyAs: 'measured',
     });
-    loadBasket.mockResolvedValue([{ recipeId: A, batch: 2 }]);
+    loadBasket.mockResolvedValue([{ id: ROW, recipeId: A, batch: 2 }]);
     loadReview.mockResolvedValue(review([row({}), held]));
     await sendBasketNow();
-    const sent = sendGroceryLines.mock.calls[0]?.[0] as {
+    const sent = sendBasketLines.mock.calls[0]?.[0] as {
       title: string;
       amountText: string | null;
     }[];
@@ -234,22 +222,37 @@ describe('sendBasketNow', () => {
     expect(sent.some((e) => e.title.includes('x2'))).toBe(true);
   });
 
-  it('keeps the basket and sends nothing when the send fails', async () => {
+  it('keeps the basket and reports the refusal when another phone sent it first', async () => {
     loadReview.mockResolvedValue(review([row({})]));
-    sendGroceryLines.mockResolvedValue({ ok: false, message: 'Something went wrong. Try again.' });
+    sendBasketLines.mockResolvedValue({
+      ok: false,
+      message: 'Sent from another phone. Reload the page.',
+    });
     expect(await sendBasketNow()).toEqual({
       status: 'error',
-      message: 'Something went wrong. Try again.',
+      message: 'Sent from another phone. Reload the page.',
     });
-    expect(clearBasket).not.toHaveBeenCalled();
   });
 
-  it('reports a basket that could not be emptied after the send', async () => {
+  it('refuses when the stock answers could not be read', async () => {
+    loadReview.mockResolvedValue(review([row({}), cumin]));
+    loadReviewStock.mockResolvedValue({
+      intervalDays: 7,
+      timeZone: null,
+      checks: {},
+      readFailed: true,
+    });
+    expect(await sendBasketNow()).toMatchObject({
+      status: 'error',
+      message: expect.stringMatching(/stock answers/),
+    });
+    expect(sendBasketLines).not.toHaveBeenCalled();
+  });
+
+  it('passes one time to the stock read', async () => {
     loadReview.mockResolvedValue(review([row({})]));
-    clearBasket.mockRejectedValue(new Error('clear basket', { cause: { code: 'XX000' } }));
-    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
-    expect(await sendBasketNow()).toMatchObject({ status: 'sent', basketCleared: false });
-    spy.mockRestore();
+    await sendBasketNow();
+    expect(loadReviewStock.mock.calls[0]?.[1]).toBeInstanceOf(Date);
   });
 
   it.each([
@@ -271,7 +274,7 @@ describe('sendBasketNow', () => {
       status: 'error',
       message: expect.stringMatching(message),
     });
-    expect(sendGroceryLines).not.toHaveBeenCalled();
+    expect(sendBasketLines).not.toHaveBeenCalled();
   });
 
   it('refuses a second send while one runs', async () => {

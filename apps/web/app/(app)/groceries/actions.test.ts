@@ -25,8 +25,10 @@ vi.mock('../../../lib/groceries/share', () => ({
 }));
 
 const clearBasket = vi.fn();
+const sendBasketLines = vi.fn();
 vi.mock('../../../lib/groceries/basket', () => ({
   clearBasket: (...a: unknown[]) => clearBasket(...a),
+  sendBasketLines: (...a: unknown[]) => sendBasketLines(...a),
 }));
 
 const loadGroceries = vi.fn();
@@ -61,12 +63,14 @@ const pendingOpen = {
   amountText: '3',
 };
 const input = { recipeIds: [A], picks: [], choices: {} };
+const ROW = '5b2b8c1e-5d4a-4e7b-9a60-1c2d3e4f5a6d';
 
 beforeEach(() => {
   loadReview.mockReset();
   saveCatalogKinds.mockReset().mockResolvedValue(0);
   sendGroceryLines.mockReset();
   clearBasket.mockReset().mockResolvedValue(undefined);
+  sendBasketLines.mockReset();
   loadGroceries.mockReset().mockResolvedValue({ waiting: [], onList: [], bought: [] });
   loadSharePayload.mockReset().mockResolvedValue({ text: '{}', count: 0, rest: 0 });
 });
@@ -235,5 +239,25 @@ describe('sendReview and the basket (#390)', () => {
     expect(await sendReview(input)).toMatchObject({ status: 'sent', queued: 1 });
     expect(spy).toHaveBeenCalledWith('groceries: clear basket failed', { code: 'XX000' });
     spy.mockRestore();
+  });
+
+  it('claims the basket rows in the send when the review came from the basket', async () => {
+    sendBasketLines.mockResolvedValue({ ok: true, queued: 1, merged: 0, skipped: 0 });
+    const res = await sendReview({ ...input, basket: [{ id: ROW, batch: 1 }] });
+    expect(res).toMatchObject({ status: 'sent' });
+    expect(sendBasketLines.mock.calls[0]?.[1]).toEqual([{ id: ROW, batch: 1 }]);
+    expect(sendGroceryLines).not.toHaveBeenCalled();
+    expect(clearBasket).not.toHaveBeenCalled();
+  });
+
+  it('reports a basket that another phone sent first, and sends nothing else', async () => {
+    sendBasketLines.mockResolvedValue({
+      ok: false,
+      message: 'Sent from another phone. Reload the page.',
+    });
+    expect(await sendReview({ ...input, basket: [{ id: ROW, batch: 1 }] })).toEqual({
+      status: 'error',
+      message: 'Sent from another phone. Reload the page.',
+    });
   });
 });

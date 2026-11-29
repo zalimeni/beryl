@@ -170,12 +170,6 @@ export function AddToBasketButton({
                   {phase.result.byName === 1 ? 'it went' : 'they went'} by name only.
                 </p>
               ) : null}
-              {phase.result.basketCleared ? null : (
-                <p role="alert" className="error">
-                  The recipes could not be taken out of the basket. Take them out in the review
-                  before you send again.
-                </p>
-              )}
               <SendNow
                 text={phase.result.share?.text ?? null}
                 count={phase.result.share?.count ?? 0}

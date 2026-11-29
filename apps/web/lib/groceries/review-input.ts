@@ -98,6 +98,12 @@ export interface ReviewInput {
   /** Flagged lines in a batch that the person chose to add as written. */
   asWritten: BuyInstead[];
   choices: Record<string, GroupChoice>;
+  /**
+   * The basket rows this review was built from (id and batch). Sent with a
+   * basket review so the send claims exactly those rows. Empty for a
+   * `?recipes=` review.
+   */
+  basket: { id: string; batch: number }[];
 }
 
 export type ParsedInput = { ok: true; value: ReviewInput } | { ok: false; message: string };
@@ -160,6 +166,17 @@ export function parseReviewInput(raw: unknown): ParsedInput {
     asWritten.push({ recipeId: recipeId.toLowerCase(), position });
   }
 
+  const basket: { id: string; batch: number }[] = [];
+  const rawBasket = raw.basket ?? [];
+  if (!Array.isArray(rawBasket) || rawBasket.length > SEND_RECIPES_LIMIT) return BAD;
+  for (const b of rawBasket) {
+    if (!isObject(b)) return BAD;
+    const { id, batch } = b;
+    if (typeof id !== 'string' || !UUID.test(id)) return BAD;
+    if (typeof batch !== 'number' || !BATCHES.includes(batch)) return BAD;
+    basket.push({ id: id.toLowerCase(), batch });
+  }
+
   // No prototype, so a "__proto__" key is only a key.
   const choices: Record<string, GroupChoice> = Object.create(null);
   if (!isObject(raw.choices)) return BAD;
@@ -176,7 +193,7 @@ export function parseReviewInput(raw: unknown): ParsedInput {
     }
     choices[id] = { ticked: c.ticked, includeAmount: c.includeAmount, amountText: text };
   }
-  return { ok: true, value: { recipeIds, picks, buyInstead, batches, asWritten, choices } };
+  return { ok: true, value: { recipeIds, picks, buyInstead, batches, asWritten, choices, basket } };
 }
 
 /** Set the picked kind on the lines, for this send only. */

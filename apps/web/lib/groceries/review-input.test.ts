@@ -96,8 +96,31 @@ describe('parseReviewInput', () => {
     };
     expect(parseReviewInput(raw)).toEqual({
       ok: true,
-      value: { ...raw, buyInstead: [], batches: {}, asWritten: [] },
+      value: { ...raw, buyInstead: [], batches: {}, asWritten: [], basket: [] },
     });
+  });
+});
+
+describe('parseReviewInput basket rows', () => {
+  const base = {
+    recipeIds: [A],
+    picks: [],
+    choices: {},
+  };
+  const ROW = '5b2b8c1e-5d4a-4e7b-9a60-1c2d3e4f5a6d';
+
+  it('keeps the basket rows with their batch', () => {
+    const out = parseReviewInput({ ...base, basket: [{ id: ROW.toUpperCase(), batch: 2 }] });
+    expect(out).toMatchObject({ ok: true, value: { basket: [{ id: ROW, batch: 2 }] } });
+  });
+
+  it.each([
+    ['not an array', {}],
+    ['a bad id', [{ id: 'x', batch: 1 }]],
+    ['a bad batch', [{ id: ROW, batch: 7 }]],
+    ['a non-object', [1]],
+  ])('refuses %s', (_name, basket) => {
+    expect(parseReviewInput({ ...base, basket }).ok).toBe(false);
   });
 });
 

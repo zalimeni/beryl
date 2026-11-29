@@ -82,6 +82,7 @@ export default async function ReviewPage({
       <ReviewForm
         key={recipeIds.join(',')}
         recipeIds={recipeIds}
+        basket={entries === null ? [] : entries.map((e) => ({ id: e.id, batch: e.batch }))}
         batches={batches}
         lines={applyBatches(data.lines, batches)}
         openLines={data.openLines}

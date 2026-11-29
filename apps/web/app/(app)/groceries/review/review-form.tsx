@@ -58,6 +58,8 @@ import { formatLine } from '../../../../lib/groceries/format';
 
 interface Props {
   recipeIds: string[];
+  /** The basket rows this review was built from; empty for a `?recipes=` review (#390). */
+  basket: { id: string; batch: number }[];
   /** The batch of each recipe that is not 1. */
   batches: Record<string, number>;
   lines: RecipeLineInput[];
@@ -74,6 +76,7 @@ const KINDS = Object.keys(KIND_LABELS) as GroceryBuyAs[];
 
 export function ReviewForm({
   recipeIds,
+  basket,
   batches,
   lines,
   openLines,
@@ -232,7 +235,15 @@ export function ReviewForm({
     startTransition(async () => {
       let res: SendReviewResult;
       try {
-        res = await sendReview({ recipeIds, picks, buyInstead, batches, asWritten, choices });
+        res = await sendReview({
+          recipeIds,
+          picks,
+          buyInstead,
+          batches,
+          asWritten,
+          choices,
+          basket,
+        });
       } catch {
         res = {
           status: 'error',

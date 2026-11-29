@@ -1,6 +1,8 @@
 import 'server-only';
 import { BASKET_LIMIT, type BasketEntry } from '@beryl/core';
+import type { Json } from '../supabase/database.types';
 import { createGroceriesClient } from './db';
+import { describeSendError, type SendGroceryLine, type SendGroceryResult } from './send';
 
 /**
  * The household's grocery basket (#390): recipes added to groceries and not
@@ -9,17 +11,26 @@ import { createGroceriesClient } from './db';
  * with the database error as `cause`.
  */
 
+/** A basket row: the recipe, its batch, and the row's id (to claim it on a send). */
+export interface BasketRow extends BasketEntry {
+  id: string;
+}
+
 /** The basket in the order the recipes were added. */
-export async function loadBasket(): Promise<BasketEntry[]> {
+export async function loadBasket(): Promise<BasketRow[]> {
   const supabase = await createGroceriesClient();
   const { data, error } = await supabase
     .from('grocery_basket')
-    .select('recipe_id, batch')
+    .select('id, recipe_id, batch')
     .order('added_at')
     .order('id')
     .limit(BASKET_LIMIT);
   if (error) throw new Error('load basket', { cause: error });
-  return (data ?? []).map((row) => ({ recipeId: row.recipe_id, batch: Number(row.batch) }));
+  return (data ?? []).map((row) => ({
+    id: row.id,
+    recipeId: row.recipe_id,
+    batch: Number(row.batch),
+  }));
 }
 
 /** How many recipes wait in the basket. */
@@ -55,6 +66,7 @@ export async function addToBasket(entries: readonly BasketEntry[]): Promise<AddR
   if (error) {
     // A recipe that is gone (deleted since the page loaded).
     if (error.code === '23503') return { ok: false, reason: 'not-found' };
+    if (error.code === 'P0001') return { ok: false, reason: 'full' };
     throw new Error('add to basket', { cause: error });
   }
   return { ok: true, total };
@@ -79,4 +91,48 @@ export async function clearBasket(recipeIds: readonly string[]): Promise<void> {
     .delete()
     .in('recipe_id', [...recipeIds]);
   if (error) throw new Error('clear basket', { cause: error });
+}
+
+/** The id and batch of a basket row as the page saw it. */
+export interface BasketClaim {
+  id: string;
+  batch: number;
+}
+
+const PG_BASKET_CHANGED = 'P0001';
+
+/**
+ * Send lines and claim basket rows in one transaction
+ * (`grocery_basket_send`). The rows are deleted and the lines queued
+ * together, or neither happens. If another phone already sent a row, took
+ * it out, or changed its batch, nothing is sent.
+ */
+export async function sendBasketLines(
+  lines: readonly SendGroceryLine[],
+  claims: readonly BasketClaim[],
+): Promise<SendGroceryResult> {
+  const supabase = await createGroceriesClient();
+  const { data, error } = await supabase.rpc('grocery_basket_send', {
+    p_lines: lines as unknown as Json,
+    p_basket_ids: claims.map((c) => c.id),
+    p_basket_batches: claims.map((c) => c.batch),
+  });
+  if (error) {
+    if (error.code === PG_BASKET_CHANGED) {
+      return { ok: false, message: 'Sent from another phone. Reload the page.' };
+    }
+    return { ok: false, message: describeSendError(error) };
+  }
+  const v = data as Record<string, unknown> | null;
+  const n = (k: string) => (v && Number.isInteger(v[k]) ? (v[k] as number) : null);
+  if (n('queued') === null || n('merged') === null || n('skipped') === null) {
+    console.error('send basket lines failed', { code: 'bad-response' });
+    return { ok: false, message: describeSendError({}) };
+  }
+  return {
+    ok: true,
+    queued: n('queued') as number,
+    merged: n('merged') as number,
+    skipped: n('skipped') as number,
+  };
 }
