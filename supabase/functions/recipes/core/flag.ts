@@ -3,6 +3,7 @@
 
 import { readLabel } from './label.ts';
 import { cleanLine } from './normalize.ts';
+import { isAmbiguousPepper } from './pepper.ts';
 import { singularize } from './singular.ts';
 import type { FlagReason } from './ingredient-types.ts';
 import { UNSUPPORTED_MEASURE_WORDS, normalizeUnit, unitKind } from './units.ts';
@@ -245,7 +246,9 @@ export function flagReasons(parsed: FlagInput): FlagReason[] {
   }
   if (
     parsed.item &&
-    (itemHasAlternative(parsed.item) || choiceMayShareNoun(parsed.item, parsed.note))
+    (itemHasAlternative(parsed.item) ||
+      choiceMayShareNoun(parsed.item, parsed.note) ||
+      isAmbiguousPepper({ ...parsed, note: parsed.note ?? null }))
   ) {
     reasons.push('alternative');
   }

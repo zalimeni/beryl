@@ -1,5 +1,6 @@
 import { readLabel } from './label';
 import { cleanLine } from './normalize';
+import { isAmbiguousPepper } from './pepper';
 import { singularize } from './singular';
 import type { FlagReason } from './types';
 import { UNSUPPORTED_MEASURE_WORDS, normalizeUnit, unitKind } from './units';
@@ -242,7 +243,9 @@ export function flagReasons(parsed: FlagInput): FlagReason[] {
   }
   if (
     parsed.item &&
-    (itemHasAlternative(parsed.item) || choiceMayShareNoun(parsed.item, parsed.note))
+    (itemHasAlternative(parsed.item) ||
+      choiceMayShareNoun(parsed.item, parsed.note) ||
+      isAmbiguousPepper({ ...parsed, note: parsed.note ?? null }))
   ) {
     reasons.push('alternative');
   }
