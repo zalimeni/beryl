@@ -17,4 +17,4 @@
  * The version is a plain string, such as "2". `version.test.ts` fails when
  * the output on a small frozen sample changes and this value does not.
  */
-export const PARSER_VERSION = '8';
+export const PARSER_VERSION = '9';
