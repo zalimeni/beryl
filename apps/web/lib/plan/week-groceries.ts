@@ -2,6 +2,7 @@
 
 import { SEND_RECIPES_LIMIT } from '@beryl/core';
 import { groupMeals } from './meals';
+import type { PlanSlot } from './options';
 
 /** The fields of a plan entry this needs. */
 export interface WeekEntry {
@@ -9,6 +10,10 @@ export interface WeekEntry {
   readonly mealId: string | null;
   readonly recipeId: string | null;
   readonly cookedId: string | null;
+  /** The kind of meal. A Frozen or Leftovers meal is never shopped for. */
+  readonly slot: PlanSlot;
+  /** The day, `YYYY-MM-DD`. */
+  readonly plannedOn: string;
   /** How many times the meal is made (#381). Absent means 1. */
   readonly batch?: number;
 }
@@ -21,16 +26,30 @@ export interface WeekRecipes {
 }
 
 /**
+ * Whether a meal's main means shopping (#438). Not when it is cooked, when it
+ * is Frozen (already made) or Leftovers (from a meal already on the list), or
+ * when its day is before `today` (the household's today, as the plan page
+ * works it out): a past meal that was not cooked is not a reason to shop.
+ */
+function needsShopping(main: WeekEntry, today: string): boolean {
+  if (main.cookedId !== null) return false;
+  if (main.slot === 'frozen' || main.slot === 'leftovers') return false;
+  return main.plannedOn >= today;
+}
+
+/**
  * The recipes of the week's meals, main then extras, in plan order. A meal
- * already cooked is skipped, and a recipe counts once.
+ * that does not need shopping (above) is skipped with its extras, and a
+ * recipe counts once.
  */
 export function weekRecipes(
   entries: readonly WeekEntry[],
+  today: string,
   limit: number = SEND_RECIPES_LIMIT,
 ): WeekRecipes {
   const all = new Set<string>();
   for (const meal of groupMeals(entries)) {
-    if (meal.main.cookedId !== null) continue;
+    if (!needsShopping(meal.main, today)) continue;
     for (const row of [meal.main, ...meal.extras]) {
       if (row.recipeId !== null) all.add(row.recipeId);
     }
@@ -47,10 +66,11 @@ export function weekRecipes(
 export function weekBatches(
   entries: readonly WeekEntry[],
   ids: readonly string[],
+  today: string,
 ): Record<string, number> {
   const out: Record<string, number> = {};
   for (const meal of groupMeals(entries)) {
-    if (meal.main.cookedId !== null) continue;
+    if (!needsShopping(meal.main, today)) continue;
     for (const row of [meal.main, ...meal.extras]) {
       if (row.recipeId === null || !ids.includes(row.recipeId)) continue;
       const batch = row.batch ?? 1;
@@ -82,7 +102,7 @@ export function reviewHref(
 }
 
 /** The review address for the week, or null when there is nothing to add. */
-export function weekGroceriesHref(entries: readonly WeekEntry[]): string | null {
-  const { ids } = weekRecipes(entries);
-  return ids.length === 0 ? null : reviewHref(ids, weekBatches(entries, ids));
+export function weekGroceriesHref(entries: readonly WeekEntry[], today: string): string | null {
+  const { ids } = weekRecipes(entries, today);
+  return ids.length === 0 ? null : reviewHref(ids, weekBatches(entries, ids, today));
 }

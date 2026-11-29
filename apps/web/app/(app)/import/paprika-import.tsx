@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { CookPicture } from '../../../components/ui/logo';
 import { Notice } from '../../../components/ui/notice';
+import { ReportImportButton } from '../../../components/feedback-button';
 import { toFixHref } from '../../../lib/nav/redirects';
 import { keepScreenAwake } from '../../../lib/paprika/wake-lock';
 import {
@@ -216,6 +217,11 @@ export function PaprikaImport() {
             <Link href={toFixHref()}>Go to To fix</Link> for lines to check and recipes that did not
             import.
           </p>
+          {totals.failed > 0 ? (
+            <p>
+              <ReportImportButton recipeId={null} label="Report these failed imports" />
+            </p>
+          ) : null}
           <div className="form-actions">
             <button
               type="button"

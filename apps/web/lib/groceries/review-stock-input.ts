@@ -65,17 +65,19 @@ export interface StockRow {
 
 /** The newest answer for each ingredient. Rows may come in any order. */
 export function latestChecks(rows: readonly StockRow[]): Record<string, StockCheck> {
-  const out: Record<string, StockCheck> = Object.create(null);
+  // Built with `Object.fromEntries`, so the result is a plain object that can
+  // cross to a client component, and a "__proto__" key is only a key.
+  const found = new Map<string, StockCheck>();
   const newest = new Map<string, number>();
   for (const row of rows) {
     const at = Date.parse(row.checked_at);
     if (Number.isNaN(at)) continue;
     if (at > (newest.get(row.canonical_ingredient_id) ?? -Infinity)) {
       newest.set(row.canonical_ingredient_id, at);
-      out[row.canonical_ingredient_id] = { level: row.level, checkedAt: row.checked_at };
+      found.set(row.canonical_ingredient_id, { level: row.level, checkedAt: row.checked_at });
     }
   }
-  return out;
+  return Object.fromEntries(found);
 }
 
 /** A cooked meal: when it was logged, which recipe, and the batch (1 when not planned). */
@@ -113,7 +115,8 @@ export function usesSince(
   lines: readonly CookLine[],
   catalog: Readonly<Record<string, CatalogFacts | undefined>>,
 ): Record<string, number[]> {
-  const out: Record<string, number[]> = Object.create(null);
+  // A plain object: it crosses to a client component.
+  const out = new Map<string, number[]>();
   for (const [id, check] of Object.entries(checks)) {
     const facts = catalog[id];
     if (!check || !facts) continue;
@@ -141,9 +144,9 @@ export function usesSince(
       const best = Math.max(...perLine);
       if (best > 0) list.push(best);
     }
-    out[id] = list;
+    out.set(id, list);
   }
-  return out;
+  return Object.fromEntries(out);
 }
 
 const NOTE_LABEL: Record<StockLevel, string> = {

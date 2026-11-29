@@ -55,7 +55,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
     ),
   );
 
-  const toAdd = weekRecipes(entries);
+  const toAdd = weekRecipes(entries, week.today);
   // The prompt opens from a link that Cooked sends. The page checks again that
   // the setting is on and the meal is cooked, so an old link shows nothing.
   const leftoversId = typeof params.leftovers === 'string' ? params.leftovers : '';
@@ -88,7 +88,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
           <AddToBasketButton
             className="btn btn-primary"
             label="Add the week to groceries"
-            entries={weekBasketEntries(toAdd.ids, weekBatches(entries, toAdd.ids))}
+            entries={weekBasketEntries(toAdd.ids, weekBatches(entries, toAdd.ids, week.today))}
           />
           {toAdd.truncated ? (
             <p className="hint">
