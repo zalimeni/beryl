@@ -30,6 +30,9 @@ import { ClearRecipeDraft } from './clear-draft';
 import { AddToGroceriesLink, BatchProvider, ScaledLine } from './batch';
 import { RecipePicture } from './recipe-picture';
 import { CookedToday } from './cooked-today';
+import { StockMarker } from './stock-marker';
+import { loadReviewStock } from '../../../../lib/groceries/review-stock';
+import { stockLevelFor } from '../../../../lib/groceries/review-stock-input';
 import { CookFocus } from './cook-focus';
 import { CookSteps } from './cook-steps';
 import { TimerBar } from './cook-timers';
@@ -61,7 +64,7 @@ export default async function RecipePage({
   // The role check and the recipe load run together. A redirect drops the load.
   const [, found] = await Promise.all([requireRole(RECIPE_EDITOR_ROLES), getRecipe(id)]);
   if (!found) notFound();
-  const [stats, linesToFix, incomplete, pictures, withSource] = await Promise.all([
+  const [stats, linesToFix, incomplete, pictures, withSource, stock] = await Promise.all([
     getCookStats(found.recipe.id),
     listLinesToFixIds(found.recipe.id),
     hasOpenPartialFlag(found.recipe.id),
@@ -69,9 +72,17 @@ export default async function RecipePage({
     createRecipesClient().then((client) => signRecipeImages(client, [found.recipe], 'main')),
     // Only whether a source is kept. The content loads when the sheet opens.
     recipeIdsWithSource([found.recipe.id]),
+    // The stock level of each pantry ingredient, for the small marker. A failed read
+    // leaves the markers unset: the page still opens.
+    loadReviewStock(
+      found.ingredients.flatMap((l) =>
+        l.canonical_ingredient_id ? [l.canonical_ingredient_id] : [],
+      ),
+    ).catch(() => null),
   ]);
   const { recipe, ingredients } = found;
   const linked = readFixParams(query);
+  const now = new Date();
 
   const source = sourceLabel(recipe.source_name, recipe.source_url);
   const groups = groupBySection(ingredients);
@@ -205,6 +216,23 @@ export default async function RecipePage({
                                 {BUY_AS_SHORT[line.buy_as]}
                               </span>
                             ) : null}
+                            {line.canonical_ingredient_id && stock
+                              ? (() => {
+                                  const marker = stockLevelFor(
+                                    line.canonical_ingredient_id,
+                                    line.buy_as,
+                                    stock,
+                                    now,
+                                  );
+                                  return marker ? (
+                                    <StockMarker
+                                      ingredientId={line.canonical_ingredient_id}
+                                      name={marker.name}
+                                      level={marker.level}
+                                    />
+                                  ) : null;
+                                })()
+                              : null}
                             <LineCheck
                               lineId={line.id}
                               text={line.original_text}

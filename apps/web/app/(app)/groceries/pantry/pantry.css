@@ -1,0 +1,8 @@
+.pantry-name {
+  margin: 0;
+  font-weight: 700;
+}
+
+.pantry-list .choice-row {
+  margin-top: var(--space-2);
+}

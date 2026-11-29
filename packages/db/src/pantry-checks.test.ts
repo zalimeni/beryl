@@ -55,10 +55,10 @@ const code = async (actor: Actor, sql: string, params: unknown[] = []): Promise<
     return (error as { code: string }).code;
   }
 };
-const answer = (actor: Actor, have = true) =>
-  code(actor, `insert into public.pantry_checks (canonical_ingredient_id, have) values ($1, $2)`, [
+const answer = (actor: Actor, level = 'some') =>
+  code(actor, `insert into public.pantry_checks (canonical_ingredient_id, level) values ($1, $2)`, [
     cumin,
-    have,
+    level,
   ]);
 
 describe('pantry_checks access', () => {
@@ -88,13 +88,13 @@ describe('pantry_checks access', () => {
   });
 
   it('records the caller and the time, whatever the client says', async () => {
-    await answer(actors.editor, false);
+    await answer(actors.editor, 'out');
     const rows = await q(
       actors.admin,
-      'select have, checked_by, checked_at from public.pantry_checks',
+      'select level, checked_by, checked_at from public.pantry_checks',
     );
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ have: false, checked_by: ids.editor });
+    expect(rows[0]).toMatchObject({ level: 'out', checked_by: ids.editor });
     expect(rows[0]!.checked_at).toBeInstanceOf(Date);
   });
 
@@ -106,34 +106,34 @@ describe('pantry_checks access', () => {
     expect(
       await code(
         actors.editor,
-        `insert into public.pantry_checks (canonical_ingredient_id, have, ${column})
-         values ($1, true, ${value})`,
+        `insert into public.pantry_checks (canonical_ingredient_id, level, ${column})
+         values ($1, 'some', ${value})`,
         [cumin],
       ),
     ).toBe(INSUFFICIENT_PRIVILEGE);
   });
 
-  it('needs have and a real ingredient', async () => {
+  it('needs a level and a real ingredient', async () => {
     expect(
       await code(
         actors.editor,
-        `insert into public.pantry_checks (canonical_ingredient_id, have) values ($1, null)`,
+        `insert into public.pantry_checks (canonical_ingredient_id, level) values ($1, null)`,
         [cumin],
       ),
     ).toBe(NOT_NULL_VIOLATION);
     expect(
       await code(
         actors.editor,
-        `insert into public.pantry_checks (canonical_ingredient_id, have)
-         values ('20000000-0000-4000-8000-0000000000ff', true)`,
+        `insert into public.pantry_checks (canonical_ingredient_id, level)
+         values ('20000000-0000-4000-8000-0000000000ff', 'some')`,
       ),
     ).toBe('23503');
   });
 
   it('keeps every answer: nobody updates or deletes one', async () => {
     await answer(actors.editor);
-    await answer(actors.editor, false);
-    expect(await code(actors.admin, 'update public.pantry_checks set have = true')).toBe(
+    await answer(actors.editor, 'out');
+    expect(await code(actors.admin, `update public.pantry_checks set level = 'some'`)).toBe(
       INSUFFICIENT_PRIVILEGE,
     );
     expect(await code(actors.admin, 'delete from public.pantry_checks')).toBe(
@@ -153,10 +153,10 @@ describe('pantry_checks access', () => {
     await answer(actors.editor);
     await db.query('delete from public.members where user_id = $1', [ids.editor]);
     await db.query('delete from auth.users where id = $1', [ids.editor]);
-    const { rows } = await db.query<{ have: boolean; checked_by: string | null }>(
-      'select have, checked_by from public.pantry_checks',
+    const { rows } = await db.query<{ level: string; checked_by: string | null }>(
+      'select level, checked_by from public.pantry_checks',
     );
-    expect(rows).toEqual([{ have: true, checked_by: null }]);
+    expect(rows).toEqual([{ level: 'some', checked_by: null }]);
     await createAuthUser(db, ids.editor);
   });
 

@@ -52,6 +52,10 @@ A layout does not run again when a person moves between pages in it. So the layo
 
 The Recipes tab has two sub tabs, "Recipes" (`/recipes`) and "To fix" (`/recipes/to-fix`), drawn by `recipes/recipe-tabs.tsx` at the top of each page. Each is its own page with its own address and `loading.tsx`, and not a client switch, so the back button works. The loading frames draw the tabs too, because they need no data. The count on "To fix" is `ToFixCount`, behind its own `Suspense`, and it shares the cached `getAttentionSummary()` with the Recipes tab badge (`AttentionBadge`, passed to the tab bar for the `recipes` tab). The Import page has no To fix section, and every link to the list uses `toFixHref()`. Both pages have the bar title "Recipes" (`BAR_TITLES`). `/recipes/to-fix` marks the Recipes tab, and the bar has no action there. It is in the no-refresh list in `lib/nav/refresh.ts`, because its fix forms hold input. Old To fix addresses redirect there: `/attention`, and `/import` with a `recipe` or `limit` value (`redirects()` in `next.config.ts`).
 
+## The Pantry page
+
+`/groceries/pantry` (#436) lists the pantry items that recipes use, each with its level now and controls that save on tap. It sits under Groceries: it marks the Groceries tab, has a back link to Groceries, and the bar title "Pantry" (`BAR_TITLES`, a fixed `h1`) and no action. It has no row in More. Its tab or sub tab entry comes with the Groceries sub tabs. It has no text field, so Coming back to the app may refresh it. See [Stock check](stock-check.md#the-pantry-page).
+
 ## The tab bar
 
 - The tab list and role rules are in `lib/nav/tabs.ts`. The current tab comes from the path. A page inside a section marks the section tab.

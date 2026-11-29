@@ -86,6 +86,20 @@ const review = (lines: unknown[], openLines: unknown[] = []) => ({
   openLines,
 });
 
+/** What loadReviewStock gives, with the parts a test changes. */
+function stock(over: Record<string, unknown>) {
+  return {
+    mode: 'smart',
+    intervalDays: 7,
+    timeZone: null,
+    checks: {},
+    lasts: {},
+    uses: {},
+    catalog: {},
+    ...over,
+  };
+}
+
 beforeEach(() => {
   for (const m of [loadBasket, addEntries, removeEntry, loadReview, sendBasketLines]) {
     m.mockReset();
@@ -94,7 +108,7 @@ beforeEach(() => {
   loadBasket.mockResolvedValue([{ id: ROW, recipeId: A, batch: 1 }]);
   removeEntry.mockResolvedValue(undefined);
   addEntries.mockResolvedValue({ ok: true, total: 1 });
-  loadReviewStock.mockReset().mockResolvedValue({ intervalDays: 7, timeZone: null, checks: {} });
+  loadReviewStock.mockReset().mockResolvedValue(stock({}));
   loadSharePayload.mockReset().mockResolvedValue({ text: '{}', count: 3, rest: 0 });
   sendBasketLines.mockResolvedValue({ ok: true, queued: 3, merged: 0, skipped: 0 });
 });
@@ -111,11 +125,9 @@ describe('addToBasket', () => {
 
   it('counts a kept "Need it" for a pantry item', async () => {
     loadReview.mockResolvedValue(review([row({}), cumin]));
-    loadReviewStock.mockResolvedValue({
-      intervalDays: 7,
-      timeZone: null,
-      checks: { cumin: { have: false, checkedAt: new Date().toISOString() } },
-    });
+    loadReviewStock.mockResolvedValue(
+      stock({ checks: { cumin: { level: 'out', checkedAt: new Date().toISOString() } } }),
+    );
     expect(await addToBasket([{ recipeId: A, batch: 1 }])).toMatchObject({
       text: 'Added 2 items from Chilli',
     });
@@ -177,14 +189,52 @@ describe('sendBasketNow', () => {
 
   it('sends a kept "Need it" pantry item', async () => {
     loadReview.mockResolvedValue(review([cumin]));
-    loadReviewStock.mockResolvedValue({
-      intervalDays: 7,
-      timeZone: null,
-      checks: { cumin: { have: false, checkedAt: new Date().toISOString() } },
-    });
+    loadReviewStock.mockResolvedValue(
+      stock({ checks: { cumin: { level: 'out', checkedAt: new Date().toISOString() } } }),
+    );
     await sendBasketNow();
     const sent = sendBasketLines.mock.calls[0]?.[0] as { title: string; amountText: unknown }[];
     expect(sent.map((e) => [e.title, e.amountText])).toEqual([['Cumin', null]]);
+  });
+
+  it('sends a pantry item that three cooks have used up to low', async () => {
+    loadReview.mockResolvedValue(review([cumin]));
+    loadReviewStock.mockResolvedValue(
+      stock({
+        checks: { cumin: { level: 'some', checkedAt: new Date().toISOString() } },
+        uses: { cumin: [1, 1, 1] },
+      }),
+    );
+    await sendBasketNow();
+    const sent = sendBasketLines.mock.calls[0]?.[0] as { title: string }[];
+    expect(sent.map((e) => e.title)).toEqual(['Cumin']);
+  });
+
+  it('does not send a pantry item two cooks have used', async () => {
+    loadReview.mockResolvedValue(review([row({}), cumin]));
+    loadReviewStock.mockResolvedValue(
+      stock({
+        checks: { cumin: { level: 'some', checkedAt: new Date().toISOString() } },
+        uses: { cumin: [1, 1] },
+      }),
+    );
+    await sendBasketNow();
+    const sent = sendBasketLines.mock.calls[0]?.[0] as { title: string }[];
+    expect(sent.map((e) => e.title)).toEqual(['onion']);
+  });
+
+  it('ignores the estimate when the household never asks', async () => {
+    loadReview.mockResolvedValue(review([row({}), cumin]));
+    loadReviewStock.mockResolvedValue(
+      stock({
+        mode: 'never',
+        checks: { cumin: { level: 'out', checkedAt: new Date().toISOString() } },
+        uses: { cumin: [1, 1, 1, 1] },
+      }),
+    );
+    await sendBasketNow();
+    const sent = sendBasketLines.mock.calls[0]?.[0] as { title: string }[];
+    expect(sent.map((e) => e.title)).toEqual(['onion']);
   });
 
   it('sends an item with no kind by name only, and says so', async () => {
@@ -236,12 +286,7 @@ describe('sendBasketNow', () => {
 
   it('refuses when the stock answers could not be read', async () => {
     loadReview.mockResolvedValue(review([row({}), cumin]));
-    loadReviewStock.mockResolvedValue({
-      intervalDays: 7,
-      timeZone: null,
-      checks: {},
-      readFailed: true,
-    });
+    loadReviewStock.mockResolvedValue(stock({ readFailed: true }));
     expect(await sendBasketNow()).toMatchObject({
       status: 'error',
       message: expect.stringMatching(/stock answers/),

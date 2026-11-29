@@ -168,6 +168,9 @@ describe('migrations', () => {
       recipe_role: ['prep', 'quick', 'either'],
       recipe_status: ['to_try', 'keep', 'retired'],
       shelf_life_class: ['staple', 'long_life', 'perishable'],
+      stock_lasts: ['fast', 'normal', 'slow'],
+      stock_level: ['plenty', 'some', 'low', 'out'],
+      stock_mode: ['smart', 'always', 'never'],
     });
   });
 
