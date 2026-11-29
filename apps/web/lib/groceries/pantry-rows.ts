@@ -24,6 +24,10 @@ export interface PantryRow {
 const rank = (l: StockLevel | null): number =>
   l === null ? STOCK_LEVELS.length : STOCK_LEVELS.indexOf(l);
 
+/** Out first, then low, some, plenty, then no answer. */
+const order = (l: StockLevel | null): number =>
+  l === null ? STOCK_LEVELS.length : STOCK_LEVELS.length - 1 - STOCK_LEVELS.indexOf(l);
+
 /**
  * One row for each catalog item given, except salt, water, and ice. In smart
  * mode the level is the estimate; in the other modes it is the last answer, so
@@ -53,5 +57,5 @@ export function buildPantryRows(
       (level === 'low' || level === 'out');
     rows.push({ id, name: facts.name, level, probablyLow, lasts: facts.lasts });
   }
-  return rows.sort((a, b) => rank(a.level) - rank(b.level) || a.name.localeCompare(b.name));
+  return rows.sort((a, b) => order(a.level) - order(b.level) || a.name.localeCompare(b.name));
 }
