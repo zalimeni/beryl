@@ -68,6 +68,7 @@ const MCP: VendorTarget = {
     { source: 'ingredients/notes.ts', copy: 'notes.ts' },
     { source: 'ingredients/numbers.ts', copy: 'numbers.ts' },
     { source: 'ingredients/parse.ts', copy: 'parse.ts' },
+    { source: 'ingredients/pepper.ts', copy: 'pepper.ts' },
     { source: 'ingredients/rows.ts', copy: 'rows.ts' },
     { source: 'ingredients/singular.ts', copy: 'singular.ts' },
     { source: 'ingredients/units.ts', copy: 'units.ts' },
