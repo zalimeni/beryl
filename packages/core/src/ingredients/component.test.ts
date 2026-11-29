@@ -23,6 +23,15 @@ describe('findComponent: section headings', () => {
     'half of the sauce, divided',
     '2 tbsp of the sauce',
     'the sauces',
+    'the sauce mixture',
+    'all of the sauce mixture',
+    'sauce ingredients',
+    'the sauce ingredients, divided',
+    'the sauce mix from above',
+    'the above',
+    'all of the above',
+    '1 portion of the above',
+    'above',
   ])('%s refers to the sauce', (line) => {
     expect(findComponent(line, sauce)).toBe('sauce');
   });
@@ -33,6 +42,11 @@ describe('findComponent: section headings', () => {
     '2 tbsp soy sauce',
     'sauce',
     'the soy sauce',
+    'soy sauce mixture',
+    'soy sauce ingredients',
+    'the mixture',
+    'ingredients',
+    'mix',
     'the gravy',
     '1 onion',
     'the',
@@ -44,6 +58,10 @@ describe('findComponent: section headings', () => {
   it('finds nothing when the recipe has no parts', () => {
     expect(findComponent('all of the sauce', componentParts({ sectionNames: [null] }))).toBeNull();
   });
+});
+
+it('does not read "the above" when the recipe has no section', () => {
+  expect(findComponent('the above', componentParts({ sectionNames: [null] }))).toBeNull();
 });
 
 describe('findComponent: component recipes named in the method', () => {

@@ -83,6 +83,12 @@ const AMOUNT_WORDS: ReadonlySet<string> = new Set([
 const TRAILING_MARKER =
   /[\s,(-]*\(?\s*(?:(?:from|see|as|made|prepared|listed|given|in)\s+)?(?:the\s+)?(?:above|below|earlier|recipe|method|steps?)\s*\)?\s*$/i;
 
+/** "the sauce mixture", "sauce ingredients": a trailing word that says "the parts made here". */
+const TRAILING_PARTS = /\s+(?:mixture|mix|ingredients)\s*$/;
+
+/** "the above" with nothing else: the part listed just before this line. */
+const ABOVE = /\babove\s*\)?\s*$/;
+
 const NUMERIC = /^[\d./½¼¾⅓⅔-]+$/;
 
 /**
@@ -138,6 +144,10 @@ function stripAmount(words: string[], units: boolean): string[] {
   return i === words.length ? words : words.slice(i);
 }
 
+/** An amount, a unit, "the" and the like: nothing that names a part. */
+const isFiller = (word: string): boolean =>
+  AMOUNT_WORDS.has(word) || LEADERS.has(word) || NUMERIC.test(word) || normalizeUnit(word) !== null;
+
 /**
  * The part of the recipe that an ingredient line refers to, as the recipe
  * names it, or null when the line is a plain ingredient.
@@ -145,10 +155,19 @@ function stripAmount(words: string[], units: boolean): string[] {
 export function findComponent(originalText: string, parts: ComponentParts): string | null {
   if (parts.names.size === 0 && parts.titles.size === 0) return null;
   let text = originalText.toLowerCase().replace(/\s+/g, ' ').trim();
-  const marked = TRAILING_MARKER.test(text);
+  let marked = TRAILING_MARKER.test(text);
+  const above = marked && ABOVE.test(text);
   text = text.replace(TRAILING_MARKER, '');
   text = text.replace(/\([^)]*\)/g, ' ').split(',')[0] as string;
+  if (TRAILING_PARTS.test(text)) {
+    text = text.replace(TRAILING_PARTS, '');
+    marked = true;
+  }
   const all = text.split(/\s+/).filter(Boolean);
+  if (above && parts.names.size > 0 && all.every(isFiller)) {
+    // "the above": the part listed just before. The last heading is the nearest.
+    return [...parts.names.values()].pop() ?? null;
+  }
 
   const lookup = (words: string[], bare: boolean): string | null => {
     let led = false;

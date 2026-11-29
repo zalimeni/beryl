@@ -84,12 +84,14 @@ function validAmount(quantity: number | null, max: number | null): boolean {
 export function toRecipeIngredientRows(
   parsed: readonly (ParsedIngredient & { position?: number })[],
   matches: readonly CanonicalMatch[],
+  knownParts?: ComponentParts,
 ): RecipeIngredientRow[] {
   if (parsed.length !== matches.length) {
     throw new RangeError(`got ${parsed.length} parsed lines but ${matches.length} matches`);
   }
   // The parts a line can refer to: the section headings of this batch.
-  const parts = componentParts({ sectionNames: parsed.map((line) => line.section) });
+  // A caller that reads one line alone (Match again) passes the recipe's parts.
+  const parts = knownParts ?? componentParts({ sectionNames: parsed.map((line) => line.section) });
   return parsed.map((line, index) => {
     if (line.isSectionHeader) throw new RangeError(`line ${index} is a section header, not a row`);
     const match = matches[index] as CanonicalMatch;
