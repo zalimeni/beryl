@@ -60,11 +60,15 @@ beforeEach(() => {
 
 describe('rematchBatch', () => {
   it('matches a line saved before the catalog had the ingredient', async () => {
-    answers.recipe_ingredients = [() => ok([stored(1)]), () => ok([{ id: stored(1).id }])];
+    answers.recipe_ingredients = [
+      () => ok([stored(1)]),
+      () => ok([]), // the sections of the recipe
+      () => ok([{ id: stored(1).id }]),
+    ];
     answers.parse_corrections = [() => ok([])];
     const result = await rematchBatch(fakeClient(), index, null, 100);
     expect(result).toEqual({ read: 1, matched: 1, remaining: 0, next: null });
-    const write = log.filter((q) => q.table === 'recipe_ingredients')[1];
+    const write = log.filter((q) => q.table === 'recipe_ingredients')[2];
     expect(write?.calls[0]).toEqual([
       'update',
       {
@@ -80,7 +84,7 @@ describe('rematchBatch', () => {
   });
 
   it('keeps the flag on a line that was reported wrong', async () => {
-    answers.recipe_ingredients = [() => ok([stored(1)]), () => ok([{ id: 'x' }])];
+    answers.recipe_ingredients = [() => ok([stored(1)]), () => ok([]), () => ok([{ id: 'x' }])];
     answers.parse_corrections = [
       () =>
         ok([
@@ -92,12 +96,12 @@ describe('rematchBatch', () => {
         ]),
     ];
     await rematchBatch(fakeClient(), index, null, 100);
-    const write = log.filter((q) => q.table === 'recipe_ingredients')[1];
+    const write = log.filter((q) => q.table === 'recipe_ingredients')[2];
     expect(write?.calls[0]?.[1]).toMatchObject({ needs_review: true });
   });
 
   it('does not count a write that matched no row', async () => {
-    answers.recipe_ingredients = [() => ok([stored(1)]), () => ok([])];
+    answers.recipe_ingredients = [() => ok([stored(1)]), () => ok([]), () => ok([])];
     answers.parse_corrections = [() => ok([])];
     const result = await rematchBatch(fakeClient(), index, null, 100);
     expect(result.matched).toBe(0);
@@ -107,6 +111,7 @@ describe('rematchBatch', () => {
     const batch = [stored(1), stored(2)];
     answers.recipe_ingredients = [
       () => ok(batch),
+      () => ok([]),
       () => ok([{ id: 'a' }]),
       () => ok([{ id: 'b' }]),
       () => ({ data: null, error: null, count: 7 }),
@@ -117,6 +122,23 @@ describe('rematchBatch', () => {
     const read = log[0]?.calls;
     expect(read).toContainEqual(['limit', 2]);
     expect(read).toContainEqual(['order', 'id']);
+  });
+
+  it('clears the flag on a component line, using the sections of its recipe', async () => {
+    const line = { ...stored(1, 'all of the sauce'), needs_review: true };
+    answers.recipe_ingredients = [
+      () => ok([line]),
+      () => ok([{ recipe_id: line.recipe_id, section: 'sauce' }]),
+      () => ok([{ id: line.id }]),
+    ];
+    answers.parse_corrections = [() => ok([])];
+    await rematchBatch(fakeClient(), index, null, 100);
+    const write = log.filter((q) => q.table === 'recipe_ingredients')[2];
+    expect(write?.calls[0]?.[1]).toMatchObject({
+      canonical_ingredient_id: null,
+      needs_review: false,
+      flag_only_unmatched: false,
+    });
   });
 
   it('continues after the cursor', async () => {
