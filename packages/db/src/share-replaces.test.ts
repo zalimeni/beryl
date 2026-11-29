@@ -316,7 +316,8 @@ describe('recipes_replace_recipe', () => {
 
   it('keeps the steps when the page gives none', async () => {
     const id = await savedByShare();
-    const { steps: _steps, ...noSteps } = NEW_RECIPE;
+    const noSteps: Record<string, unknown> = { ...NEW_RECIPE };
+    delete noSteps.steps;
     expect(await replace(id, noSteps, NEW_ROWS)).toMatchObject({ value: { result: 'replaced' } });
     expect(await scalar('select steps as v from public.recipes where id = $1', [id])).toEqual(
       RECIPE.steps,
