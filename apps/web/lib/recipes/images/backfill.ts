@@ -11,8 +11,13 @@ export const BACKFILL_LIMITS = {
   /** The choices on the form. The server accepts only these. */
   perRun: [5, 10, 20],
   defaultPerRun: 10,
-  /** Stop starting new recipes after this long, whatever the limit says. */
-  budgetMs: 40_000,
+  /**
+   * Stop starting new recipes after this long. The page has `maxDuration`
+   * 60 s, and one recipe takes up to 8 s for the page, 8 s for the picture,
+   * and a few seconds for sharp and storage, so a recipe started before 30 s
+   * still ends inside the limit.
+   */
+  budgetMs: 30_000,
 } as const;
 
 export interface BackfillSummary {
@@ -20,8 +25,8 @@ export interface BackfillSummary {
   tried: number;
   /** Recipes that now have a picture. */
   added: number;
-  /** Recipes with a link and no picture that are still left, after this run's last id. */
-  remaining: number;
+  /** Recipes with a link and no picture that are still left, after this run's last id. Null when it could not be counted. */
+  remaining: number | null;
   /** The id to carry on after, or null when the run reached the end. */
   nextAfter: string | null;
 }
@@ -79,7 +84,7 @@ export async function backfillPictures(
   let last: string | null = null;
   for (const { id } of data) {
     if (now() - started > BACKFILL_LIMITS.budgetMs) break;
-    const outcome = await fetchOne(supabase, id);
+    const outcome = await fetchOne(supabase, id, undefined, { onlyIfNone: true });
     tried += 1;
     last = id;
     if (outcome.ok) added += 1;
@@ -87,7 +92,8 @@ export async function backfillPictures(
   const stopped = last ?? after;
   let rest = candidates(supabase).limit(1);
   if (stopped !== null) rest = rest.gt('id', stopped);
-  const { count } = await rest;
-  const remaining = count ?? 0;
-  return { tried, added, remaining, nextAfter: remaining > 0 ? stopped : null };
+  const { count, error: countError } = await rest;
+  // A failed count is unknown, not zero: keep the cursor so the run can go on.
+  if (countError || count === null) return { tried, added, remaining: null, nextAfter: stopped };
+  return { tried, added, remaining: count, nextAfter: count > 0 ? stopped : null };
 }

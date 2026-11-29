@@ -92,6 +92,33 @@ describe('backfillPictures', () => {
     expect(summary?.nextAfter).toBe(all[1]);
   });
 
+  it('asks to add only where there is no picture, and the budget leaves room inside maxDuration', async () => {
+    const fetchOne = vi.fn(async () => ({ ok: true as const, path: 'p' }));
+    await backfillPictures(client(ids(1)), 5, null, { fetchOne });
+    expect(fetchOne).toHaveBeenCalledWith(expect.anything(), ids(1)[0], undefined, {
+      onlyIfNone: true,
+    });
+    // 60 s page limit, 8 s page, 8 s picture, some seconds for sharp and storage.
+    expect(BACKFILL_LIMITS.budgetMs + 8000 + 8000 + 10_000).toBeLessThanOrEqual(60_000);
+  });
+
+  it('does not say all done when the final count fails', async () => {
+    const all = ids(3);
+    const real = client(all) as unknown as { from: () => Record<string, unknown> };
+    let calls = 0;
+    const flaky = {
+      from: () => {
+        calls += 1;
+        const chain = real.from() as { then: (r: (v: unknown) => void) => void };
+        if (calls === 2) chain.then = (r) => r({ data: null, count: null, error: { code: 'x' } });
+        return chain;
+      },
+    } as never;
+    const fetchOne = vi.fn(async () => ({ ok: true as const, path: 'p' }));
+    const summary = await backfillPictures(flaky, 2, null, { fetchOne });
+    expect(summary).toEqual({ tried: 2, added: 2, remaining: null, nextAfter: all[1] });
+  });
+
   it('returns null when the list cannot be read', async () => {
     const broken = {
       from: () => {

@@ -1,11 +1,14 @@
 'use client';
 
-import { startTransition, useActionState, useRef, useState } from 'react';
+import { startTransition, useActionState, useRef, useState, useSyncExternalStore } from 'react';
 import { idle, type FormState } from '../../../../../lib/forms';
 import { PICTURE_FILE_FIELD } from '../../../../../lib/recipes/images/paths';
 import { RecipePicture } from '../recipe-picture';
 import { fetchPictureAction, removePictureAction, uploadPictureAction } from './picture-actions';
 import { SEND_LIMIT_BYTES, shrinkPicture } from './shrink-picture';
+
+/** The page is live from the first client render, so nothing changes later. */
+const noSubscription = () => () => undefined;
 
 interface PictureSectionProps {
   recipeId: string;
@@ -45,6 +48,14 @@ export function PictureSection({ recipeId, src, hasLink }: PictureSectionProps) 
   const [fetched, fetchAction, fetching] = useActionState(fetchPictureAction, idle);
   const [uploaded, uploadAction, uploading] = useActionState(uploadPictureAction, idle);
   const [localError, setLocalError] = useState('');
+  // The upload form shrinks the photo first, which needs JavaScript. Before
+  // hydration, and without JavaScript, a native post would send the full file
+  // and hit the 1 MB body limit, so the form is drawn only once the page is live.
+  const live = useSyncExternalStore(
+    noSubscription,
+    () => true,
+    () => false,
+  );
   const fileRef = useRef<HTMLInputElement>(null);
   const busy = removing || fetching || uploading;
 
@@ -97,27 +108,52 @@ export function PictureSection({ recipeId, src, hasLink }: PictureSectionProps) 
           </form>
         ) : null}
       </div>
-      <form
-        action={uploadAction}
-        onSubmit={(event) => {
-          void onUpload(event);
-        }}
-        className="picture-upload"
-      >
-        <input type="hidden" name="id" value={recipeId} />
-        <label>
-          Upload from this device
-          <input
-            ref={fileRef}
-            type="file"
-            name={PICTURE_FILE_FIELD}
-            accept="image/jpeg,image/png,image/webp"
-          />
-        </label>
-        <button type="submit" className="btn btn-secondary" disabled={busy}>
-          {uploading ? 'Uploading…' : 'Use this picture'}
-        </button>
-      </form>
+      {live ? (
+        <UploadForm
+          recipeId={recipeId}
+          fileRef={fileRef}
+          busy={busy}
+          uploading={uploading}
+          onSubmit={(event) => {
+            void onUpload(event);
+          }}
+        />
+      ) : (
+        <p>Uploading a picture needs JavaScript.</p>
+      )}
     </section>
+  );
+}
+
+/** The phone upload. Only drawn once the page is live: see `PictureSection`. */
+export function UploadForm({
+  recipeId,
+  fileRef,
+  busy,
+  uploading,
+  onSubmit,
+}: {
+  recipeId: string;
+  fileRef: React.RefObject<HTMLInputElement | null>;
+  busy: boolean;
+  uploading: boolean;
+  onSubmit: (event: React.FormEvent<HTMLFormElement>) => void;
+}) {
+  return (
+    <form onSubmit={onSubmit} className="picture-upload">
+      <input type="hidden" name="id" value={recipeId} />
+      <label>
+        Upload from this device
+        <input
+          ref={fileRef}
+          type="file"
+          name={PICTURE_FILE_FIELD}
+          accept="image/jpeg,image/png,image/webp"
+        />
+      </label>
+      <button type="submit" className="btn btn-secondary" disabled={busy}>
+        {uploading ? 'Uploading…' : 'Use this picture'}
+      </button>
+    </form>
   );
 }

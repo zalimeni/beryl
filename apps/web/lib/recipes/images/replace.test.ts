@@ -23,6 +23,8 @@ interface World {
   updateError: { code: string; message: string } | null;
   uploadError: unknown;
   updates: unknown[];
+  /** Runs right after a successful row change, to simulate a second change. */
+  afterUpdate?: () => void;
 }
 
 let world: World;
@@ -34,17 +36,26 @@ function client() {
       select: () => ({
         eq: () => ({ maybeSingle: async () => ({ data: world.row, error: null }) }),
       }),
-      update: (values: { image_path: string | null }) => ({
-        eq: () => ({
+      update: (values: { image_path: string | null }) => {
+        let onlyIfNone = false;
+        const chain = {
+          eq: () => chain,
+          is: () => {
+            onlyIfNone = true;
+            return chain;
+          },
           select: async () => {
             world.updates.push(values);
             if (world.updateError) return { data: null, error: world.updateError };
             if (world.row === null) return { data: [], error: null };
+            if (onlyIfNone && world.row.image_path !== null) return { data: [], error: null };
             world.row.image_path = values.image_path;
+            world.afterUpdate?.();
             return { data: [{ id: ID }], error: null };
           },
-        }),
-      }),
+        };
+        return chain;
+      },
     }),
     storage: {
       from: () => ({
@@ -120,6 +131,60 @@ describe('replaceRecipePicture', () => {
       reason: 'no-recipe',
     });
     expect(world.files).toHaveLength(2);
+  });
+});
+
+describe('replaceRecipePicture, only if none', () => {
+  it('adds a picture to a recipe that has none', async () => {
+    world.row!.image_path = null;
+    world.files = [];
+    expect(await replaceRecipePicture(client(), ID, NEW, { onlyIfNone: true })).toEqual({
+      ok: true,
+      path: NEW_MAIN,
+    });
+  });
+
+  it('skips a recipe that already has a picture, without uploading', async () => {
+    expect(await replaceRecipePicture(client(), ID, NEW, { onlyIfNone: true })).toEqual({
+      ok: false,
+      reason: 'has-picture',
+    });
+    expect(world.files).toHaveLength(2);
+  });
+
+  it('keeps a picture added after the check, and removes only the files it created', async () => {
+    world.row!.image_path = null;
+    world.files = [];
+    // Someone adds their own picture between our check and our change.
+    const other = `${ID}/${'c'.repeat(64)}.webp`;
+    const original = world.row!;
+    let reads = 0;
+    Object.defineProperty(world, 'row', {
+      configurable: true,
+      get: () => {
+        reads += 1;
+        if (reads === 2) original.image_path = other;
+        return original;
+      },
+    });
+    const outcome = await replaceRecipePicture(client(), ID, NEW, { onlyIfNone: true });
+    expect(outcome).toEqual({ ok: false, reason: 'has-picture' });
+    expect(original.image_path).toBe(other);
+    expect(removed).toEqual([[NEW_MAIN, NEW_THUMB]]);
+  });
+});
+
+describe('replaceRecipePicture, concurrent changes', () => {
+  it('keeps the files of a picture that landed right after our change', async () => {
+    const third = 'c'.repeat(64);
+    world.afterUpdate = () => {
+      world.row!.image_path = `${ID}/${third}.webp`;
+      world.files.push(`${third}.webp`, `${third}-thumb.webp`);
+    };
+    expect((await replaceRecipePicture(client(), ID, NEW)).ok).toBe(true);
+    expect(world.files).toContain(`${third}.webp`);
+    expect(world.files).toContain(`${third}-thumb.webp`);
+    expect(world.files).not.toContain(`${OLD_HASH}.webp`);
   });
 });
 
@@ -221,6 +286,18 @@ describe('fetchPictureFromLink', () => {
       reason: 'no-picture-on-page',
     });
     expect(world.row?.image_path).toBe(OLD_MAIN);
+  });
+
+  it('with onlyIfNone, skips a recipe that has a picture without fetching anything', async () => {
+    const deps = fetchDeps();
+    const outcome = await fetchPictureFromLink(
+      client(),
+      ID,
+      { fetchDeps: deps, prepare },
+      { onlyIfNone: true },
+    );
+    expect(outcome).toEqual({ ok: false, reason: 'has-picture' });
+    expect(deps.fetch).not.toHaveBeenCalled();
   });
 
   it('gives unreadable when the bytes cannot be re-encoded', async () => {

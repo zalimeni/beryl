@@ -7,7 +7,7 @@ vi.mock('./picture-actions', () => ({
   uploadPictureAction: vi.fn(),
 }));
 
-const { PictureSection } = await import('./picture-section');
+const { PictureSection, UploadForm } = await import('./picture-section');
 
 const ID = '00000000-0000-4000-8000-0000000000c1';
 const render = (src: string | undefined, hasLink: boolean) =>
@@ -34,13 +34,28 @@ describe('PictureSection', () => {
     expect(markup).toContain('Fetch picture from the link');
   });
 
-  it('the upload field takes only the three accepted types', () => {
+  it('draws no upload form before the page is live, and says why', () => {
     const markup = render(undefined, false);
+    expect(markup).not.toContain('type="file"');
+    expect(markup).toContain('Uploading a picture needs JavaScript');
+  });
+
+  it('the upload field takes only the three accepted types', () => {
+    const markup = renderToStaticMarkup(
+      <UploadForm
+        recipeId={ID}
+        fileRef={{ current: null }}
+        busy={false}
+        uploading={false}
+        onSubmit={() => undefined}
+      />,
+    );
     expect(markup).toContain('type="file"');
     expect(markup).toContain('accept="image/jpeg,image/png,image/webp"');
+    expect(markup).toContain(`value="${ID}"`);
   });
 
   it('every form carries the recipe id', () => {
-    expect(render('https://files.invalid/a.webp', true).split(`value="${ID}"`)).toHaveLength(4);
+    expect(render('https://files.invalid/a.webp', true).split(`value="${ID}"`)).toHaveLength(3);
   });
 });

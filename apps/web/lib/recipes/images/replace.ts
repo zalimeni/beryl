@@ -29,6 +29,7 @@ export type ChangeOutcome =
 export type PictureFailure =
   | 'no-recipe'
   | 'no-link'
+  | 'has-picture'
   | 'page'
   | 'no-picture-on-page'
   | 'picture'
@@ -41,6 +42,7 @@ export type PictureFailure =
 export const PICTURE_FAILURE_MESSAGES: Record<PictureFailure, string> = {
   'no-recipe': 'That recipe was not found.',
   'no-link': 'This recipe has no web link to fetch a picture from.',
+  'has-picture': 'This recipe already has a picture.',
   page: 'Could not read the recipe page. Check the link, or try again later.',
   'no-picture-on-page': 'The page does not show a picture we can use.',
   picture: 'Could not fetch the picture from the page.',
@@ -80,26 +82,36 @@ export async function replaceRecipePicture(
   supabase: Client,
   recipeId: string,
   image: PreparedImage,
+  options: { onlyIfNone?: boolean } = {},
 ): Promise<ChangeOutcome> {
   const current = await readCurrent(supabase, recipeId);
   if (current === null) return { ok: false, reason: 'no-recipe' };
+  if (options.onlyIfNone && current.imagePath !== null) return { ok: false, reason: 'has-picture' };
   const uploaded = await uploadRecipeImageDetailed(supabase, recipeId, image);
   if (uploaded === null) return { ok: false, reason: 'store-failed' };
-  const { data, error } = await supabase
-    .from('recipes')
-    .update({ image_path: uploaded.path })
-    .eq('id', recipeId)
-    .select('id');
+  let update = supabase.from('recipes').update({ image_path: uploaded.path }).eq('id', recipeId);
+  // With onlyIfNone a picture added meanwhile makes the update match no row.
+  if (options.onlyIfNone) update = update.is('image_path', null);
+  const { data, error } = await update.select('id');
   if (error || !data || data.length === 0) {
-    console.error('recipe image link failed', { code: error?.code });
-    const keep = new Set(filesOf(current.imagePath));
+    if (error) console.error('recipe image link failed', { code: error.code });
+    // Never remove a file the row points to now, only files this call created.
+    const now = await readCurrent(supabase, recipeId);
+    const keep = new Set(filesOf(now?.imagePath ?? current.imagePath));
     const doomed = uploaded.created.filter((file) => !keep.has(file));
     if (doomed.length > 0) await supabase.storage.from(IMAGE_BUCKET).remove(doomed);
-    return { ok: false, reason: 'store-failed' };
+    return { ok: false, reason: error ? 'store-failed' : 'has-picture' };
   }
-  // The old picture and anything older go. A failure here only leaves a private file.
+  // The old picture and anything older go, except the files the row points to
+  // after our change: a second change may have landed in between. A failure
+  // here only leaves a private file.
   const { main, thumb } = imagePaths(recipeId, image.hash);
-  await removeRecipeImagesExcept(supabase, recipeId, [main, thumb]);
+  const after = await readCurrent(supabase, recipeId);
+  await removeRecipeImagesExcept(supabase, recipeId, [
+    main,
+    thumb,
+    ...filesOf(after?.imagePath ?? null),
+  ]);
   return { ok: true, path: uploaded.path };
 }
 
@@ -142,10 +154,13 @@ export async function fetchPictureFromLink(
   supabase: Client,
   recipeId: string,
   deps: LinkDeps = { fetchDeps: defaultDeps },
+  options: { onlyIfNone?: boolean } = {},
 ): Promise<ChangeOutcome> {
   try {
     const current = await readCurrent(supabase, recipeId);
     if (current === null) return { ok: false, reason: 'no-recipe' };
+    if (options.onlyIfNone && current.imagePath !== null)
+      return { ok: false, reason: 'has-picture' };
     const link = readTypedUrl(current.sourceUrl);
     if (!/^https?:\/\//i.test(link)) return { ok: false, reason: 'no-link' };
     const page = await fetchRecipePage(link, deps.fetchDeps);
@@ -156,7 +171,7 @@ export async function fetchPictureFromLink(
     if (!fetched.ok) return { ok: false, reason: 'picture' };
     const prepared = await (deps.prepare ?? prepareImage)(fetched.bytes);
     if (prepared === null) return { ok: false, reason: 'unreadable' };
-    return await replaceRecipePicture(supabase, recipeId, prepared);
+    return await replaceRecipePicture(supabase, recipeId, prepared, options);
   } catch {
     console.error('fetch picture from link failed');
     return { ok: false, reason: 'error' };

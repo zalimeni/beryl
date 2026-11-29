@@ -21,6 +21,12 @@ describe('summaryText', () => {
     [0, 0, 0, 'No recipes with a link and no picture are left.'],
     [5, 1, 0, 'Tried 5, added 1 picture. That is all of them.'],
     [5, 3, 7, 'Tried 5, added 3 pictures. 7 more to try.'],
+    [
+      5,
+      3,
+      null,
+      'Tried 5, added 3 pictures. Could not count how many are left. You can run it again.',
+    ],
   ])('%j tried, %j added, %j left', (tried, added, left, text) => {
     expect(summaryText(tried, added, left)).toBe(text);
   });

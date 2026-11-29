@@ -11,9 +11,10 @@ interface FetchPicturesFormProps {
 }
 
 /** What a finished run says, in plain words. */
-export function summaryText(tried: number, added: number, remaining: number): string {
-  if (tried === 0) return 'No recipes with a link and no picture are left.';
+export function summaryText(tried: number, added: number, remaining: number | null): string {
+  if (tried === 0 && remaining === 0) return 'No recipes with a link and no picture are left.';
   const done = `Tried ${tried}, added ${added} ${added === 1 ? 'picture' : 'pictures'}.`;
+  if (remaining === null) return `${done} Could not count how many are left. You can run it again.`;
   return remaining > 0 ? `${done} ${remaining} more to try.` : `${done} That is all of them.`;
 }
 
