@@ -66,3 +66,129 @@ create policy feedback_insert_admin_editor on public.feedback
       or exists (select 1 from public.recipes r where r.id = recipe_id)
     )
   );
+
+-- ---------------------------------------------------------------------
+-- reset_household_data(): also reset each ingredient's stock_lasts
+-- ---------------------------------------------------------------------
+
+-- stock_lasts (20261129120000_stock_levels.sql) is household data, so a
+-- reset puts every ingredient back to normal. The catalog itself, and the
+-- settings, stay. The body is the latest definition (from
+-- 20261129103245_remove_grocery_sync_v1.sql) plus one update. Signature,
+-- security definer, search_path, the admin check first, the two advisory
+-- locks, the result keys, and the grants are unchanged.
+create or replace function public.reset_household_data()
+returns jsonb
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
+declare
+  v_recipes integer;
+  v_lines integer;
+  v_plan integer;
+  v_cooked integer;
+  v_queue integer;
+  v_purchases integer;
+  v_attention integer;
+  v_failed integer;
+  v_corrections integer;
+  v_pictures integer;
+  v_runs integer;
+begin
+  -- Admin check first. A null role (no member row) is not 'admin'.
+  if public.current_member_role() is distinct from 'admin'::public.member_role then
+    raise exception 'only an admin can reset household data'
+      using errcode = '42501';
+  end if;
+
+  -- The same locks, in the same order, as grocery_sync_push_v2() and
+  -- grocery_queue_send(), so a push or a send in flight finishes first and
+  -- none sees half a reset. A recipe saved at the same moment takes no
+  -- lock and may survive.
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended('public.grocery_sync_push_v2', 0));
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended('public.grocery_queue_send', 0));
+
+  select pg_catalog.count(*) into v_pictures
+  from public.recipes as r
+  where r.image_path is not null;
+
+  select pg_catalog.count(*) into v_failed
+  from public.attention_items as a
+  where a.kind = 'import_failed';
+
+  delete from public.parse_corrections where true;
+  get diagnostics v_corrections = row_count;
+
+  delete from public.grocery_purchases where true;
+  get diagnostics v_purchases = row_count;
+
+  delete from public.grocery_queue_recipes where true;
+
+  delete from public.grocery_queue where true;
+  get diagnostics v_queue = row_count;
+
+  delete from public.cooked_meals where true;
+  get diagnostics v_cooked = row_count;
+
+  -- Extras point at their main with on delete cascade; one statement
+  -- removes every row, so the order inside the table does not matter.
+  delete from public.plan_entries where true;
+  get diagnostics v_plan = row_count;
+
+  delete from public.attention_items where true;
+  get diagnostics v_attention = row_count;
+
+  -- The import log, children first.
+  delete from public.import_run_ingredients where true;
+  delete from public.import_run_recipes where true;
+  delete from public.import_runs where true;
+  get diagnostics v_runs = row_count;
+
+  -- The stock answers (#376). No count in the result: the body and the
+  -- result keys stay as they were.
+  delete from public.pantry_checks where true;
+
+  -- The grocery basket (#390). Its rows would also go with the recipes, but
+  -- the delete says so. No count in the result either.
+  delete from public.grocery_basket where true;
+
+  -- The source data of imported recipes.
+  delete from public.recipe_sources where true;
+
+  delete from public.recipe_ingredients where true;
+  get diagnostics v_lines = row_count;
+
+  delete from public.recipes where true;
+  get diagnostics v_recipes = row_count;
+
+  -- How fast the household uses each ingredient is household data (#461).
+  -- No count in the result: the result keys stay as they were.
+  update public.canonical_ingredients
+  set stock_lasts = 'normal'
+  where stock_lasts <> 'normal';
+
+  return pg_catalog.jsonb_build_object(
+    'recipes', v_recipes,
+    'recipe_lines', v_lines,
+    'plan_entries', v_plan,
+    'cooked_meals', v_cooked,
+    'grocery_lines', v_queue,
+    'grocery_purchases', v_purchases,
+    'to_fix_items', v_attention,
+    'failed_imports', v_failed,
+    'corrections', v_corrections,
+    'pictures', v_pictures,
+    'import_runs', v_runs
+  );
+end;
+$$;
+
+comment on function public.reset_household_data() is
+  'Deletes the household''s recipes, their source data, ingredient lines, plan, cooked log, grocery lines and purchases, the grocery basket, To fix items, corrections, the import log, and the stock answers, and sets every ingredient''s stock_lasts back to normal, in one transaction (#377, #378, #326, #376, #390, #461). Admins only. Keeps members, devices, settings, preferences, and the ingredient catalog. Returns the number of rows deleted for each kind.';
+
+revoke execute on function public.reset_household_data() from public, anon, service_role;
+grant execute on function public.reset_household_data() to authenticated;
