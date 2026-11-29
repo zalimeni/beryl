@@ -3,7 +3,7 @@
 // no database. The sheet and its server actions both use these, so the preview
 // and the stored line agree.
 
-import { buildLineText, formatAmountRange, singularize } from '@beryl/core';
+import { buildLineText, formatAmountRange } from '@beryl/core';
 import { z } from 'zod';
 import {
   FIX_LIMITS,
@@ -32,8 +32,6 @@ export type SheetFieldErrors = Partial<Record<SheetFieldName, string>>;
 
 /** The longest line text the sheet writes. Matches the stored reading limits. */
 export const LINE_TEXT_MAX = 300;
-/** The most pills of likely matches. */
-export const MAX_PILLS = 6;
 
 /** The sheet's values for a stored line. */
 export function sheetValues(fix: FixFormValues, buyAs: string | null): SheetValues {
@@ -139,57 +137,8 @@ export function previewText(values: SheetValues): string | null {
 
 // Pills ---------------------------------------------------------------
 
-export interface PillEntry {
-  name: string;
-  aliases?: readonly string[];
-}
-
-const STOP = new Set(['of', 'and', 'or', 'a', 'the', 'fresh', 'dried', 'for', 'to', 'in']);
-
-function words(text: string): string[] {
-  return text
-    .toLowerCase()
-    .split(/[^a-z]+/)
-    .filter((word) => word.length > 1 && !STOP.has(word))
-    .map(singularize);
-}
-
-/**
- * Likely catalog matches for a line, best first, at most `limit`. A name
- * scores by the share of its words found in the line's text, and an exact
- * match of the wording scores highest. The current match is always first.
- * Words are compared in their singular form, so "tomatoes" finds "tomato".
- */
-export function likelyMatches(
-  text: string,
-  wording: string | null,
-  catalog: readonly PillEntry[],
-  current: string | null,
-  limit: number = MAX_PILLS,
-): string[] {
-  const textWords = new Set(words(text));
-  const wordingKey = wording?.toLowerCase().trim() ?? '';
-  const scored: { name: string; score: number }[] = [];
-  for (const entry of catalog) {
-    if (entry.name === current) continue;
-    let score = 0;
-    for (const label of [entry.name, ...(entry.aliases ?? [])]) {
-      const own = words(label);
-      if (own.length === 0) continue;
-      const hit = own.filter((word) => textWords.has(word)).length;
-      if (hit === 0) continue;
-      let value = hit / own.length + hit / 10;
-      if (wordingKey !== '' && label.toLowerCase() === wordingKey) value += 2;
-      score = Math.max(score, value);
-    }
-    if (score > 0) scored.push({ name: entry.name, score });
-  }
-  scored.sort(
-    (a, b) => b.score - a.score || a.name.length - b.name.length || a.name.localeCompare(b.name),
-  );
-  const names = scored.map((s) => s.name);
-  return (current ? [current, ...names] : names).slice(0, limit);
-}
+// The matching lives in core, so the connector lists the same candidates.
+export { likelyMatches, MAX_PILLS, type PillEntry } from '@beryl/core';
 
 // Split ---------------------------------------------------------------
 

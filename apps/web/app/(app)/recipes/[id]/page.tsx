@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { FixWithClaude } from '../../../../components/fix-with-claude/fix-with-claude';
 import { Notice } from '../../../../components/ui/notice';
 import { PARTIAL_FLAG } from '../../../../lib/recipes/import/messages';
 import { Card } from '../../../../components/ui/card';
@@ -176,6 +177,8 @@ export default async function RecipePage({
       <CookedToday recipeId={recipe.id} />
 
       <QuickActions recipeId={recipe.id} status={recipe.status} />
+
+      {linesToFix !== null && linesToFix.size > 0 ? <FixWithClaude recipeId={recipe.id} /> : null}
 
       <BatchProvider servings={recipe.servings}>
         {groups.length > 0 ? (

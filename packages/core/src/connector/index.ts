@@ -15,3 +15,4 @@ export { createKeyLookup, KeySourceError } from './keys';
 export { CONNECTOR_LIMITS } from './shape';
 export { TOOL_DEFINITIONS } from './tools';
 export { CONNECTOR_INSTRUCTIONS, UNTRUSTED_NOTE } from './untrusted';
+export { buildFixContext, buildFixPayload, FixInputError, parseFix, parseFixes } from './fix';

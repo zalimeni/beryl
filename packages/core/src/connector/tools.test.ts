@@ -131,13 +131,17 @@ describe('courses in the output', () => {
 });
 
 describe('TOOL_DEFINITIONS', () => {
-  it('has three read-only tools in a fixed order', () => {
+  it('has the tools in a fixed order, and only fix_lines writes', () => {
     expect(TOOL_DEFINITIONS.map((tool) => tool.name)).toEqual([
       'search_recipes',
       'get_recipe',
       'get_week_plan',
+      'get_fix_queue',
+      'fix_lines',
     ]);
-    for (const tool of TOOL_DEFINITIONS) expect(tool.annotations.readOnlyHint).toBe(true);
+    for (const tool of TOOL_DEFINITIONS) {
+      expect(tool.annotations.readOnlyHint).toBe(tool.name !== 'fix_lines');
+    }
   });
 });
 
@@ -267,6 +271,15 @@ describe('hostile stored text', () => {
           'get_recipe',
           { id: ID },
           { recipes: [recipe(text)], recipe_ingredients: [{ original_text: text, section: text }] },
+        ],
+        [
+          'get_fix_queue',
+          {},
+          {
+            lines_to_fix: [{ id: ID, recipe_id: ID, position: 0, original_text: text, note: text }],
+            recipes: [{ id: ID, title: text }],
+            canonical_ingredients: [{ id: ID, name: text, ingredient_aliases: [{ alias: text }] }],
+          },
         ],
         [
           'get_week_plan',

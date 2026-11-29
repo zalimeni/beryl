@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
+import { FixWithClaude } from '../../../../components/fix-with-claude/fix-with-claude';
 import { Page } from '../../../../components/ui/page';
 import { SkeletonCards } from '../../../../components/ui/skeleton';
 import { requireRole } from '../../../../lib/auth/session';
@@ -42,6 +43,7 @@ export default async function ToFixPage({
       />
       <section id={TO_FIX_ID} aria-labelledby="to-fix-heading" className="to-fix">
         <h2 id="to-fix-heading">To fix</h2>
+        <FixWithClaude />
         <Suspense fallback={<SkeletonCards count={2} lines={3} />}>
           <ToFixSection limit={limit} pinnedRecipeId={pinnedRecipeId} onlyRecipeId={onlyRecipeId} />
         </Suspense>

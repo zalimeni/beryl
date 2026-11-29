@@ -56,3 +56,4 @@ export {
 } from './scale';
 export { buildLineText, formatAmountRange, writtenAmount, type LineFields } from './line-text';
 export { displayUnit } from './units-display';
+export { likelyMatches, MAX_PILLS, type PillEntry } from './likely-matches';

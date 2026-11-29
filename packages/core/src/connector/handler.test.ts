@@ -214,6 +214,8 @@ describe('methods', () => {
       'search_recipes',
       'get_recipe',
       'get_week_plan',
+      'get_fix_queue',
+      'fix_lines',
     ]);
   });
 
