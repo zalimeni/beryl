@@ -73,6 +73,24 @@ These rules follow the choices recorded on #50. Change them there if they prove 
 - **A comma between two describing words after the amount does not end the item.** `1/2 cup dry, unoaked white wine` is item `dry unoaked white wine`. `1 lb small, waxy potatoes` is `waxy potatoes`, note `small`. The first word must be a size or preparation word or one of `COORDINATE_ADJECTIVES` (`dry`, colours, `waxy`, and so on, but not nouns such as `chicken`). The word after the comma must not start a note (`divided`, `cut`, `or`, a preparation word). The code is in `commas.ts`. The label check uses it too, so `optional: 1/2 cup dry, unoaked white wine` is one ingredient.
 - **A measure word after the unit is a note.** `1 tsp heaped cumin` is `cumin`, note `heaped`.
 
+### Pepper: spice or vegetable
+
+`pepper` names two foods, and the catalog maps the bare word to `black pepper`. So a counted pepper used to land on the spice (issue #439: `3 peppers, sliced` gave black pepper). `pepper.ts` settles a line whose item is the bare word `pepper`, before the matcher sees it. `PARSER_VERSION` is 9.
+
+| Line                                             | Item          | Why                                                         |
+| ------------------------------------------------ | ------------- | ----------------------------------------------------------- |
+| `1 tsp pepper`, `a pinch of pepper`, `pepper`    | `pepper`      | A spoon, a pinch, or no amount: the spice.                  |
+| `pepper, to taste`, `1 pepper, ground`           | `pepper`      | A spice word in the note (`ground`, `cracked`, `to taste`). |
+| `3 peppers, sliced`, `2 peppers`, `1 lb peppers` | `bell pepper` | A plural is the vegetable.                                  |
+| `1 large pepper`, `1 pepper, diced`              | `bell pepper` | A size or preparation word in the note.                     |
+| `1 pepper`                                       | `pepper`      | Nothing says which. Flagged `alternative`.                  |
+
+- The spice keeps the item `pepper`, because the tuning and blind labels use that item. The catalog alias still sends it to `black pepper`.
+- A bare counted `pepper` is flagged with the existing reason `alternative` (spice or vegetable), so `apps/web/lib/recipes/review.ts` needs no new phrase. `isAmbiguousPepper` in `pepper.ts` is the check, and `flagReasons` calls it.
+- A colour or `bell` in front is not touched here. `red pepper`, `green pepper`, `yellow pepper`, and `yellow bell pepper` match the catalog by name or alias, and `orange pepper` is an alias of `bell pepper`.
+- Lines already in the database keep their old reading until they are read again. No issue exists yet for matching them again, so this change does not do it.
+- Effect on the headline numbers: none. `pnpm --filter @beryl/core eval` prints the same tables before and after, for every set.
+
 ### Amount after the item
 
 The parser moves the amount to the front, then reads the line as usual. The pattern is strict, so a line that ends in a number for another reason is left alone.
