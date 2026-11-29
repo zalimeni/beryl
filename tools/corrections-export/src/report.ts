@@ -23,7 +23,13 @@ export interface ReportInput {
   rowsRead: number;
   rowCapReached: boolean;
   /** Shared import fixes: rows taken and entries skipped, or null when this login cannot read them. */
-  feedback?: { rows: number; malformed: number } | null;
+  feedback?: {
+    rows: number;
+    kept: number;
+    alreadyKnown: number;
+    malformed: number;
+    capReached: boolean;
+  } | null;
   rejected: Record<Rejection, number>;
   rows: readonly CleanRow[];
   stats: MergeStats;
@@ -115,8 +121,9 @@ function feedbackNote(feedback: ReportInput['feedback']): string[] {
   if (feedback === undefined) return [];
   return [
     feedback === null
-      ? 'Shared import fixes: not readable by this login (the view `fixture_export_import_fixes` is missing or not granted). Skipped.'
-      : `Shared import fixes: ${feedback.rows} corrections read, counted in the rows below. ${feedback.malformed} entries had the wrong shape and were skipped.`,
+      ? 'Shared import fixes: not readable by this login (the view `fixture_export_api.fixture_export_import_fixes` is missing). Skipped.'
+      : `Shared import fixes: ${feedback.rows} corrections read, ${feedback.kept} new lines after the checks, ${feedback.alreadyKnown} already known (shared fixes never replace a known line), ${feedback.malformed} skipped for a bad shared day.` +
+        (feedback.capReached ? ' The cap was reached. The next run reads the rest.' : ''),
     '',
   ];
 }

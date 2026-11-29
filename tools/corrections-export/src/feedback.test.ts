@@ -1,89 +1,46 @@
 import { describe, expect, it } from 'vitest';
-import { feedbackToRows, MAX_PER_FEEDBACK } from './feedback';
+import { feedbackToRows } from './feedback';
 import { cleanRow } from './rows';
-import { raw } from './testing';
-
-const day = '2026-11-20';
-const good = (text: string, kind = 'fixed_reading') => {
-  const r = raw({
-    text,
-    kind,
-    corrected: { quantity: 4, quantityMax: null, unit: 'tbsp', note: null },
-  });
-  return {
-    kind,
-    original_text: text,
-    parser_version: '9',
-    parsed: JSON.parse(r.parsed as string),
-    corrected: JSON.parse(r.corrected as string),
-    flag_reasons: ['unmatched-item'],
-    created_at: '2026-11-20T10:00:00Z',
-  };
-};
+import { shared } from './testing';
 
 describe('feedbackToRows', () => {
-  it('turns each correction into a row that cleanRow accepts', () => {
-    const { rows, malformed } = feedbackToRows([
-      {
-        corrections: JSON.stringify([
-          good('4 tbsp invented sauce'),
-          good('1 invented pie', 'line_edited'),
-        ]),
-        day,
-      },
+  it('turns each row into one that cleanRow accepts, with the correction own day', () => {
+    const { rows, malformed, newestShared } = feedbackToRows([
+      shared('4 tbsp invented sauce'),
+      shared('1 invented pie', { kind: 'line_edited', corrected: null, shared_on: '2026-11-22' }),
     ]);
     expect(malformed).toBe(0);
-    expect(rows).toHaveLength(2);
-    const clean = rows.map(cleanRow);
-    expect(clean[0]).toMatchObject({
-      text: '4 tbsp invented sauce',
-      kind: 'fixed_reading',
-      createdOn: day,
-    });
-    expect(clean[1]).toMatchObject({ kind: 'line_edited' });
+    expect(newestShared).toBe('2026-11-22');
+    expect(rows.map(cleanRow)).toMatchObject([
+      { text: '4 tbsp invented sauce', kind: 'fixed_reading', createdOn: '2026-11-18' },
+      { kind: 'line_edited' },
+    ]);
   });
 
   it.each([
-    ['not JSON', { corrections: '{oops', day }],
-    ['not an array', { corrections: '{"a":1}', day }],
-    ['a null payload part', { corrections: null, day }],
-    ['a bad day', { corrections: '[]', day: 'yesterday' }],
-  ])('counts a feedback row that is %s', (_name, row) => {
-    expect(feedbackToRows([row])).toEqual({ rows: [], malformed: 1 });
+    ['null', null],
+    ['not a date', 'yesterday'],
+    ['a timestamp', '2026-11-20T10:00:00Z'],
+  ])('skips and counts a row whose shared day is %s', (_name, shared_on) => {
+    expect(feedbackToRows([shared('4 tbsp invented sauce', { shared_on })])).toEqual({
+      rows: [],
+      malformed: 1,
+      newestShared: null,
+    });
   });
 
-  it('counts an entry that is not an object, and keeps the rest', () => {
-    const { rows, malformed } = feedbackToRows([
-      { corrections: JSON.stringify(['text', null, good('4 tbsp invented sauce')]), day },
-    ]);
-    expect(malformed).toBe(2);
-    expect(rows).toHaveLength(1);
-  });
-
-  it('leaves the checks to cleanRow: a bad kind or an address is dropped there', () => {
+  it('leaves the other checks to cleanRow', () => {
     const { rows } = feedbackToRows([
-      {
-        corrections: JSON.stringify([
-          { ...good('4 tbsp invented sauce'), kind: 'bogus' },
-          good('see https://example.com for the sauce'),
-          { ...good('4 tbsp invented sauce'), parsed: 'not an object' },
-        ]),
-        day,
-      },
+      shared('4 tbsp invented sauce', { kind: 'bogus' }),
+      shared('see https://example.com for the sauce'),
+      shared('4 tbsp invented sauce', { parsed: 'not an object' }),
+      shared('4 tbsp invented sauce', { created_on: '2026-11-18T10:15:30' }),
     ]);
     expect(rows.map(cleanRow)).toEqual([
       { rejected: 'invalid' },
       { rejected: 'address' },
       { rejected: 'invalid' },
+      { rejected: 'invalid' },
     ]);
-  });
-
-  it('takes at most MAX_PER_FEEDBACK corrections from one row', () => {
-    const many = Array.from({ length: MAX_PER_FEEDBACK + 5 }, (_, i) =>
-      good(`${i + 1} tbsp invented sauce`),
-    );
-    expect(feedbackToRows([{ corrections: JSON.stringify(many), day }]).rows).toHaveLength(
-      MAX_PER_FEEDBACK,
-    );
   });
 });

@@ -216,7 +216,7 @@ describe('everything else is closed to fixture_export', () => {
       `select format('%I.%I', n.nspname, c.relname) as name
        from pg_class c join pg_namespace n on n.oid = c.relnamespace
        where n.nspname = 'public' and c.relkind in ('r', 'v', 'm', 'p', 'f')
-         and c.relname not in ('parse_corrections', 'fixture_export_lines', 'fixture_export_import_fixes')
+         and c.relname not in ('parse_corrections', 'fixture_export_lines')
        order by 1`,
     );
     const names = [...rows.map((r) => r.name), 'auth.users'];
@@ -240,7 +240,7 @@ describe('everything else is closed to fixture_export', () => {
       [ROLE],
     );
     expect(rows).toEqual([
-      { name: 'public.fixture_export_import_fixes' },
+      { name: 'fixture_export_api.fixture_export_import_fixes' },
       { name: 'public.fixture_export_lines' },
       { name: 'public.parse_corrections' },
     ]);
@@ -279,7 +279,7 @@ describe('everything else is closed to fixture_export', () => {
     expect(await asExporter(sql)).toEqual(denied);
   });
 
-  it('cannot use or create in any schema but public, and cannot create in public', async () => {
+  it('cannot use any schema but public and its own export schema, and cannot create in any', async () => {
     const { rows } = await db.query(
       `select nspname,
               has_schema_privilege($1, oid, 'usage') as usage,
@@ -291,6 +291,7 @@ describe('everything else is closed to fixture_export', () => {
     );
     expect(rows).toEqual([
       { nspname: 'auth', usage: false, create: false },
+      { nspname: 'fixture_export_api', usage: true, create: false },
       { nspname: 'public', usage: true, create: false },
       { nspname: 'storage', usage: false, create: false },
     ]);

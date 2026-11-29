@@ -39,9 +39,14 @@ The tool writes these files and nothing else. Prettier skips them (see `.prettie
 
 ### Shared import fixes
 
-"Share these fixes" in the app stores a `feedback` row of kind `import_fixes` (see [Feedback](feedback.md#import-reports), #470). Its payload holds the recipe's corrections: the same fields as `parse_corrections`. The export reads them through the view `fixture_export_import_fixes`, which shows only the `corrections` array and the UTC day of the row. No id, sender, recipe, note, or source text is in it, and the role cannot read `feedback` itself. The view runs with its owner's rights, so row-level security does not apply to it; only `fixture_export` is granted it.
+"Share these fixes" in the app stores a `feedback` row of kind `import_fixes` (see [Feedback](feedback.md#import-reports), #470). Its payload holds the recipe's corrections: the same fields as `parse_corrections`. The export reads them through the view `fixture_export_api.fixture_export_import_fixes`, one row per correction. A row has the six correction keys, the UTC day of the correction, and the UTC day it was shared. No id, sender, recipe, note, source text, or time of day is in it, and the role cannot read `feedback` or `recipes`. A row appears only when the feedback is about a recipe, is not dismissed, and the recipe is not set to stay out of shared test data. The view runs with its owner's rights, so row-level security does not apply to it; it sits in its own schema, which only `fixture_export` can use. See [Architecture](architecture.md).
 
-Each correction becomes a row in the same form as a `fixture_export_lines` row, with the feedback row's day as its date. It then goes through the same checks, the same 80/20 rule, the same merge rules and the same report counts as any other row, so a shared fix reaches a blind set only by the hash of its text, and the export never reads or prints a blind line. A recipe set to stay out of shared test data cannot share fixes, but the payload is untrusted, so every field is checked again. If the login cannot read the view (the migration is not applied), the run goes on without it and the report says so. A feedback row older than the last export is not read again, so fixes shared before the view existed are missed.
+Each row goes through the same checks, the same 80/20 rule, the same merge rules and the same report counts as any other row, so a shared fix reaches a blind set only by the hash of its text, and the export never reads or prints a blind line. The payload is untrusted, so every field is checked again.
+
+- **Add-only.** A shared fix is dropped when its line is already in a generated file or in this run's corrections. A shared fix cannot say whether it is newer than a reading that is already known, so it never replaces one. Among shared fixes of one line, the newest correction day wins.
+- **Its own date mark.** `newestFeedback` in `corrections-state.json` is the newest shared day read, and the next run starts the day before it. When it is null (first run, or a state file from before this feature), the export reads every shared fix once. `newestExported` moves with corrections only.
+- **Caps.** At most 5000 shared corrections a run. The report says when the cap is reached.
+- **A missing view** (the migration is not applied) is skipped, and the report says so. A view that is there but refused is an error, not a skip.
 
 ### The 80/20 rule
 
@@ -125,7 +130,7 @@ It can:
 - select from `public.fixture_export_lines`;
 - select `original_text`, `parsed`, `corrected`, `kind`, `parser_version`, `flag_reasons`, `created_on`, and `exportable` from `public.parse_corrections`, on exportable rows only. The view needs these, because it runs with the reader's rights.
 
-- select `corrections` and `day` from `public.fixture_export_import_fixes`, the shared import fixes.
+- use schema `fixture_export_api` and select from `fixture_export_api.fixture_export_import_fixes`, the shared import fixes.
 
 It cannot:
 
@@ -189,7 +194,7 @@ Do these steps once, after the pull request with the migration is merged. You ca
 
 ### Check what the login can reach
 
-Run this in the SQL Editor. It should list exactly `public.fixture_export_import_fixes`, `public.fixture_export_lines` and `public.parse_corrections`:
+Run this in the SQL Editor. It should list exactly `fixture_export_api.fixture_export_import_fixes`, `public.fixture_export_lines` and `public.parse_corrections`:
 
 ```sql
 select n.nspname || '.' || c.relname as readable

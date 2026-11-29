@@ -15,8 +15,8 @@ export interface ExportSource {
   fetchFeedbackSince?(since: string | null, limit: number): Promise<FeedbackRow[] | null>;
 }
 
-/** Postgres codes for "no right on it" and "no such view". */
-const UNREADABLE = new Set(['42501', '42P01']);
+/** Postgres code for "no such view" or "no such schema": the migration is not applied yet. */
+const MISSING = new Set(['42P01', '3F000']);
 
 /**
  * A read-only Postgres source. TLS is always on, and the server's
@@ -81,10 +81,17 @@ export function postgresSource(connection: Connection, ssl: SslOptions): ExportS
       try {
         return await readOnly(async (tx) => {
           const rows = await tx<FeedbackRow[]>`
-            select corrections::text as corrections, day::text as day
-            from public.fixture_export_import_fixes
-            where day >= ${since ?? '0001-01-01'}::date
-            order by day
+            select original_text,
+                   parsed::text as parsed,
+                   corrected::text as corrected,
+                   kind,
+                   parser_version,
+                   flag_reasons::text as flag_reasons,
+                   created_on,
+                   shared_on::text as shared_on
+            from fixture_export_api.fixture_export_import_fixes
+            where shared_on >= ${since ?? '0001-01-01'}::date
+            order by shared_on, created_on, original_text
             limit ${limit}`;
           return [...rows];
         });
@@ -93,7 +100,8 @@ export function postgresSource(connection: Connection, ssl: SslOptions): ExportS
           typeof error === 'object' && error !== null && 'code' in error
             ? String((error as { code: unknown }).code)
             : '';
-        if (UNREADABLE.has(code)) return null;
+        // A view that is there but refused (42501) is a setup error: fail, do not skip.
+        if (MISSING.has(code)) return null;
         throw error;
       }
     },

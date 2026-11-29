@@ -1,3 +1,4 @@
+import type { FeedbackRow } from './feedback';
 import type { RawRow } from './rows';
 
 // Hand-written rows for the tests. Every line here is invented.
@@ -41,3 +42,16 @@ export function raw(spec: RowSpec): RawRow {
     created_on: spec.on ?? '2026-11-10',
   };
 }
+
+/** One shared-fix row of the export view. The line is invented. */
+export const shared = (text: string, over: Partial<FeedbackRow> = {}): FeedbackRow => ({
+  original_text: text,
+  parsed: JSON.stringify(reading({ unit: 'tbsp', item: 'invented sauce' })),
+  corrected: JSON.stringify({ quantity: 4, quantityMax: null, unit: 'tbsp', note: null }),
+  kind: 'fixed_reading',
+  parser_version: '9',
+  flag_reasons: JSON.stringify(['unmatched-item']),
+  created_on: '2026-11-18',
+  shared_on: '2026-11-20',
+  ...over,
+});
