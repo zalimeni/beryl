@@ -2,7 +2,7 @@
 
 This page explains the needs-attention list. It shows problems that a person should look at. It shows them quietly.
 
-Issues: #16, #12, #57, #69, #82, #84, #95, #129, #222, #223, #352, #401. The list is the To fix sub tab of Recipes, at `/recipes/to-fix`. The page is `apps/web/app/(app)/recipes/to-fix/`. The list itself is in `apps/web/app/(app)/import/to-fix/`, and the queries are in `apps/web/lib/attention/`.
+Issues: #16, #12, #57, #69, #82, #84, #95, #129, #222, #223, #352, #401, #340. The list is the To fix sub tab of Recipes, at `/recipes/to-fix`. The page is `apps/web/app/(app)/recipes/to-fix/`. The list itself is in `apps/web/app/(app)/import/to-fix/`, and the queries are in `apps/web/lib/attention/`.
 
 ## The rule: visible but quiet
 
@@ -51,7 +51,7 @@ They come from the view `unmatched_wordings`. A line is a new wording when all o
 - no person has fixed it (`fixed_at` is null)
 - its latest correction is not `reported_wrong`
 
-Each row has "Match to ingredient" and "New ingredient". They are the same forms as for a line. They act on one line with that wording, and always remember the wording, so the same call matches every other line with it (see [Other lines with the same wording](#other-lines-with-the-same-wording)). The wording then leaves the list.
+Each row has "Fix line", "Match to ingredient", and "New ingredient". The last two are the same forms as for a line. "Fix line" opens the [Fix line sheet](#fix-line) for one line with that wording (#340), with its ingredient pills and the amount, unit, and note. The sheet starts with no ingredient. When Save has an ingredient, the wording is remembered and the other lines with it are matched, as "Match to ingredient" does, and the message counts them ("Saved. The line is fixed, and 3 other lines now match."). That line gets two correction records, `matched_ingredient` and then `fixed_reading`; in the corrections export `fixed_reading` wins, as it is the later and fuller one. Without an ingredient only the one line is saved. If the match goes through and the save then fails, the line is matched and the sheet says so; saving again is safe. The two forms act on one line with that wording, and always remember the wording, so the same call matches every other line with it (see [Other lines with the same wording](#other-lines-with-the-same-wording)). The wording then leaves the list.
 
 This also works when the ingredient's name is the wording itself, such as "New ingredient" with the name left as it starts. Nothing is remembered then, but every line with that wording is matched.
 
@@ -197,6 +197,16 @@ Actions: **Save**, **Split into two lines** (two text fields, first guess from "
 **Split.** The recipe is saved through the editor's own save (`save_recipe`) with the line replaced by the two texts, in the same section. Both lines are read again. The recipe counts as reviewed, as for any editor save, and the rewritten line is recorded as `line_edited`. The person stays on the same page.
 
 The sheet is `app/(app)/corrections/fix-line-sheet.tsx`. The server actions are in `app/(app)/corrections/sheet-actions.ts`, and the pure rules (amount reading, preview, pills, split) in `lib/corrections/line-sheet.ts`.
+
+### What an editor save does to To fix
+
+Issue: #340. Saving a recipe in the editor does not clear To fix by itself. The rules are in [Recipes](recipes.md#how-saving-works):
+
+- **Flagged lines.** The list is a view of the lines, so it follows the lines. The save reads every line again, except a line a person fixed whose text is unchanged (it keeps its fix and stays out of the list). A line you edited so that it now reads cleanly, and matches the catalog, leaves the list. The editor works out `needs_review` again for a line that was not fixed, even when its text is unchanged. So a line whose wording has since become an alias now matches and leaves the list. A line whose new reading is still unsure or unmatched stays flagged. Saving only marks the recipe as reviewed (`reviewed_at`); a review does not clear a flag. A line reported wrong stays flagged while its text is unchanged; if the text changes, the new reading decides.
+- **New ingredients.** The same: a line whose new reading matches the catalog after the save leaves, and one that does not stays.
+- **Other items** (failed imports, "Recipe is missing something"). A save does not touch them. They point at the recipe, not a line, so someone presses Resolve. The one exception is the missing-parts list below, which is also a view: it clears when the recipe has ingredients and steps.
+- **Lines you rewrite in the editor.** The editor's "Fix a line" uses the same sheet, and the save records the rewritten line as `line_edited`.
+- To fix one line without the rest of the editor, use "Fix line" here: it saves only that line, clears its flag, and needs no review of the whole recipe.
 
 ### Report wrong reading
 

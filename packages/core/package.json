@@ -13,7 +13,8 @@
     "vendor:functions": "tsx src/groceries/vendor/cli.ts",
     "catalog:sql": "tsx src/catalog/cli.ts",
     "catalog:json": "tsx src/catalog/json-cli.ts",
-    "catalog:buy-as": "tsx src/catalog/buy-as-cli.ts"
+    "catalog:buy-as": "tsx src/catalog/buy-as-cli.ts",
+    "catalog:starter-tables": "tsx src/catalog/starter-tables-cli.ts"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

@@ -12,6 +12,7 @@ import {
   listIngredientNames,
   listOpenItems,
   listUnmatchedWordings,
+  loadWordingLines,
   loadHouseholdTimeZone,
   listResolvedItems,
   OPEN_ITEMS_LIMIT,
@@ -20,6 +21,7 @@ import {
   type FlaggedRecipe,
   type IncompleteRecipe,
   type UnmatchedWording,
+  type WordingLine,
 } from '../../../../lib/attention/queries';
 import { getAttentionSummary } from '../../../../lib/attention/summary';
 import { NEW_INGREDIENTS_ID, showMoreHref, toFixHref } from '../../../../lib/nav/redirects';
@@ -31,6 +33,7 @@ import { canOfferReplace, IMPORT_AGAIN_KIND } from '../../../../lib/attention/re
 import { missingPartsLabel } from '../../../../lib/attention/missing-parts';
 import { DetailValue } from './detail-value';
 import { ImportAgainForms, ReopenItemForm, ResolveItemForm } from './item-actions';
+import { LineFixer } from '../../corrections/line-fixer';
 import { LineActions, MatchForm, NewIngredientForm } from './line-actions';
 import { ToFixNotice } from './notice';
 import { RematchForm } from './rematch-form';
@@ -74,6 +77,9 @@ export async function ToFixSection({ limit, pinnedRecipeId, onlyRecipeId }: ToFi
     open.items = open.items.filter((item) => item.recipe_id === onlyRecipeId);
     flagged.hasMore = false;
   }
+
+  // The text and reading of the line behind each new wording, for its sheet.
+  const wordingLines = await loadWordingLines(unmatched.wordings.map((w) => w.lineId));
 
   // Which of these recipes keep their source, for the "Source data" links.
   const withSource = await recipeIdsWithSource([
@@ -152,7 +158,11 @@ export async function ToFixSection({ limit, pinnedRecipeId, onlyRecipeId }: ToFi
           <div className="wordings card">
             <ul className="lines">
               {unmatched.wordings.map((wording) => (
-                <WordingRow key={wording.item} wording={wording} />
+                <WordingRow
+                  key={wording.item}
+                  wording={wording}
+                  line={wordingLines.get(wording.lineId)}
+                />
               ))}
             </ul>
           </div>
@@ -283,8 +293,12 @@ function RecipeLines({ recipe, hasSource }: { recipe: FlaggedRecipe; hasSource: 
   );
 }
 
-/** One wording not in the catalog, with the two ways to add it. */
-function WordingRow({ wording }: { wording: UnmatchedWording }) {
+/**
+ * One wording not in the catalog, with the ways to add it. "Fix line" opens
+ * the sheet for one line of the wording, with its ingredient pills. Saving it
+ * with an ingredient remembers the wording, so the other lines match too.
+ */
+function WordingRow({ wording, line }: { wording: UnmatchedWording; line?: WordingLine }) {
   return (
     <li className="line">
       <p className="original">{wording.item}</p>
@@ -292,6 +306,16 @@ function WordingRow({ wording }: { wording: UnmatchedWording }) {
         {countPhrase(wording.lines, 'line')} in {countPhrase(wording.recipes, 'recipe')}
       </p>
       <div className="line-actions">
+        {line ? (
+          <div className="action-row">
+            <LineFixer
+              lineId={wording.lineId}
+              text={line.text}
+              fixValues={line.fixValues}
+              rememberWording
+            />
+          </div>
+        ) : null}
         <MatchForm
           lineId={wording.lineId}
           item={wording.item}

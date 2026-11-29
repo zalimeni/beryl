@@ -107,6 +107,8 @@ describe('migrations', () => {
       'recipe_sources',
       'recipes',
       'recipes_rate_limits',
+      'starter_aliases',
+      'starter_catalog',
       'unmatched_wordings',
     ]);
   });
@@ -197,7 +199,7 @@ describe('migrations', () => {
        from pg_class c join pg_namespace n on n.oid = c.relnamespace
        where n.nspname = 'public' and c.relkind = 'r'`,
     );
-    expect(rows).toHaveLength(24);
+    expect(rows).toHaveLength(26);
     for (const row of rows) expect(row.description, row.relname).toBeTruthy();
   });
 });
