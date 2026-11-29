@@ -38,6 +38,7 @@ import { CookSteps } from './cook-steps';
 import { TimerBar } from './cook-timers';
 import { getCookStats } from '../../../../lib/cooked/queries';
 import { dateLabel } from '../../../../lib/plan/format';
+import { ReportImportButton } from '../../../../components/feedback-button';
 import { LineCheck } from '../../corrections/line-check';
 import { VOICE } from '../../../../lib/voice/phrases';
 
@@ -279,6 +280,9 @@ export default async function RecipePage({
       ) : null}
 
       {withSource.has(recipe.id) ? <SourceDataLink recipeId={recipe.id} /> : null}
+      {withSource.has(recipe.id) || recipe.source_url ? (
+        <ReportImportButton recipeId={recipe.id} />
+      ) : null}
     </Page>
   );
 }

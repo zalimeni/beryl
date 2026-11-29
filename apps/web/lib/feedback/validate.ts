@@ -87,3 +87,42 @@ export function parseIssueNumber(value: FormDataEntryValue | null): ParsedIssue 
   }
   return { ok: true, value: number };
 }
+
+export type FeedbackKind = Database['public']['Enums']['feedback_kind'];
+
+/** The kinds a person can send on purpose. `general` is the default. */
+export const IMPORT_KINDS = [
+  'import_problem',
+  'import_fixes',
+] as const satisfies readonly FeedbackKind[];
+export type ImportKind = (typeof IMPORT_KINDS)[number];
+
+export function isImportKind(value: unknown): value is ImportKind {
+  return typeof value === 'string' && (IMPORT_KINDS as readonly string[]).includes(value);
+}
+
+/** The kind from a form: an import kind, or `general` for anything else. */
+export function parseKind(value: FormDataEntryValue | null): FeedbackKind {
+  return isImportKind(value) ? value : 'general';
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** A recipe id from a form, or null when it is missing or not an id. */
+export function parseRecipeId(value: FormDataEntryValue | null): string | null {
+  return typeof value === 'string' && UUID.test(value) ? value.toLowerCase() : null;
+}
+
+/**
+ * The notes on an import report. They are optional, so empty is fine. Too
+ * long is refused, as for general feedback.
+ */
+export function parseOptionalNotes(value: FormDataEntryValue | null): ParsedText {
+  if (typeof value !== 'string' || value.trim() === '') return { ok: true, value: '' };
+  return parseFeedbackBody(value);
+}
+
+/** What the body says when the person added no notes. The database needs a body. */
+export function defaultImportBody(kind: ImportKind): string {
+  return kind === 'import_problem' ? 'Import problem (no notes).' : 'Fixes shared (no notes).';
+}

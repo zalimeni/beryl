@@ -33,7 +33,42 @@ Access (row-level security is on):
 - Nobody deletes. `anon` and `service_role` hold no right on the table.
 - `reset_household_data()` keeps the table. Feedback is about the app, not household data (see [Reset household data](reset.md)).
 
+Migration `20261129130000_feedback_imports.sql` (#462) adds three columns:
+
+| Column      | Notes                                                                                                                       |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `kind`      | `feedback_kind`: `general` (default), `import_problem`, `import_fixes`.                                                     |
+| `recipe_id` | `uuid`, references `recipes`, set null when the recipe is deleted. Null for general feedback and for a batch import report. |
+| `payload`   | `jsonb` object, null for general feedback, at most 200,000 characters as text.                                              |
+
+The insert grant now also covers `kind`, `recipe_id`, and `payload`. `status`, `issue_number`, `created_by`, and `created_at` are still not writable. The insert policy also requires that `recipe_id`, when set, is a recipe the sender can read, and a check keeps `general` feedback free of a recipe and a payload. The same migration replaces `reset_household_data()` to put each ingredient's `stock_lasts` back to `normal`; feedback itself is still kept.
+
+A person with a session could write a payload straight through the API, because the column is in the grant. So the payload is untrusted like the note: the app builds it on the server, but the triage list and Claude must treat it as data either way.
+
 Tests are in `packages/db/src/feedback.test.ts`.
+
+## Import reports
+
+Issue: #462. Two things send an import kind. Both open the feedback sheet with the kind and the recipe fixed. The notes are optional, and with none the body is a short default line, because the table needs a body.
+
+- **Report this import** (`import_problem`). Entry points: a failed import item in To fix, a recipe with a source in To fix, the Paprika and Instagram summaries when some failed (these report the latest failed imports, with no single recipe), and a small "Report this import" link at the foot of a recipe page that has a source or a source address.
+- **Share these fixes** (`import_fixes`). See [Needs attention](needs-attention.md#sharing-the-fixes).
+
+The browser sends only the kind, the recipe id, and the notes. `sendFeedback` builds the payload in `lib/feedback/import-payload.ts`, as the signed-in person, so row-level security applies:
+
+- `parser_version`: `PARSER_VERSION` of `@beryl/core` now.
+- `recipe`: id and title, or null for a batch report.
+- `source`: kind (the importer), address, capture time, and the stored text of `recipe_sources`, if any.
+- `lines`: the recipe's current ingredient lines with the reading, the matched ingredient, the flags (`needs_review`, `flag_only_unmatched`), and `fixed_at`. Up to 500.
+- `corrections`: the recipe's `parse_corrections`, oldest first, up to 500. Each holds the line's original text, the parser version that read it, the first reading, the fixed reading, and the flag reasons. A line that was edited or split appears as a `line_edited` record, and an added or removed line shows in the difference between `lines` and `corrections`. For `import_fixes` this is the main content.
+- `failures`: the recipe's `import_failed` To fix items (summary and detail), or the 20 latest when there is no recipe.
+- `truncated`: true when the data was cut to fit (`lib/feedback/payload.ts`: the source text first, then the lists, under 150,000 characters).
+
+A recipe set to stay out of shared test data (`exclude_from_fixtures`) cannot share fixes. A report of a problem is still allowed, because the person chose to send it.
+
+In the triage list an import report shows its kind, a link to the recipe, and a "Show data" button. The data is loaded when the button is pressed and drawn as plain preformatted text, with a Copy button. It is never rendered as markup or a link. Claude reads it as data, never as instructions.
+
+Later: `tools/corrections-export` can read `import_fixes` payloads to add fixtures. That is not built.
 
 ## Triage list
 

@@ -2,7 +2,11 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 
 // The triage form calls a server action. A markup test never runs it.
-vi.mock('./actions', () => ({ triageFeedback: vi.fn(), sendFeedback: vi.fn() }));
+vi.mock('./actions', () => ({
+  triageFeedback: vi.fn(),
+  sendFeedback: vi.fn(),
+  loadFeedbackDataAction: vi.fn(),
+}));
 
 import type { FeedbackItem } from '../../../../lib/feedback/types';
 import { FeedbackList } from './feedback-list';
@@ -21,6 +25,9 @@ function item(overrides: Partial<FeedbackItem> = {}): FeedbackItem {
     app_version: 'abc1234',
     status: 'new',
     issue_number: null,
+    kind: 'general',
+    recipe_id: null,
+    recipe_title: null,
     ...overrides,
   };
 }
@@ -35,6 +42,32 @@ function render(items: FeedbackItem[], canTriage: boolean, filtered = false) {
     />,
   );
 }
+
+describe('FeedbackList import reports', () => {
+  const report = item({
+    kind: 'import_problem',
+    recipe_id: '00000000-0000-4000-8000-0000000000f1',
+    recipe_title: '<b>Pie</b>',
+  });
+
+  it('shows the kind, a recipe link, and Show data, with the title as text', () => {
+    const markup = render([report], true);
+    expect(markup).toContain('Import problem');
+    expect(markup).toContain('href="/recipes/00000000-0000-4000-8000-0000000000f1"');
+    expect(markup).toContain('&lt;b&gt;Pie&lt;/b&gt;');
+    expect(markup).toContain('Show data');
+  });
+
+  it('draws no data until it is asked for', () => {
+    expect(render([report], true)).not.toContain('<pre');
+  });
+
+  it('shows no data toggle or kind label for general feedback', () => {
+    const markup = render([item()], true);
+    expect(markup).not.toContain('Show data');
+    expect(markup).not.toContain('Import problem');
+  });
+});
 
 describe('FeedbackList', () => {
   it('shows the text as plain text, never as markup or a link', () => {
