@@ -5,6 +5,7 @@ import { useState } from 'react';
 import type { FixFormValues } from '../../../lib/corrections/fix-reading';
 import { sheetValues } from '../../../lib/corrections/line-sheet';
 import type { FixFocus } from '../../../lib/nav/redirects';
+import { useOfferShare } from '../../../components/share-fixes';
 import { useNotify } from '../import/to-fix/notice';
 import { FixLineSheet } from './fix-line-sheet';
 import { saveSheetAction, splitSheetAction } from './sheet-actions';
@@ -35,6 +36,7 @@ export function LineFixSheet({
   sourceRecipeId = null,
 }: SheetProps) {
   const notify = useNotify();
+  const offerShare = useOfferShare();
   return (
     <FixLineSheet
       open={open}
@@ -47,9 +49,10 @@ export function LineFixSheet({
       focus={focus}
       save={(values, includeBuyAs) => saveSheetAction({ line: lineId, values, includeBuyAs })}
       split={(first, second) => splitSheetAction({ line: lineId, first, second })}
-      onSaved={(message) => {
+      onSaved={(message, shareRecipeId) => {
         onSaved?.(message);
         notify(message);
+        if (shareRecipeId) offerShare?.(shareRecipeId);
       }}
     />
   );

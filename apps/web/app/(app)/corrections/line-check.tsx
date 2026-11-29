@@ -1,6 +1,7 @@
 'use client';
 
 import { useActionState } from 'react';
+import { ShareFixesHost } from '../../../components/share-fixes';
 import { idleReport, type FixFormValues } from '../../../lib/corrections/fix-reading';
 import { reportWrongAction } from './actions';
 import type { FixFocus } from '../../../lib/nav/redirects';
@@ -43,7 +44,7 @@ export function LineCheck({
   const showReport = !flagged || report.status === 'reported';
 
   return (
-    <>
+    <ShareFixesHost>
       <details className="line-check">
         <summary aria-label={`Check this line: ${text}`}>Check</summary>
         <div className="line-check-body">
@@ -70,6 +71,6 @@ export function LineCheck({
         focus={focus}
         sourceRecipeId={sourceRecipeId}
       />
-    </>
+    </ShareFixesHost>
   );
 }

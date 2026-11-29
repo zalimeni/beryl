@@ -1,6 +1,7 @@
 'use client';
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { ShareFixesHost } from '../../../../components/share-fixes';
 import type { FormState } from '../../../../lib/forms';
 
 // A fixed line or a resolved item leaves the list as soon as the page
@@ -17,7 +18,7 @@ export function ToFixNotice({ children }: { children: ReactNode }) {
       <p className="success to-fix-notice" role="status">
         {message}
       </p>
-      {children}
+      <ShareFixesHost>{children}</ShareFixesHost>
     </NoticeContext.Provider>
   );
 }

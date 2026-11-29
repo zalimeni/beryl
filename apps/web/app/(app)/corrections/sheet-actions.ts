@@ -16,6 +16,7 @@ import {
   saveSheetLine,
   splitLine,
 } from '../../../lib/corrections/line-sheet-server';
+import { nothingLeftToFix, recipeOfFlaggedLine } from '../../../lib/feedback/share-offer';
 import { RECIPE_EDITOR_ROLES } from '../../../lib/recipes/access';
 import { createRecipesClient } from '../../../lib/recipes/db';
 import { loadCatalog } from '../../../lib/recipes/queries';
@@ -27,7 +28,12 @@ import { loadCatalog } from '../../../lib/recipes/queries';
 const BAD_REQUEST = 'That did not look right. Reload the page and try again.';
 
 export type SheetResult =
-  | { readonly status: 'success'; readonly message: string }
+  | {
+      readonly status: 'success';
+      readonly message: string;
+      /** Set when this fix finished the recipe's last To fix item: offer to share the fixes. */
+      readonly shareRecipeId?: string;
+    }
   | {
       readonly status: 'error';
       readonly message: string;
@@ -84,12 +90,17 @@ export async function saveSheetAction(input: unknown): Promise<SheetResult> {
     canonicalId = found.value.id;
   }
 
+  const flaggedIn = await recipeOfFlaggedLine(request.data.line);
   const saved = await saveSheetLine(request.data.line, parsed, canonicalId, {
     setBuyAs: request.data.includeBuyAs,
   });
   if (!saved.ok) return error(saved.message);
   refresh();
-  return { status: 'success', message: 'Saved. The line is fixed.' };
+  const message = 'Saved. The line is fixed.';
+  if (flaggedIn !== null && (await nothingLeftToFix(flaggedIn))) {
+    return { status: 'success', message, shareRecipeId: flaggedIn };
+  }
+  return { status: 'success', message };
 }
 
 /** Split one stored line into two lines. Each part is read again. */

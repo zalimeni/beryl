@@ -37,7 +37,7 @@ export interface FixLineSheetProps {
   save: (values: SheetValues, includeBuyAs: boolean) => Promise<SheetResult>;
   /** Replace the line with two lines. */
   split: (first: string, second: string) => Promise<SheetResult>;
-  onSaved: (message: string) => void;
+  onSaved: (message: string, shareRecipeId?: string) => void;
   /**
    * The recipe whose "Source data" link shows at the bottom, or null for none.
    * Pass it only for a recipe that has a source.
@@ -136,7 +136,7 @@ function SheetForm({
   const finish = (result: SheetResult) => {
     setPending(false);
     if (result.status === 'success') {
-      onSaved(result.message);
+      onSaved(result.message, result.shareRecipeId);
       onClose();
       return;
     }
