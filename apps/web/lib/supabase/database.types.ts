@@ -306,42 +306,6 @@ export type Database = {
           },
         ];
       };
-      grocery_list_items: {
-        Row: {
-          completed: boolean;
-          completed_at: string | null;
-          first_seen_at: string;
-          id: string;
-          item_key: string;
-          notes: string | null;
-          title: string;
-          title_norm: string;
-          updated_at: string;
-        };
-        Insert: {
-          completed?: boolean;
-          completed_at?: string | null;
-          first_seen_at?: string;
-          id?: string;
-          item_key: string;
-          notes?: string | null;
-          title: string;
-          title_norm: string;
-          updated_at?: string;
-        };
-        Update: {
-          completed?: boolean;
-          completed_at?: string | null;
-          first_seen_at?: string;
-          id?: string;
-          item_key?: string;
-          notes?: string | null;
-          title?: string;
-          title_norm?: string;
-          updated_at?: string;
-        };
-        Relationships: [];
-      };
       grocery_purchases: {
         Row: {
           canonical_ingredient_id: string | null;
@@ -417,8 +381,6 @@ export type Database = {
           claimed_device_id: string | null;
           created_at: string;
           created_by: string | null;
-          delivered_at: string | null;
-          delivered_device_id: string | null;
           id: string;
           item_norm: string | null;
           last_seen_at: string | null;
@@ -439,8 +401,6 @@ export type Database = {
           claimed_device_id?: string | null;
           created_at?: string;
           created_by?: string | null;
-          delivered_at?: string | null;
-          delivered_device_id?: string | null;
           id?: string;
           item_norm?: string | null;
           last_seen_at?: string | null;
@@ -461,8 +421,6 @@ export type Database = {
           claimed_device_id?: string | null;
           created_at?: string;
           created_by?: string | null;
-          delivered_at?: string | null;
-          delivered_device_id?: string | null;
           id?: string;
           item_norm?: string | null;
           last_seen_at?: string | null;
@@ -501,13 +459,6 @@ export type Database = {
             columns: ['created_by'];
             isOneToOne: false;
             referencedRelation: 'users';
-            referencedColumns: ['id'];
-          },
-          {
-            foreignKeyName: 'grocery_queue_delivered_device_id_fkey';
-            columns: ['delivered_device_id'];
-            isOneToOne: false;
-            referencedRelation: 'grocery_devices';
             referencedColumns: ['id'];
           },
         ];
@@ -1640,25 +1591,10 @@ export type Database = {
         };
         Returns: string;
       };
-      grocery_sync_pull: {
-        Args: {
-          device_token_hash: string;
-          max_items?: number;
-        };
-        Returns: Json;
-      };
       grocery_sync_pull_v2: {
         Args: {
           p_max_items?: number;
           p_token_hash: string;
-        };
-        Returns: Json;
-      };
-      grocery_sync_push: {
-        Args: {
-          delivered?: string[];
-          device_token_hash: string;
-          entries: Json;
         };
         Returns: Json;
       };

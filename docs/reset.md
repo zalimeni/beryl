@@ -15,7 +15,7 @@ An admin can wipe the household's data for a clean start, for example while test
 
 Every delete is `where true`, because there is one household today. Before multi-tenancy (#283), scope each delete by household.
 
-The migration is `supabase/migrations/20261126060000_reset_household_data.sql`. `20261126070000_import_runs.sql` added the import log to it, and `20261126140000_recipe_sources.sql` added one more delete, of `recipe_sources`, before the recipes. The result keys did not change. Tests are in `packages/db/src/reset-household-data.test.ts`.
+The migration is `supabase/migrations/20261126060000_reset_household_data.sql`. `20261126070000_import_runs.sql` added the import log to it, and `20261126140000_recipe_sources.sql` added one more delete, of `recipe_sources`, before the recipes. The result keys did not change until `20261129103245_remove_grocery_sync_v1.sql` dropped the list mirror table and its key, `grocery_mirror_items`. Tests are in `packages/db/src/reset-household-data.test.ts`.
 
 ## What is deleted and what is kept
 
@@ -32,7 +32,6 @@ The migration is `supabase/migrations/20261126060000_reset_household_data.sql`. 
 | `parse_corrections`                                           | Deleted | Corrections point at lines that no longer exist.                                                                                     |
 | `grocery_queue`, `grocery_queue_recipes`                      | Deleted | Grocery lines and their recipe links.                                                                                                |
 | `grocery_purchases`                                           | Deleted | Purchase history.                                                                                                                    |
-| `grocery_list_items`                                          | Deleted | The old mirror of the Reminders list. The next sync writes it again.                                                                 |
 | Files in the `recipe-images` bucket                           | Deleted | Removed through the Storage API after the database step.                                                                             |
 | `members`                                                     | Kept    | People and roles. The last admin must stay.                                                                                          |
 | `grocery_devices`                                             | Kept    | Device tokens. Deleting them would break the phones' sync and the share Shortcut.                                                    |

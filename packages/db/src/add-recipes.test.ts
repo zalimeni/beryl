@@ -298,10 +298,12 @@ describe('which devices may add recipes', () => {
     'refuses a recipes device from %s on grocery sync, like an unknown token',
     async (token) => {
       expect(
-        await run(service, 'select public.grocery_sync_pull($1) as v', [hashes[token]]),
+        await run(service, 'select public.grocery_sync_pull_v2($1) as v', [hashes[token]]),
       ).toEqual(failed(INVALID_AUTHORIZATION));
       expect(
-        await run(service, `select public.grocery_sync_push($1, '[]') as v`, [hashes[token]]),
+        await run(service, `select public.grocery_sync_push_v2($1, 'Groceries', null, '[]') as v`, [
+          hashes[token],
+        ]),
       ).toEqual(failed(INVALID_AUTHORIZATION));
     },
   );

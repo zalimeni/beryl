@@ -167,9 +167,7 @@ describe('after the migration', () => {
       ),
     ).toEqual(
       [
-        'grocery_sync_pull(text,integer)',
         'grocery_sync_pull_v2(text,integer)',
-        'grocery_sync_push(text,jsonb,uuid[])',
         'grocery_sync_push_v2(text,text,jsonb,jsonb)',
         'recipes_ask_replace(text,uuid,text[])',
         'recipes_begin(text,text[])',

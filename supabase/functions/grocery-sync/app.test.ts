@@ -30,7 +30,7 @@ function fakeFetch(status: number, body: unknown, seen: Seen[] = []): typeof fet
 }
 
 const pullRequest = (token: string = TOKEN) =>
-  new Request(`${URL_BASE}/functions/v1/grocery-sync/v1/pull`, {
+  new Request(`${URL_BASE}/functions/v1/grocery-sync/v2/pull`, {
     method: 'POST',
     headers: { authorization: `Bearer ${token}` },
   });
@@ -43,7 +43,7 @@ Deno.test('a new-style key sends only the apikey header', async () => {
   assertEquals(response.status, 200);
   await response.body?.cancel();
   assertEquals(seen.length, 1);
-  assertEquals(seen[0]?.url, `${URL_BASE}/rest/v1/rpc/grocery_sync_pull`);
+  assertEquals(seen[0]?.url, `${URL_BASE}/rest/v1/rpc/grocery_sync_pull_v2`);
   assertEquals(seen[0]?.headers.get('apikey'), 'sb_secret_test');
   assertEquals(seen[0]?.headers.has('authorization'), false);
 });
@@ -74,7 +74,7 @@ Deno.test('a missing URL throws at start', () => {
 
 Deno.test('a request with no token gets 401 before any call', async () => {
   const seen: Seen[] = [];
-  const request = new Request(`${URL_BASE}/functions/v1/grocery-sync/v1/pull`, { method: 'POST' });
+  const request = new Request(`${URL_BASE}/functions/v1/grocery-sync/v2/pull`, { method: 'POST' });
   const response = await createApp(newStyle, fakeFetch(200, EMPTY_PULL, seen))(request);
   assertEquals(response.status, 401);
   assertEquals(seen.length, 0);
@@ -98,21 +98,6 @@ Deno.test('a network error gives 500', async () => {
   } finally {
     console.error = log;
   }
-});
-
-Deno.test('the pull happy path returns ids and titles', async () => {
-  const items = [
-    { id: '6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b', title: 'Rice' },
-    { id: '7a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d', title: 'Lentils' },
-  ];
-  const response = await createApp(newStyle, fakeFetch(200, { items, more: false }))(pullRequest());
-  assertEquals(response.status, 200);
-  const body = await response.json();
-  assertEquals(
-    body.ids,
-    items.map((item) => item.id),
-  );
-  assertEquals(body.titles, ['Rice', 'Lentils']);
 });
 
 const LINE = '6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b';
@@ -164,15 +149,17 @@ for (const [name, appUrl, expected] of [
   });
 }
 
-Deno.test('the v1 pull works with no app URL', async () => {
-  const warn = console.warn;
-  console.warn = () => {};
-  try {
-    const response = await createApp(newStyle, fakeFetch(200, EMPTY_PULL))(pullRequest());
-    assertEquals(response.status, 200);
+Deno.test('a v1 call gets 404 and makes no database call', async () => {
+  for (const path of ['v1/pull', 'v1/push']) {
+    const seen: Seen[] = [];
+    const request = new Request(`${URL_BASE}/functions/v1/grocery-sync/${path}`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${TOKEN}` },
+    });
+    const response = await createApp(newStyle, fakeFetch(200, EMPTY_PULL, seen))(request);
+    assertEquals(response.status, 404);
+    assertEquals(seen.length, 0);
     await response.body?.cancel();
-  } finally {
-    console.warn = warn;
   }
 });
 

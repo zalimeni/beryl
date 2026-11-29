@@ -1,14 +1,5 @@
-export {
-  cleanGroceryText,
-  normalizeGroceryTitle,
-  parseCompleted,
-  parseCompletionDate,
-  prepareSnapshot,
-  SNAPSHOT_LIMITS,
-  type PreparedSnapshot,
-  type SnapshotEntry,
-} from './snapshot';
-export { pullSummary, pushSummary, type PushCounts } from './summary';
+export { cleanGroceryText, parseCompleted, parseCompletionDate, SNAPSHOT_LIMITS } from './snapshot';
+export { pullSummaryV2, pushSummaryV2, type PushCountsV2 } from './summary';
 export {
   bearerToken,
   DEVICE_TOKEN_BYTES,
@@ -19,9 +10,9 @@ export {
 } from './token';
 export {
   createGrocerySyncHandler,
-  parseDelivered,
+  parseDeliveredV2,
   REQUEST_LIMITS,
-  SYNC_VERSION,
+  SYNC_VERSION_V2,
   type RpcResult,
   type SyncDeps,
   type SyncFunction,

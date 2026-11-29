@@ -6,7 +6,8 @@ Issues: #291 (design `v2`, owner decisions of 21 Nov). The build issues are list
 
 ## Status
 
-- **The database functions and the routes are built.** The pull (#126), the push (#125), and the `/v2/pull` and `/v2/push` routes (#127) follow this page. An earlier contract (`v1`) was deployed once, but no phone used it, and #300 removes it. No Shortcut uses `v2` yet.
+- **The database functions and the routes are built.** The pull (#126), the push (#125), and the `/v2/pull` and `/v2/push` routes (#127) follow this page. No Shortcut uses `v2` yet.
+- **Contract `v1` was removed on 29 Nov (#300).** Its routes answer 404, and its database functions, the list mirror table, and the queue's old acknowledgement columns are gone.
 - The first Shortcut is minimal: it pulls, adds each title to the Reminders list, then pushes in the [acknowledge-only form](#push-request). It sends no snapshot yet.
 - No part of the contract has run on a real phone. The phone spike (#124) confirms the Shortcuts details before the Shortcut is built (#19).
 - The owner decided every design question on 21 Nov. See [Decisions (21 Nov)](#decisions-21-nov).
@@ -506,7 +507,6 @@ This section is the data plan. The #295 changes are built (`supabase/migrations/
 | `grocery_queue_recipes` | New. `queue_id uuid` (references `grocery_queue`, `on delete cascade`), `recipe_id uuid` (references `recipes`, `on delete cascade`), primary key on both. It links a line to the recipes it serves. No serial key.                                                                                                                                                                                                                                                                                                                                                                                                                        | #295       |
 | `grocery_devices`       | #303: replace `role` with `purpose device_purpose not null`. #295: add `list_name text` (the expected name; up to 100), `reported_list_name text`, `reported_list_name_at timestamptz`.                                                                                                                                                                                                                                                                                                                                                                                                                                                    | #303, #295 |
 | `grocery_purchases`     | Add `queue_id uuid` (references `grocery_queue`, `on delete set null`) with a unique index where it is not null, and `canonical_ingredient_id uuid` (`on delete set null`). A purchase has `item_key = 'q:' \|\| queue_id`.                                                                                                                                                                                                                                                                                                                                                                                                                | #295       |
-| `grocery_list_items`    | Dropped. Only the removed first contract wrote it. #300 also drops `grocery_queue.delivered_at`, `delivered_device_id`, and their check, and the old pull and push functions.                                                                                                                                                                                                                                                                                                                                                                                                                                                              | #300       |
 | `recipe_ingredients`    | Add `buy_as grocery_buy_as` (nullable): the optional per-line override. `save_recipe` carries it. Built (`20261126040000_recipe_ingredient_buy_as.sql`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | #304       |
 
 The queue has no insert grant for people: typed items do not exist. Lines enter through `grocery_queue_send` only. #295 revoked the old insert grant and dropped the insert policy.
@@ -571,7 +571,7 @@ The owner decided these on 21 Nov. The full question list, with the options, is 
 - **No typed items.** People do not type items on Beryl's Groceries page. They add hand items in Reminders.
 - **Line identity.** The line id is in the reminder URL (`?line=`).
 - **Filter.** The phone filters on notes that start with `via Beryl`. Reminders are not tagged (owner decision, 26 Nov).
-- **No old contract.** The v2 build removes `v1` (#300). Production has no devices, so there is no fallback.
+- **No old contract.** `v1` was removed (#300, 29 Nov). Production has no devices, so there was no fallback.
 - **No groceries role.** Members are admin or editor. A device token has a purpose, `sync` or `recipes`, picked when the device is added, never both (#303). The owner confirmed this, and that editors may add devices too: an editor sees and revokes the devices they added, and an admin sees and revokes every device.
 
 ## Build order
@@ -584,7 +584,7 @@ Work top to bottom. Items on one line can run in parallel. The roadmap (#36) hol
 4. #296 (send function); #126 (`v2` pull with claims); #125 (`v2` push, one purchase per line).
 5. #22 (review step and send from a recipe); #127 (`v2` routes in the Edge Function, refuse an empty push).
 6. #297 (Groceries page shows Beryl lines); #298 (list name per device and the warning); #299 (add the week from the plan); #304 (buy-as override in the recipe editor).
-7. #300 (remove `v1` and the mirror; needs #127 and #297).
+7. #300 (removed `v1` and the mirror; done 29 Nov).
 8. #19 (the `v2` Shortcut and its guide; needs #124 and #127; the owner builds it).
 9. #145 (sync health); #153 (rate limit per device token).
 

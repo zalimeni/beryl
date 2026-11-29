@@ -90,7 +90,6 @@ The web app uses only the publishable key. It never uses the secret key, so ever
 | `members`               | update                 | Rows  | None    | None              | Denied |
 | `members`               | delete                 | Rows  | None    | None              | Denied |
 | `grocery_devices`       | select, insert, update | Rows  | Own     | None              | Denied |
-| `grocery_list_items`    | select                 | Rows  | Rows    | None              | Denied |
 | `grocery_purchases`     | select                 | Rows  | Rows    | None              | Denied |
 | `grocery_queue`         | select, insert, delete | Rows  | Rows    | None              | Denied |
 
