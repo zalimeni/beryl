@@ -9,7 +9,7 @@ import { MEMBER_ROLES, type MemberRole } from '../auth/access';
 import { RECIPE_EDITOR_ROLES } from '../recipes/access';
 import { currentLink } from './current';
 
-export type TabId = 'plan' | 'recipes' | 'groceries' | 'import' | 'more';
+export type TabId = 'plan' | 'recipes' | 'groceries' | 'more';
 
 export interface Tab {
   id: TabId;
@@ -22,7 +22,6 @@ export const TABS: readonly Tab[] = [
   { id: 'plan', href: '/plan', label: 'Plan' },
   { id: 'recipes', href: '/recipes', label: 'Recipes' },
   { id: 'groceries', href: '/groceries', label: 'Groceries' },
-  { id: 'import', href: '/import', label: 'Import' },
   { id: 'more', href: '/settings', label: 'More' },
 ];
 
@@ -34,7 +33,6 @@ export const TAB_ROLES: Readonly<Record<TabId, readonly MemberRole[]>> = {
   plan: RECIPE_EDITOR_ROLES,
   recipes: RECIPE_EDITOR_ROLES,
   groceries: MEMBER_ROLES,
-  import: RECIPE_EDITOR_ROLES,
   more: MEMBER_ROLES,
 };
 
@@ -50,8 +48,10 @@ export function tabsForRole(role: MemberRole | undefined): Tab[] {
  * More. Returns null when no tab matches, for example on the home page.
  */
 export function activeTab(pathname: string, tabs: readonly Tab[]): Tab | null {
+  // Import is part of Recipes: it has no tab, so it marks the Recipes tab.
+  const inImport = pathname === '/import' || pathname.startsWith('/import/');
   const found = currentLink(
-    pathname,
+    inImport ? '/recipes' : pathname,
     tabs.map((tab) => tab.href),
   );
   return found === null ? null : (tabs[found.index] ?? null);

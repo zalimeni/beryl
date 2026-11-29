@@ -20,6 +20,7 @@ export function LeftoversPrompt({
   days,
   defaultDay,
   hint,
+  onNone,
 }: {
   entryId: string;
   title: string;
@@ -28,6 +29,8 @@ export function LeftoversPrompt({
   defaultDay: string;
   /** One short voiced line. */
   hint: string;
+  /** Where the card is not on the Plan page: None closes it here instead of linking to the week. */
+  onNone?: () => void;
 }) {
   const [planState, plan, planning] = useActionState(planLeftoversAction, idle);
   const [freezeState, freeze, freezing] = useActionState(freezeLeftoversAction, idle);
@@ -62,9 +65,15 @@ export function LeftoversPrompt({
             Freeze them
           </button>
         </form>
-        <Link className="btn btn-secondary" href={weekHref(plannedOn, plannedOn)}>
-          None
-        </Link>
+        {onNone ? (
+          <button type="button" className="btn btn-secondary" onClick={onNone}>
+            None
+          </button>
+        ) : (
+          <Link className="btn btn-secondary" href={weekHref(plannedOn, plannedOn)}>
+            None
+          </Link>
+        )}
       </div>
       {error.status === 'error' ? (
         <p role="alert" className="error">
