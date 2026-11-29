@@ -388,7 +388,7 @@ What a push does to a line, by its state before the push. "Same" means no change
 
 Rules:
 
-- A claimed line whose device was deleted keeps its state with no device, and any device may claim it.
+- A claimed line whose device was deleted keeps its state with no device, and any device may claim it. A pull right after a delete can therefore give the line to another device at once, so in rare cases a line can be added to Reminders twice; remove the duplicate by hand. This is current behaviour, pending an owner decision on a code change.
 - A `removed` line that shows up again goes back to `on_list`. A `bought` line that shows up open goes back to `on_list`. Its purchase row stays, and a later completion records no second purchase.
 - An absent `bought` line stays `bought`. Completed reminders leave the lookback window, and that is normal.
 - A push from list "B" never marks a line last seen on list "A" as removed. A line in B's `items` is on B now, and its `list_name` becomes B.
