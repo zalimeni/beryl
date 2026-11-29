@@ -2,7 +2,7 @@
 
 This page explains the meal plan: the week view, how meals are added, swapped, and removed, and how the data is stored.
 
-Issues: #23, #25, #307, #338, #341, #349, #350, #351, #381, #445. The code is in `apps/web/app/(app)/plan/`, `apps/web/lib/plan/`, and `packages/core/src/plan/`. The table is in `supabase/migrations/20261118120000_meal_plan.sql`. Sides and desserts (#307) are in `supabase/migrations/20261122190000_plan_meals.sql`. Notes and the Frozen kind (#351) are in `supabase/migrations/20261125190000_plan_notes_frozen.sql`. The batch (#381) is in `supabase/migrations/20261126080000_plan_batch.sql`.
+Issues: #23, #25, #307, #338, #341, #349, #350, #351, #381, #445, #448. The code is in `apps/web/app/(app)/plan/`, `apps/web/lib/plan/`, and `packages/core/src/plan/`. The table is in `supabase/migrations/20261118120000_meal_plan.sql`. Sides and desserts (#307) are in `supabase/migrations/20261122190000_plan_meals.sql`. Notes and the Frozen kind (#351) are in `supabase/migrations/20261125190000_plan_notes_frozen.sql`. The batch (#381) is in `supabase/migrations/20261126080000_plan_batch.sql`.
 
 ## Who can use it
 
@@ -26,6 +26,16 @@ Each card shows at most: the title, its kind, one main button, the batch chips, 
 - **Batch chips.** The chips are ×½, ×1, ×2, ×3, ×4 on their own row under the main button, with the current one pressed. A tap saves (`setBatchAction`); there is no Set batch button. They look like the recipe page chips but are their own component, because the recipe page chips (`recipes/[id]/batch.tsx`) only hold a choice in page state. A meal that cannot have a batch shows a ×2 label instead when its batch is not 1.
 - **Leftovers name their source.** When the same recipe is planned earlier in the shown week as something that is not Leftovers, the card says "Leftovers of <recipe> (<day>)", a link to that day (`leftoversSource` in `apps/web/lib/plan/leftovers-source.ts`). It is a guess, not a stored link (see Meal kinds). With no earlier meal in the week, the card says only its kind.
 - **Add a meal and Log a cooked meal** belong to the day, not the card, and stay under the day's meals.
+
+## Swapping a meal (#448)
+
+"Swap" opens the picker for that meal only. The day and kind stay the same.
+
+- **The batch.** The new recipe gets a starting batch from `swapBatch` in `packages/core/src/plan/swap-batch.ts`. When both recipes have servings, it is the smallest batch (½, 1, 2, 3, 4) that makes at least as many servings as before: old batch × old servings ÷ new servings, rounded up, capped at ×4. Otherwise the batch stays as it was. A meal with no batch (Frozen, Leftovers, cooked) is not changed. Sides and dessert take the new batch with their main.
+- **Leftovers that use the meal.** There is no stored link (see Meal kinds), so the swap finds them with the same rule the week card uses for "Leftovers of …" (`leftoversSource`): Leftovers entries of the same recipe on a later day whose latest earlier meal of that recipe that is not Leftovers is the swapped one (`leftoversOf` in `apps/web/lib/plan/swap-leftovers.ts`). It reads the swapped meal's plan week and the next plan week, which is as far as "Plan them" offers a day. If another meal of the recipe stays on the same day, nothing depends on the swap.
+- **The step.** When such leftovers exist, each recipe in the swap picker links to a step before anything is saved (`/plan/add?on=…&swap=…&to=<recipe>`). It lists the days, shows **Keep leftovers** (ticked), and shows the batch chips (the same ones as the plan card, but a tap here only chooses). Under the chips a plain line says the leftovers days depend on the batch. **Swap** saves everything; Cancel goes back to the week. Ticked, the leftovers entries follow the new recipe. Unticked, they are removed, with any sides and dessert on them. The tick and the swap are separate: the person can swap either way.
+- **No leftovers.** The swap is as before, with the batch from the rule above. There is no extra step.
+- **One save, no transaction.** `swapPlanEntry` (`apps/web/lib/plan/swap.ts`) works out the leftovers again on the server, and refuses a swap unless the leftovers are the ones the step showed (their ids are sent back and only compared, never used for a write). If they changed, or the step was skipped, the person is sent back to the step with a plain note. A swap to the recipe the meal already has is refused. It swaps the meal and its batch in one update, then updates the extras and the leftovers. A client cannot run these in one transaction and there is no migration, so if a later write fails the meal is put back and the person sees one error saying the swap was not saved. If putting it back fails too, the error says the meal was swapped and to check the week.
 
 ## Meals, sides, and dessert
 
@@ -66,7 +76,7 @@ A plan entry holds a recipe or a note, never both and never neither. A note is t
 
 A planned meal has a batch (#381): how many times the recipe is made. The choices are ×½, ×1, ×2, ×3, and ×4, and the default is ×1. The batch multiplies the ingredient amounts that "Add the week to groceries" sends. It is stored in `plan_entries.batch` (numeric, `not null default 1`, a check for those five values).
 
-- **Where to set it.** Each meal that can have one shows the batch chips under its main button (see The meal card). A tap saves. A swap keeps the batch.
+- **Where to set it.** Each meal that can have one shows the batch chips under its main button (see The meal card). A tap saves. A swap works the batch out again (see Swapping a meal).
 - **Sides and dessert follow.** Setting the batch on a main sets it on its sides and dessert in one write, and a side or dessert added later takes the main's batch. An extra has no control of its own.
 - **Which meals have one.** A recipe main cooked as a Weeknight meal or a Prep session, not yet cooked. A note, Leftovers, and Frozen are always ×1, and the database refuses another value (`plan_entries_batch_only_cooked`). A cooked meal keeps the batch it had.
 - **The week's groceries.** The button passes each recipe's batch in the address (`&batch=<id>:2`). A recipe planned more than once still counts once, at the largest of its batches.

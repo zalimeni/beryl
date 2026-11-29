@@ -18,6 +18,11 @@ interface PickRecipeFormProps {
   mealId?: string | null;
   /** True to log the chosen recipe as cooked on the day, not plan it. */
   logging: boolean;
+  /**
+   * For a swap of a meal that later leftovers use (#448): the address of the
+   * picker, so each recipe links to the step before the swap is saved.
+   */
+  swapStepHref?: string | null;
   /** The recipe the swapped meal has now. It is not offered again. */
   currentRecipeId: string | null;
   recipes: readonly { id: string; title: string }[];
@@ -49,6 +54,7 @@ export function PickRecipeForm({
   swapId,
   mealId = null,
   logging,
+  swapStepHref = null,
   currentRecipeId,
   recipes,
   hasMore,
@@ -76,12 +82,18 @@ export function PickRecipeForm({
     (recipe) => recipe.id !== currentRecipeId && !suggested.has(recipe.id),
   );
   const label = swapId ? 'Swap in' : logging ? 'Cooked' : 'Add';
-  const pickButton = (recipe: { id: string; title: string }) => (
-    <button type="submit" name="recipe_id" value={recipe.id} className="btn btn-primary">
-      {label}
-      <span className="visually-hidden"> {recipe.title}</span>
-    </button>
-  );
+  const pickButton = (recipe: { id: string; title: string }) =>
+    swapStepHref ? (
+      <a href={`${swapStepHref}&to=${recipe.id}`} className="btn btn-primary">
+        {label}
+        <span className="visually-hidden"> {recipe.title}</span>
+      </a>
+    ) : (
+      <button type="submit" name="recipe_id" value={recipe.id} className="btn btn-primary">
+        {label}
+        <span className="visually-hidden"> {recipe.title}</span>
+      </button>
+    );
 
   const noteSection = (kind: PlanSlot) => (
     <section aria-labelledby="plan-note-heading" className="plan-note-section">

@@ -85,6 +85,42 @@ describe('parseAddInput with a note', () => {
   });
 });
 
+describe('parseSwapInput step fields', () => {
+  it.each([
+    ['no step', { swap: ENTRY, recipe_id: RECIPE }, { leftoversStep: false, keepLeftovers: false }],
+    [
+      'step, ticked, with a batch',
+      { swap: ENTRY, recipe_id: RECIPE, leftovers_step: '1', keep_leftovers: '1', batch: '3' },
+      { leftoversStep: true, keepLeftovers: true, batch: 3 },
+    ],
+    [
+      'step, unticked',
+      { swap: ENTRY, recipe_id: RECIPE, leftovers_step: '1', batch: '0.5' },
+      { leftoversStep: true, keepLeftovers: false, batch: 0.5 },
+    ],
+    [
+      'a tick with no step is ignored',
+      { swap: ENTRY, recipe_id: RECIPE, keep_leftovers: '1' },
+      { leftoversStep: false, keepLeftovers: false },
+    ],
+  ])('%s', (_name, fields, expected) => {
+    const parsed = parseSwapInput(form(fields));
+    expect(parsed).toMatchObject({ ok: true, value: expected });
+  });
+
+  it.each(['5', '', 'abc'])('refuses the batch %j', (batch) => {
+    expect(parseSwapInput(form({ swap: ENTRY, recipe_id: RECIPE, batch })).ok).toBe(false);
+  });
+
+  it('reads the leftovers the step showed and refuses a bad id', () => {
+    const data = form({ swap: ENTRY, recipe_id: RECIPE, leftovers_step: '1' });
+    data.append('leftover_id', ENTRY);
+    expect(parseSwapInput(data)).toMatchObject({ ok: true, value: { shownLeftovers: [ENTRY] } });
+    data.append('leftover_id', 'nope');
+    expect(parseSwapInput(data).ok).toBe(false);
+  });
+});
+
 describe('parseSwapInput', () => {
   it.each([
     [{ swap: ENTRY, recipe_id: RECIPE }, true],

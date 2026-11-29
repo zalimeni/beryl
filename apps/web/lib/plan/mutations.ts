@@ -1,6 +1,6 @@
 import 'server-only';
 import { createClient } from '../supabase/server';
-import type { AddExtraInput, AddInput, BatchInput, SwapInput } from './input';
+import type { AddExtraInput, AddInput, BatchInput } from './input';
 import { addExtraRefusal, batchRefusal, removeRefusal } from './meals';
 import { canonicalNote } from './notes';
 import { loadEarlierNotes } from './notes-history';
@@ -74,20 +74,6 @@ export async function addExtraEntry(input: AddExtraInput): Promise<MutationResul
   });
   if (error) return { ok: false, message: describePlanError(error, 'add extra') };
   return { ok: true, plannedOn: main.plannedOn };
-}
-
-/** Swap the recipe of one planned meal. The day and kind stay the same. */
-export async function swapPlanEntry(input: SwapInput): Promise<MutationResult> {
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from('plan_entries')
-    .update({ recipe_id: input.recipeId })
-    .eq('id', input.entryId)
-    .select('planned_on');
-  if (error) return { ok: false, message: describePlanError(error, 'swap plan entry') };
-  const row = data[0];
-  if (!row) return { ok: false, message: GONE };
-  return { ok: true, plannedOn: row.planned_on };
 }
 
 /** Take one meal off the plan. */

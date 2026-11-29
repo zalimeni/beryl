@@ -42,3 +42,4 @@ export {
   type FocusDay,
   type FocusLabel,
 } from './focus-day';
+export { swapBatch } from './swap-batch';
