@@ -39,6 +39,7 @@ The migration is `supabase/migrations/20261126060000_reset_household_data.sql`. 
 | `recipes_rate_limits`                                         | Kept    | A per-device counter, not household data.                                                                                            |
 | `household_settings`, `preferences`, `preference_notes`       | Kept    | How the household cooks. These are data, and a reset is not a change of tastes.                                                      |
 | `canonical_ingredients`, `ingredient_aliases`                 | Kept    | The ingredient catalog, including what the household added.                                                                          |
+| `feedback`                                                    | Kept    | Notes about the app, not household data (#339). The owner triages them separately.                                                   |
 | `auth.users`                                                  | Kept    | Never touched.                                                                                                                       |
 
 ## Before you reset

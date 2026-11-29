@@ -41,7 +41,7 @@ beforeEach(async () => {
       public.attention_items, public.grocery_queue, public.grocery_list_items,
       public.grocery_purchases, public.preferences, public.preference_notes,
       public.canonical_ingredients, public.parse_corrections, public.import_runs,
-      public.pantry_checks, public.grocery_basket cascade;
+      public.pantry_checks, public.grocery_basket, public.feedback cascade;
   `);
   await db.query(
     `insert into public.members (user_id, role) values ($1, 'admin'), ($2, 'editor')`,
@@ -140,6 +140,10 @@ beforeEach(async () => {
      values ($1, now(), 1)`,
     [ids.device],
   );
+  await db.query(
+    `insert into public.feedback (created_by, page_path, body) values ($1, '/plan', 'fixture')`,
+    [ids.admin],
+  );
   await db.exec(`
   `);
 });
@@ -180,6 +184,7 @@ const KEPT = [
   'public.canonical_ingredients',
   'public.ingredient_aliases',
   'public.recipes_rate_limits',
+  'public.feedback',
   'auth.users',
 ] as const;
 
