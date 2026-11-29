@@ -81,9 +81,12 @@ export async function logUnplannedCooked(
  * Log a recipe as cooked today, from its recipe page. When the recipe is
  * planned for today and not cooked yet, that planned meal is the one
  * marked, so plan versus actual stays right. If it is a main, its sides and
- * dessert are marked cooked with it, in the same write.
+ * dessert are marked cooked with it, in the same write. A cook linked to a
+ * planned meal returns that meal's id as `planEntryId`.
  */
-export async function logCookedToday(recipeId: string): Promise<CookedResult> {
+export async function logCookedToday(
+  recipeId: string,
+): Promise<CookedResult & { readonly planEntryId?: string }> {
   const today = await loadHouseholdToday();
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -102,10 +105,12 @@ export async function logCookedToday(recipeId: string): Promise<CookedResult> {
   if (!planned)
     return insertCooked([{ cooked_on: today, recipe_id: recipeId }], 'log cooked today');
   const extras = planned.meal_id === null ? await listExtras(planned.id) : [];
-  return insertCooked(
+  const result = await insertCooked(
     cookedRowsFor({ id: planned.id, recipeId, cookedId: null }, extras, today),
     'log cooked today',
   );
+  // The planned meal's id lets the page ask about leftovers (#460).
+  return result.ok ? { ...result, planEntryId: planned.id } : result;
 }
 
 /**

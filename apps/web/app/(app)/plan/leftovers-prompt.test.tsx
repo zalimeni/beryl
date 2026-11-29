@@ -11,7 +11,7 @@ describe('LeftoversPrompt', () => {
     }));
   });
 
-  async function render(): Promise<string> {
+  async function render(onNone?: () => void): Promise<string> {
     const { LeftoversPrompt } = await import('./leftovers-prompt');
     return renderToStaticMarkup(
       createElement(LeftoversPrompt, {
@@ -21,6 +21,7 @@ describe('LeftoversPrompt', () => {
         days: ['2026-11-26', '2026-11-27', '2026-11-28'],
         defaultDay: '2026-11-27',
         hint: 'No rush.',
+        onNone,
       }),
     );
   }
@@ -42,5 +43,11 @@ describe('LeftoversPrompt', () => {
 
   it('closes with a link to the week and sends nothing', async () => {
     expect(await render()).toContain('href="/plan?week=2026-11-25#day-2026-11-25"');
+  });
+
+  it('closes with a button, not a link, where a handler is given', async () => {
+    const html = await render(() => {});
+    expect(html).toMatch(/<button type="button"[^>]*>None<\/button>/);
+    expect(html).not.toContain('href="/plan?week=');
   });
 });
