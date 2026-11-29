@@ -2,38 +2,95 @@ name: E2E
 
 # Browser tests on each Vercel preview. See docs/testing.md.
 #
-# Vercel reports a successful preview deployment to GitHub. This workflow
-# then runs the Playwright journeys against that preview. The preview points
-# at the Supabase preview branch of the pull request, which has the seed
-# data. Production is never a target: the job runs only for the Preview
-# environment.
+# Vercel sends a repository_dispatch event when a deployment succeeds. A
+# repository_dispatch workflow runs only from the default branch, so a fork
+# cannot change this file for its own run. The guard job below checks the
+# payload before anything else runs. It uses no checkout and no secrets.
 
 on:
-  deployment_status:
+  repository_dispatch:
+    types: [vercel.deployment.success]
 
 permissions:
   contents: read
 
 concurrency:
-  group: e2e-${{ github.event.deployment.sha }}
+  group: e2e-${{ github.event.client_payload.environment }}-${{ github.event.client_payload.git.sha }}
   cancel-in-progress: true
 
 jobs:
+  guard:
+    name: Check the deployment
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # No environment and no secrets. The token is read-only.
+    permissions:
+      contents: read
+    outputs:
+      allowed: ${{ steps.check.outputs.allowed }}
+      sha: ${{ steps.check.outputs.sha }}
+      url: ${{ steps.check.outputs.url }}
+    env:
+      # Untrusted values pass through the environment, never the script.
+      P_ENV: ${{ github.event.client_payload.environment }}
+      P_SHA: ${{ github.event.client_payload.git.sha }}
+      P_REF: ${{ github.event.client_payload.git.ref }}
+      P_URL: ${{ github.event.client_payload.url }}
+      P_PROJECT: ${{ github.event.client_payload.project.id }}
+      EXPECTED_PROJECT: ${{ vars.VERCEL_PROJECT_ID }}
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - name: Validate the payload
+        id: check
+        run: |
+          set -euo pipefail
+          deny() {
+            echo "allowed=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=E2E skipped::$1"
+            exit 0
+          }
+
+          # Only our own Vercel project.
+          [ -n "$EXPECTED_PROJECT" ] || deny "Set the VERCEL_PROJECT_ID repository variable to the Vercel project id (docs/testing.md)."
+          [ "$P_PROJECT" = "$EXPECTED_PROJECT" ] || deny "The deployment is for a different Vercel project."
+
+          # Only preview deployments. Never production.
+          [ "$P_ENV" = "preview" ] || deny "The deployment environment is not preview (got a different value). If E2E always skips here, check the value Vercel sends (docs/testing.md)."
+
+          [[ "$P_SHA" =~ ^[0-9a-f]{40}$ ]] || deny "The commit SHA is not 40 hex characters."
+
+          [[ "$P_REF" =~ ^[A-Za-z0-9._/-]{1,200}$ ]] || deny "The branch name has unsafe characters."
+          case "$P_REF" in *..*) deny "The branch name has '..'." ;; esac
+
+          [[ "$P_URL" =~ ^https://[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*\.vercel\.app/?$ ]] || deny "The deployment URL is not an https vercel.app host."
+
+          # The commit must be the current head of a branch in this repo.
+          # A fork commit is not, so it fails here. Any API error fails the
+          # job (fail closed).
+          ref_enc=$(jq -rn --arg r "$P_REF" '$r | @uri')
+          head=$(gh api "repos/$REPO/branches/$ref_enc" --jq '.commit.sha')
+          [ "$head" = "$P_SHA" ] || deny "The commit is not the head of branch $P_REF in this repo."
+
+          {
+            echo "allowed=true"
+            echo "sha=$P_SHA"
+            echo "url=${P_URL%/}"
+          } >> "$GITHUB_OUTPUT"
+
   e2e:
     name: Playwright journeys
-    if: >-
-      github.event.deployment_status.state == 'success' &&
-      github.event.deployment_status.environment == 'Preview'
+    needs: guard
+    if: needs.guard.outputs.allowed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    # The bypass secret should live in this environment, with a required
-    # reviewer (docs/testing.md). Until the owner moves it, the repository
-    # secret is used as before.
+    # The bypass secret lives in this environment. Its deployment branches
+    # are set to the selected branch main only, with no required reviewer.
+    # This event runs on the default branch, so it passes (docs/testing.md).
     environment: e2e
     env:
       # Values pass through the environment, never into the script text.
-      E2E_BASE_URL: ${{ github.event.deployment_status.target_url }}
-      VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+      E2E_BASE_URL: ${{ needs.guard.outputs.url }}
       E2E_ALLOW_WRITES: 'true'
       NEXT_TELEMETRY_DISABLED: '1'
     steps:
@@ -41,18 +98,21 @@ jobs:
       # protected preview answers every request with a login page.
       - name: Check setup
         id: setup
+        env:
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
         run: |
           if [ -z "$VERCEL_AUTOMATION_BYPASS_SECRET" ]; then
             echo "run=false" >> "$GITHUB_OUTPUT"
-            echo "::notice title=E2E skipped::VERCEL_AUTOMATION_BYPASS_SECRET is not set. Add it to the repository secrets to run the journeys (docs/testing.md)."
+            echo "::notice title=E2E skipped::VERCEL_AUTOMATION_BYPASS_SECRET is not set. Add it to the e2e environment to run the journeys (docs/testing.md)."
           else
             echo "run=true" >> "$GITHUB_OUTPUT"
           fi
 
-      # The commit that was deployed.
+      # The commit that the guard checked.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: steps.setup.outputs.run == 'true'
         with:
+          ref: ${{ needs.guard.outputs.sha }}
           persist-credentials: false
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -74,15 +134,54 @@ jobs:
 
       - name: Run the journeys
         if: steps.setup.outputs.run == 'true'
+        env:
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
         run: pnpm --filter @beryl/web e2e
 
-      - name: Upload report and traces
+      # Traces and the HTML report are off (#409). This step is a check, not
+      # the main fix: it fails the job, and so the upload, if the output has
+      # a file type that can hold headers or the secret value.
+      - name: Check the output for the secret
+        id: scan
         if: ${{ !cancelled() && steps.setup.outputs.run == 'true' }}
+        env:
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+        run: |
+          set -euo pipefail
+          dir=apps/web/e2e-results
+          if [ ! -d "$dir" ]; then
+            echo "No output folder. Nothing to upload."
+            exit 0
+          fi
+          if [ -n "$(find "$dir" \( -name '*.zip' -o -name '*.har' -o -name 'trace*' -o -name '*.webm' \) -print -quit)" ]; then
+            echo "::error title=Unsafe file::The output has a trace, zip, har, or video file. Not uploading."
+            exit 1
+          fi
+          set +e
+          grep -rlaF -e "$VERCEL_AUTOMATION_BYPASS_SECRET" "$dir" > /dev/null
+          rc=$?
+          set -e
+          case $rc in
+            1) echo "The output is clean." ;;
+            0)
+              echo "::error title=Secret found::The bypass secret is in the E2E output. Not uploading."
+              exit 1
+              ;;
+            *)
+              echo "::error title=Scan failed::The secret scan failed. Not uploading."
+              exit 1
+              ;;
+          esac
+
+      - name: Upload results
+        if: ${{ !cancelled() && steps.scan.outcome == 'success' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-${{ github.event.deployment.sha }}
+          name: playwright-${{ needs.guard.outputs.sha }}
+          # Allowlist only.
           path: |
-            apps/web/e2e-results/report
-            apps/web/e2e-results/artifacts
+            apps/web/e2e-results/junit.xml
+            apps/web/e2e-results/artifacts/**/*.png
+            apps/web/e2e-results/artifacts/**/error-context.md
           if-no-files-found: ignore
           retention-days: 14

@@ -561,7 +561,7 @@ fieldset > legend {
   margin-bottom: var(--space-1);
 }
 
-/* The recipe page's batch size picker, above the "Add to groceries" button. */
+/* The recipe page's batch size picker, above the ingredients. */
 .batch {
   margin-bottom: var(--space-4);
 }
@@ -903,4 +903,40 @@ fieldset > legend {
 .page-intro .logo-bust {
   flex: none;
   margin: 0;
+}
+
+/* Sticky action bar -------------------------------------------------------- *
+   Two equal buttons pinned above the tab bar, for the page's main actions
+   (the recipe page: Add to groceries and Cooked today). Put it last in the
+   page body: it rests in the flow at the end, so it never covers the last
+   content, and it floats at the bottom of the screen while the page scrolls.
+   Anything that opens above the buttons (a message, a prompt) is a child of
+   the bar that takes the full row (`grid-column: 1 / -1`). */
+
+.sticky-actions {
+  position: sticky;
+  bottom: calc(var(--tab-bar-height) + env(safe-area-inset-bottom));
+  z-index: 1;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  gap: var(--space-2);
+  margin-top: var(--space-5);
+  padding: var(--space-3) 0;
+  border-top: var(--outline-width) solid var(--hairline);
+  background: var(--ground);
+  /* A tall prompt scrolls inside the bar and never takes the whole screen. */
+  max-height: 60dvh;
+  overflow-y: auto;
+}
+
+.sticky-actions > .btn,
+.sticky-actions > button {
+  width: 100%;
+}
+
+/* There is no tab bar on a wide screen. */
+@media (min-width: 45rem) {
+  .sticky-actions {
+    bottom: 0;
+  }
 }

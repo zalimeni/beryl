@@ -97,6 +97,43 @@
   margin-bottom: var(--space-4);
 }
 
+/* The one muted line under the title: course, times, status. */
+.recipe-summary {
+  margin: calc(var(--space-2) * -1) 0 var(--space-3);
+  color: var(--muted);
+  font-size: var(--text-small);
+  font-weight: 700;
+}
+
+/* The ingredients come first, so the batch chips sit tight above them. The
+   five chips share one row. */
+.batch {
+  margin-bottom: 0;
+}
+
+.batch .choice-row {
+  flex-wrap: nowrap;
+}
+
+.batch .choice-btn {
+  flex: 1 1 0;
+  min-width: var(--tap-min);
+  padding-inline: 0;
+}
+
+.serves-note {
+  margin-left: var(--space-2);
+  color: var(--muted);
+  font-size: var(--text-small);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* Status, tags, source, notes and the picture, below the steps. */
+.recipe-details {
+  margin-top: var(--space-6);
+}
+
 /* Course chips in the editor: a checkbox that looks like a pill. The input is
    hidden but still takes focus, and its state shows on the pill. */
 .course-chips {
@@ -178,9 +215,28 @@
   overflow-wrap: anywhere;
 }
 
-/* A gap below the Cooked today button, before the status block. */
+/* Cooked today in the page flow (the "All done?" card in focus mode). In the
+   sticky bar the form joins the bar's grid. */
 .cooked-today {
   margin: 0 0 var(--space-4);
+}
+
+.cooked-today-bar {
+  display: contents;
+}
+
+.cooked-today-bar > button {
+  width: 100%;
+}
+
+/* The message, the leftovers prompt, and a basket error take the full row
+   above the two buttons. */
+.sticky-actions > .plan-leftovers,
+.sticky-actions > .basket-add-error,
+.cooked-today-bar > :is(.success, .error, p) {
+  grid-column: 1 / -1;
+  margin: 0;
+  order: -1;
 }
 
 .quick-actions {

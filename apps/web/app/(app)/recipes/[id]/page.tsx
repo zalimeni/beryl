@@ -5,13 +5,12 @@ import { FixWithClaude } from '../../../../components/fix-with-claude/fix-with-c
 import { Notice } from '../../../../components/ui/notice';
 import { PARTIAL_FLAG } from '../../../../lib/recipes/import/messages';
 import { Card } from '../../../../components/ui/card';
-import { Tile, Tiles } from '../../../../components/ui/definition-tile';
 import { Page } from '../../../../components/ui/page';
-import { RolePill, StatusPill } from '../../../../components/ui/pill';
+import { RolePill } from '../../../../components/ui/pill';
 import { valuesForLine } from '../../../../lib/corrections/fix-reading';
 import { requireRole } from '../../../../lib/auth/session';
 import { RECIPE_EDITOR_ROLES } from '../../../../lib/recipes/access';
-import { formatMinutes, isWebAddress, sourceLabel } from '../../../../lib/recipes/format';
+import { isWebAddress, sourceLabel } from '../../../../lib/recipes/format';
 import { BUY_AS_SHORT } from '../../../../lib/recipes/buy-as-overrides';
 import { groupBySection } from '../../../../lib/recipes/ingredients-text';
 import { tagHref } from '../../../../lib/recipes/filters';
@@ -21,16 +20,17 @@ import { getRecipe } from '../../../../lib/recipes/queries';
 import { hasOpenPartialFlag, listLinesToFixIds } from '../../../../lib/attention/queries';
 import { describeFlag, fixLinkFor } from '../../../../lib/recipes/review';
 import { missingPartsLabel, missingPartsOf } from '../../../../lib/attention/missing-parts';
-import { fixLineHref, readFixParams, recipeOnlyHref } from '../../../../lib/nav/redirects';
+import { readFixParams, recipeOnlyHref } from '../../../../lib/nav/redirects';
 import { SAVED_PARAM } from '../../../../lib/recipes/draft';
 import { recipeIdsWithSource } from '../../../../lib/recipe-sources/queries';
 import { CoursePills } from '../course-pills';
 import { SourceDataLink } from '../source-data';
 import { QuickActions } from '../quick-actions';
 import { ClearRecipeDraft } from './clear-draft';
-import { AddToGroceriesLink, BatchProvider, ScaledLine } from './batch';
+import { BatchChips, BatchProvider, ScaledLine, ServesNote } from './batch';
+import { recipeSummary } from './summary';
+import { RecipeActionBar } from './action-bar';
 import { RecipePicture } from './recipe-picture';
-import { CookedToday } from './cooked-today';
 import { StockMarker } from './stock-marker';
 import { loadReviewStock } from '../../../../lib/groceries/review-stock';
 import { stockLevelFor } from '../../../../lib/groceries/review-stock-input';
@@ -98,9 +98,9 @@ export default async function RecipePage({
   return (
     <Page title={recipe.title} back={{ href: '/recipes', label: 'All recipes' }}>
       <ClearRecipeDraft recipeId={recipe.id} flag={query[SAVED_PARAM]} />
+      <p className="recipe-summary">{recipeSummary(recipe)}</p>
       <CookFocus recipeId={recipe.id} title={recipe.title} />
       <TimerBar recipeId={recipe.id} />
-      <RecipePicture src={pictures.get(recipe.id)} />
       {incomplete ? (
         <Notice role="status">
           <p>{PARTIAL_FLAG}</p>
@@ -117,78 +117,14 @@ export default async function RecipePage({
           </p>
         </Notice>
       ) : null}
-      <div className="pill-row detail-pills">
-        <StatusPill status={recipe.status} />
-        <RolePill role={recipe.role} />
-      </div>
-
-      {recipe.active_minutes !== null || recipe.unattended_minutes !== null ? (
-        <Tiles>
-          {recipe.active_minutes !== null ? (
-            <Tile label="Active time" value={formatMinutes(recipe.active_minutes)} />
-          ) : null}
-          {recipe.unattended_minutes !== null ? (
-            <Tile label="Unattended time" value={formatMinutes(recipe.unattended_minutes)} />
-          ) : null}
-        </Tiles>
-      ) : null}
-
-      <dl className="facts">
-        <div>
-          <dt>Last cooked</dt>
-          <dd>
-            {stats.lastCookedOn
-              ? `${dateLabel(stats.lastCookedOn)} (${stats.cookCount === 1 ? 'once' : `${stats.cookCount} times`})`
-              : 'Not yet'}
-          </dd>
-        </div>
-        {source ? (
-          <div>
-            <dt>Source</dt>
-            <dd>
-              {recipe.source_url && isWebAddress(recipe.source_url) ? (
-                <a href={recipe.source_url} rel="noopener noreferrer">
-                  {source}
-                </a>
-              ) : (
-                source
-              )}
-            </dd>
-          </div>
-        ) : null}
-      </dl>
-
-      <CoursePills courses={recipe.courses} />
-
-      {recipe.tags.length > 0 ? (
-        <nav aria-label="Tags">
-          <ul className="pill-row tag-list" role="list">
-            {recipe.tags.map((tag) => (
-              <li key={tag}>
-                <Link href={tagHref(tag)} className="pill pill-plain tag-pill">
-                  {tag}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
-      ) : null}
-
-      <CookedToday recipeId={recipe.id} />
-
-      <QuickActions recipeId={recipe.id} status={recipe.status} />
-
-      {linesToFix !== null && linesToFix.size > 0 ? <FixWithClaude recipeId={recipe.id} /> : null}
 
       <BatchProvider servings={recipe.servings}>
-        {groups.length > 0 ? (
-          <p>
-            <AddToGroceriesLink recipeId={recipe.id} />
-          </p>
-        ) : null}
+        <BatchChips />
 
         <section aria-labelledby="ingredients-heading">
-          <h2 id="ingredients-heading">Ingredients</h2>
+          <h2 id="ingredients-heading">
+            Ingredients <ServesNote />
+          </h2>
           {groups.length === 0 ? <p className="hint">{VOICE.noneWrittenDown}</p> : null}
           {groups.length > 0 ? (
             <Card>
@@ -200,7 +136,11 @@ export default async function RecipePage({
                       const flag = describeFlag(line);
                       const fix = fixLinkFor(line.id, linesToFix);
                       return (
-                        <li key={line.id} id={`line-${line.id}`}>
+                        <li
+                          key={line.id}
+                          id={`line-${line.id}`}
+                          className={flag ? 'line-flagged' : undefined}
+                        >
                           <div className="line-row">
                             <span className="line-text">
                               <ScaledLine
@@ -242,22 +182,13 @@ export default async function RecipePage({
                               text={line.original_text}
                               initial={valuesForLine(line)}
                               flagged={line.needs_review}
+                              reason={flag ? `${flag}.` : null}
+                              fixFocus={fix.focus}
                               autoOpen={linked.lineId === line.id}
                               focus={linked.lineId === line.id ? linked.focus : null}
                               sourceRecipeId={withSource.has(recipe.id) ? recipe.id : null}
                             />
                           </div>
-                          {flag ? (
-                            <p className="flag">
-                              Check: {flag}.{' '}
-                              <Link
-                                href={fixLineHref(recipe.id, line.id, { focus: fix.focus })}
-                                scroll={false}
-                              >
-                                {fix.label}
-                              </Link>
-                            </p>
-                          ) : null}
                         </li>
                       );
                     })}
@@ -267,25 +198,80 @@ export default async function RecipePage({
             </Card>
           ) : null}
         </section>
-      </BatchProvider>
 
-      <section aria-labelledby="steps-heading">
-        <h2 id="steps-heading">Steps</h2>
-        {recipe.steps.length === 0 ? <p className="hint">{VOICE.noneWrittenDown}</p> : null}
-        <CookSteps recipeId={recipe.id} steps={recipe.steps} />
-      </section>
+        {linesToFix !== null && linesToFix.size > 0 ? <FixWithClaude recipeId={recipe.id} /> : null}
 
-      {recipe.notes ? (
-        <section aria-labelledby="notes-heading">
-          <h2 id="notes-heading">Notes</h2>
-          <p className="notes">{recipe.notes}</p>
+        <section aria-labelledby="steps-heading">
+          <h2 id="steps-heading">Steps</h2>
+          {recipe.steps.length === 0 ? <p className="hint">{VOICE.noneWrittenDown}</p> : null}
+          <CookSteps recipeId={recipe.id} steps={recipe.steps} />
         </section>
-      ) : null}
 
-      {withSource.has(recipe.id) ? <SourceDataLink recipeId={recipe.id} /> : null}
-      {withSource.has(recipe.id) || recipe.source_url ? (
-        <ReportImportButton recipeId={recipe.id} />
-      ) : null}
+        <div className="recipe-details">
+          <QuickActions recipeId={recipe.id} status={recipe.status} />
+
+          <div className="pill-row detail-pills">
+            <RolePill role={recipe.role} />
+          </div>
+
+          <CoursePills courses={recipe.courses} />
+
+          {recipe.tags.length > 0 ? (
+            <nav aria-label="Tags">
+              <ul className="pill-row tag-list" role="list">
+                {recipe.tags.map((tag) => (
+                  <li key={tag}>
+                    <Link href={tagHref(tag)} className="pill pill-plain tag-pill">
+                      {tag}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          ) : null}
+
+          <dl className="facts">
+            <div>
+              <dt>Last cooked</dt>
+              <dd>
+                {stats.lastCookedOn
+                  ? `${dateLabel(stats.lastCookedOn)} (${stats.cookCount === 1 ? 'once' : `${stats.cookCount} times`})`
+                  : 'Not yet'}
+              </dd>
+            </div>
+            {source ? (
+              <div>
+                <dt>Source</dt>
+                <dd>
+                  {recipe.source_url && isWebAddress(recipe.source_url) ? (
+                    <a href={recipe.source_url} rel="noopener noreferrer">
+                      {source}
+                    </a>
+                  ) : (
+                    source
+                  )}
+                </dd>
+              </div>
+            ) : null}
+          </dl>
+
+          {recipe.notes ? (
+            <section aria-labelledby="notes-heading">
+              <h2 id="notes-heading">Notes</h2>
+              <p className="notes">{recipe.notes}</p>
+            </section>
+          ) : null}
+
+          <RecipePicture src={pictures.get(recipe.id)} />
+
+          {withSource.has(recipe.id) ? <SourceDataLink recipeId={recipe.id} /> : null}
+          {withSource.has(recipe.id) || recipe.source_url ? (
+            <ReportImportButton recipeId={recipe.id} />
+          ) : null}
+        </div>
+
+        <RecipeActionBar recipeId={recipe.id} hasIngredients={groups.length > 0} />
+      </BatchProvider>
     </Page>
   );
 }
