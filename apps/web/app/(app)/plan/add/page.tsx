@@ -10,6 +10,7 @@ import { dayLabel } from '../../../../lib/plan/format';
 import { isUuid } from '../../../../lib/plan/input';
 import { loadEarlierNotes } from '../../../../lib/plan/notes-history';
 import { suggestNotes } from '../../../../lib/plan/notes';
+import { loadFrozenLeftovers } from '../../../../lib/plan/leftovers-prompt';
 import { loadLeftoverRecipeIds } from '../../../../lib/plan/leftovers';
 import { weekHref } from '../../../../lib/plan/links';
 import { courseForKind, isExtraKind, orderByCourse } from '../../../../lib/plan/meals';
@@ -84,16 +85,21 @@ export default async function AddMealPage({
   const [recipes, courses, suggestions] = await Promise.all([
     listRecipes(filters),
     loadRecipeCourses(),
-    searched || leftoversOnly || frozen
-      ? Promise.resolve([])
-      : loadHouseholdToday().then((today) =>
-          loadSuggestions(
-            today,
-            day,
-            [...taken, ...(entry?.recipeId ? [entry.recipeId] : [])],
-            course,
+    // Frozen leads with recipes whose leftovers were frozen lately (#372).
+    frozen
+      ? searched
+        ? Promise.resolve([])
+        : loadHouseholdToday().then(loadFrozenLeftovers)
+      : searched || leftoversOnly
+        ? Promise.resolve([])
+        : loadHouseholdToday().then((today) =>
+            loadSuggestions(
+              today,
+              day,
+              [...taken, ...(entry?.recipeId ? [entry.recipeId] : [])],
+              course,
+            ),
           ),
-        ),
   ]);
   const ordered = leftoversOnly
     ? offersInOrder(await loadLeftoverRecipeIds(day), recipes.items)
@@ -150,6 +156,7 @@ export default async function AddMealPage({
         hasMore={leftoversOnly ? false : recipes.hasMore || ordered.length > PICK_LIMIT}
         searched={searched}
         suggestions={suggestions}
+        suggestionsTitle={frozen ? 'Frozen leftovers' : undefined}
         slot={slot}
         query={filters.q}
         leftoversOnly={leftoversOnly}

@@ -3,6 +3,7 @@ import {
   parseAddExtraInput,
   parseAddInput,
   parseBatchInput,
+  parseLeftoversInput,
   parseRemoveInput,
   parseSwapInput,
 } from './input';
@@ -91,6 +92,18 @@ describe('parseSwapInput', () => {
     [{ swap: ENTRY }, false],
   ])('%j gives ok %s', (fields, ok) => {
     expect(parseSwapInput(form(fields)).ok).toBe(ok);
+  });
+});
+
+describe('parseLeftoversInput', () => {
+  it.each([
+    [{ entry_id: ENTRY, on: '2026-11-28' }, true],
+    [{ entry_id: ENTRY, on: '2026-02-30' }, false],
+    [{ entry_id: ENTRY, on: '' }, false],
+    [{ entry_id: 'nope', on: '2026-11-28' }, false],
+    [{ on: '2026-11-28' }, false],
+  ])('%j gives ok %s', (fields, ok) => {
+    expect(parseLeftoversInput(form(fields)).ok).toBe(ok);
   });
 });
 

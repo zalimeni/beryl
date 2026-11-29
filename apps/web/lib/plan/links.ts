@@ -39,3 +39,11 @@ export function kindHref(date: string, slot: string, query = '', all = false): s
   if (all) params.set('all', '1');
   return `/plan/add?${params.toString()}`;
 }
+
+/** The id of the leftovers prompt on the week page. */
+export const LEFTOVERS_ANCHOR = 'leftovers';
+
+/** The week of a cooked meal with the "Leftovers?" prompt open for it (#372). */
+export function leftoversHref(date: string, entryId: string): string {
+  return `/plan?${new URLSearchParams({ week: date, leftovers: entryId }).toString()}#${LEFTOVERS_ANCHOR}`;
+}

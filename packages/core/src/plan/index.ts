@@ -24,3 +24,14 @@ export {
   rankOptions,
   type OptionCandidate,
 } from './options';
+export {
+  frozenOfferFrom,
+  FROZEN_OFFER_MONTHS,
+  householdSize,
+  leftoverDays,
+  leftoversAnswered,
+  nextFreeDay,
+  shouldAskLeftovers,
+  type AskInput,
+  type AskSlot,
+} from './leftovers';

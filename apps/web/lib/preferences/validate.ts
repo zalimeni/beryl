@@ -198,6 +198,8 @@ const householdSchema = z.object({
       }),
   ),
   recencyWindowDays: requiredWholeNumber('Recency window', 1),
+  // A checkbox: present ('on') when ticked, missing when not.
+  askLeftovers: z.preprocess((value) => value === 'on' || value === 'true', z.boolean()),
   stockCheckDays: z.preprocess(
     orEmpty,
     z
@@ -236,6 +238,7 @@ export const HOUSEHOLD_FIELDS = [
   'optionCount',
   'recencyWindowDays',
   'stockCheckDays',
+  'askLeftovers',
 ] as const;
 
 export function parseHouseholdForm(input: Input): ParseResult<HouseholdSettingsInput> {
