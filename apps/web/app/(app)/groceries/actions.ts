@@ -11,6 +11,7 @@ import {
   setLineKinds,
 } from '../../../lib/groceries/review';
 import {
+  lineKindResult,
   parseLineKind,
   parseRemoveLine,
   parseRestore,
@@ -183,14 +184,12 @@ export async function setKindForRecipe(raw: unknown): Promise<FixResult> {
   const parsed = parseLineKind(raw);
   if (!parsed.ok) return { status: 'error', message: parsed.message };
   const { recipeId, lines, kind } = parsed.value;
+  let result: FixResult;
   try {
     const changed = await setLineKinds(recipeId, lines, kind);
-    if (changed === 0) {
-      return {
-        status: 'error',
-        message: 'That line has changed or is gone. Reload the page and try again.',
-      };
-    }
+    result = lineKindResult(changed, lines.length, kind === null);
+    // Nothing changed: nothing to refresh.
+    if (result.status === 'error') return result;
   } catch (error) {
     console.error('groceries: set line kind failed', {
       code: (error as { cause?: { code?: string } }).cause?.code,
@@ -199,7 +198,7 @@ export async function setKindForRecipe(raw: unknown): Promise<FixResult> {
   }
   revalidatePath(REVIEW_PATH);
   revalidatePath(`/recipes/${recipeId}`);
-  return { status: 'ok', message: 'Saved for this recipe.' };
+  return result;
 }
 
 /**
@@ -219,6 +218,7 @@ export async function removeLineFromRecipe(raw: unknown): Promise<FixResult> {
     status: 'ok',
     message: 'Removed from the recipe.',
     undoText: removed.value.undoText,
+    removed: removed.value.removed,
     recipeId,
   };
 }
@@ -228,7 +228,11 @@ export async function undoRemoveLine(raw: unknown): Promise<FixResult> {
   await requireRole(RECIPE_EDITOR_ROLES);
   const parsed = parseRestore(raw);
   if (!parsed.ok) return { status: 'error', message: parsed.message };
-  const restored = await restoreRecipeLines(parsed.value.recipeId, parsed.value.text);
+  const restored = await restoreRecipeLines(
+    parsed.value.recipeId,
+    parsed.value.text,
+    parsed.value.removed,
+  );
   if (!restored.ok) return { status: 'error', message: restored.message };
   revalidatePath(REVIEW_PATH);
   revalidatePath(`/recipes/${parsed.value.recipeId}`);

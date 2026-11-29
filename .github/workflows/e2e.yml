@@ -26,6 +26,10 @@ jobs:
       github.event.deployment_status.environment == 'Preview'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # The bypass secret should live in this environment, with a required
+    # reviewer (docs/testing.md). Until the owner moves it, the repository
+    # secret is used as before.
+    environment: e2e
     env:
       # Values pass through the environment, never into the script text.
       E2E_BASE_URL: ${{ github.event.deployment_status.target_url }}

@@ -219,6 +219,12 @@
   overflow-wrap: anywhere;
 }
 
+.kind-marker {
+  color: var(--muted);
+  font-size: var(--text-small);
+  font-weight: 700;
+}
+
 .ingredients li:first-child {
   border-top: 0;
 }
