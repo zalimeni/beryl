@@ -49,7 +49,9 @@ import {
 } from './draft.ts';
 import {
   alreadySavedSummary,
+  askedSummary,
   failureItemSummary,
+  replacedSummary,
   savedSummary,
   TO_FIX_SUMMARY,
   type RecipesFailReason,
@@ -75,6 +77,8 @@ export type RecipesFunction =
   | 'recipes_catalog'
   | 'recipes_save_recipe'
   | 'recipes_record_import'
+  | 'recipes_replace_recipe'
+  | 'recipes_ask_replace'
   | 'recipes_save_source'
   | 'recipes_record_failure';
 
@@ -295,6 +299,19 @@ interface SavedRecipe {
   already: boolean;
 }
 
+/** A recipe already saved with the shared link, and whether a person has edited it. */
+interface ExistingRecipe {
+  id: string;
+  title: string;
+  edited: boolean;
+}
+
+function isExistingRecipe(data: unknown): data is ExistingRecipe {
+  if (typeof data !== 'object' || data === null) return false;
+  const { id, title, edited } = data as Record<string, unknown>;
+  return typeof id === 'string' && typeof title === 'string' && typeof edited === 'boolean';
+}
+
 function isSavedRecipe(data: unknown): data is SavedRecipe {
   if (typeof data !== 'object' || data === null) return false;
   const { id, title, already } = data as Record<string, unknown>;
@@ -510,6 +527,104 @@ function savedResponse(saved: SavedRecipe): Response {
   });
 }
 
+function askedResponse(existing: ExistingRecipe): Response {
+  return json(200, {
+    ok: true,
+    result: 'asked',
+    summary: askedSummary(existing.title),
+    recipe_id: existing.id,
+  });
+}
+
+/**
+ * The shared link is already saved. A recipe that nobody edited is replaced
+ * with a fresh read of the page. An edited one is kept, and a To fix item
+ * asks whether to replace it. A page that cannot be read now, or shows only
+ * a preview, changes nothing: the answer is "already saved".
+ */
+async function shareOfSaved(
+  hash: string,
+  request: RecipesRequest,
+  link: InstagramPostLink | null,
+  variants: readonly string[],
+  existing: ExistingRecipe,
+  deps: RecipesDeps,
+): Promise<Response> {
+  const already = (title: string) => savedResponse({ ...existing, title, already: true });
+  if (existing.edited) {
+    await call(
+      'recipes_ask_replace',
+      { device_token_hash: hash, recipe_id: existing.id, url: storedAddress(request.url) },
+      deps,
+    );
+    return askedResponse(existing);
+  }
+
+  const reading =
+    link === null ? await readPage(request.url, deps) : await readInstagram(link, request, deps);
+  if (reading.kind === 'none' || reading.partial) return already(existing.title);
+  const checked = checkDraft(reading.draft);
+  if (!checked.ok) return already(existing.title);
+  const catalog = await call('recipes_catalog', { device_token_hash: hash }, deps);
+  if (!isCatalog(catalog)) {
+    deps.logError('recipes catalog returned an unexpected shape', {});
+    throw new RequestError('server_error');
+  }
+  const rows = ingredientRows(checked.ingredientsText, buildCatalogIndex(catalog));
+  if (rows.length > DRAFT_LIMITS.ingredientLines) return already(existing.title);
+
+  const address = link?.url ?? reading.draft.sourceUrl ?? request.url;
+  const replaced = await deps.rpc('recipes_replace_recipe', {
+    device_token_hash: hash,
+    recipe_id: existing.id,
+    source_urls: variants,
+    recipe: checked.recipe,
+    ingredients: rows,
+    source_url: sourceAddress(address),
+    source_content: sourceContent(reading.source, deps),
+  });
+  if (!replaced.ok && replaced.code === SQLSTATE.outsideLimits) return already(existing.title);
+  if (!replaced.ok) rpcFailure('recipes_replace_recipe', replaced.code, deps);
+  const outcome = replaced.data as { title?: unknown; result?: unknown } | null;
+  const title = typeof outcome?.title === 'string' ? outcome.title : existing.title;
+  if (outcome?.result === 'asked') return askedResponse({ ...existing, title });
+  if (outcome?.result === 'replaced') {
+    return json(200, {
+      ok: true,
+      result: 'replaced',
+      summary: replacedSummary(title),
+      recipe_id: existing.id,
+    });
+  }
+  if (outcome?.result !== 'unchanged') {
+    deps.logError('recipes replace returned an unexpected shape', {});
+    throw new RequestError('server_error');
+  }
+  return already(title);
+}
+
+/** The page's source data for a replace, or null when it cannot be read or is empty. */
+function sourceContent(makeContent: () => string, deps: RecipesDeps): string | null {
+  try {
+    const content = makeContent().slice(0, RECIPES_LIMITS.source);
+    return content.trim() === '' ? null : content;
+  } catch (error) {
+    deps.logError('recipes read source threw', {
+      error: error instanceof Error ? error.name : 'unknown',
+    });
+    return null;
+  }
+}
+
+/** The address as stored with a source, or null when it cannot be cleaned. */
+function sourceAddress(address: string): string | null {
+  try {
+    return storedAddress(address);
+  } catch {
+    return null;
+  }
+}
+
 async function saveShared(
   hash: string,
   request: RecipesRequest,
@@ -527,12 +642,11 @@ async function saveShared(
   );
   const existing = (begun as { existing?: unknown } | null)?.existing ?? null;
   if (existing !== null) {
-    const found: unknown = typeof existing === 'object' ? { ...existing, already: true } : existing;
-    if (!isSavedRecipe(found)) {
+    if (!isExistingRecipe(existing)) {
       deps.logError('recipes begin returned an unexpected shape', {});
       throw new RequestError('server_error');
     }
-    return savedResponse(found);
+    return shareOfSaved(hash, request, link, variants, existing, deps);
   }
 
   const reading =
