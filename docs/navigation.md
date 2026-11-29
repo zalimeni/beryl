@@ -33,7 +33,7 @@ Issues: #82, #94, #98, #99.
 The More page (`/settings`) is static. It reads no data and makes no role lookup, so every row is in the first paint, for every signed-in person, with no `Suspense` and no placeholder. The sections are fixed, in this order:
 
 1. **Household:** Members, Household, Preferences.
-2. **Catalog:** Ingredients (#378), Recipe pictures (#336, admins).
+2. **Catalog:** Ingredients (#378).
 3. **Devices:** Devices.
 4. **App:** Appearance, About Beryl, Feedback (#339). Feedback is for every member to open: an admin sees and triages all of it, and an editor sees what they sent.
 5. **Account:** Account, then Sign out as the last item, in its own wrapper with bottom spacing above the tab bar.
