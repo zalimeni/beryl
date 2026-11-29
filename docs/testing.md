@@ -17,6 +17,20 @@ The browser tests never touch production. They run against a Vercel preview that
 
 The workflow skips, and passes, with a notice while the `VERCEL_AUTOMATION_BYPASS_SECRET` repository secret is not set.
 
+### Forks
+
+For `deployment_status`, GitHub takes the workflow file from the deployed commit. So a pull request from a fork that Vercel builds could carry its own `e2e.yml`, `package.json` scripts, or tests, and try to read the bypass secret. The secret opens every protected deployment of the project.
+
+**Workflow code is not a control.** A fork can edit any check in a workflow, so none is used. The only controls are on the server side:
+
+1. **Environment secrets with a required reviewer.** The job declares `environment: e2e`. Once `VERCEL_AUTOMATION_BYPASS_SECRET` is an environment secret, GitHub releases it only after the reviewer approves. A fork workflow that does not name the environment cannot read it.
+2. **Vercel Git Fork Protection**, so fork commits do not deploy without approval.
+3. **A ruleset on `main`.**
+
+The wider exposure (a fork commit with a `deployment_status` event reaching repository-level secrets and a write token) is tracked in #408. Playwright traces in artifacts are tracked in #409.
+
+Until the owner moves the secret into the environment (see the owner steps), behaviour is unchanged and the repository secret is used. While the repository is private, only our own branches deploy.
+
 ## The seed
 
 `supabase/seed.sql` adds synthetic data only:
@@ -88,8 +102,10 @@ An agent in a cloud session can run the same commands. Put the secret in the ses
 1. **Supabase dashboard:** turn on Branching for the GitHub integration, so each pull request gets a preview branch. Check that production is not seeded when a branch merges.
 2. **Supabase dashboard:** connect the Vercel integration so previews get the branch keys. Check that Auth on preview branches allows email and password sign-in.
 3. **Vercel:** in the project's Deployment Protection settings, create a Protection Bypass for Automation secret.
-4. **GitHub:** add that secret to the repository's Actions secrets as `VERCEL_AUTOMATION_BYPASS_SECRET`.
-5. Optional, for agents in a cloud session: set the same secret in the session environment.
+4. **GitHub, environments:** under Settings, Environments, create `e2e` and `fixtures`. On each, set the required reviewer to the owner and leave "Prevent self-review" off.
+5. **GitHub, secrets:** move `VERCEL_AUTOMATION_BYPASS_SECRET` into `e2e`. Move `FIXTURE_CAPTURE_URLS`, `FIXTURE_EXPORT_DATABASE_URL`, and `FIXTURE_EXPORT_DATABASE_CA` into `fixtures`. Then delete all four repository-level secrets. Rotate the bypass secret in Vercel after the merge. Until you move them, behaviour is unchanged.
+6. **GitHub, Vercel, rules:** turn on Vercel Git Fork Protection, and add a ruleset on `main`.
+7. Optional, for agents in a cloud session: set the same secret in the session environment.
 
 Cost: a preview branch bills by the hour while it exists. Branches pause or go when the pull request closes.
 

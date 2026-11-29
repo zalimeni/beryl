@@ -60,6 +60,7 @@ The list is a JSON array of `{ "url", "category", "style" }`. A `category` or `s
 GitHub prints the value of a variable in a step's `env` header in the run log. Two things keep the list private:
 
 - A secret with the same name is masked in logs. The workflow prefers the secret when both exist.
+- The job declares `environment: fixtures`. Put the secret `FIXTURE_CAPTURE_URLS` in that environment, with the owner as required reviewer, and delete any repository-level copy. Until it is moved, behaviour is unchanged. See "Forks" in `docs/testing.md`.
 - Delete the workflow run after use. This also deletes its logs.
 
 **Delete the variable (or secret) and the run when the capture is done.**
