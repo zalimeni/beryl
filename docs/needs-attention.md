@@ -202,6 +202,16 @@ This marks the item as resolved. It records who and when. The item leaves the op
 
 Each item in "Recently resolved" has a "Reopen" button. It clears who resolved it and when. The item goes back to the open list, and the count on the tab goes up.
 
+## Fix with Claude
+
+Issue: #467 (part of #27). A "Fix with Claude" button sits under the "To fix" heading and, on a recipe that has lines in `lines_to_fix`, under the quick actions. It uses the owner's Claude subscription, through the Beryl connector. The app makes no AI call and sends no recipe text.
+
+- **The button copies a fixed prompt** and shows "Copied. Paste it into Claude." with an "Open Claude" link. If the clipboard is not available, the prompt shows in a box to copy by hand. The prompt tells Claude to use the Beryl connector, read the open lines with `get_fix_queue` (all of them, or one recipe's), propose an amount, unit, ingredient, and note for each, show a table, and save with `fix_lines` only when the person says OK. The builder is `apps/web/lib/fix-with-claude/prompt.ts`; the button is `components/fix-with-claude/`.
+- **The link is not prefilled yet.** Anthropic's help pages document prefill links only for the desktop app (`claude://claude.ai/new?q=`) and Claude Code, not for a chat opened from a web link on a phone (checked 29 Nov 2026). `PREFILL_LINK_ENABLED` is off, so "Open Claude" opens `https://claude.ai/new` and the prompt comes from the clipboard. To try the prefill (`https://claude.ai/new?q=<encoded prompt>`), turn the constant on and test it on an iPhone.
+- **The lines are the ones in To fix** (`lines_to_fix`): new wordings stay in "New ingredients", and a line that was fixed or never flagged is refused. Saved lines leave the list the same way as after the Fix line sheet.
+- **Same rules as the sheet.** `fix_lines` checks the amount, unit, ingredient, and note with the sheet's rules, rebuilds the line text and item, records a `fixed_reading` correction with the first reading from the current parser, and clears the flag. A test in `apps/web/lib/corrections/connector-parity.test.ts` compares the two. It cannot create catalog ingredients: a name must already be in the catalog (name or alias), or Claude leaves the line for "New ingredients".
+- **Needs the connector.** The person must have added Beryl in Claude (see [Connector](connector.md#add-the-connector-in-claude-owner)).
+
 ## The tab and its count
 
 The count is on the Recipes tab in the main bar, and on the To fix sub tab inside it. The Import tab has none: the list it once showed now lives under Recipes (#357). See [Navigation](navigation.md) for how the tabs work. The tabs are for admins and editors. Each shows a small count: recipes that need a check (a flagged line or a missing part), plus open items. A recipe counts once, whatever its lines. The new wordings themselves are not counted, only the recipes that use them (see [One rule for the marker and the badge](#one-rule-for-the-marker-and-the-badge)). There is no count when it is zero. The count has hidden text for screen readers, such as "3 items". It is not shown by colour alone.

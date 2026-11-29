@@ -10,7 +10,7 @@ Project documentation. Put investigation notes in `docs/spikes/`. The top-level 
 - [Install](install.md): add Beryl to an iPhone Home Screen, and the share-sheet Shortcut that sends it a recipe link.
 - [Configuration](configuration.md): environment variables, where to set them, and the no-values-in-the-repo rule.
 - [Sign-in and roles](auth.md): how people sign in, what each role may do, and how to set up a new deployment.
-- [Connector](connector.md): the read-only MCP server for Claude (endpoint, tools, limits, how to add it), the OAuth consent page at `/oauth/consent`, who may approve, the safety checks, and the Supabase Auth settings the owner must set.
+- [Connector](connector.md): the MCP server (read tools, and `fix_lines` for To fix) for Claude (endpoint, tools, limits, how to add it), the OAuth consent page at `/oauth/consent`, who may approve, the safety checks, and the Supabase Auth settings the owner must set.
 - [Connector threat model](connector-threats.md): untrusted stored text, which tools return it, what an injected instruction could do, and the mitigations.
 - [Ingredient parsing](ingredient-parsing.md): what the parser returns, the flag reasons, how to extend it, and the measured accuracy.
 - [Ingredient catalog](ingredient-catalog.md): the starter catalog migration, the naming and alias rules, the buy-as kinds, why it is safe on a database with rows, the cleanup page under More (Ingredients), and its effect on flagged lines.
