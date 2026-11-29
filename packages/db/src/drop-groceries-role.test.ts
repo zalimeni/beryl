@@ -169,7 +169,7 @@ describe('after the migration', () => {
       [
         'grocery_sync_pull_v2(text,integer)',
         'grocery_sync_push_v2(text,text,jsonb,jsonb)',
-        'recipes_ask_replace(text,uuid,text[])',
+        'recipes_ask_replace(text,uuid,text[],text)',
         'recipes_begin(text,text[])',
         'recipes_catalog(text)',
         'recipes_record_failure(text,text,text,text,text)',

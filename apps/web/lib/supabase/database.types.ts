@@ -1750,6 +1750,7 @@ export type Database = {
       recipes_ask_replace: {
         Args: {
           device_token_hash: string;
+          page_hash?: string;
           recipe_id: string;
           source_urls: string[];
         };
@@ -1776,10 +1777,11 @@ export type Database = {
       };
       recipes_file_replace_item: {
         Args: {
+          p_page_hash?: string;
           p_recipe_id: string;
           p_url: string;
         };
-        Returns: boolean;
+        Returns: string;
       };
       recipes_record_failure: {
         Args: {

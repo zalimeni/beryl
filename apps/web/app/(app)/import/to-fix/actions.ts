@@ -17,6 +17,7 @@ import {
 import { REPLACE_ITEM_MESSAGES, replaceTarget } from '../../../../lib/attention/replace-item';
 import { loadReplaceItem } from '../../../../lib/attention/replace-item-db';
 import { replaceSavedFromPage } from '../../../../lib/recipes/import/replace-saved';
+import type { Json } from '../../../../lib/supabase/database.types';
 import { RECIPE_EDITOR_ROLES } from '../../../../lib/recipes/access';
 import { buildIndex } from '../../../../lib/recipes/build-rows';
 import { createRecipesClient } from '../../../../lib/recipes/db';
@@ -154,7 +155,20 @@ export async function keepMineAction(_prev: FormState, formData: FormData): Prom
   const input = parseForm('item', formData);
   if (!input.ok) return failure(input.message);
 
-  const result = await resolveItem(input.data.id, member.userId);
+  // Note on the item that it was kept, so a later share of the same page stays quiet.
+  let detail: Json;
+  try {
+    const row = await loadReplaceItem(input.data.id);
+    if (row === null || row.resolved_at !== null) return failure(REPLACE_ITEM_MESSAGES.gone);
+    const old = row.detail;
+    const base = typeof old === 'object' && old !== null && !Array.isArray(old) ? old : {};
+    detail = { ...(base as Record<string, Json>), resolution: 'kept' };
+  } catch {
+    console.error('load kept item failed');
+    return failure('Something went wrong. Try again.');
+  }
+
+  const result = await resolveItem(input.data.id, member.userId, detail);
   if (!result.ok) return failure(result.message);
   refresh();
   return success(REPLACE_ITEM_MESSAGES.kept);
