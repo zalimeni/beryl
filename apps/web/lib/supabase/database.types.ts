@@ -1572,6 +1572,14 @@ export type Database = {
         };
         Returns: undefined;
       };
+      grocery_basket_send: {
+        Args: {
+          p_basket_batches: number[];
+          p_basket_ids: string[];
+          p_lines: Json;
+        };
+        Returns: Json;
+      };
       grocery_format_notes: {
         Args: {
           p_titles: string[];

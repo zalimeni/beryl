@@ -41,7 +41,7 @@ comment on table public.grocery_basket is
 comment on column public.grocery_basket.batch is
   'How many times the recipe is made: 0.5, 1, 2, 3, or 4. The same values as plan_entries.batch.';
 comment on column public.grocery_basket.added_at is
-  'When the recipe was added or last re-added. Set by the database; no API role may write it.';
+  'When the recipe was first added. Adding it again changes only its batch. Set by the database; no API role may write it.';
 comment on column public.grocery_basket.added_by is
   'The member who added it. Set by the database to the caller. Null when that member is gone.';
 
@@ -74,6 +74,104 @@ create policy grocery_basket_update_admin_editor on public.grocery_basket
 create policy grocery_basket_delete_admin_editor on public.grocery_basket
   for delete to authenticated
   using ((select public.current_member_role()) in ('admin', 'editor'));
+
+-- ---------------------------------------------------------------------
+-- The cap: at most 50 recipes
+-- ---------------------------------------------------------------------
+
+-- 50 is the most that the review takes (SEND_RECIPES_LIMIT). The app checks
+-- first; this makes the limit hold for any caller. A row that only changes
+-- the batch of a recipe already in the basket (an upsert) is not a new
+-- recipe, so it passes. The advisory lock keeps two inserts at the same
+-- moment from both passing. Security invoker: members see every row.
+create function public.grocery_basket_cap()
+returns trigger
+language plpgsql
+volatile
+set search_path = ''
+as $$
+begin
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended('public.grocery_basket_cap', 0));
+  if exists (select 1 from public.grocery_basket as b where b.recipe_id = new.recipe_id) then
+    return new;
+  end if;
+  if (select pg_catalog.count(*) from public.grocery_basket) >= 50 then
+    raise exception 'The basket is full. Review and send it first.'
+      using errcode = 'P0001';
+  end if;
+  return new;
+end;
+$$;
+
+revoke execute on function public.grocery_basket_cap() from public, anon, authenticated, service_role;
+
+create trigger grocery_basket_cap
+  before insert on public.grocery_basket
+  for each row execute function public.grocery_basket_cap();
+
+-- ---------------------------------------------------------------------
+-- grocery_basket_send: claim the basket rows and send, in one transaction
+-- ---------------------------------------------------------------------
+
+-- Two phones that send the same basket must not both send it. The caller
+-- passes the id and batch of each basket row it reviewed. The function
+-- deletes exactly those rows, and refuses if any is gone (another phone sent
+-- it, or took it out) or has a new batch (the recipe was added again at
+-- another batch since the page loaded). Only then does it call
+-- grocery_queue_send in the same transaction, so a failed send puts the rows
+-- back (rollback) and a second send of the same rows queues nothing.
+--
+-- Security invoker, on purpose: the delete runs under the caller's row-level
+-- security (admins and editors only; anyone else deletes nothing and is
+-- refused), and grocery_queue_send, which is security definer and checks the
+-- member itself, is granted to authenticated. The function needs no right of
+-- its own. It takes the same advisory lock as grocery_queue_send and
+-- reset_household_data first, so lock order is the same everywhere.
+create function public.grocery_basket_send(
+  p_lines jsonb,
+  p_basket_ids uuid[],
+  p_basket_batches numeric[]
+)
+returns jsonb
+language plpgsql
+volatile
+set search_path = ''
+as $$
+declare
+  v_claimed integer;
+begin
+  if p_basket_ids is null
+     or p_basket_batches is null
+     or pg_catalog.cardinality(p_basket_ids) = 0
+     or pg_catalog.cardinality(p_basket_ids) > 50
+     or pg_catalog.cardinality(p_basket_ids) <> pg_catalog.cardinality(p_basket_batches) then
+    raise exception 'The basket rows are not valid.' using errcode = '22023';
+  end if;
+
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended('public.grocery_queue_send', 0));
+
+  delete from public.grocery_basket as b
+  using unnest(p_basket_ids, p_basket_batches) as t(id, batch)
+  where b.id = t.id and b.batch = t.batch;
+  get diagnostics v_claimed = row_count;
+
+  if v_claimed <> pg_catalog.cardinality(p_basket_ids) then
+    raise exception 'The basket changed. Sent from another phone. Reload the page.'
+      using errcode = 'P0001';
+  end if;
+
+  return public.grocery_queue_send(p_lines);
+end;
+$$;
+
+comment on function public.grocery_basket_send(jsonb, uuid[], numeric[]) is
+  'Deletes the given basket rows (id and batch must match) and calls grocery_queue_send in the same transaction. Raises P0001 when any row is gone or changed, so a basket is sent once. Security invoker.';
+
+revoke execute on function public.grocery_basket_send(jsonb, uuid[], numeric[])
+  from public, anon, service_role;
+grant execute on function public.grocery_basket_send(jsonb, uuid[], numeric[]) to authenticated;
 
 -- ---------------------------------------------------------------------
 -- reset_household_data: also delete the basket
