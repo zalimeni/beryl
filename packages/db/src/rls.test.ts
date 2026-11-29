@@ -685,10 +685,12 @@ describe('claim_first_admin()', () => {
 // Add recipes (issue #152). grocery-sync.test.ts and add-recipes.test.ts check
 // those paths.
 const SERVICE_FUNCTIONS = [
+  'recipes_ask_replace',
   'recipes_begin',
   'recipes_catalog',
   'recipes_record_failure',
   'recipes_record_import',
+  'recipes_replace_recipe',
   'recipes_save_recipe',
   'recipes_save_source',
   'grocery_sync_pull',

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   alreadySavedSummary,
+  askedSummary,
+  replacedSummary,
   failureItemSummary,
   savedSummary,
   summaryTitle,
@@ -25,6 +27,11 @@ describe('summaries', () => {
   it.each([
     [savedSummary('Soup'), 'Beryl: saved "Soup" to try.'],
     [alreadySavedSummary('Soup'), 'Beryl: "Soup" is already saved.'],
+    [replacedSummary('Soup'), 'Beryl: updated "Soup" from the page.'],
+    [
+      askedSummary('Soup'),
+      'Beryl: "Soup" is already saved, and you have changed it. Replace or keep it in To fix.',
+    ],
     [TO_FIX_SUMMARY, 'Beryl: no recipe found. The link is in To fix.'],
     [failureItemSummary('no-recipe', true), 'A shared Instagram post had no recipe we could read.'],
     [failureItemSummary('blocked', false), 'A shared link had no recipe we could read.'],

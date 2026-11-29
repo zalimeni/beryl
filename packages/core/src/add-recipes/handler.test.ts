@@ -62,6 +62,11 @@ const DEFAULT_ANSWERS: Required<Answers> = {
   recipes_record_import: { ok: true, data: null },
   recipes_save_source: { ok: true, data: null },
   recipes_record_failure: { ok: true, data: { recorded: true } },
+  recipes_replace_recipe: {
+    ok: true,
+    data: { id: RECIPE_ID, title: 'Lentil soup', result: 'replaced' },
+  },
+  recipes_ask_replace: { ok: true, data: { recorded: true } },
 };
 
 function setup(fetched: FetchResult | ((url: string) => FetchResult), answers: Answers = {}) {
@@ -174,7 +179,10 @@ describe('a recipe link', () => {
 
   it('does not keep a source for a recipe that was already saved', async () => {
     const { handler, calls } = setup(page(RECIPE_PAGE), {
-      recipes_begin: { ok: true, data: { existing: { id: RECIPE_ID, title: 'Old soup' } } },
+      recipes_begin: {
+        ok: true,
+        data: { existing: { id: RECIPE_ID, title: 'Old soup', edited: true } },
+      },
     });
     await handler(post({ url: PAGE_URL }));
     expect(fnsOf(calls)).not.toContain('recipes_save_source');
@@ -210,7 +218,10 @@ describe('a recipe link', () => {
 
   it('does not log a recipe that was already saved', async () => {
     const { handler, calls } = setup(page(RECIPE_PAGE), {
-      recipes_begin: { ok: true, data: { existing: { id: RECIPE_ID, title: 'Old soup' } } },
+      recipes_begin: {
+        ok: true,
+        data: { existing: { id: RECIPE_ID, title: 'Old soup', edited: true } },
+      },
     });
     await handler(post({ url: PAGE_URL }));
     expect(fnsOf(calls)).not.toContain('recipes_record_import');
@@ -222,16 +233,6 @@ describe('a recipe link', () => {
     const begin = argsOf(calls, 'recipes_begin')!;
     expect(begin.device_token_hash).toMatch(/^[0-9a-f]{64}$/);
     expect(begin.source_urls).toEqual([PAGE_URL, `${PAGE_URL}/`]);
-  });
-
-  it('answers "already saved" without fetching when the link is saved', async () => {
-    const { handler, fetchedUrls } = setup(page(RECIPE_PAGE), {
-      recipes_begin: { ok: true, data: { existing: { id: RECIPE_ID, title: 'Lentil soup' } } },
-    });
-    const body = await read(await handler(post({ url: PAGE_URL })));
-    expect(body).toMatchObject({ result: 'already_saved', recipe_id: RECIPE_ID });
-    expect(body.summary).toBe('Beryl: "Lentil soup" is already saved.');
-    expect(fetchedUrls).toEqual([]);
   });
 
   it('reports a recipe the save found by its page address', async () => {
@@ -254,6 +255,145 @@ describe('a recipe link', () => {
     const response = await handler(post({ text: `Look at this ${PAGE_URL} later` }));
     expect(response.status).toBe(200);
     expect(fetchedUrls).toEqual([PAGE_URL]);
+  });
+});
+
+const saved = (edited: boolean): Answers => ({
+  recipes_begin: {
+    ok: true,
+    data: { existing: { id: RECIPE_ID, title: 'Lentil soup', edited } },
+  },
+});
+
+describe('a link that is already saved', () => {
+  it('replaces a recipe nobody edited, with the page read again', async () => {
+    const { handler, calls, fetchedUrls } = setup(page(RECIPE_PAGE), saved(false));
+    const response = await handler(post({ url: PAGE_URL }));
+    expect(response.status).toBe(200);
+    const body = await read(response);
+    expect(body).toMatchObject({ ok: true, result: 'replaced', recipe_id: RECIPE_ID });
+    expect(body.summary).toBe('Beryl: updated "Lentil soup" from the page.');
+    expect(fetchedUrls).toEqual([PAGE_URL]);
+    expect(fnsOf(calls)).toEqual(['recipes_begin', 'recipes_catalog', 'recipes_replace_recipe']);
+    const args = argsOf(calls, 'recipes_replace_recipe')!;
+    expect(args).toMatchObject({
+      recipe_id: RECIPE_ID,
+      source_urls: [PAGE_URL, `${PAGE_URL}/`],
+      source_url: PAGE_URL,
+    });
+    expect(args.device_token_hash).toMatch(/^[0-9a-f]{64}$/);
+    expect(args.recipe).toMatchObject({ title: 'Lentil soup', source_url: PAGE_URL });
+    expect(args.ingredients).toHaveLength(3);
+    expect(String(args.source_content)).toContain('red lentils');
+  });
+
+  it('does not save a new recipe or log a new import itself', async () => {
+    const { handler, calls } = setup(page(RECIPE_PAGE), saved(false));
+    await handler(post({ url: PAGE_URL }));
+    expect(fnsOf(calls)).not.toContain('recipes_save_recipe');
+    expect(fnsOf(calls)).not.toContain('recipes_record_import');
+    expect(fnsOf(calls)).not.toContain('recipes_save_source');
+  });
+
+  it('asks about an edited recipe without fetching the page', async () => {
+    const { handler, calls, fetchedUrls } = setup(page(RECIPE_PAGE), saved(true));
+    const body = await read(await handler(post({ url: `${PAGE_URL}#top` })));
+    expect(body).toMatchObject({ ok: true, result: 'asked', recipe_id: RECIPE_ID });
+    expect(body.summary).toBe(
+      'Beryl: "Lentil soup" is already saved, and you have changed it. Replace or keep it in To fix.',
+    );
+    expect(fetchedUrls).toEqual([]);
+    expect(fnsOf(calls)).toEqual(['recipes_begin', 'recipes_ask_replace']);
+    expect(argsOf(calls, 'recipes_ask_replace')).toMatchObject({
+      recipe_id: RECIPE_ID,
+      source_urls: [PAGE_URL, `${PAGE_URL}/`],
+    });
+    expect(argsOf(calls, 'recipes_ask_replace')).not.toHaveProperty('url');
+  });
+
+  it('treats a recipe that turned out edited as asked', async () => {
+    const { handler } = setup(page(RECIPE_PAGE), {
+      ...saved(false),
+      recipes_replace_recipe: {
+        ok: true,
+        data: { id: RECIPE_ID, title: 'Lentil soup', result: 'asked' },
+      },
+    });
+    expect(await read(await handler(post({ url: PAGE_URL })))).toMatchObject({ result: 'asked' });
+  });
+
+  it('answers "already saved" when the page is unchanged', async () => {
+    const { handler } = setup(page(RECIPE_PAGE), {
+      ...saved(false),
+      recipes_replace_recipe: {
+        ok: true,
+        data: { id: RECIPE_ID, title: 'Lentil soup', result: 'unchanged' },
+      },
+    });
+    const body = await read(await handler(post({ url: PAGE_URL })));
+    expect(body).toMatchObject({ result: 'already_saved', recipe_id: RECIPE_ID });
+    expect(body.summary).toBe('Beryl: "Lentil soup" is already saved.');
+  });
+
+  it.each([
+    ['a page with no recipe', page(PLAIN_PAGE)],
+    ['a page that cannot be fetched', { ok: false, failure: { kind: 'timeout' } } as FetchResult],
+  ])('keeps the recipe when it gets %s', async (_name, fetched) => {
+    const { handler, calls } = setup(fetched, saved(false));
+    const body = await read(await handler(post({ url: PAGE_URL })));
+    expect(body).toMatchObject({ result: 'already_saved', recipe_id: RECIPE_ID });
+    expect(fnsOf(calls)).not.toContain('recipes_replace_recipe');
+  });
+
+  it('keeps the recipe when the database refuses the new values as outside its limits', async () => {
+    const { handler } = setup(page(RECIPE_PAGE), {
+      ...saved(false),
+      recipes_replace_recipe: { ok: false, code: '22023' },
+    });
+    expect(await read(await handler(post({ url: PAGE_URL })))).toMatchObject({
+      result: 'already_saved',
+    });
+  });
+
+  it.each([
+    ['untouched', false],
+    ['edited', true],
+  ])(
+    'never replaces or asks for an Instagram post (%s), even with shared text',
+    async (_n, edited) => {
+      const { handler, calls } = setup(page(LOGIN_PAGE, POST_URL), saved(edited));
+      const body = await read(
+        await handler(
+          post({ url: POST_URL, text: `${CAPTION}\n${POST_URL}`, text_source: 'share' }),
+        ),
+      );
+      expect(body).toMatchObject({ result: 'already_saved', recipe_id: RECIPE_ID });
+      expect(fnsOf(calls)).toEqual(['recipes_begin']);
+    },
+  );
+
+  it('maps database errors, and logs only the function and code', async () => {
+    const { handler, logs } = setup(page(RECIPE_PAGE), {
+      ...saved(false),
+      recipes_replace_recipe: { ok: false, code: 'P0002' },
+    });
+    const response = await handler(post({ url: PAGE_URL }));
+    expect(response.status).toBe(500);
+    expect(logs).toEqual([
+      { event: 'recipes rpc failed', fields: { fn: 'recipes_replace_recipe', code: 'P0002' } },
+    ]);
+  });
+
+  it('refuses an unexpected answer from begin or replace', async () => {
+    const odd = setup(page(RECIPE_PAGE), {
+      recipes_begin: { ok: true, data: { existing: { id: RECIPE_ID, title: 'x' } } },
+    });
+    expect((await odd.handler(post({ url: PAGE_URL }))).status).toBe(500);
+    const odd2 = setup(page(RECIPE_PAGE), {
+      ...saved(false),
+      recipes_replace_recipe: { ok: true, data: { result: 'surprise' } },
+    });
+    expect((await odd2.handler(post({ url: PAGE_URL }))).status).toBe(500);
   });
 });
 

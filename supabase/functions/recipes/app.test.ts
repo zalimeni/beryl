@@ -47,6 +47,11 @@ const RPC_OK: Record<string, RpcAnswer> = {
   recipes_record_import: { status: 200, body: null },
   recipes_save_source: { status: 200, body: null },
   recipes_record_failure: { status: 200, body: { recorded: true } },
+  recipes_replace_recipe: {
+    status: 200,
+    body: { id: RECIPE_ID, title: 'Lentil soup', result: 'replaced' },
+  },
+  recipes_ask_replace: { status: 200, body: { recorded: true } },
 };
 
 /** A fake fetch: PostgREST calls get `rpc` answers, any other address gets the page. */
@@ -106,6 +111,43 @@ Deno.test('a shared recipe link is saved and its title returned', async () => {
     pageCalls(seen).map((call) => call.url),
     [PAGE_URL],
   );
+});
+
+const rpcNames = (seen: Seen[]) =>
+  rpcCalls(seen).map((call) => call.url.slice(`${URL_BASE}/rest/v1/rpc/`.length));
+
+Deno.test('a saved link that nobody edited is replaced from the page', async () => {
+  const seen: Seen[] = [];
+  const rpc = {
+    ...RPC_OK,
+    recipes_begin: {
+      status: 200,
+      body: { existing: { id: RECIPE_ID, title: 'Lentil soup', edited: false } },
+    },
+  };
+  const response = await createApp(newStyle, fakeFetch(seen, rpc), publicResolve)(share());
+  assertEquals(response.status, 200);
+  assertEquals((await response.json()).result, 'replaced');
+  assertEquals(rpcNames(seen), ['recipes_begin', 'recipes_catalog', 'recipes_replace_recipe']);
+  assertEquals(
+    pageCalls(seen).map((call) => call.url),
+    [PAGE_URL],
+  );
+});
+
+Deno.test('a saved link that was edited is asked about, with no page fetched', async () => {
+  const seen: Seen[] = [];
+  const rpc = {
+    ...RPC_OK,
+    recipes_begin: {
+      status: 200,
+      body: { existing: { id: RECIPE_ID, title: 'Lentil soup', edited: true } },
+    },
+  };
+  const response = await createApp(newStyle, fakeFetch(seen, rpc), publicResolve)(share());
+  assertEquals((await response.json()).result, 'asked');
+  assertEquals(rpcNames(seen), ['recipes_begin', 'recipes_ask_replace']);
+  assertEquals(pageCalls(seen).length, 0);
 });
 
 Deno.test('a new-style key goes on the apikey header only, and never to a page', async () => {

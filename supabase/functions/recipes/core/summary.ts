@@ -31,6 +31,14 @@ export function alreadySavedSummary(title: string): string {
   return `Beryl: "${summaryTitle(title)}" is already saved.`;
 }
 
+export function replacedSummary(title: string): string {
+  return `Beryl: updated "${summaryTitle(title)}" from the page.`;
+}
+
+export function askedSummary(title: string): string {
+  return `Beryl: "${summaryTitle(title)}" is already saved, and you have changed it. Replace or keep it in To fix.`;
+}
+
 export const TO_FIX_SUMMARY = 'Beryl: no recipe found. The link is in To fix.';
 
 /** Reason codes kept on a To fix item. Codes only, never page or clipboard text. */

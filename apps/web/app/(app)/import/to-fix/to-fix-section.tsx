@@ -26,9 +26,10 @@ import { NEW_INGREDIENTS_ID, showMoreHref, toFixHref } from '../../../../lib/nav
 import { DeleteRecipeForm } from '../../recipes/delete-recipe-form';
 import { SourceDataLink } from '../../recipes/source-data';
 import { recipeIdsWithSource } from '../../../../lib/recipe-sources/queries';
+import { canOfferReplace, IMPORT_AGAIN_KIND } from '../../../../lib/attention/replace-item';
 import { missingPartsLabel } from '../../../../lib/attention/missing-parts';
 import { DetailValue } from './detail-value';
-import { ReopenItemForm, ResolveItemForm } from './item-actions';
+import { ImportAgainForms, ReopenItemForm, ResolveItemForm } from './item-actions';
 import { LineActions, MatchForm, NewIngredientForm } from './line-actions';
 import { ToFixNotice } from './notice';
 import { RematchForm } from './rematch-form';
@@ -346,7 +347,13 @@ function ItemCard({
           </>
         ) : null}
       </p>
-      {open ? <ResolveItemForm itemId={item.id} /> : <ReopenItemForm itemId={item.id} />}
+      {open && item.kind === IMPORT_AGAIN_KIND ? (
+        <ImportAgainForms itemId={item.id} canReplace={canOfferReplace(item)} />
+      ) : open ? (
+        <ResolveItemForm itemId={item.id} />
+      ) : (
+        <ReopenItemForm itemId={item.id} />
+      )}
     </li>
   );
 }

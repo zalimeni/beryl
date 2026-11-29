@@ -119,7 +119,13 @@ describe('migrations', () => {
        group by t.typname order by t.typname`,
     );
     expect(Object.fromEntries(rows.map((r) => [r.typname, r.labels]))).toEqual({
-      attention_kind: ['import_failed', 'recipe_incomplete', 'grocery_unmapped', 'other'],
+      attention_kind: [
+        'import_failed',
+        'recipe_incomplete',
+        'grocery_unmapped',
+        'other',
+        'import_again',
+      ],
       correction_kind: [
         'confirmed_right',
         'fixed_reading',

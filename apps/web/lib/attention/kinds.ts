@@ -8,6 +8,7 @@ export const ATTENTION_KINDS = [
   'recipe_incomplete',
   'grocery_unmapped',
   'other',
+  'import_again',
 ] as const satisfies readonly AttentionKind[];
 
 // Fails to compile if the database enum gains a kind this list lacks.
@@ -19,6 +20,7 @@ export const KIND_LABELS: Readonly<Record<AttentionKind, string>> = {
   recipe_incomplete: 'Recipe is missing something',
   grocery_unmapped: 'Grocery item not matched',
   other: 'Needs a look',
+  import_again: 'Imported again; replace?',
 };
 
 export function isAttentionKind(value: unknown): value is AttentionKind {
