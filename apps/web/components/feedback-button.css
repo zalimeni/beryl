@@ -1,0 +1,64 @@
+/* The floating feedback button (#339). It is fixed to the bottom right.
+   On a phone it sits above the tab bar, so it covers neither the tabs nor the
+   basket count. The z-index is under the tab bar's and far under the sheet,
+   which is in the top layer. */
+
+.feedback-fab {
+  position: fixed;
+  z-index: 10;
+  right: max(var(--space-4), env(safe-area-inset-right));
+  bottom: calc(var(--tab-bar-height) + env(safe-area-inset-bottom) + var(--space-3));
+  /* A round icon button on a phone. The words are for screen readers. */
+  inline-size: var(--tap-min);
+  padding: 0;
+  border-radius: var(--radius-pill);
+  box-shadow: var(--shadow);
+}
+
+.feedback-fab-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The page bottom padding leaves room under the last content for the button. */
+body:has(.feedback-fab) .app-bar ~ .page {
+  padding-bottom: calc(
+    var(--tab-bar-height) + env(safe-area-inset-bottom) + var(--space-6) + var(--tap-min) +
+      var(--space-3)
+  );
+}
+
+/* A page with its own bar of actions pinned to the bottom (the recipe editor's
+   Save, the recipe list's bulk actions, the groceries Send) would lose them
+   under the button. The button steps aside there. Feedback is still one tap
+   away on every other page. */
+body:has(.recipe-form .form-actions, .bulk-bar, .review-send) .feedback-fab {
+  display: none;
+}
+
+/* On a wide screen there is no tab bar at the bottom. The button shows its words. */
+@media (min-width: 45rem) {
+  .feedback-fab {
+    bottom: max(var(--space-4), env(safe-area-inset-bottom));
+    inline-size: auto;
+    padding: 0 var(--space-4);
+  }
+
+  .feedback-fab-text {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    overflow: visible;
+    clip-path: none;
+  }
+
+  body:has(.feedback-fab) .app-bar ~ .page {
+    padding-bottom: calc(var(--space-7) + var(--tap-min) + var(--space-3));
+  }
+}

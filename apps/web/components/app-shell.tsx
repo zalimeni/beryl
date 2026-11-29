@@ -6,6 +6,7 @@ import { canManageRecipes } from '../lib/recipes/access';
 import { AppBar } from './app-bar';
 import { AttentionBadge } from './attention-badge';
 import { BasketBadge } from './basket-badge';
+import { FeedbackButton } from './feedback-button';
 import { MainNav, type TabBadges } from './main-nav';
 
 /**
@@ -22,16 +23,30 @@ import { MainNav, type TabBadges } from './main-nav';
  */
 export function AppShell({ title, action }: { title?: ReactNode; action?: ReactNode }) {
   return (
-    <AppBar
-      title={title}
-      nav={
-        <Suspense fallback={<div className="main-nav" aria-hidden="true" />}>
-          <ShellNav />
-        </Suspense>
-      }
-      action={action}
-    />
+    <>
+      <AppBar
+        title={title}
+        nav={
+          <Suspense fallback={<div className="main-nav" aria-hidden="true" />}>
+            <ShellNav />
+          </Suspense>
+        }
+        action={action}
+      />
+      <Suspense fallback={null}>
+        <ShellFeedback />
+      </Suspense>
+    </>
   );
+}
+
+/**
+ * The floating feedback button (#339), for members only. A signed-in visitor
+ * who is not a member cannot send feedback, so they get no button.
+ */
+async function ShellFeedback() {
+  const viewer = await getViewer();
+  return viewer.kind === 'member' ? <FeedbackButton /> : null;
 }
 
 /**
