@@ -295,20 +295,59 @@ describe('a link that is already saved', () => {
     expect(fnsOf(calls)).not.toContain('recipes_save_source');
   });
 
-  it('asks about an edited recipe without fetching the page', async () => {
+  it('asks about an edited recipe, with a fingerprint of the page it read', async () => {
     const { handler, calls, fetchedUrls } = setup(page(RECIPE_PAGE), saved(true));
     const body = await read(await handler(post({ url: `${PAGE_URL}#top` })));
     expect(body).toMatchObject({ ok: true, result: 'asked', recipe_id: RECIPE_ID });
     expect(body.summary).toBe(
       'Beryl: "Lentil soup" is already saved, and you have changed it. Replace or keep it in To fix.',
     );
-    expect(fetchedUrls).toEqual([]);
+    expect(fetchedUrls).toHaveLength(1);
     expect(fnsOf(calls)).toEqual(['recipes_begin', 'recipes_ask_replace']);
     expect(argsOf(calls, 'recipes_ask_replace')).toMatchObject({
       recipe_id: RECIPE_ID,
       source_urls: [PAGE_URL, `${PAGE_URL}/`],
     });
     expect(argsOf(calls, 'recipes_ask_replace')).not.toHaveProperty('url');
+    expect(argsOf(calls, 'recipes_ask_replace')!.page_hash).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it('gives the same fingerprint for the same page, and another when the recipe changes', async () => {
+    const hashOf = async (html: string) => {
+      const { handler, calls } = setup(page(html), saved(true));
+      await handler(post({ url: PAGE_URL }));
+      return argsOf(calls, 'recipes_ask_replace')!.page_hash;
+    };
+    const first = await hashOf(RECIPE_PAGE);
+    expect(await hashOf(RECIPE_PAGE)).toBe(first);
+    expect(await hashOf(RECIPE_PAGE.replace('red lentils', 'green lentils'))).not.toBe(first);
+  });
+
+  it('answers "already saved" when Keep mine held and nothing was filed', async () => {
+    const { handler } = setup(page(RECIPE_PAGE), {
+      ...saved(true),
+      recipes_ask_replace: { ok: true, data: { recorded: false, reason: 'kept' } },
+    });
+    const body = await read(await handler(post({ url: PAGE_URL })));
+    expect(body).toMatchObject({ ok: true, result: 'already_saved', recipe_id: RECIPE_ID });
+    expect(String(body.summary)).not.toContain('Replace or keep it');
+  });
+
+  it('still says "asked" when an item is open already', async () => {
+    const { handler } = setup(page(RECIPE_PAGE), {
+      ...saved(true),
+      recipes_ask_replace: { ok: true, data: { recorded: false, reason: 'open' } },
+    });
+    expect(await read(await handler(post({ url: PAGE_URL })))).toMatchObject({ result: 'asked' });
+  });
+
+  it.each([
+    ['cannot be read', { ok: false, failure: { kind: 'unreachable' } } as FetchResult],
+    ['has no recipe', page('<html><body>hello</body></html>')],
+  ])('asks with no fingerprint when the page %s', async (_name, fetched) => {
+    const { handler, calls } = setup(fetched, saved(true));
+    expect(await read(await handler(post({ url: PAGE_URL })))).toMatchObject({ result: 'asked' });
+    expect(argsOf(calls, 'recipes_ask_replace')!.page_hash).toBeNull();
   });
 
   it('treats a recipe that turned out edited as asked', async () => {

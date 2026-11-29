@@ -29,9 +29,16 @@ describe('buildFixPrompt', () => {
 });
 
 describe('claudeLink', () => {
-  it('keeps the prefill link off until it is checked on a phone', () => {
-    expect(PREFILL_LINK_ENABLED).toBe(false);
-    expect(claudeLink(buildFixPrompt(null))).toBe(CLAUDE_NEW_URL);
+  it('fills the prompt in by default', () => {
+    expect(PREFILL_LINK_ENABLED).toBe(true);
+    const prompt = buildFixPrompt(null);
+    const link = claudeLink(prompt);
+    expect(link.startsWith(`${CLAUDE_NEW_URL}?q=`)).toBe(true);
+    expect(new URL(link).searchParams.get('q')).toBe(prompt);
+  });
+
+  it('opens a blank chat when the prefill is off', () => {
+    expect(claudeLink(buildFixPrompt(null), false)).toBe(CLAUDE_NEW_URL);
   });
 
   it('encodes the whole prompt when the prefill is on', () => {

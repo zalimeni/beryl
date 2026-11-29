@@ -6,10 +6,10 @@ import { buildFixPrompt, claudeLink } from '../../lib/fix-with-claude/prompt';
 type State = 'idle' | 'copied' | 'failed';
 
 /**
- * "Fix with Claude": copies a fixed prompt, then offers a link that opens
- * Claude. Claude reads the open To fix lines through the Beryl connector, so
- * the prompt holds no recipe text. With no `recipeId` it covers the whole
- * To fix list.
+ * "Fix with Claude": a link that opens Claude with a fixed prompt filled in,
+ * and a "Copy prompt" button as the second way. Claude reads the open To fix
+ * lines through the Beryl connector, so the prompt holds no recipe text. With
+ * no `recipeId` it covers the whole To fix list.
  */
 export function FixWithClaude({ recipeId = null }: { recipeId?: string | null }) {
   const [state, setState] = useState<State>('idle');
@@ -29,13 +29,20 @@ export function FixWithClaude({ recipeId = null }: { recipeId?: string | null })
   return (
     <div className="fix-with-claude">
       <p>
-        <button type="button" className="btn btn-secondary" onClick={copy}>
+        <a
+          className="btn btn-secondary"
+          href={claudeLink(prompt)}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
           Fix with Claude
+        </a>{' '}
+        <button type="button" className="btn btn-secondary" onClick={copy}>
+          Copy prompt
         </button>
       </p>
-      {state === 'idle' ? (
-        <p className="hint">Needs the Beryl connector in Claude.</p>
-      ) : (
+      <p className="hint">Needs the Beryl connector in Claude.</p>
+      {state === 'idle' ? null : (
         <div role="status">
           {state === 'copied' ? (
             <p>Copied. Paste it into Claude.</p>
@@ -47,11 +54,6 @@ export function FixWithClaude({ recipeId = null }: { recipeId?: string | null })
               </p>
             </>
           )}
-          <p>
-            <a href={claudeLink(prompt)} target="_blank" rel="noopener noreferrer">
-              Open Claude
-            </a>
-          </p>
         </div>
       )}
     </div>

@@ -48,6 +48,30 @@ export type DraftCheck =
   | { readonly ok: true; readonly recipe: RecipesPayload; readonly ingredientsText: string }
   | { readonly ok: false };
 
+/**
+ * A fingerprint of the recipe fields read from a page: title, source name,
+ * servings, active time, steps, and ingredient text. The address is left out.
+ * Two reads of an unchanged page give the same value. Lowercase hex SHA-256.
+ */
+export async function recipeReadingHash(
+  recipe: RecipesPayload,
+  ingredientsText: string,
+): Promise<string> {
+  const fields = [
+    recipe.title,
+    recipe.source_name,
+    recipe.servings,
+    recipe.active_minutes,
+    recipe.steps,
+    ingredientsText,
+  ];
+  const digest = await crypto.subtle.digest(
+    'SHA-256',
+    new TextEncoder().encode(JSON.stringify(fields)),
+  );
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
 function optionalText(value: string | null, max: number): string | null {
   const text = value?.trim() ?? '';
   if (text === '') return null;

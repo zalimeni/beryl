@@ -97,8 +97,19 @@ describe('keepMineAction', () => {
       status: 'success',
       message: 'Kept yours.',
     });
-    expect(resolveItem).toHaveBeenCalledWith(ITEM, 'u');
+    expect(resolveItem).toHaveBeenCalledWith(ITEM, 'u', {
+      url: 'https://other.example/',
+      resolution: 'kept',
+    });
     expect(replaceSavedFromPage).not.toHaveBeenCalled();
+  });
+
+  it('keeps nothing for an item that is gone or already resolved', async () => {
+    loadReplaceItem.mockResolvedValue({ ...open, resolved_at: '2026-11-29T10:00:00Z' });
+    expect((await keepMineAction(idle, form())).status).toBe('error');
+    loadReplaceItem.mockResolvedValue(null);
+    expect((await keepMineAction(idle, form())).status).toBe('error');
+    expect(resolveItem).not.toHaveBeenCalled();
   });
 
   it('shows an error when the item cannot be resolved', async () => {

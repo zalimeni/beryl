@@ -113,10 +113,13 @@ export async function triageFeedback(_prev: FormState, formData: FormData): Prom
   }
 
   let change: { status: 'new' | 'triaged' | 'dismissed' } | { issue_number: number | null };
+  let triageNew = false;
   if (intent === 'issue') {
     const issue = parseIssueNumber(formData.get('issue_number'));
     if (!issue.ok) return failure(issue.message);
     change = { issue_number: issue.value };
+    // An issue made from new feedback means it is triaged. Other statuses stay.
+    triageNew = issue.value !== null;
   } else if (isFeedbackStatus(intent)) {
     change = { status: intent };
   } else {
@@ -127,6 +130,14 @@ export async function triageFeedback(_prev: FormState, formData: FormData): Prom
   const { data, error } = await supabase.from('feedback').update(change).eq('id', id).select('id');
   if (error) return failure(describeDbError(error, 'triage feedback'));
   if (data.length === 0) return failure('That feedback was not found.');
+  if (triageNew) {
+    const moved = await supabase
+      .from('feedback')
+      .update({ status: 'triaged' })
+      .eq('id', id)
+      .eq('status', 'new');
+    if (moved.error) return failure(describeDbError(moved.error, 'triage feedback'));
+  }
   revalidatePath(PATH);
   return success(intent === 'issue' ? 'Issue number saved.' : 'Saved.');
 }

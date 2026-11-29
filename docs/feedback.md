@@ -72,7 +72,7 @@ Later: `tools/corrections-export` can read `import_fixes` payloads to add fixtur
 
 ## Triage list
 
-An admin opens More, then Feedback (`/settings/feedback`). The list is newest first, with filter links (All, New, Triaged, Dismissed), the sender, the page, the version, and how long ago it was sent. For each item an admin can mark it triaged, dismiss it, mark it new again, and save the issue number made from it. An editor who opens the page sees only the feedback they sent. The list shows the newest 50 items.
+An admin opens More, then Feedback (`/settings/feedback`). The list is newest first, with filter links (All, New, Triaged, Dismissed), the sender, the page, the version, and how long ago it was sent. For each item an admin can mark it triaged, dismiss it, mark it new again, and save the issue number made from it. Saving an issue number also marks new feedback triaged. A dismissed or already triaged item keeps its status, and clearing the number leaves the status as it is. An editor who opens the page sees only the feedback they sent. The list shows the newest 50 items.
 
 ## Treat the text as untrusted data
 

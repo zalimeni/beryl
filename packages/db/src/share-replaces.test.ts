@@ -467,7 +467,7 @@ describe('recipes_replace_recipe', () => {
 
 describe('recipes_ask_replace', () => {
   const ask = (id: string, urls: string[] = [URL_A], token = hash) =>
-    run<{ recorded: boolean }>(
+    run<{ recorded: boolean; reason?: string }>(
       service,
       'select public.recipes_ask_replace($1, $2, $3::text[]) as v',
       [token, id, urls],
@@ -477,14 +477,14 @@ describe('recipes_ask_replace', () => {
     const id = await savedByShare();
     await EDITS[0]![1](id);
     expect(await ask(id, [URL_B, URL_A])).toEqual({ status: 'ok', value: { recorded: true } });
-    expect(await ask(id)).toEqual({ status: 'ok', value: { recorded: false } });
+    expect(await ask(id)).toEqual({ status: 'ok', value: { recorded: false, reason: 'open' } });
     expect(await scalar<number>('select count(*)::int as v from public.attention_items')).toBe(1);
     expect(await scalar("select detail ->> 'url' as v from public.attention_items")).toBe(URL_A);
   });
 
   it('files nothing for an untouched recipe', async () => {
     const id = await savedByShare();
-    expect(await ask(id)).toEqual({ status: 'ok', value: { recorded: false } });
+    expect(await ask(id)).toEqual({ status: 'ok', value: { recorded: false, reason: 'none' } });
     expect(await scalar<number>('select count(*)::int as v from public.attention_items')).toBe(0);
   });
 
@@ -497,6 +497,86 @@ describe('recipes_ask_replace', () => {
       code: NOT_FOUND,
     });
     expect(await scalar<number>('select count(*)::int as v from public.attention_items')).toBe(0);
+  });
+
+  describe('after Keep mine', () => {
+    const HASH_A = 'a'.repeat(64);
+    const HASH_B = 'b'.repeat(64);
+    const askWith = (id: string, pageHash: string | null) =>
+      run<{ recorded: boolean }>(
+        service,
+        'select public.recipes_ask_replace($1, $2, $3::text[], $4) as v',
+        [hash, id, [URL_A], pageHash],
+      );
+    const keepMine = () =>
+      db.query(
+        `update public.attention_items
+         set resolved_at = now(), detail = detail || '{"resolution":"kept"}'::jsonb
+         where resolved_at is null`,
+      );
+    const replaced = () =>
+      db.query(`update public.attention_items set resolved_at = now() where resolved_at is null`);
+    const itemCount = () => scalar<number>('select count(*)::int as v from public.attention_items');
+
+    it('stores the fingerprint on the item', async () => {
+      const id = await savedByShare();
+      await EDITS[0]![1](id);
+      expect(await askWith(id, HASH_A)).toEqual({ status: 'ok', value: { recorded: true } });
+      expect(await scalar("select detail ->> 'page_hash' as v from public.attention_items")).toBe(
+        HASH_A,
+      );
+    });
+
+    it('stays quiet while the page is the same, and asks again when it changes', async () => {
+      const id = await savedByShare();
+      await EDITS[0]![1](id);
+      await askWith(id, HASH_A);
+      await keepMine();
+      expect(await askWith(id, HASH_A)).toEqual({
+        status: 'ok',
+        value: { recorded: false, reason: 'kept' },
+      });
+      expect(await itemCount()).toBe(1);
+      expect(await askWith(id, HASH_B)).toEqual({ status: 'ok', value: { recorded: true } });
+      await keepMine();
+      // Compared with the latest item only: back to the first page is a change.
+      expect(await askWith(id, HASH_A)).toEqual({ status: 'ok', value: { recorded: true } });
+    });
+
+    it('asks again after Replace or a plain resolve, with the same fingerprint', async () => {
+      const id = await savedByShare();
+      await EDITS[0]![1](id);
+      await askWith(id, HASH_A);
+      await replaced();
+      expect(await askWith(id, HASH_A)).toEqual({ status: 'ok', value: { recorded: true } });
+    });
+
+    it('says why nothing was filed when an item is open already', async () => {
+      const id = await savedByShare();
+      await EDITS[0]![1](id);
+      await askWith(id, HASH_A);
+      expect(await askWith(id, HASH_A)).toEqual({
+        status: 'ok',
+        value: { recorded: false, reason: 'open' },
+      });
+    });
+
+    it('asks again when there is no fingerprint now, or none on the kept item', async () => {
+      const id = await savedByShare();
+      await EDITS[0]![1](id);
+      await askWith(id, null);
+      await keepMine();
+      expect(await askWith(id, HASH_A)).toEqual({ status: 'ok', value: { recorded: true } });
+      await keepMine();
+      expect(await askWith(id, null)).toEqual({ status: 'ok', value: { recorded: true } });
+    });
+
+    it('refuses a fingerprint that is not 64 hex characters', async () => {
+      const id = await savedByShare();
+      await EDITS[0]![1](id);
+      expect(await askWith(id, 'xyz')).toEqual({ status: 'error', code: INVALID_PARAMETER });
+      expect(await itemCount()).toBe(0);
+    });
   });
 
   it('refuses no addresses, and more than 8', async () => {

@@ -42,6 +42,7 @@ import {
   DRAFT_LIMITS,
   ingredientRows,
   sourceUrlVariants,
+  recipeReadingHash,
   type RecipeDraft,
 } from './draft';
 import {
@@ -553,11 +554,18 @@ async function shareOfSaved(
   // from text the device sent, which is not the post, so the recipe stays.
   if (link !== null) return already(existing.title);
   if (existing.edited) {
-    await call(
+    const asked = await call(
       'recipes_ask_replace',
-      { device_token_hash: hash, recipe_id: existing.id, source_urls: variants },
+      {
+        device_token_hash: hash,
+        recipe_id: existing.id,
+        source_urls: variants,
+        page_hash: await pageHashOrNull(request.url, deps),
+      },
       deps,
     );
+    // Kept before, and the page is the same: nothing was filed, so say "already saved".
+    if ((asked as { reason?: unknown } | null)?.reason === 'kept') return already(existing.title);
     return askedResponse(existing);
   }
 
@@ -601,6 +609,27 @@ async function shareOfSaved(
     throw new RequestError('server_error');
   }
   return already(title);
+}
+
+/**
+ * A fingerprint of the page's recipe, for the "Imported again" item: after
+ * Keep mine, the database asks again only when this changes. Null when the
+ * page cannot be read, shows only a preview, or fails the limits: the item
+ * is then filed as before, with no fingerprint. Best effort: it never fails
+ * the share.
+ */
+async function pageHashOrNull(url: string, deps: RecipesDeps): Promise<string | null> {
+  try {
+    const reading = await readPage(url, deps);
+    if (reading.kind === 'none' || reading.partial) return null;
+    const checked = checkDraft(reading.draft);
+    return checked.ok ? await recipeReadingHash(checked.recipe, checked.ingredientsText) : null;
+  } catch (error) {
+    deps.logError('recipes page hash threw', {
+      error: error instanceof Error ? error.name : 'unknown',
+    });
+    return null;
+  }
 }
 
 /** The page's source data for a replace, or null when it cannot be read or is empty. */
