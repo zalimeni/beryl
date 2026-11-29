@@ -41,3 +41,11 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+.feedback-payload {
+  max-height: 24rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: var(--text-sm, 0.875rem);
+}

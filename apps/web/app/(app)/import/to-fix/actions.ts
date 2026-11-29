@@ -2,7 +2,8 @@
 
 import { revalidatePath } from 'next/cache';
 import { requireRole } from '../../../../lib/auth/session';
-import { failure, success, type FormState } from '../../../../lib/forms';
+import { recipeOfFlaggedLine, shareOfferFor } from '../../../../lib/feedback/share-offer';
+import { failure, success, successWithShare, type FormState } from '../../../../lib/forms';
 import { parseForm } from '../../../../lib/attention/form-input';
 import { createdMessage, matchedMessage, withAliasSentence } from '../../../../lib/attention/alias';
 import {
@@ -38,10 +39,11 @@ export async function keepLineAction(_prev: FormState, formData: FormData): Prom
   const input = parseForm('lineId', formData);
   if (!input.ok) return failure(input.message);
 
+  const flaggedIn = await recipeOfFlaggedLine(input.data.line);
   const result = await keepLine(input.data.line);
   if (!result.ok) return failure(result.message);
   refresh();
-  return success('Marked as checked.');
+  return successWithShare('Marked as checked.', await shareOfferFor(flaggedIn));
 }
 
 /** Match a line to an ingredient that already exists. */
@@ -56,12 +58,14 @@ export async function matchLineAction(_prev: FormState, formData: FormData): Pro
     return failure('Choose an ingredient from the list, or use “New ingredient”.');
   }
 
+  const flaggedIn = await recipeOfFlaggedLine(input.data.line);
   const matched = await matchLine(input.data.line, found.value, input.data.remember);
   if (!matched.ok) return failure(matched.message);
   refresh();
   const { ingredient, alias, aliasResult, alsoMatched } = matched.value;
-  return success(
+  return successWithShare(
     withAliasSentence(matchedMessage(ingredient.name, alsoMatched), aliasResult, alias),
+    await shareOfferFor(flaggedIn),
   );
 }
 
@@ -78,6 +82,7 @@ export async function createIngredientAction(
   const input = parseForm('create', formData);
   if (!input.ok) return failure(input.message);
 
+  const flaggedIn = await recipeOfFlaggedLine(input.data.line);
   const result = await createIngredientForLine(
     input.data.line,
     {
@@ -91,7 +96,10 @@ export async function createIngredientAction(
   refresh();
   const { ingredient, created, alias, aliasResult, alsoMatched } = result.value;
   const message = createdMessage(ingredient.name, created, input.data.name, alsoMatched);
-  return success(withAliasSentence(message, aliasResult, alias));
+  return successWithShare(
+    withAliasSentence(message, aliasResult, alias),
+    await shareOfferFor(flaggedIn),
+  );
 }
 
 /** Resolve an open item. It stays in "Recently resolved" for reference. */

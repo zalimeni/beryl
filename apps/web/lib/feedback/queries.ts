@@ -12,7 +12,9 @@ export async function loadFeedback(status: FeedbackStatus | null): Promise<Feedb
   const supabase = await createClient();
   let query = supabase
     .from('feedback')
-    .select('id, created_by, created_at, page_path, body, app_version, status, issue_number')
+    .select(
+      'id, created_by, created_at, page_path, body, app_version, status, issue_number, kind, recipe_id, recipes(title)',
+    )
     .order('created_at', { ascending: false })
     .order('id', { ascending: false })
     .limit(FEEDBACK_PAGE_SIZE + 1);
@@ -31,7 +33,10 @@ export async function loadFeedback(status: FeedbackStatus | null): Promise<Feedb
     if (member.display_name) senders.set(member.user_id, member.display_name);
   }
   return {
-    items: rows.slice(0, FEEDBACK_PAGE_SIZE),
+    items: rows.slice(0, FEEDBACK_PAGE_SIZE).map(({ recipes, ...row }) => ({
+      ...row,
+      recipe_title: recipes?.title ?? null,
+    })),
     more: rows.length > FEEDBACK_PAGE_SIZE,
     senders,
   };
