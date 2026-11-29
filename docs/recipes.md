@@ -2,7 +2,7 @@
 
 This page explains how recipes work in Beryl: the pages, the fields, how ingredient lines are typed and read, and how saving works.
 
-Issues: #11, #15, #33, #91, #136, #141, #306. The code is in `apps/web/app/(app)/recipes/` and `apps/web/lib/recipes/`.
+Issues: #11, #15, #33, #91, #136, #141, #306, #441, #442. The code is in `apps/web/app/(app)/recipes/` and `apps/web/lib/recipes/`.
 
 ## Who can use it
 
@@ -10,13 +10,28 @@ Admins and editors can see and change recipes. Nobody else can. The database enf
 
 ## Pages
 
-| Page                 | What it does                                                                                                                                                                                                                                        |
-| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/recipes`           | The list. Search by title or ingredient and filter by status, role, course, review, active time, and tag. Change the status of many recipes at once. Each card shows the recipe's picture, or its letter when it has none.                          |
-| `/recipes/new`       | Add a recipe.                                                                                                                                                                                                                                       |
-| `/import`            | Add a recipe from a web address or a Paprika file, and fix flagged items. See [Import from a URL](#import-from-a-url) and [Import from Paprika](#import-from-paprika).                                                                              |
-| `/recipes/[id]`      | Read a recipe. Change its status with one tap. Tick off steps and start timers (see [Ticking steps and timers](#ticking-steps-and-timers)). Each course and each tag links to the list filtered by it. The picture, if there is one, is at the top. |
-| `/recipes/[id]/edit` | Change any field. Change or remove the picture (see [Changing a picture](#changing-a-picture)). Delete the recipe here, after a second confirmation.                                                                                                |
+| Page                 | What it does                                                                                                                                                                                                                                                                                                                                    |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/recipes`           | The list. Search by title or ingredient and filter by status, role, course, review, active time, and tag. Change the status of many recipes at once. Each card shows the recipe's picture, or its letter when it has none.                                                                                                                      |
+| `/recipes/new`       | Add a recipe.                                                                                                                                                                                                                                                                                                                                   |
+| `/import`            | Add a recipe from a web address or a Paprika file, and fix flagged items. See [Import from a URL](#import-from-a-url) and [Import from Paprika](#import-from-paprika).                                                                                                                                                                          |
+| `/recipes/[id]`      | Read a recipe. Ingredients first (see [The recipe page layout](#the-recipe-page-layout)). Change its status with one tap, below the steps. Tick off steps and start timers (see [Ticking steps and timers](#ticking-steps-and-timers)). Each course and each tag links to the list filtered by it. The picture, if there is one, is at the top. |
+| `/recipes/[id]/edit` | Change any field. Change or remove the picture (see [Changing a picture](#changing-a-picture)). Delete the recipe here, after a second confirmation.                                                                                                                                                                                            |
+
+### The recipe page layout
+
+Issue: #441. The page puts the ingredients first, so a phone shows them without a long scroll (flow F4 and F5). From the top:
+
+1. The title.
+2. One muted summary line: course, prep time, cook time, and status, such as `Main · 15 min prep · 25 min cook · Keep` (`recipeSummary` in `recipes/[id]/summary.ts`). Prep is the active time and cook is the unattended time. A part that is not known is left out. Course links and tags are not in the line.
+3. "Start cooking", and the notices for a recipe that came in incomplete.
+4. The batch chips in one row.
+5. The Ingredients card. The heading carries "Serves 4" (or "Serves 4 · ×2 = 8").
+6. "Fix with Claude", when a line needs fixing.
+7. The Steps.
+8. The details: the Status picker, the role, the courses and tags, last cooked and source, notes, the picture, then "Source data" and "Report this import".
+
+**Add to groceries** and **Cooked today** are in a sticky action bar above the tab bar (`RecipeActionBar`, the shared `.sticky-actions` pattern in [Design](design.md#components)): two equal buttons. The bar is the last thing in the page, so it rests under the last content and never covers it. The message after Cooked today and the "Leftovers?" card show in the bar, above the two buttons. Focus mode hides Cooked today (its Done offers "Mark cooked") and leaves Add to groceries.
 
 ### Batch size
 
@@ -26,7 +41,7 @@ The recipe page has a row of batch chips above the ingredients: ×½, ×1, ×2, 
 - Amounts round to a step a cook can measure: eighths below 1, then quarters and thirds up to 4, then halves up to 10, then whole numbers. They read as ½, ¼, ⅓, ⅔, ¾, ⅛ and whole numbers ("1½").
 - A line with no amount is not changed. A flagged line is shown as written. A line whose amount is not at the start keeps its text and gets "(×2)".
 - Units are not converted (see #292).
-- When the recipe has servings, the page shows "Serves 4", and at another batch "Serves 4 · ×2 = 8". With no servings, only the chips show.
+- When the recipe has servings, the Ingredients heading shows "Serves 4", and at another batch "Serves 4 · ×2 = 8". With no servings, only the chips show.
 
 The scaling is `scaleLineText` in `packages/core/src/ingredients/scale.ts`.
 
@@ -240,12 +255,14 @@ Below "How you buy it", the editor has a collapsed "Fix a line" list. Each ingre
 
 `/recipes/<id>?fix=<line id>` opens the recipe with the Fix line sheet open for that line, and `&focus=ingredient` puts the cursor in the ingredient field. Closing the sheet takes the parameter off the address. `fixLineHref` and `readFixParams` in `lib/nav/redirects.ts` build and read these links. The grocery review's "Fix line" (#381) is to use `fixLineHref` and the sheet component.
 
-### The Check control
+### The edit icon and the flag
 
-Every ingredient line on a recipe page has a small, muted "Check" control at its end. It opens a panel with two things:
+Issue: #442. Every ingredient line on a recipe page has one of two endings.
 
-- **Fix line.** Opens the [Fix line sheet](needs-attention.md#fix-line): the original text, the amount, unit, ingredient pills, note, how you buy it, and a live "Will read as" preview. It starts with the stored values. Saving rewrites the line's text from the fields; because a fixed line is kept by its text, the new text keeps the fix.
-- **Report wrong reading.** Only on a line with no flag. It flags the line and records that the reading was wrong. It is inside its own disclosure, so a stray tap cannot report a line.
+- **A line with no flag** has a small, muted edit icon at its end: a square with a pencil, in a 44px target, named "Edit <the line>" for a screen reader. It says nothing else, so a clean recipe shows no warning words. It opens a panel with two things:
+  - **Fix line.** Opens the [Fix line sheet](needs-attention.md#fix-line): the original text, the amount, unit, ingredient pills, note, how you buy it, and a live "Will read as" preview. It starts with the stored values. Saving rewrites the line's text from the fields; because a fixed line is kept by its text, the new text keeps the fix.
+  - **Report wrong reading.** It flags the line and records that the reading was wrong. It is inside its own disclosure, so a stray tap cannot report a line.
+- **A flagged line** is a tinted row (`--caution-bg`, with a bar down the left edge). Below the text it says why in one short line, in `--caution` text, and has a **Fix** button. Fix opens the Fix line sheet for that line, in place, with the cursor in the ingredient field when the line only needs matching. There is no edit icon and no report form on a flagged line, since it is already flagged. After "Report wrong reading" the confirmation stays until the page is read again.
 
 Both record a correction for the parser. See [corrections.md](corrections.md).
 

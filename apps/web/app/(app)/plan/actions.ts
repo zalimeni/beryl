@@ -18,10 +18,9 @@ import {
   addPlanEntry,
   removePlanEntry,
   setPlanBatch,
-  swapPlanEntry,
-  type MutationResult,
 } from '../../../lib/plan/mutations';
-import { leftoversHref, weekHref } from '../../../lib/plan/links';
+import { swapPlanEntry, type SwapResult } from '../../../lib/plan/swap';
+import { leftoversHref, swapStepHref, weekHref } from '../../../lib/plan/links';
 import {
   freezeLeftovers,
   promptAfterCooked,
@@ -45,6 +44,14 @@ export async function pickRecipeAction(
 ): Promise<FormState> {
   await requireRole(TAB_ROLES.plan);
   const result = await pickResult(formData);
+  // The leftovers are not what the person saw (#448): show the step again.
+  if (!result.ok && 'review' in result) {
+    const to = formData.get('recipe_id');
+    const swap = formData.get('swap');
+    if (typeof to === 'string' && typeof swap === 'string') {
+      redirect(swapStepHref(result.review.plannedOn, swap, to, true));
+    }
+  }
   if (!result.ok) return failure(result.message);
 
   revalidatePath('/plan');
@@ -52,7 +59,7 @@ export async function pickRecipeAction(
   redirect(weekHref(result.plannedOn, result.plannedOn));
 }
 
-async function pickResult(formData: FormData): Promise<MutationResult> {
+async function pickResult(formData: FormData): Promise<SwapResult> {
   if (formData.has('swap')) {
     const parsed = parseSwapInput(formData);
     return parsed.ok ? swapPlanEntry(parsed.value) : parsed;
