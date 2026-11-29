@@ -19,32 +19,30 @@ The workflow skips, and passes, with a notice while the `VERCEL_AUTOMATION_BYPAS
 
 ### The trigger and the guard
 
-GitHub runs a `repository_dispatch` workflow only if the workflow file is on the default branch. It runs that file from the default branch. So a fork cannot add or change the workflow that handles this event.
+GitHub runs a `repository_dispatch` workflow only if the workflow file is on the default branch. It runs that file from the default branch. So a fork cannot add or change the workflow that handles this event. The run uses the workflow of `main`, so it does not appear as a check on the pull request. Look for it under the Actions tab.
 
-The payload comes from Vercel, but it names a commit, a branch, and a URL. The workflow does not trust them. The first job, `guard`, runs before any checkout. It has no environment and no secrets, and its token is read-only. It uses only `gh api` and shell. It lets the run go on only if all of these are true:
+The payload comes from Vercel, but it names a project, a commit, a branch, and a URL. The workflow does not trust them. The first job, `guard`, runs before any checkout. It has no environment and no secrets, and its token is read-only. It uses only `gh api` and shell. It lets the run go on only if all of these are true:
 
+- `client_payload.project.id` equals the `VERCEL_PROJECT_ID` repository variable. If the variable is empty, the guard skips with a notice.
 - `client_payload.environment` is `preview`. For any other value the guard writes a notice and the run skips. Production is never tested. Vercel does not document the allowed values. If E2E always skips with "environment is not preview", check what Vercel sends and fix the check.
 - `client_payload.git.sha` is 40 hex characters.
 - `client_payload.git.ref` is a safe branch name.
 - `GET /repos/{repo}/branches/{ref}` returns the same commit as `git.sha`. So the commit is the current head of a branch in this repository. A fork commit is not.
 - `client_payload.url` is `https://<host>.vercel.app`.
 
-Any error fails the job. The next job, `e2e`, needs `guard`, runs in the `e2e` environment, checks out the validated commit only, and gets the validated URL. Untrusted values pass only through environment variables.
+Any error fails the job. The next job, `e2e`, needs `guard`, runs in the `e2e` environment, checks out the validated commit only, and gets the validated URL. Untrusted values pass only through environment variables. The bypass secret is set only on the steps that need it.
 
-The `e2e` environment limits deployment branches to protected branches. This event runs on the default branch, so it passes.
+The `e2e` environment limits deployment branches to "Selected branches and tags" with exactly `main`. It has no required reviewer, so no one clicks per run. This event runs on the default branch, so it passes.
 
-### Forks
+### Trust boundary
 
-**Workflow code in a pull request is not a control.** A fork can edit any check in its own copy of a workflow. So no control depends on code that a fork can edit:
+The guard proves that the commit is the head of a branch in this repository. It does not prove that a person read the code. Anyone or any app with `contents: write` in this repository can create a branch, and so can pass the guard. That includes collaborators, Dependabot, and the Vercel app. Their code then runs with the bypass secret.
 
-1. **The trigger runs from the default branch.** The guard is on the default branch. A fork cannot change it.
-2. **Environment secrets.** The bypass secret is only in the `e2e` environment, which allows protected branches only.
-3. **Vercel Git Fork Protection** stays on. Never authorize a fork deployment before you read `.github/**`, `package.json`, the lockfile, and the scripts. A fork that is authorized still cannot pass the guard, but its preview would be built.
-4. **A ruleset on `main`.**
-
-Only the owner and collaborators can run Actions with these secrets.
-
-The wider exposure of the older `deployment_status` trigger is tracked in #408. Move the other workflows (`capture-fixtures.yml`, `export-corrections.yml`) to environment secrets as #408 says.
+- **Never push a fork's commits to a branch here** without reading them first.
+- **Vercel Git Fork Protection** stays on. Never authorize a fork deployment before you read `.github/**`, `package.json`, the lockfile, and the scripts.
+- **Turn off the Vercel `deployment_status` events.** This is a required security step when this change merges. That old event runs the workflow files of the deployed commit, so a fork could use it. `repository_dispatch` events must be on.
+- **A ruleset on `main`.**
+- #408 is still open: the fixture secrets must move into an environment.
 
 ### Why there are no traces
 
@@ -52,7 +50,8 @@ Playwright traces record request headers and cookies. The tests send `x-vercel-p
 
 - `trace` is `off` in `apps/web/playwright.config.ts`. Do not turn it on in CI.
 - CI makes no HTML report. It writes `e2e-results/junit.xml`. The upload has that file and the failure screenshots.
-- A workflow step searches `apps/web/e2e-results` for the secret value and fails before upload if it finds it. It does not print the value.
+
+- Before upload, a step fails the job if the output has a zip, har, trace, or video file, or the secret value. It does not print the value. The upload is an allowlist: `junit.xml`, `.png` files, and `error-context.md`.
 
 To debug a failure with a trace, run the tests on your own machine.
 
@@ -127,10 +126,10 @@ An agent in a cloud session can run the same commands. Put the secret in the ses
 1. **Supabase dashboard:** turn on Branching for the GitHub integration, so each pull request gets a preview branch. Check that production is not seeded when a branch merges.
 2. **Supabase dashboard:** connect the Vercel integration so previews get the branch keys. Check that Auth on preview branches allows email and password sign-in.
 3. **Vercel:** in the project's Deployment Protection settings, create a Protection Bypass for Automation secret.
-4. **GitHub, environments:** under Settings, Environments, create `e2e` and `fixtures`. On each, set the required reviewer to the owner and leave "Prevent self-review" off.
-5. **GitHub, secrets:** in `e2e`, set the deployment branches to protected branches. Move `VERCEL_AUTOMATION_BYPASS_SECRET` into `e2e`. Move `FIXTURE_CAPTURE_URLS`, `FIXTURE_EXPORT_DATABASE_URL`, and `FIXTURE_EXPORT_DATABASE_CA` into `fixtures`. Then delete all four repository-level secrets. Rotate the bypass secret in Vercel after this change merges, because older runs may have uploaded traces that hold it (#409). Add this to `owner-todo.md`. Until you move them, behaviour is unchanged.
+4. **GitHub, environments:** under Settings, Environments, create `e2e` and `fixtures`. On `fixtures`, set the required reviewer to the owner and leave "Prevent self-review" off. On `e2e`, add no required reviewer (step 5 sets its branches).
+5. **GitHub, secrets:** in `e2e`, set the deployment branches to "Selected branches and tags" with exactly `main`, and add no required reviewer. Add the repository variable `VERCEL_PROJECT_ID` (Settings, Secrets and variables, Actions, Variables) with the Vercel project id. Move `VERCEL_AUTOMATION_BYPASS_SECRET` into `e2e`. Move `FIXTURE_CAPTURE_URLS`, `FIXTURE_EXPORT_DATABASE_URL`, and `FIXTURE_EXPORT_DATABASE_CA` into `fixtures`. Then delete all four repository-level secrets. Rotate the bypass secret in Vercel after this change merges, because older runs may have uploaded traces that hold it (#409). Add this to `owner-todo.md`. Until you move them, behaviour is unchanged.
 6. **GitHub, Vercel, rules:** turn on Vercel Git Fork Protection, and add a ruleset on `main`.
-7. **Vercel:** in the project Settings, Git, turn off the `deployment_status` Events toggle after this merges. Check that Vercel sends `repository_dispatch` events for the project before the first run. This page does not confirm where that is set.
+7. **Vercel:** in the project Settings, Git, turn off the `deployment_status` Events toggle when this merges. This is a required security step. Check that Vercel sends `repository_dispatch` events for the project before the first run. This page does not confirm where that is set.
 8. Optional, for agents in a cloud session: set the same secret in the session environment.
 
 Cost: a preview branch bills by the hour while it exists. Branches pause or go when the pull request closes.
