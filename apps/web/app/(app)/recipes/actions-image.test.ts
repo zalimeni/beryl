@@ -22,6 +22,7 @@ vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('../../../lib/auth/session', () => ({ requireRole: vi.fn(async () => undefined) }));
 vi.mock('../../../lib/attention', () => ({ recordAttentionItem: vi.fn() }));
 vi.mock('../../../lib/cooked/mutations', () => ({ logCookedToday: vi.fn() }));
+vi.mock('../../../lib/plan/leftovers-prompt', () => ({ promptAfterCooked: vi.fn() }));
 vi.mock('../../../lib/recipes/queries', () => ({
   isUuid: (value: string) => /^[0-9a-f-]{36}$/i.test(value),
   loadCatalog: vi.fn(async () => []),
