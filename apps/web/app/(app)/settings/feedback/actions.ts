@@ -112,11 +112,17 @@ export async function triageFeedback(_prev: FormState, formData: FormData): Prom
     return failure('Choose what to do with it.');
   }
 
-  let change: { status: 'new' | 'triaged' | 'dismissed' } | { issue_number: number | null };
+  let change:
+    | { status: 'new' | 'triaged' | 'dismissed' }
+    | { issue_number: number | null; status?: 'triaged' };
   if (intent === 'issue') {
     const issue = parseIssueNumber(formData.get('issue_number'));
     if (!issue.ok) return failure(issue.message);
-    change = { issue_number: issue.value };
+    // An issue made from it means it is triaged. Clearing the number leaves the status.
+    change =
+      issue.value === null
+        ? { issue_number: null }
+        : { issue_number: issue.value, status: 'triaged' };
   } else if (isFeedbackStatus(intent)) {
     change = { status: intent };
   } else {
