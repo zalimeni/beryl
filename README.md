@@ -52,4 +52,4 @@ Run these from the repo root.
 
 ## Contributing
 
-Read `CLAUDE.md` for conventions, including commit and branch rules.
+Read `AGENTS.md` for conventions, including commit and branch rules.

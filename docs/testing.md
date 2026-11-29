@@ -2,7 +2,7 @@
 
 Beryl has two kinds of tests.
 
-- **Unit and database tests** use Vitest. `pnpm test` runs them. They need no network. See `CLAUDE.md`.
+- **Unit and database tests** use Vitest. `pnpm test` runs them. They need no network. See `AGENTS.md`.
 - **Browser tests** use Playwright. They sign in to a running copy of the app and click through the main journeys. This page covers them.
 
 The browser tests never touch production. They run against a Vercel preview that points at a Supabase preview branch, or against a local stack.
