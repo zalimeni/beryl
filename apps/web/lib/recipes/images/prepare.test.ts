@@ -65,6 +65,12 @@ describe('prepareImage', () => {
     expect(Buffer.from(result!.main).includes('GPS at home')).toBe(false);
   });
 
+  it('gives null when the stored picture would be over the size cap', async () => {
+    const bytes = await make('jpeg', 1600, 1200);
+    expect(await prepareImage(bytes)).not.toBeNull();
+    expect(await prepareImage(bytes, 100)).toBeNull();
+  });
+
   it.each([
     ['text', new TextEncoder().encode('not a picture')],
     [

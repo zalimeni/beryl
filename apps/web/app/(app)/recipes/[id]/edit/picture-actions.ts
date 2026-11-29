@@ -1,13 +1,12 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { MAX_IMAGE_BYTES } from '@beryl/core';
 import { requireRole } from '../../../../../lib/auth/session';
 import { failure, success, type FormState } from '../../../../../lib/forms';
 import { RECIPE_EDITOR_ROLES } from '../../../../../lib/recipes/access';
 import { parseActionInput } from '../../../../../lib/recipes/action-input';
 import { createRecipesClient } from '../../../../../lib/recipes/db';
-import { PICTURE_FILE_FIELD } from '../../../../../lib/recipes/images/paths';
+import { MAX_UPLOAD_BYTES, PICTURE_FILE_FIELD } from '../../../../../lib/recipes/images/paths';
 import {
   fetchPictureFromLink,
   PICTURE_FAILURE_MESSAGES,
@@ -65,7 +64,7 @@ export async function uploadPictureAction(
   if (!input.ok) return failure(PICTURE_FAILURE_MESSAGES['no-recipe']);
   const file = formData.get(PICTURE_FILE_FIELD);
   if (!(file instanceof File) || file.size === 0) return failure('Choose a picture first.');
-  if (file.size > MAX_IMAGE_BYTES) return failure(PICTURE_FAILURE_MESSAGES.size);
+  if (file.size > MAX_UPLOAD_BYTES) return failure(PICTURE_FAILURE_MESSAGES.size);
   const bytes = new Uint8Array(await file.arrayBuffer());
   const outcome = await uploadPictureBytes(await createRecipesClient(), input.data.id, bytes);
   return finish(input.data.id, outcome, 'Picture changed.');

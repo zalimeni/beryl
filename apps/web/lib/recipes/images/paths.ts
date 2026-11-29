@@ -17,6 +17,9 @@ export const IMAGE_SOURCE_FIELD = 'image_source_url';
 /** The form field that carries a picture file sent from the phone. */
 export const PICTURE_FILE_FIELD = 'picture';
 
+/** The most bytes of a picture a person may upload from the device. */
+export const MAX_UPLOAD_BYTES = 2 * 1024 * 1024;
+
 export interface ImagePaths {
   main: string;
   thumb: string;

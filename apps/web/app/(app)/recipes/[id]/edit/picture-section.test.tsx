@@ -52,6 +52,8 @@ describe('PictureSection', () => {
     );
     expect(markup).toContain('type="file"');
     expect(markup).toContain('accept="image/jpeg,image/png,image/webp"');
+    // Photo library and files only: no camera.
+    expect(markup).not.toContain('capture');
     expect(markup).toContain(`value="${ID}"`);
   });
 

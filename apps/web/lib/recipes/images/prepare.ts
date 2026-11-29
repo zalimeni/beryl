@@ -1,6 +1,7 @@
 import 'server-only';
 import { createHash } from 'node:crypto';
 import sharp from 'sharp';
+import { MAX_UPLOAD_BYTES } from './paths';
 
 // Make the files we store from the bytes we fetched. Every picture is read
 // and written again, so what is stored is a fresh WebP that we made, never
@@ -18,6 +19,12 @@ export const IMAGE_SIZES = {
   maxInputPixels: 40_000_000,
 } as const;
 
+/**
+ * The most bytes a stored picture may have, after the re-encode. The same rule
+ * for an upload and for a picture fetched from the web.
+ */
+export const MAX_STORED_BYTES = MAX_UPLOAD_BYTES;
+
 const ACCEPTED_FORMATS: ReadonlySet<string> = new Set(['jpeg', 'png', 'webp']);
 
 export interface PreparedImage {
@@ -29,8 +36,15 @@ export interface PreparedImage {
   hash: string;
 }
 
-/** Re-encode a fetched picture. Returns null when it cannot be read. Never throws. */
-export async function prepareImage(bytes: Uint8Array): Promise<PreparedImage | null> {
+/**
+ * Re-encode a picture, from an upload or a fetch: the same size and format
+ * rules for both. Returns null when it cannot be read, or when the result is
+ * still over `maxStoredBytes`. Never throws.
+ */
+export async function prepareImage(
+  bytes: Uint8Array,
+  maxStoredBytes: number = MAX_STORED_BYTES,
+): Promise<PreparedImage | null> {
   try {
     const options = { limitInputPixels: IMAGE_SIZES.maxInputPixels, failOn: 'error' } as const;
     // sharp can also read SVG and other formats. Only the three we accept
@@ -53,6 +67,7 @@ export async function prepareImage(bytes: Uint8Array): Promise<PreparedImage | n
         .webp({ quality: 75 })
         .toBuffer(),
     ]);
+    if (main.length > maxStoredBytes || thumb.length > maxStoredBytes) return null;
     return { main, thumb, hash: createHash('sha256').update(main).digest('hex') };
   } catch {
     return null;

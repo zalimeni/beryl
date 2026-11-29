@@ -3,7 +3,6 @@ import {
   fetchRecipeImage,
   fetchRecipePage,
   findRecipeImageUrl,
-  MAX_IMAGE_BYTES,
   readTypedUrl,
   sniffImageType,
   type FetchDeps,
@@ -12,7 +11,7 @@ import {
 import { createRecipesClient } from '../db';
 import { defaultDeps } from '../import/node-deps';
 import { prepareImage, type PreparedImage } from './prepare';
-import { IMAGE_BUCKET, imagePaths, thumbPathOf } from './paths';
+import { IMAGE_BUCKET, imagePaths, MAX_UPLOAD_BYTES, thumbPathOf } from './paths';
 import { removeRecipeImages, removeRecipeImagesExcept, uploadRecipeImageDetailed } from './storage';
 
 // Change or remove the picture of a recipe that already exists. Everything
@@ -47,7 +46,7 @@ export const PICTURE_FAILURE_MESSAGES: Record<PictureFailure, string> = {
   'no-picture-on-page': 'The page does not show a picture we can use.',
   picture: 'Could not fetch the picture from the page.',
   unreadable: 'That file is not a JPEG, PNG, or WebP picture we can read.',
-  size: 'That picture is too big. The most is 5 MB.',
+  size: 'That picture is too big. The most is 2 MB.',
   'store-failed': 'Could not keep the picture. Try again.',
   error: 'Something went wrong. Try again.',
 };
@@ -180,7 +179,7 @@ export async function fetchPictureFromLink(
 
 /**
  * Keep a picture a person sent from their phone. The bytes are untrusted:
- * the size is capped, the type is read from the content (JPEG, PNG, or WebP,
+ * the size is capped (2 MB), the type is read from the content (JPEG, PNG, or WebP,
  * whatever the file name or declared type says), and the picture is
  * re-encoded, which drops EXIF and GPS data. Never throws.
  */
@@ -191,7 +190,7 @@ export async function uploadPictureBytes(
   prepare: (bytes: Uint8Array) => Promise<PreparedImage | null> = prepareImage,
 ): Promise<ChangeOutcome> {
   try {
-    if (bytes.length === 0 || bytes.length > MAX_IMAGE_BYTES) return { ok: false, reason: 'size' };
+    if (bytes.length === 0 || bytes.length > MAX_UPLOAD_BYTES) return { ok: false, reason: 'size' };
     if (sniffImageType(bytes) === null) return { ok: false, reason: 'unreadable' };
     const prepared = await prepare(bytes);
     if (prepared === null) return { ok: false, reason: 'unreadable' };

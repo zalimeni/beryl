@@ -64,8 +64,8 @@ describe('the picture actions', () => {
     expect(uploadPictureBytes).not.toHaveBeenCalled();
   });
 
-  it('upload refuses a file over 5 MB before reading it', async () => {
-    const big = new File([new Uint8Array(5 * 1024 * 1024 + 1)], 'pie.jpg');
+  it('upload refuses a file over 2 MB before reading it', async () => {
+    const big = new File([new Uint8Array(2 * 1024 * 1024 + 1)], 'pie.jpg');
     expect(await uploadPictureAction(IDLE, form({ picture: big }))).toEqual({
       status: 'error',
       message: 'too big',
