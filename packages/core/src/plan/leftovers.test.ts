@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   frozenOfferFrom,
   householdSize,
+  leftoversAnswered,
   leftoverDays,
   nextFreeDay,
   shouldAskLeftovers,
@@ -91,5 +92,19 @@ describe('frozenOfferFrom', () => {
     ['January', '2026-01-31', '2025-10-31'],
   ])('%s', (_name, today, expected) => {
     expect(frozenOfferFrom(today)).toBe(expected);
+  });
+});
+
+describe('leftoversAnswered', () => {
+  const planned = (recipeId: string | null, slot: string) => ({ recipeId, slot });
+  it.each([
+    ['nothing planned, not frozen', false, [], false],
+    ['already frozen', true, [], true],
+    ['leftovers of the recipe planned', false, [planned('r1', 'leftovers')], true],
+    ['leftovers of another recipe', false, [planned('r2', 'leftovers')], false],
+    ['the recipe planned as a dinner', false, [planned('r1', 'weeknight_meal')], false],
+    ['a leftovers note', false, [planned(null, 'leftovers')], false],
+  ])('%s', (_name, frozen, rows, expected) => {
+    expect(leftoversAnswered({ frozen, recipeId: 'r1', planned: rows })).toBe(expected);
   });
 });

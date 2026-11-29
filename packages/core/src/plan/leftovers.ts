@@ -78,3 +78,19 @@ export function frozenOfferFrom(today: string): string {
   const length = new Date(Date.UTC(y, m, 0)).getUTCDate();
   return `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}-${String(Math.min(day, length)).padStart(2, '0')}`;
 }
+
+/**
+ * Whether the "Leftovers?" prompt was already answered for a cooked meal: its
+ * leftovers were frozen, or a Leftovers entry for the same recipe is already
+ * planned in the offered days. `planned` holds the plan rows of those days.
+ */
+export function leftoversAnswered(input: {
+  readonly frozen: boolean;
+  readonly recipeId: string;
+  readonly planned: readonly { readonly recipeId: string | null; readonly slot: string }[];
+}): boolean {
+  return (
+    input.frozen ||
+    input.planned.some((row) => row.slot === 'leftovers' && row.recipeId === input.recipeId)
+  );
+}

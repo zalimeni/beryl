@@ -24,7 +24,7 @@ import {
 import { leftoversHref, weekHref } from '../../../lib/plan/links';
 import {
   freezeLeftovers,
-  loadLeftoversPrompt,
+  promptAfterCooked,
   planLeftovers,
 } from '../../../lib/plan/leftovers-prompt';
 import { parseLogInput, parseMarkPlannedInput, parseUndoInput } from '../../../lib/cooked/input';
@@ -111,7 +111,7 @@ export async function markCookedAction(
   // With the household setting on, a cooked weeknight meal that made more
   // than the household eats opens the "Leftovers?" prompt (#372). With it
   // off, nothing changes. The prompt never blocks: it is a card on the week.
-  const prompt = await loadLeftoversPrompt(parsed.value.entryId);
+  const prompt = await promptAfterCooked(parsed.value.entryId);
   // redirect() throws, so it must stay outside any try block.
   if (prompt) redirect(leftoversHref(prompt.plannedOn, prompt.entryId));
   return { status: 'idle' };

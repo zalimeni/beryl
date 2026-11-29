@@ -29,6 +29,7 @@ export {
   FROZEN_OFFER_MONTHS,
   householdSize,
   leftoverDays,
+  leftoversAnswered,
   nextFreeDay,
   shouldAskLeftovers,
   type AskInput,

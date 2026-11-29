@@ -2,6 +2,7 @@ import 'server-only';
 import {
   frozenOfferFrom,
   householdSize,
+  leftoversAnswered,
   leftoverDays,
   nextFreeDay,
   shouldAskLeftovers,
@@ -29,10 +30,14 @@ export interface LeftoversPrompt {
   readonly defaultDay: string;
 }
 
+const ANSWERED = 'The leftovers for that meal are already sorted.';
+
 type Context = {
   prompt: LeftoversPrompt;
   /** Whether the household setting is on and the rule says to ask. */
   ask: boolean;
+  /** True when frozen or planned already, so the prompt is not asked again. */
+  answered: boolean;
 };
 
 /**
@@ -47,7 +52,11 @@ async function loadContext(entryId: string): Promise<Context | null> {
 
   const supabase = await createClient();
   const [cooked, recipe, settings] = await Promise.all([
-    supabase.from('cooked_meals').select('cooked_on').eq('id', entry.cookedId).maybeSingle(),
+    supabase
+      .from('cooked_meals')
+      .select('cooked_on, leftovers_frozen')
+      .eq('id', entry.cookedId)
+      .maybeSingle(),
     supabase.from('recipes').select('servings').eq('id', entry.recipeId).maybeSingle(),
     supabase
       .from('household_settings')
@@ -63,6 +72,11 @@ async function loadContext(entryId: string): Promise<Context | null> {
   const planned = await listPlanEntries(days[0]!, days.at(-1)!);
   const busy = new Set(planned.map((row) => row.plannedOn));
   return {
+    answered: leftoversAnswered({
+      frozen: cooked.data.leftovers_frozen,
+      recipeId: entry.recipeId,
+      planned,
+    }),
     ask: shouldAskLeftovers({
       enabled: settings.data?.ask_leftovers ?? false,
       slot: entry.slot,
@@ -85,7 +99,7 @@ async function loadContext(entryId: string): Promise<Context | null> {
 /** The prompt for a cooked meal, or null when the household does not want one for it. */
 export async function loadLeftoversPrompt(entryId: string): Promise<LeftoversPrompt | null> {
   const context = await loadContext(entryId);
-  return context?.ask ? context.prompt : null;
+  return context?.ask && !context.answered ? context.prompt : null;
 }
 
 /** Plan the same recipe as Leftovers on `on`. The day must be one the prompt offers. */
@@ -94,6 +108,7 @@ export async function planLeftovers(entryId: string, on: string): Promise<Mutati
   if (context === null) {
     return { ok: false, message: 'That meal is not cooked, or is no longer on the plan.' };
   }
+  if (context.answered) return { ok: false, message: ANSWERED };
   if (!context.prompt.days.includes(on)) {
     return { ok: false, message: 'Choose a day from the list.' };
   }
@@ -102,10 +117,12 @@ export async function planLeftovers(entryId: string, on: string): Promise<Mutati
 
 /** Note that the leftovers of a cooked meal were frozen. Nothing is planned. */
 export async function freezeLeftovers(entryId: string): Promise<MutationResult> {
-  const entry = await getPlanEntry(entryId);
-  if (entry === null || entry.recipeId === null || entry.cookedId === null || entry.mealId) {
+  const context = await loadContext(entryId);
+  if (context === null) {
     return { ok: false, message: 'That meal is not cooked, or is no longer on the plan.' };
   }
+  if (context.answered) return { ok: false, message: ANSWERED };
+  const entry = context.prompt;
   const supabase = await createClient();
   const { data, error } = await supabase
     .from('cooked_meals')
@@ -142,4 +159,19 @@ export async function loadFrozenLeftovers(today: string): Promise<{ id: string; 
     seen.add(row.recipe_id);
     return [{ id: row.recipe_id, title: row.recipes.title }];
   });
+}
+
+/**
+ * The prompt to open right after a meal is cooked. The cook is already saved,
+ * so a failed read is logged and the prompt skipped: it is never an error for
+ * the person. Only the error code is logged.
+ */
+export async function promptAfterCooked(entryId: string): Promise<LeftoversPrompt | null> {
+  try {
+    return await loadLeftoversPrompt(entryId);
+  } catch (error) {
+    const code = (error as { cause?: { code?: string } }).cause?.code;
+    console.error('load leftovers prompt failed', { code });
+    return null;
+  }
 }
