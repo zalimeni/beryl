@@ -69,7 +69,7 @@ async function itemsFor(
       data.lines.flatMap((l) => (l.canonicalIngredientId ? [l.canonicalIngredientId] : [])),
       now,
     );
-    const ticks = stockTicks(draft, stock.checks, now, stock.intervalDays, stock.timeZone);
+    const ticks = stockTicks(draft, stock, now);
     return {
       items: defaultLineCount(draft, ticks) + heldLines(lines).length,
       titles: data.recipes.map((r) => r.title),
@@ -203,8 +203,7 @@ export async function sendBasketNow(): Promise<SendBasketResult> {
         return { status: 'error', message: 'The stock answers could not be read. Try again.' };
       }
       const batched = applyBatches(data.lines, batches);
-      const ticksOf = (draft: readonly DraftGroup[]) =>
-        stockTicks(draft, stock.checks, now, stock.intervalDays, stock.timeZone);
+      const ticksOf = (draft: readonly DraftGroup[]) => stockTicks(draft, stock, now);
 
       // Items with no kind go by name: pick "whole" for each of their lines.
       const first = buildGroceryDraft(batched, data.openLines);

@@ -88,6 +88,7 @@ export type Database = {
           name: string;
           nutrient_ref: string | null;
           shelf_life_class: Database['public']['Enums']['shelf_life_class'];
+          stock_lasts: Database['public']['Enums']['stock_lasts'];
           updated_at: string;
         };
         Insert: {
@@ -99,6 +100,7 @@ export type Database = {
           name: string;
           nutrient_ref?: string | null;
           shelf_life_class?: Database['public']['Enums']['shelf_life_class'];
+          stock_lasts?: Database['public']['Enums']['stock_lasts'];
           updated_at?: string;
         };
         Update: {
@@ -110,6 +112,7 @@ export type Database = {
           name?: string;
           nutrient_ref?: string | null;
           shelf_life_class?: Database['public']['Enums']['shelf_life_class'];
+          stock_lasts?: Database['public']['Enums']['stock_lasts'];
           updated_at?: string;
         };
         Relationships: [];
@@ -537,6 +540,7 @@ export type Database = {
           planning_day: number | null;
           recency_window_days: number;
           stock_check_days: number;
+          stock_mode: Database['public']['Enums']['stock_mode'];
           timezone: string | null;
           updated_at: string;
         };
@@ -553,6 +557,7 @@ export type Database = {
           planning_day?: number | null;
           recency_window_days?: number;
           stock_check_days?: number;
+          stock_mode?: Database['public']['Enums']['stock_mode'];
           timezone?: string | null;
           updated_at?: string;
         };
@@ -569,6 +574,7 @@ export type Database = {
           planning_day?: number | null;
           recency_window_days?: number;
           stock_check_days?: number;
+          stock_mode?: Database['public']['Enums']['stock_mode'];
           timezone?: string | null;
           updated_at?: string;
         };
@@ -797,22 +803,22 @@ export type Database = {
           canonical_ingredient_id: string;
           checked_at: string;
           checked_by: string | null;
-          have: boolean;
           id: string;
+          level: Database['public']['Enums']['stock_level'];
         };
         Insert: {
           canonical_ingredient_id: string;
           checked_at?: string;
           checked_by?: string | null;
-          have: boolean;
           id?: string;
+          level: Database['public']['Enums']['stock_level'];
         };
         Update: {
           canonical_ingredient_id?: string;
           checked_at?: string;
           checked_by?: string | null;
-          have?: boolean;
           id?: string;
+          level?: Database['public']['Enums']['stock_level'];
         };
         Relationships: [
           {
@@ -1872,6 +1878,9 @@ export type Database = {
       recipe_role: 'prep' | 'quick' | 'either';
       recipe_status: 'to_try' | 'keep' | 'retired';
       shelf_life_class: 'staple' | 'long_life' | 'perishable';
+      stock_lasts: 'fast' | 'normal' | 'slow';
+      stock_level: 'plenty' | 'some' | 'low' | 'out';
+      stock_mode: 'smart' | 'always' | 'never';
     };
     CompositeTypes: { [_ in never]: never };
   };
@@ -1951,6 +1960,9 @@ export const Constants = {
       recipe_role: ['prep', 'quick', 'either'],
       recipe_status: ['to_try', 'keep', 'retired'],
       shelf_life_class: ['staple', 'long_life', 'perishable'],
+      stock_lasts: ['fast', 'normal', 'slow'],
+      stock_level: ['plenty', 'some', 'low', 'out'],
+      stock_mode: ['smart', 'always', 'never'],
     },
   },
 } as const;

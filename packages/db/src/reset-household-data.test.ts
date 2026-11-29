@@ -56,7 +56,7 @@ beforeEach(async () => {
     ids.onion,
   ]);
   await db.query(
-    `insert into public.pantry_checks (canonical_ingredient_id, have) values ($1, true)`,
+    `insert into public.pantry_checks (canonical_ingredient_id, level) values ($1, 'some')`,
     [ids.onion],
   );
   await db.query(

@@ -32,19 +32,20 @@ There is exactly one settings row. The migration creates it. You can change it, 
 
 A field left empty means "not set". The planner then applies no limit for that field.
 
-| Field                  | Meaning                                                                         | Default       |
-| ---------------------- | ------------------------------------------------------------------------------- | ------------- |
-| `adults`               | How many adults the household cooks for. 0 or more.                             | Not set       |
-| `children`             | How many children the household cooks for. 0 or more.                           | Not set       |
-| `min_servings`         | The fewest servings a recipe should make. 1 or more.                            | Not set       |
-| `active_minutes_limit` | The most hands-on minutes a recipe may need to be suggested. 1 or more.         | Not set       |
-| `cooking_days`         | The weekdays you cook, as ISO numbers 1 (Monday) to 7 (Sunday). No repeats.     | None          |
-| `planning_day`         | The weekday you plan the week, 1 to 7.                                          | Not set       |
-| `timezone`             | The household's time zone, as an `Area/City` name. See [Time zone](#time-zone). | Not set (UTC) |
-| `option_count`         | How many choices any list of options shows. From 3 to 5.                        | 4             |
-| `recency_window_days`  | Recipes cooked within this many days rank lower. 1 or more.                     | 21            |
-| `stock_check_days`     | The grocery review asks about stock again after this many days. 1 to 90 (#376). | 7             |
-| `ask_leftovers`        | Ask "Leftovers?" after a weeknight meal is marked Cooked (#372). On or off.     | Off           |
+| Field                  | Meaning                                                                                                                                                                     | Default       |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| `adults`               | How many adults the household cooks for. 0 or more.                                                                                                                         | Not set       |
+| `children`             | How many children the household cooks for. 0 or more.                                                                                                                       | Not set       |
+| `min_servings`         | The fewest servings a recipe should make. 1 or more.                                                                                                                        | Not set       |
+| `active_minutes_limit` | The most hands-on minutes a recipe may need to be suggested. 1 or more.                                                                                                     | Not set       |
+| `cooking_days`         | The weekdays you cook, as ISO numbers 1 (Monday) to 7 (Sunday). No repeats.                                                                                                 | None          |
+| `planning_day`         | The weekday you plan the week, 1 to 7.                                                                                                                                      | Not set       |
+| `timezone`             | The household's time zone, as an `Area/City` name. See [Time zone](#time-zone).                                                                                             | Not set (UTC) |
+| `option_count`         | How many choices any list of options shows. From 3 to 5.                                                                                                                    | 4             |
+| `recency_window_days`  | Recipes cooked within this many days rank lower. 1 or more.                                                                                                                 | 21            |
+| `stock_check_days`     | The grocery review asks about stock again after this many days. 1 to 90 (#376).                                                                                             | 7             |
+| `stock_mode`           | How the grocery review treats stock: `smart` (ask when due, use the estimate), `always` (ask every review), `never` (no question, no estimate). Edited on Household (#436). | `smart`       |
+| `ask_leftovers`        | Ask "Leftovers?" after a weeknight meal is marked Cooked (#372). On or off.                                                                                                 | Off           |
 
 **Household size (#372)** is `adults` plus `children`. There is no separate size field. When neither is set, or both are 0, no size is known. The leftovers prompt uses it: see [plan.md](plan.md), "Leftovers prompt".
 

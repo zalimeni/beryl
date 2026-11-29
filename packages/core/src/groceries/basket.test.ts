@@ -9,6 +9,7 @@ import {
 } from './basket';
 import { buildGroceryDraft, type RecipeLineInput } from './combine';
 import { groupId } from './merge-send';
+import type { StockCheck, StockMode } from './stock-check';
 
 const line = (over: Partial<RecipeLineInput>): RecipeLineInput => ({
   recipeId: 'r1',
@@ -131,37 +132,74 @@ describe('stockTicks', () => {
   const now = new Date('2026-11-28T12:00:00Z');
   const draft = draftOf(cumin, milk);
 
-  it.each([
+  it.each<
+    [
+      string,
+      Record<string, StockCheck>,
+      Record<string, boolean>,
+      Record<string, number[]>?,
+      StockMode?,
+    ]
+  >([
     [
       'a kept "Have it" unticks',
-      { c: { have: true, checkedAt: '2026-11-27T09:00:00Z' } },
+      { c: { level: 'some', checkedAt: '2026-11-27T09:00:00Z' } },
       { 'c:c|pantry': false },
     ],
     [
       'a kept "Need it" ticks',
-      { c: { have: false, checkedAt: '2026-11-27T09:00:00Z' } },
+      { c: { level: 'out', checkedAt: '2026-11-27T09:00:00Z' } },
       { 'c:c|pantry': true },
     ],
-    ['an old answer asks again', { c: { have: true, checkedAt: '2026-11-01T09:00:00Z' } }, {}],
+    ['an old answer asks again', { c: { level: 'some', checkedAt: '2026-11-01T09:00:00Z' } }, {}],
     ['no answer', {}, {}],
     [
-      'a whole item asks only after "Have it"',
-      { m: { have: false, checkedAt: '2026-11-27T09:00:00Z' } },
+      'a whole item with "Need it" ticks',
+      { m: { level: 'out', checkedAt: '2026-11-27T09:00:00Z' } },
+      { 'c:m|whole': true },
+    ],
+    [
+      'three cooks since "Have it" tick it',
+      { c: { level: 'some', checkedAt: '2026-11-27T09:00:00Z' } },
+      { 'c:c|pantry': true },
+      { c: [1, 1, 1] },
+    ],
+    [
+      'never ask gives no ticks',
+      { c: { level: 'out', checkedAt: '2026-11-27T09:00:00Z' } },
       {},
+      {},
+      'never',
     ],
     [
       'a whole item with "Have it" unticks',
-      { m: { have: true, checkedAt: '2026-11-27T09:00:00Z' } },
+      { m: { level: 'some', checkedAt: '2026-11-27T09:00:00Z' } },
       { 'c:m|whole': false },
     ],
-  ])('%s', (_name, checks, expected) => {
-    expect(stockTicks(draft, checks, now, 7, null)).toEqual(expected);
-  });
+  ])(
+    '%s',
+    (_name, checks, expected, uses: Record<string, number[]> = {}, mode: StockMode = 'smart') => {
+      expect(
+        stockTicks(draft, { mode, intervalDays: 7, timeZone: null, checks, lasts: {}, uses }, now),
+      ).toEqual(expected);
+    },
+  );
 
   it('ignores a group with no catalog ingredient', () => {
     const d = draftOf(line({ buyAs: 'pantry' }));
     expect(
-      stockTicks(d, { x: { have: true, checkedAt: '2026-11-27T09:00:00Z' } }, now, 7, null),
+      stockTicks(
+        d,
+        {
+          mode: 'smart',
+          intervalDays: 7,
+          timeZone: null,
+          checks: { x: { level: 'some', checkedAt: '2026-11-27T09:00:00Z' } },
+          lasts: {},
+          uses: {},
+        },
+        now,
+      ),
     ).toEqual({});
     expect(groupId(d[0]!)).toBe('t:onion|pantry');
   });
