@@ -6,7 +6,7 @@
 // review's defaults, and word the confirmation.
 
 import { BATCHES } from '../ingredients/scale';
-import { asksStock, stockState, type StockCheck } from './stock-check';
+import { stockView, type StockInputs } from './stock-check';
 import { groupId, SEND_RECIPES_LIMIT, type GroupChoice } from './merge-send';
 import type { DraftGroup } from './combine';
 
@@ -45,24 +45,21 @@ export function basketRecipes(entries: readonly BasketEntry[]): BasketRecipes {
 }
 
 /**
- * The tick that a kept stock answer gives each group (#376): "Have it"
- * unticks, "Need it" ticks, and a group with no kept answer, or an answer
- * old enough to ask again, has no entry. The same rule as the review page.
+ * The tick that the stock rules give each group (#376, #436): a kept "Have it"
+ * unticks, "Need it" and a low estimate tick, and a group with no kept answer,
+ * or in a household that never asks, has no entry. The same rule as the
+ * review page.
  */
 export function stockTicks(
   draft: readonly DraftGroup[],
-  checks: Readonly<Record<string, StockCheck | undefined>>,
+  inputs: StockInputs,
   now: Date,
-  intervalDays: number | null | undefined,
-  timeZone: string | null | undefined,
 ): Record<string, boolean> {
   const out: Record<string, boolean> = {};
   for (const g of draft) {
     if (!g.key.startsWith('c:')) continue;
-    const check = checks[g.key.slice(2)];
-    if (!asksStock(g.buyAs, check)) continue;
-    const state = stockState(check, now, intervalDays, timeZone);
-    if (state.status === 'answered') out[groupId(g)] = !state.have;
+    const { tick } = stockView(g, g.key.slice(2), inputs, now);
+    if (tick !== undefined) out[groupId(g)] = tick;
   }
   return out;
 }

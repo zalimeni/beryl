@@ -11,13 +11,16 @@ import {
   type KindPick,
 } from '../../../../lib/groceries/review-input';
 import {
-  asksStock,
   batchSuffix,
   batchTimes,
   buildGroceryDraft,
   checkedAgo,
-  stockState,
-  type StockState,
+  HAVE_IT_LEVEL,
+  NEED_IT_LEVEL,
+  shouldPreTick,
+  stockView,
+  type StockLevel,
+  type StockView,
   groupId,
   heldLines,
   type DraftGroup,
@@ -50,9 +53,10 @@ import {
   type SendReviewResult,
 } from '../actions';
 import type { RemovedLine } from '../../../../lib/recipes/line-removal';
-import { stockNote, stockTick } from '../../../../lib/groceries/review-stock-input';
+import { stockNote } from '../../../../lib/groceries/review-stock-input';
 import type { ReviewStock } from '../../../../lib/groceries/review-stock';
-import { saveStockAnswer, type StockResult } from './stock-actions';
+import { StockChips } from '../../../../components/stock-chips';
+import { saveStockLevel, type StockResult } from '../pantry/actions';
 import { SendNow } from '../send-now';
 import { formatLine } from '../../../../lib/groceries/format';
 
@@ -119,24 +123,33 @@ export function ReviewForm({
         ? prev.filter((b) => !(b.recipeId === l.recipeId && b.position === l.position))
         : [...prev, { recipeId: l.recipeId, position: l.position }],
     );
-  // Stock answers (#376). An answer given on this page counts as today. A kept
-  // one comes from the page, and the "ask again" rule decides if it still holds.
-  const [answers, setAnswers] = useState<Record<string, boolean>>({});
+  // Stock (#376, #436). A level set on this page counts as today and resets
+  // the estimate. A kept one comes from the page, and the stock rules decide
+  // what it says now (the "ask again" interval, the estimate, the mode).
+  const [answers, setAnswers] = useState<Record<string, StockLevel>>({});
+  const [adjusting, setAdjusting] = useState<Record<string, boolean>>({});
   const now = useMemo(() => new Date(nowIso), [nowIso]);
-  /** The stock question for a group, or null when the group does not ask one. */
-  const stockOf = (g: DraftGroup): StockState | null => {
+  /** What the review shows for a group's stock, or null when it asks nothing. */
+  const stockOf = (g: DraftGroup): StockView | null => {
     const cid = catalogIdOf(g.key);
     if (!cid) return null;
     const given = answers[cid];
-    if (given !== undefined) return { status: 'answered', have: given, daysAgo: 0 };
-    const check = stock.checks[cid];
-    if (!asksStock(g.buyAs, check)) return null;
-    return stockState(check, now, stock.intervalDays, stock.timeZone);
+    const inputs =
+      given === undefined
+        ? stock
+        : {
+            ...stock,
+            mode: stock.mode === 'always' ? ('smart' as const) : stock.mode,
+            checks: { ...stock.checks, [cid]: { level: given, checkedAt: now } },
+            uses: { ...stock.uses, [cid]: [] },
+          };
+    const view = stockView(g, cid, inputs, now);
+    return view.asks ? view : null;
   };
   const stockTicks: Record<string, boolean | undefined> = {};
   for (const g of draft) {
-    const state = stockOf(g);
-    if (state) stockTicks[groupId(g)] = stockTick(state);
+    const view = stockOf(g);
+    if (view) stockTicks[groupId(g)] = view.tick;
   }
   const choices = collectChoices(draft, edits, stockTicks);
   const blocked = sendBlockedReason(draft, choices);
@@ -207,23 +220,23 @@ export function ReviewForm({
     });
   };
 
-  // "Have it" or "Need it": save the answer, then set the tick to match.
-  // Nothing changes on screen if the save fails.
-  const answerStock = (g: DraftGroup, have: boolean) => {
+  // "Have it" saves Some, "Need it" saves Out, and a level chip saves that
+  // level. The tick follows the level. Nothing changes on screen if the save fails.
+  const answerStock = (g: DraftGroup, level: StockLevel) => {
     const cid = catalogIdOf(g.key);
     if (!cid || pending) return;
     startTransition(async () => {
       let res: StockResult;
       try {
-        res = await saveStockAnswer({ canonicalIngredientId: cid, have });
+        res = await saveStockLevel({ canonicalIngredientId: cid, level });
       } catch (error) {
         console.error('review: save stock answer failed', error);
         res = { status: 'error', message: 'Something went wrong. Try again.' };
       }
       if (res.status === 'ok') {
         setNotice(null);
-        setAnswers((prev) => ({ ...prev, [cid]: have }));
-        edit(g, { ticked: !have });
+        setAnswers((prev) => ({ ...prev, [cid]: level }));
+        edit(g, { ticked: shouldPreTick(level, 'smart') });
       } else {
         setNotice({ result: { status: 'error', message: res.message } });
       }
@@ -432,7 +445,7 @@ export function ReviewForm({
           type="button"
           className="btn btn-secondary"
           disabled={pending || (!catalogId && !choices[id]?.ticked)}
-          onClick={() => (catalogId ? answerStock(g, true) : edit(g, { ticked: false }))}
+          onClick={() => (catalogId ? answerStock(g, HAVE_IT_LEVEL) : edit(g, { ticked: false }))}
         >
           Have it
         </button>
@@ -488,27 +501,51 @@ export function ReviewForm({
     );
   };
 
-  /** Have it / Need it, with the last answer pre-selected while it holds (#376). */
+  /**
+   * Have it / Need it, with the last answer pre-selected while it holds, and
+   * an "Adjust" link that opens the level chips (#436).
+   */
   const stockQuestion = (g: DraftGroup, id: string) => {
-    const state = stockOf(g);
-    if (!state) return null;
-    const note = stockNote(state, checkedAgo);
+    const view = stockOf(g);
+    if (!view) return null;
+    const cid = catalogIdOf(g.key) as string;
+    const note = stock.mode === 'always' ? null : stockNote(view, checkedAgo);
+    const open = adjusting[id] === true;
     return (
       <fieldset className="review-stock">
         <legend>Stock of {g.name}</legend>
-        {[true, false].map((have) => (
-          <label key={String(have)} className="check">
+        {(['have', 'need'] as const).map((choice) => (
+          <label key={choice} className="check">
             <input
               type="radio"
               name={`stock-${id}`}
-              checked={state.status === 'answered' && state.have === have}
+              checked={view.selected === choice}
               disabled={pending}
-              onChange={() => answerStock(g, have)}
+              onChange={() => answerStock(g, choice === 'have' ? HAVE_IT_LEVEL : NEED_IT_LEVEL)}
             />
-            <span>{have ? 'Have it' : 'Need it'}</span>
+            <span>{choice === 'have' ? 'Have it' : 'Need it'}</span>
           </label>
         ))}
-        <p className="hint">{note ?? 'Not checked lately.'}</p>
+        <p className="hint">
+          {note ?? (stock.mode === 'always' ? 'Asked every time.' : 'Not checked lately.')}{' '}
+          <button
+            type="button"
+            className="btn-link"
+            aria-expanded={open}
+            onClick={() => setAdjusting((prev) => ({ ...prev, [id]: !open }))}
+          >
+            Adjust<span className="visually-hidden"> stock of {g.name}</span>
+          </button>
+        </p>
+        {open ? (
+          <StockChips
+            name={g.name}
+            value={answers[cid] ?? view.level}
+            disabled={pending}
+            buyNow
+            onPick={(level) => answerStock(g, level)}
+          />
+        ) : null}
       </fieldset>
     );
   };
