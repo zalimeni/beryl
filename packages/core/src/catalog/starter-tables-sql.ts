@@ -4,7 +4,7 @@
 // The household's catalog starts as the result of four frozen migrations:
 // the starter catalog, its growth, the starter buy-as kinds, and the orange
 // pepper aliases. A reset that restores "the starter list" needs that list
-// inside the database, so `cli.ts` writes it into a new migration as the
+// inside the database, so `starter-tables-cli.ts` writes it into a new migration as the
 // tables `starter_catalog` and `starter_aliases`. This module merges the
 // frozen files the same way Postgres did and renders the tables. A db test
 // compares the tables with a fresh database, so the two cannot drift.

@@ -97,6 +97,10 @@ export async function saveSheetAction(input: unknown): Promise<SheetResult> {
     canonicalId = found.id;
   }
 
+  // Read before the match: matching clears the flag, and the share offer
+  // needs to know the line was flagged.
+  const flaggedIn = await recipeOfFlaggedLine(request.data.line);
+
   // The wording is read from the stored line, so this goes before the line's
   // text is rewritten.
   let alsoMatched = 0;
@@ -106,7 +110,6 @@ export async function saveSheetAction(input: unknown): Promise<SheetResult> {
     alsoMatched = matched.value.alsoMatched;
   }
 
-  const flaggedIn = await recipeOfFlaggedLine(request.data.line);
   const saved = await saveSheetLine(request.data.line, parsed, canonicalId, {
     setBuyAs: request.data.includeBuyAs,
   });
@@ -115,7 +118,7 @@ export async function saveSheetAction(input: unknown): Promise<SheetResult> {
   const message =
     alsoMatched === 0
       ? 'Saved. The line is fixed.'
-      : `Saved. The line is fixed, and ${alsoMatched === 1 ? '1 other line' : `${alsoMatched} other lines`} now match.`;
+      : `Saved. The line is fixed, and ${alsoMatched === 1 ? '1 other line now matches' : `${alsoMatched} other lines now match`}.`;
   const shareRecipeId = await shareOfferFor(flaggedIn);
   return shareRecipeId
     ? { status: 'success', message, shareRecipeId }

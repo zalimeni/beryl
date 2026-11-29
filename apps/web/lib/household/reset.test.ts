@@ -54,7 +54,11 @@ describe('resetHouseholdData', () => {
       folders: ['r1', 'r2'],
       files: { r1: ['a.webp', 'a-thumb.webp'], r2: ['b.webp'] },
     });
-    expect(await resetHouseholdData(f.client)).toEqual({ ok: true, picturesRemoved: true });
+    expect(await resetHouseholdData(f.client)).toEqual({
+      ok: true,
+      picturesRemoved: true,
+      catalogReset: false,
+    });
     expect(f.calls.order[0]).toBe('rpc');
     expect(f.removed).toEqual([['r1/a.webp', 'r1/a-thumb.webp'], ['r2/b.webp']]);
   });
@@ -97,7 +101,11 @@ describe('resetHouseholdData', () => {
 
   it('still succeeds when a picture cannot be removed, and says so', async () => {
     const f = fakeClient({ folders: ['r1'], files: { r1: ['a.webp'] }, removeError: true });
-    expect(await resetHouseholdData(f.client)).toEqual({ ok: true, picturesRemoved: false });
+    expect(await resetHouseholdData(f.client)).toEqual({
+      ok: true,
+      picturesRemoved: false,
+      catalogReset: false,
+    });
   });
 });
 

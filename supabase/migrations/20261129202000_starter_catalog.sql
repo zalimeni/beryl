@@ -11,7 +11,8 @@
 -- API roles cannot read or change them. Only the owner reads them, through
 -- `reset_household_data(true)`, which is `security definer`.
 --
--- No existing row, grant, policy, or function changes here.
+-- No existing row, grant, or policy changes. The function
+-- reset_household_data is recreated at the end, with a boolean parameter.
 
 create table public.starter_catalog (
   name text not null,

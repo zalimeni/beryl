@@ -73,8 +73,8 @@ export function ResetSection({ deleted, kept }: ResetSectionProps) {
             Also reset the ingredient catalog to the starter list
           </label>
           <p>
-            Ingredients and other names you added are deleted. Starter ones you changed or deleted
-            come back as they were. An ingredient that a preference uses stays.
+            If you tick it: ingredients and other names you added are deleted. Starter ones you
+            changed or deleted come back as they were. An ingredient that a preference uses stays.
           </p>
           <p>Your Reminders list is not changed. Lines already on the phone stay there.</p>
           <p>

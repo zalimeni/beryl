@@ -24,8 +24,12 @@ vi.mock('../../../lib/corrections/line-sheet-server', () => ({
   splitLine: vi.fn(),
 }));
 vi.mock('../../../lib/feedback/share-offer', () => ({
-  recipeOfFlaggedLine: async () => null,
-  shareOfferFor: async () => null,
+  recipeOfFlaggedLine: async () => {
+    // As in the database: once the match has run, the line is no longer flagged.
+    order.push('flagged');
+    return order.includes('match') ? null : 'recipe-1';
+  },
+  shareOfferFor: async (recipe: string | null) => recipe,
 }));
 vi.mock('../../../lib/recipes/db', () => ({ createRecipesClient: vi.fn() }));
 vi.mock('../../../lib/recipes/queries', () => ({ loadCatalog: vi.fn() }));
@@ -49,11 +53,25 @@ describe('saveSheetAction on a new wording', () => {
       includeBuyAs: true,
       rememberWording: true,
     });
-    expect(order).toEqual(['match', 'save']);
+    expect(order).toEqual(['flagged', 'match', 'save']);
     expect(matchLine).toHaveBeenCalledWith(line, { id: 'ing-1', name: 'sumac' }, true);
     expect(result).toEqual({
       status: 'success',
       message: 'Saved. The line is fixed, and 3 other lines now match.',
+      shareRecipeId: 'recipe-1',
+    });
+  });
+
+  it('says "1 other line now matches" for one', async () => {
+    matchLine.mockImplementationOnce(async () => ({ ok: true, value: { alsoMatched: 1 } }));
+    const result = await saveSheetAction({
+      line,
+      values,
+      includeBuyAs: true,
+      rememberWording: true,
+    });
+    expect(result).toMatchObject({
+      message: 'Saved. The line is fixed, and 1 other line now matches.',
     });
   });
 
@@ -68,6 +86,10 @@ describe('saveSheetAction on a new wording', () => {
       ...extra,
     });
     expect(matchLine).not.toHaveBeenCalled();
-    expect(result).toEqual({ status: 'success', message: 'Saved. The line is fixed.' });
+    expect(result).toEqual({
+      status: 'success',
+      message: 'Saved. The line is fixed.',
+      shareRecipeId: 'recipe-1',
+    });
   });
 });

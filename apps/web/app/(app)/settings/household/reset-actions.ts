@@ -27,9 +27,12 @@ export async function resetHouseholdAction(
   if (!result.ok) return failure(result.message);
   // Counts in the tab bar and every list change.
   revalidatePath('/', 'layout');
+  const done = result.catalogReset
+    ? 'Household data reset. The ingredient catalog is back to the starter list.'
+    : 'Household data reset. The ingredient catalog was not changed.';
   return success(
     result.picturesRemoved
-      ? 'Household data reset.'
-      : 'Household data reset. Some picture files could not be removed. They stay private.',
+      ? done
+      : `${done} Some picture files could not be removed. They stay private.`,
   );
 }
