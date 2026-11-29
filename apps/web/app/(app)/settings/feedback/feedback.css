@@ -1,0 +1,43 @@
+/* Layout for the Feedback list (#339). */
+
+.feedback-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  list-style: none;
+}
+
+.feedback-filter-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap-min);
+  padding: 0 var(--space-4);
+  border: var(--outline-width) solid var(--outline);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+/* The current filter has a heavier edge as well as a tint, so it is not only colour. */
+.feedback-filter-link[aria-current='true'] {
+  border-width: 3px;
+  background: var(--accent-tint);
+  color: var(--accent-tint-text);
+}
+
+.feedback-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+/* Feedback is plain text: keep its line breaks and break long words. */
+.feedback-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

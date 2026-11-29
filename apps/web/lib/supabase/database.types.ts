@@ -163,6 +163,47 @@ export type Database = {
           },
         ];
       };
+      feedback: {
+        Row: {
+          app_version: string | null;
+          body: string;
+          created_at: string;
+          created_by: string | null;
+          id: string;
+          issue_number: number | null;
+          page_path: string;
+          status: Database['public']['Enums']['feedback_status'];
+        };
+        Insert: {
+          app_version?: string | null;
+          body: string;
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          issue_number?: number | null;
+          page_path: string;
+          status?: Database['public']['Enums']['feedback_status'];
+        };
+        Update: {
+          app_version?: string | null;
+          body?: string;
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          issue_number?: number | null;
+          page_path?: string;
+          status?: Database['public']['Enums']['feedback_status'];
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'feedback_created_by_fkey';
+            columns: ['created_by'];
+            isOneToOne: false;
+            referencedRelation: 'users';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       grocery_basket: {
         Row: {
           added_at: string;
@@ -1812,6 +1853,7 @@ export type Database = {
         | 'reported_wrong'
         | 'line_edited';
       device_purpose: 'sync' | 'recipes';
+      feedback_status: 'new' | 'triaged' | 'dismissed';
       food_group:
         | 'vegetable'
         | 'fruit'
@@ -1874,6 +1916,7 @@ export const Constants = {
         'line_edited',
       ],
       device_purpose: ['sync', 'recipes'],
+      feedback_status: ['new', 'triaged', 'dismissed'],
       food_group: [
         'vegetable',
         'fruit',

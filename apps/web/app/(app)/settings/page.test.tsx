@@ -23,6 +23,7 @@ const ORDER = [
   'App',
   '/settings/appearance',
   '/settings/about',
+  '/settings/feedback',
   'Account',
   '/settings/account',
   'Sign out',

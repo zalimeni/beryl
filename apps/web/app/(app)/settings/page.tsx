@@ -88,6 +88,11 @@ const MORE_SECTIONS: readonly MoreSection[] = [
         title: 'About Beryl',
         summary: 'The version, and who drew the cook.',
       },
+      {
+        href: '/settings/feedback',
+        title: 'Feedback',
+        summary: 'Notes sent from the app, and what came of them.',
+      },
     ],
   },
   {

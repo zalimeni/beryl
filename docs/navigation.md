@@ -35,7 +35,7 @@ The More page (`/settings`) is static. It reads no data and makes no role lookup
 1. **Household:** Members, Household, Preferences.
 2. **Catalog:** Ingredients (#378), Recipe pictures (#336, admins).
 3. **Devices:** Devices.
-4. **App:** Appearance, About Beryl.
+4. **App:** Appearance, About Beryl, Feedback (#339). Feedback is for every member to open: an admin sees and triages all of it, and an editor sees what they sent.
 5. **Account:** Account, then Sign out as the last item, in its own wrapper with bottom spacing above the tab bar.
 
 The proxy already requires a session, so showing Sign out at once is safe. Each page behind a row calls `requireRole` and refuses plainly when the role cannot open it. Admins and editors can open every row except Members, which is for admins: an editor who opens it sees one plain line, "Only admins can manage members", with the back link. The markup test lists the order with `it.each` (#354, after #344 and #348).
