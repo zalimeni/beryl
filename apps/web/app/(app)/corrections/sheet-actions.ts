@@ -4,7 +4,7 @@ import { parseIngredientLine } from '@beryl/core';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { requireRole } from '../../../lib/auth/session';
-import { findIngredient } from '../../../lib/attention/mutations';
+import { findIngredient, matchLine, type IngredientRef } from '../../../lib/attention/mutations';
 import {
   likelyMatches,
   parseSheet,
@@ -59,6 +59,11 @@ const saveSchema = z.object({
   values: valuesSchema,
   /** False when the sheet did not show "How you buy it". */
   includeBuyAs: z.boolean(),
+  /**
+   * True on a "New ingredients" row: remember the wording and match the other
+   * lines that use it, as "Match to ingredient" does.
+   */
+  rememberWording: z.boolean().optional(),
 });
 
 /** Refresh every page, so the header badge, the lists, and the recipe agree. */
@@ -79,15 +84,26 @@ export async function saveSheetAction(input: unknown): Promise<SheetResult> {
   if (!parsed.ok) return error('Fix the highlighted fields and save again.', parsed.errors);
 
   let canonicalId: string | null = null;
+  let found: IngredientRef | null = null;
   if (parsed.reading.ingredient !== '') {
-    const found = await findIngredient(parsed.reading.ingredient);
-    if (!found.ok) return error(found.message);
-    if (found.value === null) {
+    const lookup = await findIngredient(parsed.reading.ingredient);
+    if (!lookup.ok) return error(lookup.message);
+    found = lookup.value;
+    if (found === null) {
       return error('Fix the highlighted fields and save again.', {
         ingredient: 'Choose an ingredient from the list, or clear this field.',
       });
     }
-    canonicalId = found.value.id;
+    canonicalId = found.id;
+  }
+
+  // The wording is read from the stored line, so this goes before the line's
+  // text is rewritten.
+  let alsoMatched = 0;
+  if (request.data.rememberWording === true && canonicalId !== null && found !== null) {
+    const matched = await matchLine(request.data.line, found, true);
+    if (!matched.ok) return error(matched.message);
+    alsoMatched = matched.value.alsoMatched;
   }
 
   const flaggedIn = await recipeOfFlaggedLine(request.data.line);
@@ -96,7 +112,10 @@ export async function saveSheetAction(input: unknown): Promise<SheetResult> {
   });
   if (!saved.ok) return error(saved.message);
   refresh();
-  const message = 'Saved. The line is fixed.';
+  const message =
+    alsoMatched === 0
+      ? 'Saved. The line is fixed.'
+      : `Saved. The line is fixed, and ${alsoMatched === 1 ? '1 other line' : `${alsoMatched} other lines`} now match.`;
   const shareRecipeId = await shareOfferFor(flaggedIn);
   return shareRecipeId
     ? { status: 'success', message, shareRecipeId }

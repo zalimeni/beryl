@@ -35,7 +35,8 @@ vi.mock('../recipes/db', () => ({
 }));
 vi.mock('../preferences/client', () => ({ createPreferencesClient: async () => ({}) }));
 
-const { listFlaggedRecipes, listUnmatchedWordings } = await import('./queries');
+const queriesModule = await import('./queries');
+const { listFlaggedRecipes, listUnmatchedWordings } = queriesModule;
 
 beforeEach(() => {
   queries = [];
@@ -142,5 +143,44 @@ describe('listUnmatchedWordings', () => {
     responses = [{ data: null, error: { code: '42501', message: 'denied' } }];
     await expect(listUnmatchedWordings(50)).rejects.toThrow('load unmatched wordings');
     expect(methods(queries[0]!.calls)).toContain('limit');
+  });
+});
+
+describe('loadWordingLines', () => {
+  const { loadWordingLines } = queriesModule;
+
+  it('reads nothing for no lines', async () => {
+    expect((await loadWordingLines([])).size).toBe(0);
+    expect(queries).toHaveLength(0);
+  });
+
+  it('gives each line its text and stored reading, with no ingredient yet', async () => {
+    responses = [
+      {
+        data: [
+          {
+            id: 'a',
+            original_text: '2 tbsp sumac, ground',
+            quantity: 2,
+            quantity_max: null,
+            unit: 'tbsp',
+            note: 'ground',
+          },
+        ],
+        error: null,
+      },
+    ];
+    const lines = await loadWordingLines(['a']);
+    expect(queries[0]!.table).toBe('recipe_ingredients');
+    expect(queries[0]!.calls).toContainEqual(['in', 'id', ['a']]);
+    expect(lines.get('a')).toEqual({
+      text: '2 tbsp sumac, ground',
+      fixValues: { quantity: '2', quantityMax: '', unit: 'tbsp', ingredient: '', note: 'ground' },
+    });
+  });
+
+  it('throws on a failed read', async () => {
+    responses = [{ data: null, error: { code: '42501', message: 'denied' } }];
+    await expect(loadWordingLines(['a'])).rejects.toThrow('load wording lines');
   });
 });
