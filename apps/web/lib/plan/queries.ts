@@ -1,5 +1,12 @@
 import 'server-only';
-import { planWeek, weekStartsOnFor, type PlanWeek, type RecipeCourse } from '@beryl/core';
+import {
+  focusDay,
+  planWeek,
+  weekStartsOnFor,
+  type FocusDay,
+  type PlanWeek,
+  type RecipeCourse,
+} from '@beryl/core';
 import { createClient } from '../supabase/server';
 import { byDaySlotTitle } from './order';
 import type { PlanSlot } from './options';
@@ -35,23 +42,41 @@ export async function loadHouseholdToday(): Promise<string> {
   return today.data;
 }
 
+/** The plan week, the household date, and the day in focus (#445). */
+export type LoadedPlanWeek = PlanWeek & {
+  /** The household date, from `household_today()`. */
+  readonly today: string;
+  /** The day the plan puts first, and what its card is called. */
+  readonly focus: FocusDay;
+  /** The household IANA time zone, or null for UTC. The client re-checks the focus with it. */
+  readonly timeZone: string | null;
+};
+
 /**
  * The plan week to show for a requested date, worked out from the household
  * date (`household_today()`) and the planning day. Both reads run as the
  * signed-in user, so row-level security applies.
+ *
+ * With no valid requested date, the week is the one that holds the focus day
+ * (`focusDay`), which is tomorrow after 10pm. The focus is worked out from
+ * the current instant and the household time zone in `household_settings`,
+ * the same setting that `household_today()` reads. It is computed on every
+ * call, and the page is never cached (`force-dynamic`).
  */
-export async function loadPlanWeek(requested: unknown): Promise<PlanWeek & { today: string }> {
+export async function loadPlanWeek(requested: unknown, now = new Date()): Promise<LoadedPlanWeek> {
   const supabase = await createClient();
   const [today, settings] = await Promise.all([
     supabase.rpc('household_today'),
-    supabase.from('household_settings').select('planning_day').maybeSingle(),
+    supabase.from('household_settings').select('planning_day, timezone').maybeSingle(),
   ]);
   if (today.error || typeof today.data !== 'string') {
     throw new Error('load household date', { cause: today.error });
   }
   if (settings.error) throw new Error('load planning day', { cause: settings.error });
-  const week = planWeek(requested, today.data, weekStartsOnFor(settings.data?.planning_day));
-  return { ...week, today: today.data };
+  const timeZone = settings.data?.timezone ?? null;
+  const focus = focusDay(now, timeZone);
+  const week = planWeek(requested, focus.focusDate, weekStartsOnFor(settings.data?.planning_day));
+  return { ...week, today: today.data, focus, timeZone };
 }
 
 type EntryRow = {
