@@ -151,6 +151,7 @@ describe('migrations', () => {
       grocery_buy_as: ['pantry', 'whole', 'measured'],
       grocery_line_status: ['pending', 'claimed', 'on_list', 'bought', 'removed'],
       device_purpose: ['sync', 'recipes'],
+      feedback_kind: ['general', 'import_problem', 'import_fixes'],
       feedback_status: ['new', 'triaged', 'dismissed'],
       member_role: ['admin', 'editor'],
       plan_slot: ['prep_session', 'weeknight_meal', 'leftovers', 'frozen'],

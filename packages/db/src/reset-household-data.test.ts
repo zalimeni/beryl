@@ -281,6 +281,13 @@ describe('an admin resets', () => {
     expect(await count('public.ingredient_aliases')).toBe(1);
   });
 
+  it('sets every ingredient stock_lasts back to normal, and keeps the ingredient', async () => {
+    await db.query(`update public.canonical_ingredients set stock_lasts = 'fast'`);
+    await reset(user(ids.admin));
+    const { rows } = await db.query('select name, stock_lasts from public.canonical_ingredients');
+    expect(rows).toEqual([{ name: 'onion', stock_lasts: 'normal' }]);
+  });
+
   it('is safe to run twice, and on empty tables', async () => {
     await reset(user(ids.admin));
     const { rows } = await reset(user(ids.admin));

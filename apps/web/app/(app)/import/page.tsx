@@ -4,7 +4,7 @@ import { PageIntro } from '../../../components/page-intro';
 import { Page } from '../../../components/ui/page';
 import { requireRole } from '../../../lib/auth/session';
 import { readImportParams, type SearchParamsInput } from '../../../lib/import/params';
-import { TAB_ROLES } from '../../../lib/nav/tabs';
+import { RECIPE_EDITOR_ROLES } from '../../../lib/recipes/access';
 import { pickIntro } from '../../../lib/voice/intros';
 import '../recipes/recipes.css';
 import { ImportForm } from './import-form';
@@ -32,11 +32,11 @@ export default async function ImportPage({
 }) {
   // Convenience check, with the same roles that decide who sees the tab. The
   // import action checks the role again, and row-level security guards the data.
-  const [, params] = await Promise.all([requireRole(TAB_ROLES.import), searchParams]);
+  const [, params] = await Promise.all([requireRole(RECIPE_EDITOR_ROLES), searchParams]);
   const { prefillUrl } = readImportParams(params);
 
   return (
-    <Page>
+    <Page back={{ href: '/recipes', label: 'Recipes' }}>
       <PageIntro pose="sheet">{pickIntro('import')}</PageIntro>
 
       <section aria-labelledby="link-heading">

@@ -129,7 +129,7 @@ Every page has exactly one `h1`. When a recipe is missing, the not-found page br
 
 **Sub tabs.** A page with two or three sibling views under one tab uses a segmented control at the top of the page content, below the bar: `<RecipeTabs>` (`app/(app)/recipes/recipe-tabs.tsx`), a `nav` with the label "Recipe sections" holding a list of links. Each tab has its own address, so the back button and links work, and the current one has `aria-current="page"`. The pills are 44px high and share the width. The current pill is accent text on the accent tint with a 2px outline, so colour is not the only cue. A tab may carry the count badge in `--badge-bg`, with hidden words such as ", 3 items". It shows nothing at zero. The Recipes page has two: "Recipes" and "To fix".
 
-**Secondary bar action.** A page may show one secondary action beside its primary one. It is for a shortcut to a page that has its own way in. The recipe list uses it for "Import from web", which leads to the Import tab. It is a link styled `btn btn-secondary btn-bar btn-bar-secondary`: a 44px square with a stroke icon, placed before the primary action, so the primary action stays at the far right. It is an icon button at every width, because the bar has no room for a second label beside the links. Its label is in the markup, hidden from sight, so it is the link's accessible name, and it is also the tooltip. The icon is decorative. `components/bar-actions.tsx` draws both actions. Use a secondary action sparingly: at 360px the bar holds the mark, a short title, the icon button, and the primary button, and no more.
+**Secondary bar action.** A page may show one secondary action beside its primary one. It is for a shortcut to a page that has its own way in. The recipe list uses it for "Import from web", which leads to the Import page. It is a link styled `btn btn-secondary btn-bar btn-bar-secondary`: a 44px square with a stroke icon, placed before the primary action, so the primary action stays at the far right. It is an icon button at every width, because the bar has no room for a second label beside the links. Its label is in the markup, hidden from sight, so it is the link's accessible name, and it is also the tooltip. The icon is decorative. `components/bar-actions.tsx` draws both actions. Use a secondary action sparingly: at 360px the bar holds the mark, a short title, the icon button, and the primary button, and no more.
 
 **Feedback button.** `components/feedback-button.tsx` is a fixed button at the bottom right of every signed-in page, for members. It is a round icon button on a phone, above the tab bar and its safe area so it covers no tab or badge, and a pill with the words "Send feedback" from 45rem. The page keeps extra bottom padding for it. On pages that pin their own bar of actions at the bottom (the recipe editor, the recipe list's select mode, the groceries Send) it floats above that bar, by the body's `--feedback-lift`, and is never hidden. It opens a Sheet. See [Feedback](feedback.md).
 
@@ -238,25 +238,25 @@ The maskable icon keeps the picture inside the safe zone (`logo-icon.png` is shr
 
 ## Navigation
 
-There are five tabs, in this order. The rules for how they are built, loaded, and kept in place are in [Navigation](navigation.md).
+There are four tabs, in this order. The rules for how they are built, loaded, and kept in place are in [Navigation](navigation.md).
 
 | Tab       | Path         | Who sees it   |
 | --------- | ------------ | ------------- |
 | Plan      | `/plan`      | Admin, editor |
 | Recipes   | `/recipes`   | Admin, editor |
 | Groceries | `/groceries` | Every member  |
-| Import    | `/import`    | Admin, editor |
 | More      | `/settings`  | Every member  |
 
 - On a phone (under 720px) the tabs are a bar fixed to the bottom. It has an outline on its top edge and pads for `env(safe-area-inset-bottom)`. Each tab has a simple stroke icon over a label.
 - On a wide screen the same destinations sit in the app bar, after the logo mark and the page title, and before the action. From 720px to 1152px the bar is short of room, so the links show their labels with no icons, and the bar keeps the phone's 16px side padding. From 1152px (72rem) the icons show too.
 - The current tab has accent text on an accent-tint pill, and `aria-current="page"`. In the wide app bar the pill is a surface colour with an outline, because the accent tint is almost the same as the band. A page inside a section, such as one recipe, marks the section tab. A press marks the tab at once, before the new page arrives, and softens it until the page is there.
-- Recipes shows a count badge (the open To fix count). Groceries shows one too: the recipes in the grocery basket (#390). Import has none.
+- Recipes shows a count badge (the open To fix count). Groceries shows one too: the recipes in the grocery basket (#390).
   The number is hidden from screen readers and replaced with words, such as "3 items". There is no badge at zero.
 - A page that is not a tab has a link to its parent first in its content, such as "All recipes" or "Settings", so there is a way back with no browser back button. Use the `back` prop of `<Page>`. The link is in the page, not in the bar. It stays in the page when the title moves to the bar.
 - Every page that has the tab bar adds bottom padding equal to the bar height, so nothing hides under it. A sticky bar inside a page sits above the tab bar.
 - A role that cannot open a page must not see its tab. The tab list and the page checks use the same role lists in `lib/nav/tabs.ts`. These checks only choose what to show. Row-level security enforces access.
-- Import holds "Add from a link" and the file imports. The "To fix" list of flagged items is a sub tab of Recipes (see "Sub tabs" below). The old address `/attention` redirects to `/recipes/to-fix`.
+- Import has no tab. It is in Recipes: the recipe list's app bar has an "Import from web" button that opens `/import` (a page with a back link to Recipes, marking the Recipes tab). It holds "Add from a link" and the file imports. The "To fix" list of flagged items is a sub tab of Recipes (see "Sub tabs" below). The old address `/attention` redirects to `/recipes/to-fix`.
+- Groceries has two sub tabs, List (`/groceries`) and Pantry (`/groceries/pantry`), drawn by `groceries/grocery-tabs.tsx` in the Groceries layout with the same pills as the Recipes sub tabs. They show only on those two pages.
 - Plan and Groceries are placeholder pages. They say plainly that the feature is coming.
 - More opens Settings. Settings lists Members (admin), Household and Preferences (admin and editor), Appearance, and Account, and it holds Sign out. Every member can open Settings, so every role can reach Account and Sign out.
 - A signed-in visitor who is not a member sees the app bar with no links. The no-access page and the Account page carry the Account link and Sign out in their content.

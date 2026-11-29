@@ -6,6 +6,8 @@ import { requireRole } from '../../../lib/auth/session';
 import { parseCookedTodayInput } from '../../../lib/cooked/input';
 import { logCookedToday } from '../../../lib/cooked/mutations';
 import { failure, success, type FormState } from '../../../lib/forms';
+import { promptAfterCooked } from '../../../lib/plan/leftovers-prompt';
+import type { CookedTodayState } from './[id]/cooked-today-state';
 import { recordAttentionItem } from '../../../lib/attention';
 import { partialRecipeItem } from '../../../lib/recipes/import/attention';
 import { isIncompleteImport, INCOMPLETE_FIELD } from '../../../lib/recipes/import/partial';
@@ -181,9 +183,9 @@ export async function deleteRecipeAction(
 
 /** "Cooked today" on a recipe page. A small confirmation shows by the button. */
 export async function cookedTodayAction(
-  _previous: FormState,
+  _previous: CookedTodayState,
   formData: FormData,
-): Promise<FormState> {
+): Promise<CookedTodayState> {
   await requireRole(RECIPE_EDITOR_ROLES);
   const parsed = parseCookedTodayInput(formData);
   if (!parsed.ok) return failure(parsed.message);
@@ -191,5 +193,10 @@ export async function cookedTodayAction(
   if (!result.ok) return failure(result.message);
   revalidatePath(`/recipes/${parsed.value.recipeId}`);
   revalidatePath('/plan');
-  return success('Marked cooked today.');
+  const done = success('Marked cooked today.');
+  // A cook linked to a planned meal may open the optional "Leftovers?" card
+  // (#460). A cook with no planned meal has no batch or slot to judge by.
+  if (result.planEntryId === undefined) return done;
+  const prompt = await promptAfterCooked(result.planEntryId);
+  return prompt ? { ...done, leftovers: prompt } : done;
 }

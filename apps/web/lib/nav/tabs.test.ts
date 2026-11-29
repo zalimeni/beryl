@@ -7,8 +7,8 @@ const ids = (role: MemberRole | undefined) => tabsForRole(role).map((tab) => tab
 
 describe('tabsForRole', () => {
   it.each([
-    ['admin', ['plan', 'recipes', 'groceries', 'import', 'more']],
-    ['editor', ['plan', 'recipes', 'groceries', 'import', 'more']],
+    ['admin', ['plan', 'recipes', 'groceries', 'more']],
+    ['editor', ['plan', 'recipes', 'groceries', 'more']],
     [undefined, []],
   ] as const)('%s sees %j', (role, expected) => {
     expect(ids(role)).toEqual(expected);
@@ -22,10 +22,9 @@ describe('tabsForRole', () => {
     }
   });
 
-  it('shows the recipe and import tabs to exactly the roles that manage recipes', () => {
+  it('shows the recipes tab to exactly the roles that manage recipes', () => {
     for (const role of MEMBER_ROLES) {
       expect(ids(role).includes('recipes')).toBe(canManageRecipes(role));
-      expect(ids(role).includes('import')).toBe(canManageRecipes(role));
     }
   });
 
@@ -37,25 +36,13 @@ describe('tabsForRole', () => {
     for (const tab of TABS) expect(TAB_ROLES[tab.id].length).toBeGreaterThan(0);
   });
 
-  it('puts Import where Needs attention was, and keeps the other four', () => {
-    expect(TABS.map((tab) => tab.label)).toEqual([
-      'Plan',
-      'Recipes',
-      'Groceries',
-      'Import',
-      'More',
-    ]);
-    expect(TABS.find((tab) => tab.id === 'import')?.href).toBe('/import');
+  it('has four tabs: Plan, Recipes, Groceries, More', () => {
+    expect(TABS.map((tab) => tab.label)).toEqual(['Plan', 'Recipes', 'Groceries', 'More']);
+    expect(new Set(TABS.map((tab) => tab.href)).size).toBe(4);
   });
 
-  it('shows Import to admin and editor', () => {
-    expect(ids('admin')).toContain('import');
-    expect(ids('editor')).toContain('import');
-  });
-
-  it('has five tabs with unique paths', () => {
-    expect(TABS).toHaveLength(5);
-    expect(new Set(TABS.map((tab) => tab.href)).size).toBe(5);
+  it('has no Import tab', () => {
+    expect(TABS.some((tab) => tab.href === '/import')).toBe(false);
   });
 });
 
@@ -67,7 +54,6 @@ describe('activeTab', () => {
     ['/plan', 'plan'],
     ['/recipes', 'recipes'],
     ['/groceries', 'groceries'],
-    ['/import', 'import'],
     ['/settings', 'more'],
     ['/recipes/', 'recipes'],
   ] as const)('%s marks %s', (path, id) => {
@@ -77,10 +63,12 @@ describe('activeTab', () => {
   it.each([
     ['/recipes/abc', 'recipes'],
     ['/recipes/abc/edit', 'recipes'],
-    ['/import/to-fix', 'import'],
+    ['/import', 'recipes'],
+    ['/import/to-fix', 'recipes'],
+    ['/import/log', 'recipes'],
+    ['/groceries/pantry', 'groceries'],
     ['/recipes/new', 'recipes'],
     ['/recipes/to-fix', 'recipes'],
-    ['/import/anything', 'import'],
     ['/settings/account', 'more'],
     ['/settings/members', 'more'],
     ['/settings/household', 'more'],

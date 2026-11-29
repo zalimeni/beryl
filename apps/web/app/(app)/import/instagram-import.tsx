@@ -15,6 +15,7 @@ import {
   type Choice,
 } from '../../../lib/instagram/review';
 import { INSTAGRAM_RUN_LIMITS, type AskedPost, type RunReport } from '../../../lib/instagram/run';
+import { ReportImportButton } from '../../../components/feedback-button';
 import { toFixHref } from '../../../lib/nav/redirects';
 import { keepScreenAwake } from '../../../lib/paprika/wake-lock';
 import { importInstagramPostsAction } from './instagram-actions';
@@ -142,6 +143,9 @@ function Report({
             </ul>
             <p>
               <Link href={toFixHref()}>Go to To fix</Link> to see these again later.
+            </p>
+            <p>
+              <ReportImportButton recipeId={null} label="Report these failed imports" />
             </p>
           </>
         ) : (

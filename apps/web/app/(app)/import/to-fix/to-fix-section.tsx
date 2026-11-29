@@ -23,6 +23,7 @@ import {
 } from '../../../../lib/attention/queries';
 import { getAttentionSummary } from '../../../../lib/attention/summary';
 import { NEW_INGREDIENTS_ID, showMoreHref, toFixHref } from '../../../../lib/nav/redirects';
+import { ReportImportButton } from '../../../../components/feedback-button';
 import { DeleteRecipeForm } from '../../recipes/delete-recipe-form';
 import { SourceDataLink } from '../../recipes/source-data';
 import { recipeIdsWithSource } from '../../../../lib/recipe-sources/queries';
@@ -250,6 +251,7 @@ function RecipeLines({ recipe, hasSource }: { recipe: FlaggedRecipe; hasSource: 
         <Link href={`/recipes/${recipe.id}`}>{recipe.title}</Link>
         <span className="count">{countPhrase(recipe.lines.length, 'line')}</span>
       </h4>
+      {hasSource ? <ReportImportButton recipeId={recipe.id} /> : null}
       <ul className="lines">
         {recipe.lines.map((line) => {
           const view = describeLine(line);
@@ -347,6 +349,11 @@ function ItemCard({
           </>
         ) : null}
       </p>
+      {open && item.kind === 'import_failed' ? (
+        <p>
+          <ReportImportButton recipeId={item.recipe_id} itemId={item.id} />
+        </p>
+      ) : null}
       {open && item.kind === IMPORT_AGAIN_KIND ? (
         <ImportAgainForms itemId={item.id} canReplace={canOfferReplace(item)} />
       ) : open ? (

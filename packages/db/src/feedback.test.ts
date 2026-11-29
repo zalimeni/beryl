@@ -31,6 +31,10 @@ beforeAll(async () => {
 }, 60_000);
 
 beforeEach(async () => {
+  // A test deletes a user, so make sure every user exists.
+  for (const id of Object.values(ids)) {
+    await db.query('insert into auth.users (id) values ($1) on conflict do nothing', [id]);
+  }
   await db.exec('truncate public.members, public.feedback cascade');
   await db.query(
     `insert into public.members (user_id, role)
@@ -197,5 +201,89 @@ describe('triage', () => {
     await db.query('delete from auth.users where id = $1', [ids.editor]);
     const [row] = await q(actors.admin, 'select created_by from public.feedback');
     expect(row).toEqual({ created_by: null });
+  });
+});
+
+describe('import feedback (20261129130000_feedback_imports.sql)', () => {
+  const recipe = '00000000-0000-4000-8000-0000000000f1';
+  const missing = '00000000-0000-4000-8000-0000000000f2';
+
+  beforeEach(async () => {
+    await db.query(
+      `insert into public.recipes (id, title, steps) values ($1, 'Fixture recipe', '{Beat.}')
+       on conflict do nothing`,
+      [recipe],
+    );
+  });
+
+  const sendImport = (actor: Actor, kind: string, recipeId: string | null, payload: unknown) =>
+    code(
+      actor,
+      `insert into public.feedback (page_path, body, kind, recipe_id, payload)
+       values ('/recipes', 'notes', $1::public.feedback_kind, $2, $3::jsonb)`,
+      [kind, recipeId, payload === null ? null : JSON.stringify(payload)],
+    );
+
+  it.each(['import_problem', 'import_fixes'])(
+    'lets an editor send %s about a recipe',
+    async (k) => {
+      expect(await sendImport(actors.editor, k, recipe, { source: 'text' })).toBe('ok');
+      const [row] = await q(actors.admin, 'select kind, recipe_id, payload from public.feedback');
+      expect(row).toEqual({ kind: k, recipe_id: recipe, payload: { source: 'text' } });
+    },
+  );
+
+  it('allows an import problem with no recipe', async () => {
+    expect(await sendImport(actors.editor, 'import_problem', null, { failed: [] })).toBe('ok');
+  });
+
+  it('defaults to general', async () => {
+    await send(actors.editor);
+    const [row] = await q(actors.admin, 'select kind, recipe_id, payload from public.feedback');
+    expect(row).toEqual({ kind: 'general', recipe_id: null, payload: null });
+  });
+
+  it('refuses a recipe that does not exist', async () => {
+    expect(await sendImport(actors.editor, 'import_problem', missing, {})).toBe(
+      INSUFFICIENT_PRIVILEGE,
+    );
+  });
+
+  it('refuses a non-member, even with a real recipe', async () => {
+    expect(await sendImport(actors.outsider, 'import_problem', recipe, {})).toBe(
+      INSUFFICIENT_PRIVILEGE,
+    );
+  });
+
+  it.each([
+    ['general with a recipe', 'general', recipe, null],
+    ['general with a payload', 'general', null, {}],
+    ['a payload that is not an object', 'import_problem', null, ['x']],
+  ])('refuses %s', async (_name, kind, recipeId, payload) => {
+    expect(await sendImport(actors.editor, kind, recipeId, payload)).toBe(CHECK_VIOLATION);
+  });
+
+  it.each([
+    ['under the cap', 150000, 'ok'],
+    ['over the cap', 200001, CHECK_VIOLATION],
+  ])('payload size %s', async (_name, size, expected) => {
+    const payload = { text: 'a'.repeat(size - 11) };
+    expect(await sendImport(actors.editor, 'import_problem', null, payload)).toBe(expected);
+  });
+
+  it('does not let a person write status or issue_number with the new columns', async () => {
+    expect(
+      await code(
+        actors.editor,
+        `insert into public.feedback (page_path, body, kind, status) values ('/a', 'b', 'import_problem', 'triaged')`,
+      ),
+    ).toBe(INSUFFICIENT_PRIVILEGE);
+  });
+
+  it('keeps the feedback, with recipe_id null, when the recipe is deleted', async () => {
+    await sendImport(actors.editor, 'import_fixes', recipe, { a: 1 });
+    await db.query('delete from public.recipes where id = $1', [recipe]);
+    const [row] = await q(actors.admin, 'select recipe_id, payload from public.feedback');
+    expect(row).toEqual({ recipe_id: null, payload: { a: 1 } });
   });
 });

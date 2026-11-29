@@ -16,7 +16,7 @@ import {
 } from '../../../../lib/import-log/format';
 import { isRunId } from '../../../../lib/import-log/ids';
 import { listRuns, previewUndo } from '../../../../lib/import-log/queries';
-import { TAB_ROLES } from '../../../../lib/nav/tabs';
+import { RECIPE_EDITOR_ROLES } from '../../../../lib/recipes/access';
 import '../../recipes/recipes.css';
 import { undoImportAction } from './actions';
 
@@ -34,7 +34,7 @@ function parseUndone(value: string | undefined): [number, number, number] | null
 }
 
 export default async function ImportLogPage({ searchParams }: { searchParams: Promise<Params> }) {
-  const [viewer, params] = await Promise.all([requireRole(TAB_ROLES.import), searchParams]);
+  const [viewer, params] = await Promise.all([requireRole(RECIPE_EDITOR_ROLES), searchParams]);
   const [runs, timeZone] = await Promise.all([listRuns(viewer.userId), loadHouseholdTimeZone()]);
   const runParam = first(params.run);
   const confirmId = isRunId(runParam) ? runParam : null;
