@@ -1734,7 +1734,7 @@ export type Database = {
           p_recipe_id: string;
           p_url: string;
         };
-        Returns: boolean;
+        Returns: string;
       };
       recipes_record_failure: {
         Args: {
