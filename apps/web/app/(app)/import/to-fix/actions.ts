@@ -13,6 +13,9 @@ import {
   resolveItem,
   matchLine,
 } from '../../../../lib/attention/mutations';
+import { REPLACE_ITEM_MESSAGES, replaceTarget } from '../../../../lib/attention/replace-item';
+import { loadReplaceItem } from '../../../../lib/attention/replace-item-db';
+import { replaceSavedFromPage } from '../../../../lib/recipes/import/replace-saved';
 import { RECIPE_EDITOR_ROLES } from '../../../../lib/recipes/access';
 import { buildIndex } from '../../../../lib/recipes/build-rows';
 import { createRecipesClient } from '../../../../lib/recipes/db';
@@ -101,6 +104,52 @@ export async function resolveItemAction(_prev: FormState, formData: FormData): P
   if (!result.ok) return failure(result.message);
   refresh();
   return success('Resolved.');
+}
+
+/**
+ * "Replace" on an "Imported again; replace?" item: read the page again on the
+ * server and replace the saved recipe with it, edited or not, as the person
+ * chose. Only the item's id comes from the browser. The item is resolved once
+ * the recipe is replaced.
+ */
+export async function replaceImportedAgainAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const member = await requireRole(RECIPE_EDITOR_ROLES);
+  const input = parseForm('item', formData);
+  if (!input.ok) return failure(input.message);
+
+  let target;
+  try {
+    const row = await loadReplaceItem(input.data.id);
+    target = row === null ? null : replaceTarget(row);
+  } catch {
+    console.error('load replace item failed');
+    return failure('Something went wrong. Try again.');
+  }
+  if (target === null) return failure(REPLACE_ITEM_MESSAGES.gone);
+
+  const replaced = await replaceSavedFromPage(target.url, target.recipeId);
+  if (!replaced.ok) return failure(replaced.message);
+
+  const resolved = await resolveItem(input.data.id, member.userId);
+  refresh();
+  // The recipe is replaced already. A failure to resolve is not shown as one.
+  if (!resolved.ok) console.error('resolve replaced item failed');
+  return success(REPLACE_ITEM_MESSAGES.replaced);
+}
+
+/** "Keep mine" on an "Imported again; replace?" item: leave the recipe as it is and resolve. */
+export async function keepMineAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const member = await requireRole(RECIPE_EDITOR_ROLES);
+  const input = parseForm('item', formData);
+  if (!input.ok) return failure(input.message);
+
+  const result = await resolveItem(input.data.id, member.userId);
+  if (!result.ok) return failure(result.message);
+  refresh();
+  return success(REPLACE_ITEM_MESSAGES.kept);
 }
 
 /** Reopen a resolved item. It goes back to the open list. */

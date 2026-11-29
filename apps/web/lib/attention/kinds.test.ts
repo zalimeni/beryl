@@ -24,6 +24,10 @@ describe('attention kinds', () => {
     expect(isAttentionKind(value)).toBe(expected);
   });
 
+  it('labels an import_again item with the question it asks', () => {
+    expect(kindLabel('import_again')).toBe('Imported again; replace?');
+  });
+
   it('falls back to a calm label for an unknown kind', () => {
     expect(kindLabel('something_new')).toBe(KIND_LABELS.other);
   });
