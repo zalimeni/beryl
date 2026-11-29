@@ -82,7 +82,11 @@ The `active_preference_notes` view lists only notes that have not expired. A not
 The household has one time zone. It decides what "today" means. A day starts and ends at midnight in that zone.
 
 - Set it on the Household page. Type a name in the form `Area/City`, or pick one from the list. The button "Use this device's time zone" fills in the zone your browser reports. It needs JavaScript. The form works without it.
-- Leave it empty to use UTC.
+- Leave it empty to use UTC. If you clear a zone on purpose, the app does not fill it in again.
+- You do not have to set it. The app fills an empty zone from a browser, once, and never overwrites a value that is set:
+  - When the first admin claims the household on the No access page, the browser sends its zone with the claim.
+  - Later, when an admin or an editor opens any page while the zone is empty and nobody has chosen a value, their browser sends its zone (once per browser session). The server checks the name against the IANA list (`Intl.supportedValuesOf('timeZone')`, plus `UTC`) and saves the canonical name. Admins and editors may both do this. Neither can change a zone that is set this way; only the form above changes it.
+  - The Household page says when the zone was filled in from a browser. `household_settings.timezone_source` records it: `browser` (the app filled it in), `household` (a person saved a different value or cleared it, so the app never fills it again), or empty (nobody has chosen yet). The fill is a single update that matches only an empty row, so two browsers cannot overwrite each other.
 - The page accepts a name in any letter case, and well-known aliases such as `Asia/Kolkata` or `US/Pacific`. It saves the canonical name that the runtime reports, so `Asia/Kolkata` is saved as `Asia/Calcutta`. A UTC offset such as `+05:00` is not a name and is refused.
 - The database accepts only real time zone names. If the page or the database refuses the name, nothing is saved and you see a message under the field.
 - Only admins and editors can read or change it.
@@ -128,6 +132,7 @@ The code for this rule is `noteExpiry` and `weekEndsOnFor` in `packages/core/src
 
 - The migration is `supabase/migrations/20261115030000_settings_preferences.sql`. Its tests are in `packages/db/src/preferences.test.ts`.
 - The time zone is in `supabase/migrations/20261115060000_household_timezone.sql`. It adds the `timezone` column, a trigger that checks the name, `household_today()`, and the new `active_preference_notes` view. Its tests are in `packages/db/src/household-timezone.test.ts`.
+- `timezone_source` is in `supabase/migrations/20261129150000_household_timezone_source.sql`. It adds one column and a column grant, with no function and no new policy. Its tests are in `packages/db/src/household-timezone-source.test.ts`.
 - A check constraint cannot read the list of time zones, because that list is system data and not immutable. So a trigger checks the name against `pg_catalog.pg_timezone_names`. Two plain check constraints also keep the value non-blank and at most 64 characters.
 - The trigger does not re-check a value that did not change. A time zone that a later database version drops cannot block edits to other settings.
 - PGlite cannot set the clock. The tests pin the time by installing a copy of the real `household_today()` body with `now()` replaced by a fixed time.

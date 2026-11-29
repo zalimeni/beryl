@@ -18,6 +18,8 @@ export interface HouseholdFormValues {
   planningDay: string;
   /** IANA time zone name. An empty string means UTC. */
   timezone: string;
+  /** True when the app filled the time zone in from a browser, and nobody has changed it. */
+  timezoneFromBrowser: boolean;
   optionCount: string;
   recencyWindowDays: string;
   stockCheckDays: string;
@@ -40,7 +42,15 @@ function deviceTimeZone(): string {
  * form works without JavaScript. With JavaScript, a button fills in the
  * device's time zone.
  */
-function TimeZoneField({ defaultValue, error }: { defaultValue: string; error?: string }) {
+function TimeZoneField({
+  defaultValue,
+  fromBrowser,
+  error,
+}: {
+  defaultValue: string;
+  fromBrowser: boolean;
+  error?: string;
+}) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [filled, setFilled] = useState('');
   // False on the server and during hydration, true afterwards. The button is
@@ -93,6 +103,7 @@ function TimeZoneField({ defaultValue, error }: { defaultValue: string; error?: 
       <p id="household-timezone-help" className="hint">
         Decides what &ldquo;today&rdquo; means, for example when a note expires. Start typing a city
         or region to see names. Leave empty to use UTC.
+        {fromBrowser ? ' We filled this in from a browser. Change it here if it is wrong.' : ''}
       </p>
       {filled ? (
         <p id="household-timezone-filled" className="hint" role="status">
@@ -213,6 +224,7 @@ export function HouseholdForm({ saved }: { saved: HouseholdFormValues }) {
 
       <TimeZoneField
         defaultValue={textValue(state, 'timezone', saved.timezone)}
+        fromBrowser={saved.timezoneFromBrowser}
         error={timezoneError}
       />
 

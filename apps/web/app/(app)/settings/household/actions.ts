@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { requireRole } from '../../../../lib/auth/session';
 import { describeDbError, isUnknownTimeZoneError } from '../../../../lib/preferences/errors';
 import { createPreferencesClient } from '../../../../lib/preferences/client';
+import { sourceAfterSave } from '../../../../lib/preferences/time-zone';
 import { errorState, successState, type PrefFormState } from '../../../../lib/preferences/state';
 import {
   echoValues,
@@ -36,6 +37,16 @@ export async function saveHousehold(
   const input = parsed.data;
 
   const supabase = await createPreferencesClient();
+  // A zone the app filled in stays marked as such until a person changes it.
+  const { data: current, error: readError } = await supabase
+    .from('household_settings')
+    .select('timezone, timezone_source')
+    .maybeSingle();
+  if (readError) {
+    console.error('read household time zone failed', { code: readError.code });
+    return errorState(describeDbError(readError));
+  }
+
   const { data, error } = await supabase
     .from('household_settings')
     .update({
@@ -46,6 +57,10 @@ export async function saveHousehold(
       cooking_days: input.cookingDays,
       planning_day: input.planningDay,
       timezone: input.timezone,
+      timezone_source: sourceAfterSave(
+        current ?? { timezone: null, timezone_source: null },
+        input.timezone ?? null,
+      ),
       option_count: input.optionCount,
       recency_window_days: input.recencyWindowDays,
       stock_check_days: input.stockCheckDays,

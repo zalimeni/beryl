@@ -37,6 +37,7 @@ export default async function HouseholdPage() {
         cookingDays: settings.cooking_days,
         planningDay: text(settings.planning_day),
         timezone: settings.timezone ?? '',
+        timezoneFromBrowser: settings.timezone !== null && settings.timezone_source === 'browser',
         optionCount: String(settings.option_count),
         recencyWindowDays: String(settings.recency_window_days),
         stockCheckDays: String(settings.stock_check_days),

@@ -118,7 +118,7 @@ No API role can truncate a table.
 
 All four are `security definer` functions with an empty `search_path`. They read `members` as its owner, so the `members` policies can call them without looping. They return nothing about other people, except that `can_claim_first_admin()` tells a signed-in user whether the household has any members.
 
-`claim_first_admin()` locks `members` while it checks and inserts. Two people who claim at the same moment cannot both become admin. The check after the lock is only sound at the `read committed` isolation level, which the API always uses, so the claim raises an error at any other level. Anonymous Supabase users cannot claim admin.
+`claim_first_admin()` locks `members` while it checks and inserts. Two people who claim at the same moment cannot both become admin. The check after the lock is only sound at the `read committed` isolation level, which the API always uses, so the claim raises an error at any other level. Anonymous Supabase users cannot claim admin. After a successful claim, the web app fills the empty household time zone from the claimant's browser (see [Time zone](preferences.md#time-zone)). That is a normal settings update by the new admin, not part of the function.
 
 ### `add_member_by_email(member_email, member_role, member_display_name)`
 

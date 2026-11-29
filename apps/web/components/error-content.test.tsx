@@ -12,6 +12,7 @@ vi.mock('./app-shell', () => ({
   AppShell: () => <header className="app-bar">bar</header>,
 }));
 vi.mock('./refresh-on-return', () => ({ RefreshOnReturn: () => null }));
+vi.mock('./fill-time-zone', () => ({ FillTimeZone: () => null }));
 
 const { default: AppError } = await import('../app/(app)/error');
 const { default: AppLayout } = await import('../app/(app)/layout');
