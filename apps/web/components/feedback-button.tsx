@@ -4,6 +4,7 @@ import { usePathname } from 'next/navigation';
 import { useActionState, useState } from 'react';
 import { sendFeedback } from '../app/(app)/settings/feedback/actions';
 import { idle } from '../lib/forms';
+import type { FeedbackKind } from '../lib/feedback/validate';
 import { FEEDBACK_MAX } from '../lib/feedback/validate';
 import { Sheet } from './ui/sheet';
 import './feedback-button.css';
@@ -52,10 +53,63 @@ export function FeedbackButton() {
   );
 }
 
+/**
+ * "Report this import" (#462): the feedback sheet, opened for an import
+ * problem. The kind and the recipe are fixed; the person adds optional notes.
+ * The data is built on the server. `recipeId` is null for an import summary,
+ * which reports the most recent failed imports.
+ */
+export function ReportImportButton({
+  recipeId,
+  label = 'Report this import',
+}: {
+  recipeId: string | null;
+  label?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" className="btn btn-link" onClick={() => setOpen(true)}>
+        {label}
+      </button>
+      <Sheet open={open} onClose={() => setOpen(false)} title="Report this import">
+        <FeedbackForm
+          kind="import_problem"
+          recipeId={recipeId}
+          onDone={() => setOpen(false)}
+          intro="Something wrong with how this came in? The source and the ingredient lines are sent with your note, so the importer can be improved."
+          label="Notes (optional)"
+          submit="Send report"
+        />
+      </Sheet>
+    </>
+  );
+}
+
+interface FormProps {
+  onDone: () => void;
+  /** `general` for plain feedback. An import kind sends the data built on the server. */
+  kind?: FeedbackKind;
+  recipeId?: string | null;
+  intro?: string;
+  label?: string;
+  submit?: string;
+  cancel?: string;
+}
+
 /** Drawn only while the sheet is open, so each opening starts with a clean form. */
-function FeedbackForm({ onDone }: { onDone: () => void }) {
+export function FeedbackForm({
+  onDone,
+  kind = 'general',
+  recipeId = null,
+  intro = 'Anything not right, or missing? Tell us and we will see to it.',
+  label = 'Your feedback',
+  submit = 'Send',
+  cancel = 'Cancel',
+}: FormProps) {
   const pathname = usePathname();
   const [state, action, pending] = useActionState(sendFeedback, idle);
+  const optional = kind !== 'general';
 
   if (state.status === 'success') {
     return (
@@ -70,22 +124,26 @@ function FeedbackForm({ onDone }: { onDone: () => void }) {
 
   return (
     <form action={action} className="stack">
-      <p>Anything not right, or missing? Tell us and we will see to it.</p>
+      <p>{intro}</p>
+      <input type="hidden" name="kind" value={kind} />
+      <input type="hidden" name="recipe_id" value={recipeId ?? ''} />
       <input type="hidden" name="page_path" value={pathname} />
       <input type="hidden" name="app_version" value={VERSION} />
       <div className="field">
-        <label htmlFor="feedback-body">Your feedback</label>
+        <label htmlFor="feedback-body">{label}</label>
         <textarea
           id="feedback-body"
           name="body"
           rows={6}
           maxLength={FEEDBACK_MAX}
-          required
+          required={!optional}
           autoFocus
           aria-describedby="feedback-hint"
         />
         <p id="feedback-hint" className="hint">
-          The page you are on is sent with it. Up to {FEEDBACK_MAX} characters.
+          {optional
+            ? `Up to ${FEEDBACK_MAX} characters.`
+            : `The page you are on is sent with it. Up to ${FEEDBACK_MAX} characters.`}
         </p>
       </div>
       {state.status === 'error' ? (
@@ -95,10 +153,10 @@ function FeedbackForm({ onDone }: { onDone: () => void }) {
       ) : null}
       <div className="inline">
         <button type="submit" className="btn btn-primary" disabled={pending}>
-          {pending ? 'Sending…' : 'Send'}
+          {pending ? 'Sending…' : submit}
         </button>
         <button type="button" className="btn btn-secondary" onClick={onDone}>
-          Cancel
+          {cancel}
         </button>
       </div>
     </form>
