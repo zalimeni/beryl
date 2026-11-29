@@ -14,6 +14,9 @@ export const IMAGE_BUCKET = 'recipe-images';
  */
 export const IMAGE_SOURCE_FIELD = 'image_source_url';
 
+/** The form field that carries a picture file sent from the phone. */
+export const PICTURE_FILE_FIELD = 'picture';
+
 export interface ImagePaths {
   main: string;
   thumb: string;
