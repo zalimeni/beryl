@@ -24,7 +24,10 @@ beforeAll(async () => {
     built = parseStarterCatalogSql(growth, built);
   }
   builtNames = built.length;
-  builtAliases = built.reduce((sum, entry) => sum + entry.aliases.length, 0);
+  // Alias-only migrations (not in the growth list) add names to existing rows: the orange
+  // pepper aliases of 20261129140000 (issue #439).
+  const aliasOnlyRows = 4;
+  builtAliases = built.reduce((sum, entry) => sum + entry.aliases.length, aliasOnlyRows);
   db = await createMigratedDb();
 }, 60_000);
 
