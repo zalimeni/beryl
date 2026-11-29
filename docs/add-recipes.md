@@ -16,16 +16,31 @@ What Beryl does with the link:
 - **An Instagram post or reel link.** Beryl fetches the public post and reads the caption, the same way as the Instagram import. Instagram often shows a sign-in page instead. Then Beryl reads the copied text, but only when the text belongs to this post: it has this post's link (the `/p/` or `/reel/` form, with or without `?igsh=` and the like), or the request says the text is the shared input and not the clipboard (`text_source` is `share`). Any other text might be left over from something else, so it is never saved as this post's recipe. It goes to To fix with the link.
 - **Any other link.** Beryl runs the normal URL import: it fetches the page with the same guards and reads its recipe data. The copied text is never used to save a recipe from such a link. If the page has no recipe, or cannot be fetched, the link and the text go to To fix.
 - **A recipe is found.** Beryl saves it as To try, not reviewed, with the link as its source. Its ingredient lines are read and matched like any import. A page that shows only a preview gets the same "may be incomplete" flag as the URL import.
-- **The link is already saved.** Beryl changes nothing and says so.
+- **The link is already saved, and nobody has edited the recipe.** Beryl reads the page again and replaces the saved recipe with it, so fixes to the reader reach recipes shared earlier. See "Sharing a saved link" below.
+- **The link is already saved, and the recipe has been edited.** Beryl keeps it, fetches nothing, and adds a To fix item, "Imported again; replace?", with Replace and Keep mine.
+- **The page cannot be read now, or shows only a preview.** A saved recipe is left as it is, and Beryl says it is already saved.
 - **No recipe is found, or the text does not belong to the post.** Beryl adds a "To fix" item with the link, a reason code, and the copied text, so nothing is lost. Only one open item is kept per link.
 
 The notification lines:
 
-| Result        | Notification                                     |
-| ------------- | ------------------------------------------------ |
-| Saved         | `Beryl: saved "<title>" to try.`                 |
-| Already saved | `Beryl: "<title>" is already saved.`             |
-| To fix        | `Beryl: no recipe found. The link is in To fix.` |
+| Result        | Notification                                                                                |
+| ------------- | ------------------------------------------------------------------------------------------- |
+| Saved         | `Beryl: saved "<title>" to try.`                                                            |
+| Already saved | `Beryl: "<title>" is already saved.`                                                        |
+| Replaced      | `Beryl: updated "<title>" from the page.`                                                   |
+| Asked         | `Beryl: "<title>" is already saved, and you have changed it. Replace or keep it in To fix.` |
+| To fix        | `Beryl: no recipe found. The link is in To fix.`                                            |
+
+## Sharing a saved link
+
+The rule is the one of the import replace (owner rules of 22 Nov, issue #334): a re-import fixes recipes imported earlier, and never overwrites work a person did.
+
+- **Edited** means the rule of `isEdited` in `apps/web/lib/recipes/import/replace.ts`: an editor save after the first (`reviewed_at` later than `created_at`), a `parse_corrections` row for the recipe, or a line with `fixed_at`. In SQL it is `recipe_is_edited()`, which matches `import_run_state()` of the import log. A status change, a plan entry, or a cooked log is not an edit. A recipe saved once in the editor (a link import) is not edited, so a share replaces it too.
+- **Untouched** recipes are replaced in place through `recipes_replace_recipe`, with the keep rules of `mergeForReplace`. The title, source name and address, servings, active time, method, and ingredient lines come from the page (the lines are matched with the current catalog, so their To fix flags are refreshed). The id, notes, status, role, unattended time, tags, courses, privacy switch, and picture stay. The save is the ordinary `save_recipe` with the same id and `reviewed` off, so the replace is not itself an edit and records no correction. When the page gives the same values, nothing is written and `updated_at` does not move (the answer is "already saved").
+- **The source** (`recipe_sources`) is stored again with the page just read, kind `shared`, in the same database call.
+- **The import log** gets a run of its own, source `shared`, with the recipe as `replaced`, only when the replace wrote something and an earlier logged run created the recipe. The creating run then shows the recipe as replaced later, as for the other importers. A recipe from before the log is replaced and not logged.
+- **Edited** recipes are not touched. `recipes_ask_replace` adds an open `import_again` To fix item for the recipe (one per recipe) with `detail` = `{url, reason: "imported-again", source: "share"}`. **Keep mine** resolves the item. **Replace** asks again, then reads the page again on the server from the item's own address and recipe (nothing else comes from the browser), replaces the recipe as the link import's Replace does, stores the source, logs the run, and resolves the item. An Instagram post offers Keep mine only, because the page importer cannot read a post.
+- The check runs twice: `recipes_begin` reports `edited` so an edited recipe costs no fetch, and `recipes_replace_recipe` checks again under a row lock, so a save made in the meantime wins.
 
 ## Build the Shortcut
 
@@ -84,7 +99,7 @@ Content-Type: application/json
 
 ### Response
 
-Every response is JSON with `version`, `ok`, and a one-line `summary`. A success also has `result` (`saved`, `already_saved`, or `to_fix`) and, for the first two, `recipe_id`.
+Every response is JSON with `version`, `ok`, and a one-line `summary`. A success also has `result` (`saved`, `already_saved`, `replaced`, `asked`, or `to_fix`) and, for all but `to_fix`, `recipe_id`.
 
 ```json
 {
@@ -148,28 +163,30 @@ Until 21 Nov a device had a member role instead (`groceries` or `editor`, #268).
 - **Residual risk: DNS rebinding.** As in the URL import, the name is resolved, checked, and then resolved again by `fetch`. Accepted for the same reason: only devices that a member issued can reach the fetch.
 - **Name lookup.** The function resolves names with `Deno.resolveDns` (A and AAAA). If the lookup fails, the page is refused and the link goes to To fix. That `Deno.resolveDns` works on the hosted Edge Runtime is **Not confirmed**.
 - **Untrusted text.** Page and clipboard text is read as data. Only the recipe fields read from it are saved. To fix keeps the copied text as a JSON string, which the To fix page shows as plain text. A title in a notification is cleaned of control and direction characters and cut to 80 characters.
-- **Least privilege.** The secret key can call only the six recipes functions and the grocery-sync functions for this purpose. Each takes the token hash and refuses without a valid device. The save function reads only six recipe keys, always saves as To try and not reviewed, and repeats the editor's limits.
+- **Least privilege.** The secret key can call only the eight recipes functions and the grocery-sync functions for this purpose. Each takes the token hash and refuses without a valid device. The save function reads only six recipe keys, always saves as To try and not reviewed, and repeats the editor's limits.
 
 ## What Beryl stores
 
 - A recipe, through `save_recipe`, the same save path as every import. With it, a `recipe_incomplete` To fix item when the page shows only a preview.
 - With it, the recipe's source data (`recipes_save_source`): the reader view of the shared page, or the shared text of an Instagram post. Best effort, and a failure never changes the answer. See [Recipes](recipes.md#source-data).
+- For a saved link: the replace above, or an `import_again` To fix item for an edited recipe.
 - Or an `import_failed` To fix item with `detail` = `{url, reason, source: "share", text}`. The link has no user name, password, or fragment.
 - `grocery_devices.last_used_at` on each accepted call.
 - `recipes_rate_limits`: one row per device with the window start and the count. No API role can read it.
 
 ## How the parts fit
 
-| Part                                                            | What it does                                                                 |
-| --------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `packages/core/src/add-recipes/handler.ts`                      | The request handler: checks, reading, and responses. Pure; tested by Vitest. |
-| `packages/core/src/add-recipes/draft.ts`                        | Recipe limits, ingredient rows, and link variants.                           |
-| `packages/core/src/add-recipes/summary.ts`                      | Notification and To fix text.                                                |
-| `packages/core/src/recipe-import/url-guard.ts`, `fetch-page.ts` | The SSRF guard and guarded fetch, ported from the web app.                   |
-| `supabase/functions/recipes/app.ts`                             | Builds the handler: the secret key, PostgREST calls, fetch, the name lookup. |
-| `supabase/functions/recipes/core/`                              | Generated copies of the core files. Do not edit.                             |
-| `supabase/migrations/20261121170000_capture_share.sql`          | The rate-limit table and the four functions.                                 |
-| `supabase/migrations/20261125185310_rename_to_recipes.sql`      | The renames to `recipes`: the purpose, the table, and the functions.         |
+| Part                                                            | What it does                                                                         |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `packages/core/src/add-recipes/handler.ts`                      | The request handler: checks, reading, and responses. Pure; tested by Vitest.         |
+| `packages/core/src/add-recipes/draft.ts`                        | Recipe limits, ingredient rows, and link variants.                                   |
+| `packages/core/src/add-recipes/summary.ts`                      | Notification and To fix text.                                                        |
+| `packages/core/src/recipe-import/url-guard.ts`, `fetch-page.ts` | The SSRF guard and guarded fetch, ported from the web app.                           |
+| `supabase/functions/recipes/app.ts`                             | Builds the handler: the secret key, PostgREST calls, fetch, the name lookup.         |
+| `supabase/functions/recipes/core/`                              | Generated copies of the core files. Do not edit.                                     |
+| `supabase/migrations/20261121170000_capture_share.sql`          | The rate-limit table and the four functions.                                         |
+| `supabase/migrations/20261125185310_rename_to_recipes.sql`      | The renames to `recipes`: the purpose, the table, and the functions.                 |
+| `supabase/migrations/20261129070000_share_replaces.sql`         | `recipe_is_edited`, `recipes_replace_recipe`, `recipes_ask_replace`, `import_again`. |
 
 ### Shared code
 

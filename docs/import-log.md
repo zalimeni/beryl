@@ -15,7 +15,7 @@ The page is `/import/log`, linked from the bottom of Import. Admins and editors 
 | Link (Import, then the editor) | One save of the prefilled editor. A replace from the "already saved" panel is a run of its own, and only logged when it wrote something. |
 | Paprika file                   | One pass over a file. The review pass for edited recipes is a second run.                                                                |
 | Instagram collection           | One request of up to 50 posts. The review pass is another run.                                                                           |
-| Add recipes, Send to Beryl     | One share that saved a new recipe. A share of a saved link is not logged.                                                                |
+| Add recipes, Send to Beryl     | One share that saved a new recipe, or replaced a saved one that nobody edited.                                                           |
 
 The browser makes the run id (Paprika, Instagram) or the server does (link), so the batches of one run share one log entry. A recipe that an import wrote but did not change (`unchanged`) is not logged.
 
