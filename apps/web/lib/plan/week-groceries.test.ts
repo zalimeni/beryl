@@ -16,7 +16,7 @@ const e = (
   mealId: string | null = null,
   cookedId: string | null = null,
   batch?: number,
-  slot: WeekEntry['slot'] = 'weeknight',
+  slot: WeekEntry['slot'] = 'weeknight_meal',
   plannedOn = TODAY,
 ): WeekEntry => ({
   id,
@@ -72,14 +72,14 @@ describe('weekRecipes', () => {
     ],
     [
       'a past uncooked day skipped with its extras',
-      [e('m1', 'a', null, null, undefined, 'weeknight', '2026-11-24'), e('x1', 'b', 'm1')],
+      [e('m1', 'a', null, null, undefined, 'weeknight_meal', '2026-11-24'), e('x1', 'b', 'm1')],
       5,
       { ids: [], truncated: false },
     ],
     [
       'today and later days are kept',
       [
-        e('m1', 'a', null, null, undefined, 'weeknight', TODAY),
+        e('m1', 'a', null, null, undefined, 'weeknight_meal', TODAY),
         e('m2', 'b', null, null, undefined, 'prep_session', '2026-11-27'),
       ],
       5,
@@ -109,7 +109,7 @@ describe('weekGroceriesHref', () => {
     [[e('m1', 'a'), e('x1', 'b', 'm1')], '/groceries/review?recipes=a,b'],
     [[e('m1', 'a', null, null, undefined, 'frozen')], null],
     [[e('m1', 'a', null, null, undefined, 'leftovers')], null],
-    [[e('m1', 'a', null, null, undefined, 'weeknight', '2026-11-20')], null],
+    [[e('m1', 'a', null, null, undefined, 'weeknight_meal', '2026-11-20')], null],
   ])('%j', (entries, expected) => {
     expect(weekGroceriesHref(entries, TODAY)).toBe(expected);
   });
@@ -137,10 +137,10 @@ describe('batches in the week', () => {
       { b: 2 },
     ],
     ['a leftovers meal is left out', [e('m1', 'a', null, null, 1, 'leftovers')], {}],
-    ['a past meal is left out', [e('m1', 'a', null, null, 2, 'weeknight', '2026-11-01')], {}],
+    ['a past meal is left out', [e('m1', 'a', null, null, 2, 'weeknight_meal', '2026-11-01')], {}],
     [
       'a past meal does not raise the batch of a later one',
-      [e('m1', 'a', null, null, 4, 'weeknight', '2026-11-01'), e('m2', 'a', null, null, 2)],
+      [e('m1', 'a', null, null, 4, 'weeknight_meal', '2026-11-01'), e('m2', 'a', null, null, 2)],
       { a: 2 },
     ],
   ])('%s', (_name, entries, expected) => {
