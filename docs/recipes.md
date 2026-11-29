@@ -30,7 +30,7 @@ The recipe page has a row of batch chips above the ingredients: ×½, ×1, ×2, 
 
 The scaling is `scaleLineText` in `packages/core/src/ingredients/scale.ts`.
 
-"Add to groceries" sends the batch on the chip. It opens `/groceries/review?recipes=<id>&batch=<id>:2`, and the review scales the amounts (see [Grocery sync](grocery-sync.md#batch-size)). At ×1 the address has no `batch`. The chip is still not stored. To keep a batch, set it on a planned meal (see [Meal plan](plan.md#batch-size)).
+"Add to groceries" sends the batch on the chip. It puts the recipe in the grocery basket at that batch and shows a confirmation sheet (#390, see [Grocery sync](grocery-sync.md#the-basket)). The review scales the amounts (see [Grocery sync](grocery-sync.md#batch-size)). The chip is still not stored. To keep a batch, set it on a planned meal (see [Meal plan](plan.md#batch-size)).
 
 ### Ticking steps and timers
 

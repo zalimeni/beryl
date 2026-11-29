@@ -5,6 +5,7 @@ import { tabsForRole } from '../lib/nav/tabs';
 import { canManageRecipes } from '../lib/recipes/access';
 import { AppBar } from './app-bar';
 import { AttentionBadge } from './attention-badge';
+import { BasketBadge } from './basket-badge';
 import { MainNav, type TabBadges } from './main-nav';
 
 /**
@@ -38,24 +39,32 @@ export function AppShell({ title, action }: { title?: ReactNode; action?: ReactN
  * shown are a convenience only: the pages and row-level security decide who
  * may see what. A signed-in visitor who is not a member has no tabs.
  *
- * The To fix count sits on the Recipes tab, where the list now lives. It
- * loads behind its own `Suspense`, so it never delays the page. If its query
- * fails, the tab shows no count.
+ * The To fix count sits on the Recipes tab, where the list now lives, and
+ * the basket count (#390) sits on the Groceries tab. Each loads behind its
+ * own `Suspense`, so it never delays the page. If its query fails, the tab
+ * shows no count.
  */
 async function ShellNav() {
   const viewer = await getViewer();
   // The proxy sends signed-out visitors to sign-in. Draw nothing if one gets here.
   if (viewer.kind !== 'member') return null;
 
-  const badges: TabBadges = canManageRecipes(viewer.role)
-    ? {
-        recipes: (
-          <Suspense fallback={null}>
-            <AttentionBadge />
-          </Suspense>
-        ),
-      }
-    : {};
+  const badges: TabBadges = {
+    groceries: (
+      <Suspense fallback={null}>
+        <BasketBadge />
+      </Suspense>
+    ),
+    ...(canManageRecipes(viewer.role)
+      ? {
+          recipes: (
+            <Suspense fallback={null}>
+              <AttentionBadge />
+            </Suspense>
+          ),
+        }
+      : {}),
+  };
 
   return <MainNav items={tabsForRole(viewer.role)} badges={badges} />;
 }

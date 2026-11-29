@@ -163,6 +163,52 @@ export type Database = {
           },
         ];
       };
+      grocery_basket: {
+        Row: {
+          added_at: string;
+          added_by: string | null;
+          batch: number;
+          id: string;
+          recipe_id: string;
+        };
+        Insert: {
+          added_at?: string;
+          added_by?: string | null;
+          batch?: number;
+          id?: string;
+          recipe_id: string;
+        };
+        Update: {
+          added_at?: string;
+          added_by?: string | null;
+          batch?: number;
+          id?: string;
+          recipe_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'grocery_basket_added_by_fkey';
+            columns: ['added_by'];
+            isOneToOne: false;
+            referencedRelation: 'users';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'grocery_basket_recipe_id_fkey';
+            columns: ['recipe_id'];
+            isOneToOne: true;
+            referencedRelation: 'recipe_list';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'grocery_basket_recipe_id_fkey';
+            columns: ['recipe_id'];
+            isOneToOne: true;
+            referencedRelation: 'recipes';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       grocery_devices: {
         Row: {
           created_at: string;
@@ -1525,6 +1571,14 @@ export type Database = {
           reading: Json;
         };
         Returns: undefined;
+      };
+      grocery_basket_send: {
+        Args: {
+          p_basket_batches: number[];
+          p_basket_ids: string[];
+          p_lines: Json;
+        };
+        Returns: Json;
       };
       grocery_format_notes: {
         Args: {

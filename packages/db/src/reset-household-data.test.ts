@@ -41,7 +41,7 @@ beforeEach(async () => {
       public.attention_items, public.grocery_queue, public.grocery_list_items,
       public.grocery_purchases, public.preferences, public.preference_notes,
       public.canonical_ingredients, public.parse_corrections, public.import_runs,
-      public.pantry_checks cascade;
+      public.pantry_checks, public.grocery_basket cascade;
   `);
   await db.query(
     `insert into public.members (user_id, role) values ($1, 'admin'), ($2, 'editor')`,
@@ -122,6 +122,9 @@ beforeEach(async () => {
     ids.queue,
     ids.recipeA,
   ]);
+  await db.query(`insert into public.grocery_basket (recipe_id, batch) values ($1, 2)`, [
+    ids.recipeB,
+  ]);
   await db.exec(`
     insert into public.grocery_list_items (item_key, title, title_norm)
     values ('t:milk', 'Milk', 'milk');
@@ -165,6 +168,7 @@ const DELETED = [
   'public.import_run_ingredients',
   'public.recipe_sources',
   'public.pantry_checks',
+  'public.grocery_basket',
 ] as const;
 
 const KEPT = [

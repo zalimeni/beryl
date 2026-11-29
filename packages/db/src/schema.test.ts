@@ -83,6 +83,7 @@ describe('migrations', () => {
       'catalog_usage',
       'cooked_meals',
       'fixture_export_lines',
+      'grocery_basket',
       'grocery_devices',
       'grocery_list_items',
       'grocery_purchases',
@@ -185,7 +186,7 @@ describe('migrations', () => {
        from pg_class c join pg_namespace n on n.oid = c.relnamespace
        where n.nspname = 'public' and c.relkind = 'r'`,
     );
-    expect(rows).toHaveLength(23);
+    expect(rows).toHaveLength(24);
     for (const row of rows) expect(row.description, row.relname).toBeTruthy();
   });
 });
