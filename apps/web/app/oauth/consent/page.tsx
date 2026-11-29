@@ -7,6 +7,7 @@ import { Page } from '../../../components/ui/page';
 import {
   allowedRedirect,
   clientDisplayName,
+  clientRows,
   consentSignInPath,
   decideConsentAccess,
   describeScopes,
@@ -94,26 +95,29 @@ export default async function ConsentPage({
       <AppBar showName />
       <Page title="Connect an app" lead={<LogoBadge />}>
         <p>
-          <strong>{clientDisplayName(data.client.name)}</strong> wants to use Beryl as you. It can
-          do what your role in Beryl allows.
+          <strong>
+            <bdi>{clientDisplayName(data.client.name)}</bdi>
+          </strong>{' '}
+          wants to use Beryl as you. It can do what your role in Beryl allows.
         </p>
         <dl className="stack">
-          <div>
-            <dt>App name</dt>
-            <dd>
-              {clientDisplayName(data.client.name)} (the app chose this name; Beryl does not check
-              it)
-            </dd>
-          </div>
-          <div>
-            <dt>Sends you back to</dt>
-            <dd>{host}</dd>
-          </div>
+          {clientRows(data.client, host).map((row) => (
+            <div key={row.label}>
+              <dt>{row.label}</dt>
+              <dd>
+                <bdi>{row.value}</bdi>
+              </dd>
+            </div>
+          ))}
           <div>
             <dt>Signed in as</dt>
             <dd>{data.user.email}</dd>
           </div>
         </dl>
+        <p>
+          Whoever registered the app chose its name, and Beryl does not check it. The app ID should
+          match the Claude client in Supabase, and the address should be claude.ai.
+        </p>
         <h2>It asks to</h2>
         {scopes.length > 0 ? (
           <ul>

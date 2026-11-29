@@ -1,6 +1,6 @@
 # Connector: the MCP server, sign-in, and the consent page
 
-The Claude connector is a remote MCP server in the Supabase Edge Function `mcp`. It signs in to Beryl through the Supabase Auth OAuth 2.1 server. Supabase does the OAuth work: client registration, codes, tokens, refresh, and revocation. Beryl hosts the consent page, at `/oauth/consent`, and the function checks tokens. The design is in [spikes/mcp-hosting.md](spikes/mcp-hosting.md). The threat model is in [connector-threats.md](connector-threats.md).
+The Claude connector is a remote MCP server in the Supabase Edge Function `mcp`. It signs in to Beryl through the Supabase Auth OAuth 2.1 server. Supabase does the OAuth work: codes, tokens, refresh, and revocation. The owner registers one OAuth client for Claude by hand. Dynamic client registration is off. Beryl hosts the consent page, at `/oauth/consent`, and the function checks tokens. The design is in [spikes/mcp-hosting.md](spikes/mcp-hosting.md). The threat model is in [connector-threats.md](connector-threats.md).
 
 The connector reads recipes, the plan, and the To fix list, and has one write tool: `fix_lines` (#467). More write tools come in later issues (#27, #28).
 
@@ -102,18 +102,18 @@ Text that is cut ends with `…`. The numbers are `CONNECTOR_LIMITS` in `package
 
 ## Add the connector in Claude (owner)
 
-Do the Supabase Auth settings and owner steps below first.
+Do the Supabase Auth settings and owner steps below first, including the registered Claude client.
 
 1. Merge the pull request. The Supabase GitHub integration deploys `mcp` with `verify_jwt = false` from `supabase/config.toml`, if "Deploy to production" is on. Otherwise run `supabase functions deploy mcp --no-verify-jwt` from the repo root.
 2. Check with curl: a `POST` to the endpoint with no token returns `401` and a `www-authenticate` header with `resource_metadata`. `GET <endpoint>/oauth-protected-resource` returns JSON whose `resource` is the endpoint exactly.
-3. In Claude, open Settings, then Connectors, and add a custom connector. Name it Beryl and enter the endpoint URL. Keep the detected options.
+3. In Claude, open Settings, then Connectors, and add a custom connector. Name it Beryl and enter the endpoint URL. Open the advanced settings, choose "OAuth client", then "Use your own OAuth client", and enter the client ID and client secret from Supabase. Claude does not let you change these settings after you add the connector. To change them, remove the connector and add it again.
 4. Press Connect. Sign in on the consent page and approve.
 5. In a chat, ask Claude to search your recipes, open one, and show this week's plan.
 6. Sign in as a person with no member row and try to connect again. The consent page should refuse.
 
 ## The flow
 
-1. Claude registers itself with Supabase through dynamic client registration. Its callback is `https://claude.ai/api/mcp/auth_callback`.
+1. Claude uses the OAuth client that the owner registered in Supabase. It sends the client ID the owner entered in Claude. Its callback is `https://claude.ai/api/mcp/auth_callback`. Claude does not register itself.
 2. Claude opens Supabase's authorize endpoint. Supabase checks the client, the callback, and PKCE.
 3. Supabase sends the browser to `<Site URL>/oauth/consent?authorization_id=<id>`.
 4. A signed-out person goes to `/sign-in` and comes back to the same consent request afterwards.
@@ -131,14 +131,14 @@ Any household member: admin or editor. The connector acts as that person, and ro
 
 The pure checks are in `apps/web/lib/auth/consent.ts`. The page is `apps/web/app/oauth/consent/page.tsx` and the action is `actions.ts` beside it.
 
-- **Open redirect.** The app never redirects to a URL from the query string. It redirects only to a `redirect_url` that Supabase returned. That URL must use an allowed callback: `https://claude.ai` (default port) or `http://localhost` or `http://127.0.0.1` on any port, for Claude Code. It must also have the same origin and path as the callback Supabase showed on the page. Approve is refused before Supabase issues a code if the callback is not allowed. Dynamic registration lets anyone register a client with any callback, so this list matters.
+- **Open redirect.** The app never redirects to a URL from the query string. It redirects only to a `redirect_url` that Supabase returned. That URL must use an allowed callback: `https://claude.ai` (default port) or `http://localhost` or `http://127.0.0.1` on any port, for Claude Code. It must also have the same origin and path as the callback Supabase showed on the page. Approve is refused before Supabase issues a code if the callback is not allowed. Dynamic registration is off, so only the owner's client exists. The list still matters if registration is ever turned on, because then anyone could register a client with any callback. The loopback hosts are for Claude Code, which is not a target for now; they stay in the list.
 - **The authorization id.** It must be 8 to 128 letters, digits, `_` or `-`. supabase-js puts it in a URL path, so `../` and `?` are refused. A repeated parameter is refused.
 - **Non-members.** Membership is checked before any call to Supabase's OAuth API, so a non-member cannot trigger an earlier approval's redirect. The action checks again, whatever the page showed. It also checks that the request belongs to the signed-in user.
 - **CSRF.** Approve and Deny are server actions, which accept only POST. Next.js refuses an action whose `Origin` does not match the host. The session cookie is `SameSite=Lax`.
 - **Tokens.** The page and the action never see a token. They never log the authorization id or the redirect URL, which carries the code. Logs hold only Supabase's error code and status. The page sets `Referrer-Policy: no-referrer`, so the id does not leak to the next site.
 - **Clickjacking.** Every route sends `X-Frame-Options: DENY`, and the CSP has `frame-ancestors 'none'`.
 - **CSP.** `form-action` allows the same callback origins, so a form post without JavaScript can follow the redirect once the policy is enforced. See [security.md](security.md).
-- **The app's name.** The app chooses its own name when it registers, and nobody checks it. The page says so, and shows the callback host beside it.
+- **The app's name.** The person who registers a client chooses its name, and nobody checks it. The page says so. It shows the client ID and the callback host beside the name. Values are shown as text, never as markup. The owner can compare the ID with the one in Supabase.
 
 ## Supabase Auth settings
 
@@ -148,7 +148,7 @@ The owner sets these in the Supabase dashboard. Never commit real values to the 
 | ------------------------------------------------------------ | --------------------------- | -------------------------------------------------------------------- |
 | Project Settings, JWT Keys (or Authentication, Signing Keys) | Signing keys                | Asymmetric (ES256 or RS256) current key, not the legacy HS256 secret |
 | Authentication, OAuth Server                                 | OAuth 2.1 server            | On                                                                   |
-| Authentication, OAuth Server                                 | Dynamic client registration | On                                                                   |
+| Authentication, OAuth Server                                 | Dynamic client registration | Off                                                                  |
 | Authentication, OAuth Server                                 | Authorization Path          | `/oauth/consent`                                                     |
 | Authentication, URL Configuration                            | Site URL                    | `<your-production-url>`, the web app origin with no path             |
 | Authentication, Sign In / Providers                          | Allow new users to sign up  | Off                                                                  |
@@ -161,7 +161,7 @@ Why:
 
 - Supabase joins the Site URL and the Authorization Path to make the consent page URL. A Site URL with a path, or pointing at a preview deployment, sends people to the wrong page.
 - Supabase recommends asymmetric keys for OAuth, and ID tokens need them. The MCP server will check tokens against the JWKS.
-- Claude registers itself. Without dynamic registration it cannot connect.
+- Dynamic registration is off, so no one else can register a client with a trusted-looking name. The owner registers the one client for Claude by hand.
 - Claude refreshes tokens on its own servers for scheduled runs. A session time-box, an inactivity timeout, or a single-session rule could end its session.
 - Sign-up stays off, so only accounts the owner created can sign in and approve.
 
@@ -171,17 +171,22 @@ Dashboard labels change now and then. If a label differs, look for the setting w
 
 1. **Signing keys.** In the Supabase dashboard, open the JWT signing keys page. If the current key is the legacy HS256 secret, create an ES256 (or RS256) standby key and rotate to it. Follow Supabase's [JWT signing keys](https://supabase.com/docs/guides/auth/signing-keys) guide. The web app needs no change: it uses `getClaims()`.
 2. **Site URL.** Open Authentication, then URL Configuration. Check that the Site URL is the production web app origin, with no path and no trailing slash.
-3. **OAuth server.** Open Authentication, then OAuth Server. Turn on the OAuth 2.1 server. Set the Authorization Path to `/oauth/consent`. Turn on dynamic client registration. Save.
+3. **OAuth server.** Open Authentication, then OAuth Server. Turn on the OAuth 2.1 server. Set the Authorization Path to `/oauth/consent`. Keep dynamic client registration off. Save.
 4. **Sign-up.** Check that "Allow new users to sign up" and anonymous sign-ins are both off.
 5. **Sessions.** Open Authentication, then Sessions. Check that the time-box, the inactivity timeout, and single session per user are all off.
-6. **Discovery check.** Open `https://<project-ref>.supabase.co/.well-known/oauth-authorization-server/auth/v1` in a browser. It should list an `authorization_endpoint`, a `token_endpoint`, a `registration_endpoint`, and `S256` under `code_challenge_methods_supported`.
-7. **Deploy** this pull request's preview or production build, so `/oauth/consent` exists at the Site URL.
-8. **Run the connector checklist** in [spikes/mcp-hosting.md](spikes/mcp-hosting.md#manual-verification-checklist-owner), and the checks below. Record the results on issue #3. Never paste tokens, codes, or authorization ids into issues or chat.
+6. **Discovery check.** Open `https://<project-ref>.supabase.co/.well-known/oauth-authorization-server/auth/v1` in a browser. It should list an `authorization_endpoint`, a `token_endpoint`, and `S256` under `code_challenge_methods_supported`. It should not list a `registration_endpoint`, because dynamic registration is off.
+7. **Register the Claude client.** Open Authentication, then OAuth Server (OAuth Apps). Add an app with the name `Claude`. Set the redirect URI to exactly `https://claude.ai/api/mcp/auth_callback`. Make it a confidential client, so it has a client secret. Copy the client ID and the client secret. Never paste them in chat, issues, or the repo. Keep them in a password manager. Check that OAuth Apps lists only the Claude client. Delete any other.
+8. **Deploy** this pull request's preview or production build, so `/oauth/consent` exists at the Site URL.
+9. **Run the connector checklist** in [spikes/mcp-hosting.md](spikes/mcp-hosting.md#manual-verification-checklist-owner), and the checks below. Record the results on issue #3. Never paste tokens, codes, or authorization ids into issues or chat.
+
+## If the client secret leaks
+
+Regenerate the client secret in Supabase (Authentication, OAuth Server, OAuth Apps). Then remove the connector in Claude and add it again with the new secret, because Claude stores the secret and does not let you change it. PKCE stays on for every request, so a leaked secret alone does not let someone sign in. Claude stores the secret, so treat any device or account that holds the connector as a place the secret can leak from.
 
 ## Manual checks
 
 1. Signed out, start a connector sign-in from Claude. The browser should reach `/sign-in`. After signing in, it should return to `/oauth/consent` with the same request.
-2. The page should show the app's name, `claude.ai` as the host it sends you back to, your email, and the scopes.
+2. The page should show the app's name, its app ID (the same as the client ID in Supabase), `claude.ai` as the host it sends you back to, your email, and the scopes.
 3. Press Deny. Claude should report that the sign-in was refused or cancelled. The browser should land on `claude.ai`.
 4. Start again and press Approve. Claude should finish connecting.
 5. Signed in as an account with no member row, open a fresh consent link. The page should say "No access", and Claude should not connect.

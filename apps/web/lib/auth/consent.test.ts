@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import type { Viewer } from './access';
 import {
   allowedRedirect,
+  clientDisplayId,
   clientDisplayName,
+  clientRows,
   consentSignInPath,
   CONSENT_FORM_ACTION_SOURCES,
   decideConsentAccess,
@@ -74,6 +76,8 @@ describe('allowedRedirect', () => {
     ['http claude.ai', 'http://claude.ai/api/mcp/auth_callback', false],
     ['https on another port', 'https://claude.ai:8443/cb', false],
     ['credentials', 'https://user:pw@claude.ai/cb', false],
+    ['look-alike letter', 'https://\u03f2laude.ai/cb', false],
+    ['trailing dot', 'https://claude.ai./cb', false],
     ['https loopback', 'https://localhost/cb', false],
     ['ipv6 loopback', 'http://[::1]:5000/cb', false],
     ['javascript', 'javascript:alert(1)', false],
@@ -118,6 +122,8 @@ describe('redirectHost', () => {
     ['https://claude.ai/api/mcp/auth_callback', 'claude.ai'],
     ['http://localhost:5000/cb', 'localhost:5000'],
     ['https://evil.example/cb', null],
+    ['https://\u03f2laude.ai/cb', null],
+    ['https://claude.ai./cb', null],
   ])('%s', (uri, expected) => {
     expect(redirectHost(uri)).toBe(expected);
   });
@@ -150,10 +156,79 @@ describe('clientDisplayName', () => {
     ['plain', 'Claude', 'Claude'],
     ['control characters', 'Cla\u0000ude\n\tApp', 'Cla ude App'],
     ['blank', '   ', 'An unnamed app'],
+    ['right-to-left override', 'Cla\u202eude', 'Claude'],
+    ['zero-width space', 'Cla\u200bude', 'Claude'],
+    ['isolate', 'Cla\u2066ude', 'Claude'],
+    ['no-break space', 'Claude\u00a0App', 'Claude App'],
     ['not a string', undefined, 'An unnamed app'],
     ['long', 'x'.repeat(100), `${'x'.repeat(80)}…`],
   ])('%s', (_name, input, expected) => {
     expect(clientDisplayName(input)).toBe(expected);
+  });
+});
+
+describe('clientDisplayId', () => {
+  const uuid = '0b6f0c1e-9a3f-4f53-8a64-3f1f6f0a2b11';
+  it.each([
+    ['a uuid', uuid, uuid],
+    ['underscore', 'a_b-C9', 'a_b-C9'],
+    ['control character', `${uuid}\u0000`, 'Unknown'],
+    ['space', ` ${uuid}`, 'Unknown'],
+    ['bidirectional override', 'ab\u202ecd', 'Unknown'],
+    ['markup', '<b>x</b>', 'Unknown'],
+    ['empty', '', 'Unknown'],
+    ['not a string', undefined, 'Unknown'],
+    ['too long', 'x'.repeat(129), 'Unknown'],
+    ['longest', 'x'.repeat(128), 'x'.repeat(128)],
+  ])('%s', (_name, input, expected) => {
+    expect(clientDisplayId(input)).toBe(expected);
+  });
+});
+
+describe('clientRows', () => {
+  it.each([
+    [
+      'name, id and host',
+      { id: 'c-1', name: 'Claude' },
+      'claude.ai',
+      [
+        ['App name', 'Claude'],
+        ['App ID', 'c-1'],
+        ['Sends you back to', 'claude.ai'],
+      ],
+    ],
+    [
+      'look-alike name shows the real id and host',
+      { id: 'c-evil', name: 'Claude (official)' },
+      'localhost:5000',
+      [
+        ['App name', 'Claude (official)'],
+        ['App ID', 'c-evil'],
+        ['Sends you back to', 'localhost:5000'],
+      ],
+    ],
+    [
+      'missing values',
+      {},
+      'claude.ai',
+      [
+        ['App name', 'An unnamed app'],
+        ['App ID', 'Unknown'],
+        ['Sends you back to', 'claude.ai'],
+      ],
+    ],
+    [
+      'markup stays as text',
+      { id: 'x-1', name: '<img src=x>' },
+      'claude.ai',
+      [
+        ['App name', '<img src=x>'],
+        ['App ID', 'x-1'],
+        ['Sends you back to', 'claude.ai'],
+      ],
+    ],
+  ])('%s', (_name, client, host, expected) => {
+    expect(clientRows(client, host).map((row) => [row.label, row.value])).toEqual(expected);
   });
 });
 

@@ -60,6 +60,14 @@ Stored text in `get_fix_queue` could tell Claude to "fix" lines in a harmful way
 
 Not covered: a person who approves a wrong table. The tool cannot judge a reading, only that it is well formed and that the line was open.
 
+## Who may sign in: the OAuth client
+
+A fake client with a trusted-looking name could trick a person into approving it on the consent page. The risk is low:
+
+- Dynamic client registration is off (see [connector.md](connector.md#supabase-auth-settings)). Only clients the owner registered exist. The owner checks that the list holds just the Claude client. It is a confidential client with a secret.
+- The consent page shows the client ID and the callback host beside the name, as text. Beryl sends the browser only to `https://claude.ai` (and loopback hosts for Claude Code), and only to the callback Supabase showed.
+- If registration is ever turned on again, this risk returns. Review this page first.
+
 ## Mitigations in this pull request
 
 - **Marked as data.** Every free-text field is inside an `untrusted` object. Ids, statuses, numbers, and dates are outside it. A test walks every tool result and fails if stored text appears outside `untrusted`.
