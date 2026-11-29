@@ -540,7 +540,8 @@ function askedResponse(existing: ExistingRecipe): Response {
  * The shared link is already saved. A recipe that nobody edited is replaced
  * with a fresh read of the page. An edited one is kept, and a To fix item
  * asks whether to replace it. A page that cannot be read now, or shows only
- * a preview, changes nothing: the answer is "already saved".
+ * a preview, changes nothing: the answer is "already saved". So does an
+ * Instagram post, whether edited or not.
  */
 async function shareOfSaved(
   hash: string,
@@ -551,17 +552,19 @@ async function shareOfSaved(
   deps: RecipesDeps,
 ): Promise<Response> {
   const already = (title: string) => savedResponse({ ...existing, title, already: true });
+  // An Instagram post is never replaced from a share. Its caption may come
+  // from text the device sent, which is not the post, so the recipe stays.
+  if (link !== null) return already(existing.title);
   if (existing.edited) {
     await call(
       'recipes_ask_replace',
-      { device_token_hash: hash, recipe_id: existing.id, url: storedAddress(request.url) },
+      { device_token_hash: hash, recipe_id: existing.id, source_urls: variants },
       deps,
     );
     return askedResponse(existing);
   }
 
-  const reading =
-    link === null ? await readPage(request.url, deps) : await readInstagram(link, request, deps);
+  const reading = await readPage(request.url, deps);
   if (reading.kind === 'none' || reading.partial) return already(existing.title);
   const checked = checkDraft(reading.draft);
   if (!checked.ok) return already(existing.title);
@@ -573,7 +576,7 @@ async function shareOfSaved(
   const rows = ingredientRows(checked.ingredientsText, buildCatalogIndex(catalog));
   if (rows.length > DRAFT_LIMITS.ingredientLines) return already(existing.title);
 
-  const address = link?.url ?? reading.draft.sourceUrl ?? request.url;
+  const address = reading.draft.sourceUrl ?? request.url;
   const replaced = await deps.rpc('recipes_replace_recipe', {
     device_token_hash: hash,
     recipe_id: existing.id,

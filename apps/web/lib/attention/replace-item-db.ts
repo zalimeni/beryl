@@ -7,9 +7,11 @@ export async function loadReplaceItem(itemId: string): Promise<ReplaceItemRow | 
   const supabase = await createRecipesClient();
   const { data, error } = await supabase
     .from('attention_items')
-    .select('kind, recipe_id, detail, resolved_at')
+    .select('kind, recipe_id, detail, resolved_at, recipes(source_url)')
     .eq('id', itemId)
     .maybeSingle();
   if (error) throw new Error('load replace item', { cause: error });
-  return data;
+  if (data === null) return null;
+  const { recipes, ...item } = data;
+  return { ...item, recipe_source_url: recipes?.source_url ?? null };
 }

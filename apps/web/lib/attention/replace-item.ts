@@ -13,6 +13,8 @@ export interface ReplaceItemRow {
   recipe_id: string | null;
   detail: unknown;
   resolved_at: string | null;
+  /** The address the recipe is saved with now, or null when it has none. */
+  recipe_source_url: string | null;
 }
 
 /** What Replace needs to read the page again. */
@@ -39,16 +41,29 @@ export function itemUrl(detail: unknown): string | null {
   return url;
 }
 
+/** Whether the item is one Replace may be offered for: open, with a recipe and a web address. */
+export function canOfferReplace(
+  row: Pick<ReplaceItemRow, 'kind' | 'recipe_id' | 'detail' | 'resolved_at'>,
+): boolean {
+  if (row.kind !== IMPORT_AGAIN_KIND || row.resolved_at !== null || row.recipe_id === null) {
+    return false;
+  }
+  const url = itemUrl(row.detail);
+  return url !== null && !isInstagramAddress(url);
+}
+
 /**
- * Whether the app can replace from this item: an open import_again item with a
- * recipe and a web address that is not an Instagram post.
+ * What Replace reads: an open import_again item whose recipe is still saved
+ * with a web address that is not an Instagram post. The page fetched is the
+ * address the recipe is saved with now, never the one in `detail`, so what an
+ * item says cannot send the server to another page.
  */
 export function replaceTarget(row: ReplaceItemRow): ReplaceTarget | null {
   if (row.kind !== IMPORT_AGAIN_KIND || row.resolved_at !== null || row.recipe_id === null) {
     return null;
   }
-  const url = itemUrl(row.detail);
-  if (url === null || isInstagramAddress(url)) return null;
+  const url = row.recipe_source_url;
+  if (url === null || !/^https?:\/\//i.test(url) || isInstagramAddress(url)) return null;
   return { url, recipeId: row.recipe_id };
 }
 

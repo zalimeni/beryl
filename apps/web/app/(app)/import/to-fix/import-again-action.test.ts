@@ -21,7 +21,8 @@ const open = {
   kind: 'import_again',
   recipe_id: RECIPE,
   resolved_at: null,
-  detail: { url: 'https://a.example/soup' },
+  detail: { url: 'https://other.example/' },
+  recipe_source_url: 'https://a.example/soup',
 };
 
 function form(id = ITEM): FormData {
@@ -46,7 +47,7 @@ describe('replaceImportedAgainAction', () => {
     expect(replaceSavedFromPage).not.toHaveBeenCalled();
   });
 
-  it('replaces from the address and recipe on the item, then resolves it', async () => {
+  it('replaces from the address the recipe is saved with, not the one on the item, then resolves it', async () => {
     const state = await replaceImportedAgainAction(idle, form());
     expect(replaceSavedFromPage).toHaveBeenCalledWith('https://a.example/soup', RECIPE);
     expect(resolveItem).toHaveBeenCalledWith(ITEM, 'u');
@@ -66,7 +67,7 @@ describe('replaceImportedAgainAction', () => {
     ['an item that is not found', ITEM, null],
     ['an item already resolved', ITEM, { ...open, resolved_at: 'now' }],
     ['another kind of item', ITEM, { ...open, kind: 'import_failed' }],
-    ['an Instagram post', ITEM, { ...open, detail: { url: 'https://www.instagram.com/p/x/' } }],
+    ['an Instagram post', ITEM, { ...open, recipe_source_url: 'https://www.instagram.com/p/x/' }],
   ])('refuses %s and replaces nothing', async (_name, id, row) => {
     loadReplaceItem.mockResolvedValue(row);
     const state = await replaceImportedAgainAction(idle, form(id));

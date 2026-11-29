@@ -26,7 +26,7 @@ import { NEW_INGREDIENTS_ID, showMoreHref, toFixHref } from '../../../../lib/nav
 import { DeleteRecipeForm } from '../../recipes/delete-recipe-form';
 import { SourceDataLink } from '../../recipes/source-data';
 import { recipeIdsWithSource } from '../../../../lib/recipe-sources/queries';
-import { IMPORT_AGAIN_KIND, replaceTarget } from '../../../../lib/attention/replace-item';
+import { canOfferReplace, IMPORT_AGAIN_KIND } from '../../../../lib/attention/replace-item';
 import { missingPartsLabel } from '../../../../lib/attention/missing-parts';
 import { DetailValue } from './detail-value';
 import { ImportAgainForms, ReopenItemForm, ResolveItemForm } from './item-actions';
@@ -348,7 +348,7 @@ function ItemCard({
         ) : null}
       </p>
       {open && item.kind === IMPORT_AGAIN_KIND ? (
-        <ImportAgainForms itemId={item.id} canReplace={replaceTarget(item) !== null} />
+        <ImportAgainForms itemId={item.id} canReplace={canOfferReplace(item)} />
       ) : open ? (
         <ResolveItemForm itemId={item.id} />
       ) : (

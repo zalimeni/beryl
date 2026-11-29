@@ -300,6 +300,32 @@ describe('recipes_replace_recipe', () => {
     ]);
   });
 
+  it('files the saved address, not the one the page declared', async () => {
+    const id = await savedByShare();
+    await EDITS[0]![1](id);
+    await run(service, 'select public.recipes_replace_recipe($1, $2, $3, $4, $5, $6) as v', [
+      hash,
+      id,
+      [URL_A],
+      JSON.stringify(NEW_RECIPE),
+      JSON.stringify(NEW_ROWS),
+      'https://evil.example/x',
+    ]);
+    expect(await scalar("select detail ->> 'url' as v from public.attention_items")).toBe(URL_A);
+  });
+
+  it('keeps the steps when the page gives none', async () => {
+    const id = await savedByShare();
+    const { steps: _steps, ...noSteps } = NEW_RECIPE;
+    expect(await replace(id, noSteps, NEW_ROWS)).toMatchObject({ value: { result: 'replaced' } });
+    expect(await scalar('select steps as v from public.recipes where id = $1', [id])).toEqual(
+      RECIPE.steps,
+    );
+    expect(await replace(id, { ...RECIPE, steps: undefined }, ROWS)).toMatchObject({
+      value: { result: 'replaced' },
+    });
+  });
+
   it('files one open item per recipe, and a new one once it is resolved', async () => {
     const id = await savedByShare();
     await EDITS[0]![1](id);
@@ -439,37 +465,45 @@ describe('recipes_replace_recipe', () => {
 });
 
 describe('recipes_ask_replace', () => {
-  const ask = (id: string, url = URL_A, token = hash) =>
-    run<{ recorded: boolean }>(service, 'select public.recipes_ask_replace($1, $2, $3) as v', [
-      token,
-      id,
-      url,
-    ]);
+  const ask = (id: string, urls: string[] = [URL_A], token = hash) =>
+    run<{ recorded: boolean }>(
+      service,
+      'select public.recipes_ask_replace($1, $2, $3::text[]) as v',
+      [token, id, urls],
+    );
 
-  it('files the item for an edited recipe, once', async () => {
+  it('files the item for an edited recipe, once, with the saved address', async () => {
     const id = await savedByShare();
     await EDITS[0]![1](id);
-    expect(await ask(id)).toEqual({ status: 'ok', value: { recorded: true } });
+    expect(await ask(id, [URL_B, URL_A])).toEqual({ status: 'ok', value: { recorded: true } });
     expect(await ask(id)).toEqual({ status: 'ok', value: { recorded: false } });
     expect(await scalar<number>('select count(*)::int as v from public.attention_items')).toBe(1);
+    expect(await scalar("select detail ->> 'url' as v from public.attention_items")).toBe(URL_A);
   });
 
-  it('files nothing for an untouched recipe or one that does not exist', async () => {
+  it('files nothing for an untouched recipe', async () => {
     const id = await savedByShare();
     expect(await ask(id)).toEqual({ status: 'ok', value: { recorded: false } });
+    expect(await scalar<number>('select count(*)::int as v from public.attention_items')).toBe(0);
+  });
+
+  it('refuses a recipe that does not have one of the addresses, or does not exist', async () => {
+    const id = await savedByShare();
+    await EDITS[0]![1](id);
+    expect(await ask(id, [URL_B])).toEqual({ status: 'error', code: NOT_FOUND });
     expect(await ask('00000000-0000-4000-8000-0000000000aa')).toEqual({
-      status: 'ok',
-      value: { recorded: false },
+      status: 'error',
+      code: NOT_FOUND,
     });
     expect(await scalar<number>('select count(*)::int as v from public.attention_items')).toBe(0);
   });
 
-  it('refuses an address that is not a web address', async () => {
+  it('refuses no addresses, and more than 8', async () => {
     const id = await savedByShare();
-    expect(await ask(id, 'ftp://x.example')).toEqual({
-      status: 'error',
-      code: INVALID_PARAMETER,
-    });
+    const nine = Array.from({ length: 9 }, (_, i) => `https://a.example/${i}`);
+    for (const urls of [[], nine]) {
+      expect(await ask(id, urls)).toEqual({ status: 'error', code: INVALID_PARAMETER });
+    }
   });
 });
 
@@ -477,7 +511,7 @@ describe('who may call them', () => {
   const CALLS: Array<[string, string, (h: string) => unknown[]]> = [
     [
       'recipes_ask_replace',
-      'select public.recipes_ask_replace($1, gen_random_uuid(), $2) as v',
+      'select public.recipes_ask_replace($1, gen_random_uuid(), array[$2]::text[]) as v',
       (h) => [h, URL_A],
     ],
     [

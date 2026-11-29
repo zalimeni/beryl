@@ -306,8 +306,9 @@ describe('a link that is already saved', () => {
     expect(fnsOf(calls)).toEqual(['recipes_begin', 'recipes_ask_replace']);
     expect(argsOf(calls, 'recipes_ask_replace')).toMatchObject({
       recipe_id: RECIPE_ID,
-      url: PAGE_URL,
+      source_urls: [PAGE_URL, `${PAGE_URL}/`],
     });
+    expect(argsOf(calls, 'recipes_ask_replace')).not.toHaveProperty('url');
   });
 
   it('treats a recipe that turned out edited as asked', async () => {
@@ -354,14 +355,22 @@ describe('a link that is already saved', () => {
     });
   });
 
-  it('replaces from an Instagram caption, matched by every post link form', async () => {
-    const { handler, calls } = setup(page(instagramPage(CAPTION), POST_URL), saved(false));
-    const body = await read(await handler(post({ url: POST_URL })));
-    expect(body).toMatchObject({ result: 'replaced' });
-    expect(
-      (argsOf(calls, 'recipes_replace_recipe')!.source_urls as string[]).length,
-    ).toBeGreaterThan(1);
-  });
+  it.each([
+    ['untouched', false],
+    ['edited', true],
+  ])(
+    'never replaces or asks for an Instagram post (%s), even with shared text',
+    async (_n, edited) => {
+      const { handler, calls } = setup(page(LOGIN_PAGE, POST_URL), saved(edited));
+      const body = await read(
+        await handler(
+          post({ url: POST_URL, text: `${CAPTION}\n${POST_URL}`, text_source: 'share' }),
+        ),
+      );
+      expect(body).toMatchObject({ result: 'already_saved', recipe_id: RECIPE_ID });
+      expect(fnsOf(calls)).toEqual(['recipes_begin']);
+    },
+  );
 
   it('maps database errors, and logs only the function and code', async () => {
     const { handler, logs } = setup(page(RECIPE_PAGE), {

@@ -1689,7 +1689,7 @@ export type Database = {
         Args: {
           device_token_hash: string;
           recipe_id: string;
-          url: string;
+          source_urls: string[];
         };
         Returns: Json;
       };

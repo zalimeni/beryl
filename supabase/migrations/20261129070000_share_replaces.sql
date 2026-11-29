@@ -185,7 +185,7 @@ grant execute on function public.recipes_begin(text, text[]) to service_role;
 create function public.recipes_ask_replace(
   device_token_hash text,
   recipe_id uuid,
-  url text
+  source_urls text[]
 )
 returns jsonb
 language plpgsql
@@ -195,10 +195,11 @@ set search_path = ''
 as $$
 declare
   device uuid := public.recipes_device(device_token_hash);
+  rec public.recipes;
   recorded boolean := false;
 begin
-  if recipe_id is null or url is null or url !~* '^https?://'
-     or pg_catalog.char_length(url) > 2000 then
+  if recipe_id is null or source_urls is null
+     or pg_catalog.cardinality(source_urls) not between 1 and 8 then
     raise exception 'replace request is outside the limits' using errcode = '22023';
   end if;
 
@@ -206,18 +207,28 @@ begin
   set last_used_at = pg_catalog.now()
   where d.id = device;
 
-  -- Only an edited recipe is asked about, and only one saved with this address.
-  if coalesce(public.recipe_is_edited(recipes_ask_replace.recipe_id), false) then
-    recorded := public.recipes_file_replace_item(recipes_ask_replace.recipe_id, recipes_ask_replace.url);
+  -- The recipe must be saved with one of the addresses the share matched.
+  -- The item keeps the saved address, never one the caller sent.
+  select r.* into rec
+  from public.recipes as r
+  where r.id = recipes_ask_replace.recipe_id
+    and r.source_url = any (recipes_ask_replace.source_urls);
+  if not found then
+    raise exception 'recipe not found' using errcode = 'P0002';
+  end if;
+
+  -- Only an edited recipe is asked about.
+  if coalesce(public.recipe_is_edited(rec.id), false) then
+    recorded := public.recipes_file_replace_item(rec.id, rec.source_url);
   end if;
   return pg_catalog.jsonb_build_object('recorded', recorded);
 end;
 $$;
-comment on function public.recipes_ask_replace(text, uuid, text) is
-  'For the recipes Edge Function, when a shared page is already saved and the recipe is edited. Checks the device (see recipes_device) and adds an open import_again To fix item for the recipe with detail {url, reason, source: "share"}, unless one is open already or the recipe is not edited. Returns {recorded}. Raises SQLSTATE 28000, BR403, or 22023 (outside the limits).';
-revoke execute on function public.recipes_ask_replace(text, uuid, text)
+comment on function public.recipes_ask_replace(text, uuid, text[]) is
+  'For the recipes Edge Function, when a shared page is already saved and the recipe is edited. Checks the device (see recipes_device); the recipe must have one of source_urls (1 to 8) as its address. Adds an open import_again To fix item for the recipe with detail {url: the saved address, reason, source: "share"}, unless one is open already or the recipe is not edited. Returns {recorded}. Raises SQLSTATE 28000, BR403, 22023 (outside the limits), or P0002 (no such recipe with that address).';
+revoke execute on function public.recipes_ask_replace(text, uuid, text[])
   from public, anon, authenticated;
-grant execute on function public.recipes_ask_replace(text, uuid, text) to service_role;
+grant execute on function public.recipes_ask_replace(text, uuid, text[]) to service_role;
 
 -- ---------------------------------------------------------------------
 -- recipes_replace_recipe
@@ -326,10 +337,7 @@ begin
 
   -- Edited since the share began: ask, never replace.
   if coalesce(public.recipe_is_edited(rec.id), true) then
-    perform public.recipes_file_replace_item(
-      rec.id,
-      coalesce(recipes_replace_recipe.source_url, rec.source_url)
-    );
+    perform public.recipes_file_replace_item(rec.id, rec.source_url);
     return pg_catalog.jsonb_build_object('id', rec.id, 'title', rec.title, 'result', 'asked');
   end if;
 
@@ -384,7 +392,7 @@ begin
         'source_url', fields.source_url,
         'servings', fields.servings,
         'active_minutes', fields.active_minutes,
-        'steps', pg_catalog.to_jsonb(coalesce(fields.steps, '{}'::text[])),
+        'steps', pg_catalog.to_jsonb(coalesce(fields.steps, rec.steps)),
         -- Kept: notes and unattended time are written by save_recipe even
         -- when absent, so they are sent as they are. Status, role, tags,
         -- courses, and the privacy switch are absent, which keeps them.
