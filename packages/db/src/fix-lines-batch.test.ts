@@ -137,7 +137,10 @@ describe('fix_lines_batch', () => {
     ['not an array', { a: 1 }],
     ['empty', []],
     ['51 fixes', Array.from({ length: 51 }, () => fix(ids.flagged))],
-    ['a missing item', [(({ item: _item, ...rest }) => rest)(fix(ids.flagged))]],
+    [
+      'a missing item',
+      [Object.fromEntries(Object.entries(fix(ids.flagged)).filter(([key]) => key !== 'item'))],
+    ],
     ['an item over 100', [{ ...fix(ids.flagged), item: 'x'.repeat(101) }]],
     ['no line text', [{ ...fix(ids.flagged), original_text: '' }]],
     ['line text over 300', [{ ...fix(ids.flagged), original_text: 'x'.repeat(301) }]],
