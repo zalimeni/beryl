@@ -16,7 +16,8 @@
 -- issue_number still cannot be written. The insert policy now also checks
 -- that recipe_id, when set, is a recipe the caller can read.
 --
--- reset_household_data() keeps the table, so it needs no change.
+-- reset_household_data() keeps feedback rows. The only change to it is at the
+-- end of this file: it also puts each ingredient's stock_lasts back to normal.
 
 create type public.feedback_kind as enum ('general', 'import_problem', 'import_fixes');
 comment on type public.feedback_kind is

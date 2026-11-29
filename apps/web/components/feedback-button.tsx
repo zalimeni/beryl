@@ -61,9 +61,12 @@ export function FeedbackButton() {
  */
 export function ReportImportButton({
   recipeId,
+  itemId = null,
   label = 'Report this import',
 }: {
   recipeId: string | null;
+  /** The failed import item to report, so only it is sent. Null for a batch report. */
+  itemId?: string | null;
   label?: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -76,6 +79,7 @@ export function ReportImportButton({
         <FeedbackForm
           kind="import_problem"
           recipeId={recipeId}
+          itemId={itemId}
           onDone={() => setOpen(false)}
           intro="Something wrong with how this came in? The source and the ingredient lines are sent with your note, so the importer can be improved."
           label="Notes (optional)"
@@ -91,6 +95,7 @@ interface FormProps {
   /** `general` for plain feedback. An import kind sends the data built on the server. */
   kind?: FeedbackKind;
   recipeId?: string | null;
+  itemId?: string | null;
   intro?: string;
   label?: string;
   submit?: string;
@@ -102,6 +107,7 @@ export function FeedbackForm({
   onDone,
   kind = 'general',
   recipeId = null,
+  itemId = null,
   intro = 'Anything not right, or missing? Tell us and we will see to it.',
   label = 'Your feedback',
   submit = 'Send',
@@ -127,6 +133,7 @@ export function FeedbackForm({
       <p>{intro}</p>
       <input type="hidden" name="kind" value={kind} />
       <input type="hidden" name="recipe_id" value={recipeId ?? ''} />
+      <input type="hidden" name="item_id" value={itemId ?? ''} />
       <input type="hidden" name="page_path" value={pathname} />
       <input type="hidden" name="app_version" value={VERSION} />
       <div className="field">

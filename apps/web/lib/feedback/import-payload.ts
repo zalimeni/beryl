@@ -29,11 +29,13 @@ const fail = (what: string, error: { code?: string }): BuiltPayload => {
  * Build the data for an import report from the database, as the signed-in
  * person (row-level security applies). Nothing here comes from the browser
  * except the recipe id, which is looked up. With no recipe, the report holds
- * the most recent failed imports instead. Everything in it is untrusted text.
+ * the most recent failed imports instead. With `failureId` (a report from one
+ * failed import item), only that item is included. Everything in it is untrusted text.
  */
 export async function buildImportPayload(
   kind: ImportKind,
   recipeId: string | null,
+  failureId: string | null = null,
 ): Promise<BuiltPayload> {
   const supabase = await createRecipesClient();
   const base = {
@@ -50,6 +52,7 @@ export async function buildImportPayload(
     .order('created_at', { ascending: false })
     .limit(FAILURES_LIMIT);
   if (recipeId !== null) failuresQuery = failuresQuery.eq('recipe_id', recipeId);
+  if (failureId !== null) failuresQuery = failuresQuery.eq('id', failureId);
 
   if (recipeId === null) {
     const failures = await failuresQuery;

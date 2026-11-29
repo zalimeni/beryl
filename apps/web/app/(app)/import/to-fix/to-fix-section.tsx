@@ -351,7 +351,7 @@ function ItemCard({
       </p>
       {open && item.kind === 'import_failed' ? (
         <p>
-          <ReportImportButton recipeId={item.recipe_id} />
+          <ReportImportButton recipeId={item.recipe_id} itemId={item.id} />
         </p>
       ) : null}
       {open && item.kind === IMPORT_AGAIN_KIND ? (

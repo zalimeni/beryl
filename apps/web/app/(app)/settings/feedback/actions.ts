@@ -58,7 +58,7 @@ export async function sendFeedback(_prev: FormState, formData: FormData): Promis
     return failure('That recipe was not found. It may have been deleted.');
   }
   if (kind === 'import_fixes' && recipeId === null) return failure('Choose a recipe to share.');
-  const built = await buildImportPayload(kind, recipeId);
+  const built = await buildImportPayload(kind, recipeId, parseRecipeId(formData.get('item_id')));
   if (!built.ok) return failure(built.message);
   const { error } = await supabase.from('feedback').insert({
     ...row,
