@@ -1,15 +1,15 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { addDays, canLogCookedOn, planVersusActual } from '@beryl/core';
+import { addDays, canLogCookedOn, planVersusActual, type FocusLabel } from '@beryl/core';
 import { PageIntro } from '../../../components/page-intro';
-import { Card } from '../../../components/ui/card';
 import { CookPicture } from '../../../components/ui/logo';
 import { Page } from '../../../components/ui/page';
 import { Pill } from '../../../components/ui/pill';
 import { pickIntro } from '../../../lib/voice/intros';
 import { requireRole } from '../../../lib/auth/session';
 import { TAB_ROLES } from '../../../lib/nav/tabs';
-import { dayLabel, planVersusActualLabel, weekRangeLabel } from '../../../lib/plan/format';
+import { foldSummary, splitWeek } from '../../../lib/plan/fold';
+import { dayLabel, dayName, planVersusActualLabel, weekRangeLabel } from '../../../lib/plan/format';
 import { dayAnchor, logHref, pickHref, weekHref } from '../../../lib/plan/links';
 import { leftoversSource } from '../../../lib/plan/leftovers-source';
 import { groupMeals, isCountedMeal } from '../../../lib/plan/meals';
@@ -19,16 +19,25 @@ import { isUuid } from '../../../lib/plan/input';
 import { loadLeftoversPrompt } from '../../../lib/plan/leftovers-prompt';
 import { VOICE } from '../../../lib/voice/phrases';
 import { listUnplannedMeals, type UnplannedMeal } from '../../../lib/cooked/queries';
+import { cx } from '../../../lib/ui/cx';
 import { AddToBasketButton } from '../groceries/basket-confirmation';
 import { undoCookedAction } from './actions';
+import { EarlierDays } from './earlier-days';
 import { MealActionButton } from './meal-action-button';
 import { LeftoversPrompt } from './leftovers-prompt';
 import { MealMenu } from './meal-menu';
+import { PlanFocus } from './plan-focus';
 import { PlannedMeal, type DayTiming } from './planned-meal';
+
+/** The id of a day's card. The focus card is the one that the page scrolls to. */
+function focusCardId(date: string): string {
+  return `plan-card-${date}`;
+}
 
 export const metadata: Metadata = { title: 'Plan · Beryl' };
 
-// The intro line is picked at random for each visit, so never cache the page.
+// The intro line is picked at random for each visit, and the day in focus moves
+// at 10pm and 4am household time, so never cache the page.
 export const dynamic = 'force-dynamic';
 
 type SearchParams = Readonly<Record<string, string | string[] | undefined>>;
@@ -53,6 +62,20 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
       unplanned.length,
       week.today,
     ),
+  );
+
+  const split = splitWeek(week.days, week.focus.focusDate);
+  const renderDay = (day: string) => (
+    <Day
+      key={day}
+      date={day}
+      today={week.today}
+      focus={week.holdsToday && day === week.focus.focusDate ? week.focus.label : null}
+      weekStart={week.start}
+      weekEntries={entries}
+      entries={entries.filter((entry) => entry.plannedOn === day)}
+      unplanned={unplanned.filter((meal) => meal.cookedOn === day)}
+    />
   );
 
   const toAdd = weekRecipes(entries, week.today);
@@ -115,19 +138,27 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
       ) : null}
       {summary ? <p className="plan-summary">{summary}</p> : null}
 
-      <ol className="plan-days">
-        {week.days.map((day) => (
-          <Day
-            key={day}
-            date={day}
-            today={week.today}
-            weekStart={week.start}
-            weekEntries={entries}
-            entries={entries.filter((entry) => entry.plannedOn === day)}
-            unplanned={unplanned.filter((meal) => meal.cookedOn === day)}
-          />
-        ))}
-      </ol>
+      <PlanFocus
+        focusDate={week.focus.focusDate}
+        label={week.focus.label}
+        today={week.today}
+        timeZone={week.timeZone}
+        current={week.holdsToday}
+        cardId={focusCardId(week.focus.focusDate)}
+      />
+      {split.folded.length > 0 ? (
+        <EarlierDays
+          title={split.kind === 'past' ? 'Past week' : 'Earlier this week'}
+          summary={foldSummary(
+            split.folded,
+            entries,
+            unplanned.filter((meal) => split.folded.includes(meal.cookedOn)).length,
+          )}
+        >
+          <ol className="plan-days plan-days-earlier">{split.folded.map(renderDay)}</ol>
+        </EarlierDays>
+      ) : null}
+      {split.shown.length > 0 ? <ol className="plan-days">{split.shown.map(renderDay)}</ol> : null}
     </Page>
   );
 }
@@ -135,6 +166,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
 function Day({
   date,
   today,
+  focus,
   weekStart,
   weekEntries,
   entries,
@@ -142,6 +174,8 @@ function Day({
 }: {
   date: string;
   today: string;
+  /** How the card in focus is called, or null for any other card. */
+  focus: FocusLabel | null;
   weekStart: string;
   weekEntries: readonly PlanEntry[];
   entries: readonly PlanEntry[];
@@ -150,10 +184,15 @@ function Day({
   const hasMeals = entries.length > 0 || unplanned.length > 0;
   const timing: DayTiming = date < today ? 'past' : date === today ? 'today' : 'future';
   return (
-    <Card as="li" className="plan-day">
+    <li
+      id={focusCardId(date)}
+      className={cx('card', 'plan-day', focus !== null && 'plan-day-focus')}
+      aria-current={focus !== null ? 'date' : undefined}
+    >
       <h2 id={dayAnchor(date)} className="card-title plan-day-title">
         {dayLabel(date)}
-        {date === today ? <Pill>Today</Pill> : null}
+        {focus === 'today' ? <span className="pill plan-day-badge">Today</span> : null}
+        {focus === 'dayName' ? <span className="pill plan-day-badge">{dayName(date)}</span> : null}
       </h2>
       {hasMeals ? (
         <ul className="plan-meals">
@@ -201,6 +240,6 @@ function Day({
           </Link>
         ) : null}
       </div>
-    </Card>
+    </li>
   );
 }

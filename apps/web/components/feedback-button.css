@@ -56,6 +56,25 @@ body:has(.review-send) {
   --feedback-lift: 4rem;
 }
 
+/* The sticky action bar (ui.css): one row of buttons, 4.25 rem. 4.5 rem. */
+body:has(.sticky-actions) {
+  --feedback-lift: 4.5rem;
+}
+
+/* The bar sits at the end of the page and is pinned just above the tab bar, so
+   the page needs no more room under it than the tab bar. The button floats
+   above the bar by the lift. This is after the padding rules above and below
+   them in this file, and it is more specific than both. */
+body:has(.feedback-fab):has(.sticky-actions) .app-bar ~ .page {
+  padding-bottom: calc(var(--tab-bar-height) + env(safe-area-inset-bottom));
+}
+
+/* A "Leftovers?" prompt open in the bar is about 16 rem tall at 360 px wide.
+   The button floats above it, so it never covers the prompt. */
+body:has(.sticky-actions .plan-leftovers) {
+  --feedback-lift: 21rem;
+}
+
 /* After the others, so the tallest bar wins if a page ever has two. */
 body:has(.bulk-bar) {
   --feedback-lift: 11.5rem;
@@ -82,5 +101,11 @@ body:has(.bulk-bar) {
     padding-bottom: calc(
       var(--space-7) + var(--tap-min) + var(--space-3) + var(--feedback-lift, 0px)
     );
+  }
+}
+
+@media (min-width: 45rem) {
+  body:has(.feedback-fab):has(.sticky-actions) .app-bar ~ .page {
+    padding-bottom: 0;
   }
 }

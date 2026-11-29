@@ -28,11 +28,13 @@ export default defineConfig({
   timeout: 60_000,
   expect: { timeout: 10_000 },
   reporter: process.env.CI
-    ? [['list'], ['html', { outputFolder: './e2e-results/report', open: 'never' }]]
+    ? [['list'], ['junit', { outputFile: './e2e-results/junit.xml' }]]
     : [['list']],
   use: {
     baseURL,
-    trace: 'retain-on-failure',
+    // Traces record request headers, so they would hold the bypass secret.
+    // Never turn them on in CI: the workflow uploads this output (#409).
+    trace: 'off',
     screenshot: 'only-on-failure',
     // The site sends every request to its own origin, so the bypass header
     // goes nowhere else. Vercel documents this setup for Playwright.
