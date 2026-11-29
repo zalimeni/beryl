@@ -38,6 +38,8 @@ export async function saveHousehold(
 
   const supabase = await createPreferencesClient();
   // A zone the app filled in stays marked as such until a person changes it.
+  // Read then update is not atomic. If a browser fills the zone in between, this
+  // save wins: the person's form is the household's choice, and it is what they saw.
   const { data: current, error: readError } = await supabase
     .from('household_settings')
     .select('timezone, timezone_source')

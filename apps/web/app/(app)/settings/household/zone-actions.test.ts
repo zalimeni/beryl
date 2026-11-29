@@ -11,6 +11,7 @@ vi.mock('../../../../lib/preferences/client', () => ({
 }));
 vi.mock('../../../../lib/preferences/time-zone', () => ({
   fillEmptyTimeZone: (...a: unknown[]) => fillEmptyTimeZone(...a),
+  roleMayFillTimeZone: (role: unknown) => role === 'admin' || role === 'editor',
 }));
 
 const { fillTimeZoneFromBrowser } = await import('./zone-actions');
@@ -24,8 +25,6 @@ describe('fillTimeZoneFromBrowser', () => {
   it.each([
     ['admin', { kind: 'member', role: 'admin', userId: 'u' }, 'admin'],
     ['editor', { kind: 'member', role: 'editor', userId: 'u' }, 'editor'],
-    ['a signed-in non-member', { kind: 'non-member', userId: 'u' }, null],
-    ['a signed-out visitor', { kind: 'signed-out' }, null],
   ])('passes the verified role of %s', async (_name, viewer, role) => {
     getViewer.mockResolvedValue(viewer);
     await fillTimeZoneFromBrowser('America/New_York');
@@ -43,5 +42,15 @@ describe('fillTimeZoneFromBrowser', () => {
     fillEmptyTimeZone.mockResolvedValue(result);
     expect(await fillTimeZoneFromBrowser('Europe/London')).toBe(result);
     expect(revalidatePath).toHaveBeenCalledTimes(refreshes ? 1 : 0);
+  });
+
+  it.each([
+    ['a signed-in non-member', { kind: 'non-member', userId: 'u' }],
+    ['a signed-out visitor', { kind: 'signed-out' }],
+  ])('refuses %s before the database is touched', async (_name, viewer) => {
+    getViewer.mockResolvedValue(viewer);
+    expect(await fillTimeZoneFromBrowser('America/New_York')).toBe('forbidden');
+    expect(fillEmptyTimeZone).not.toHaveBeenCalled();
+    expect(revalidatePath).not.toHaveBeenCalled();
   });
 });

@@ -60,7 +60,7 @@ describe('roleMayFillTimeZone', () => {
 
 describe('sourceAfterSave', () => {
   it.each([
-    [{ timezone: null, timezone_source: null }, null, null],
+    [{ timezone: null, timezone_source: null }, null, 'household'],
     [{ timezone: null, timezone_source: 'household' }, null, 'household'],
     [{ timezone: 'Europe/London', timezone_source: 'browser' }, 'Europe/London', 'browser'],
     [{ timezone: 'Europe/London', timezone_source: 'browser' }, 'Asia/Tokyo', 'household'],

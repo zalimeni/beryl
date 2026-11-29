@@ -25,5 +25,6 @@ comment on column public.household_settings.timezone_source is
 
 -- Select is already granted on the whole table. The default privileges in
 -- public grant the API roles nothing, so grant update on this column the
--- same way as the other settings columns.
-grant update (timezone_source) on table public.household_settings to authenticated, service_role;
+-- same way as the other settings columns, but not to service_role.
+-- authenticated only: the repo rule is that service_role gets no table right.
+grant update (timezone_source) on table public.household_settings to authenticated;

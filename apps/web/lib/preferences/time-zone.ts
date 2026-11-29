@@ -75,13 +75,15 @@ export async function fillEmptyTimeZone(
 
 /**
  * The source to store when a person saves the Household form. A zone that did
- * not change keeps its source. A changed zone, including one cleared on
- * purpose, is the household's own choice.
+ * not change keeps its source. A changed zone, and an empty zone, are the
+ * household's own choice.
  */
 export function sourceAfterSave(
   current: { timezone: string | null; timezone_source: string | null },
   submitted: string | null,
 ): TimeZoneSource | null {
+  // An empty zone in the form is the household's choice of UTC, so it is never refilled.
+  if (submitted === null) return 'household';
   if (submitted === current.timezone) {
     return current.timezone_source === 'browser' || current.timezone_source === 'household'
       ? current.timezone_source
