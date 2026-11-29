@@ -10,8 +10,8 @@
 export interface Db {
   /** Rows of a table or view. `params` holds PostgREST select, filter, and order parameters. */
   select(table: string, params: URLSearchParams): Promise<unknown[]>;
-  /** Call a SQL function that takes no arguments. */
-  rpc(fn: string): Promise<unknown>;
+  /** Call a SQL function, with named arguments as JSON. Runs as the caller. */
+  rpc(fn: string, args?: Record<string, unknown>): Promise<unknown>;
 }
 
 /** A PostgREST request failed. Holds only the status and PostgREST's error code. */
@@ -67,12 +67,12 @@ export function createUserDb(options: UserDbOptions): Db {
       if (!Array.isArray(body)) throw new DbError(200, 'not_an_array');
       return body;
     },
-    async rpc(fn) {
+    async rpc(fn, args = {}) {
       if (!NAME.test(fn)) throw new Error(`bad function name ${fn}`);
       return request(`${base}/rpc/${fn}`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: '{}',
+        body: JSON.stringify(args),
       });
     },
   };

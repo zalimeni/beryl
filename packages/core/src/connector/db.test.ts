@@ -39,6 +39,16 @@ describe('createUserDb', () => {
     expect(f.calls[0]?.init).toMatchObject({ method: 'POST', body: '{}' });
   });
 
+  it('posts named arguments to a function', async () => {
+    const f = fakeFetch(200, 2);
+    const db = createUserDb({ ...options, fetch: f.fn });
+    expect(await db.rpc('fix_lines_batch', { fixes: [{ line_id: 'x' }] })).toBe(2);
+    expect(f.calls[0]?.init).toMatchObject({
+      method: 'POST',
+      body: '{"fixes":[{"line_id":"x"}]}',
+    });
+  });
+
   it.each([
     [401, { code: 'PGRST301', message: 'JWT expired' }, 401, 'PGRST301'],
     [500, 'oops', 500, null],

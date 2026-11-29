@@ -32,3 +32,22 @@ Deno.test('a POST with no token gets 401 and a sign-in challenge', async () => {
 Deno.test('a missing SUPABASE_URL throws at start', () => {
   assertThrows(() => createApp(env({ SUPABASE_ANON_KEY: 'k' }), noNetwork), Error, 'SUPABASE_URL');
 });
+
+Deno.test('a fix_lines call with no token gets 401 and saves nothing', async () => {
+  const handler = createApp(env(ENV), noNetwork);
+  const response = await handler(
+    new Request('https://project.example.test/functions/v1/mcp', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: { name: 'fix_lines', arguments: { fixes: [] } },
+      }),
+    }),
+  );
+  // noNetwork would throw if the handler reached the database.
+  assertEquals(response.status, 401);
+  await response.body?.cancel();
+});

@@ -1,7 +1,7 @@
 /**
  * How a unit reads in grocery line titles. Display only: the unit keys in
  * `units.ts` are what the database stores, and nothing here changes them.
- * Not vendored: the Edge Functions do not format grocery lines.
+ * Vendored to the mcp function, which rebuilds line text for fixes.
  */
 import { UNIT_TABLE } from './units';
 

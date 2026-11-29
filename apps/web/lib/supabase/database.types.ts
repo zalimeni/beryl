@@ -1570,6 +1570,12 @@ export type Database = {
         };
         Returns: undefined;
       };
+      fix_lines_batch: {
+        Args: {
+          fixes: Json;
+        };
+        Returns: number;
+      };
       grocery_basket_send: {
         Args: {
           p_basket_batches: number[];
