@@ -61,6 +61,8 @@ describe('feedback-button.css', () => {
     ['.recipe-form .form-actions', '5rem'],
     ['.bulk-bar', '11.5rem'],
     ['.review-send', '4rem'],
+    ['.sticky-actions', '4.5rem'],
+    ['.sticky-actions .plan-leftovers', '21rem'],
   ])('floats above the pinned bar %s by %s', (selector, lift) => {
     const rule = new RegExp(
       `body:has\\(${selector.replace(/[.]/g, '\\.')}\\) \\{\\s*--feedback-lift: ${lift};`,

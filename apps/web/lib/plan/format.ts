@@ -23,6 +23,13 @@ function asDate(date: string): Date {
   return new Date(`${date}T00:00:00Z`);
 }
 
+const nameFormat = new Intl.DateTimeFormat('en-GB', { weekday: 'long', timeZone: 'UTC' });
+
+/** "Monday" for "2026-11-16". */
+export function dayName(date: string): string {
+  return nameFormat.format(asDate(date));
+}
+
 /** "Monday 16 November" for "2026-11-16". */
 export function dayLabel(date: string): string {
   return dayFormat.format(asDate(date)).replace(',', '');

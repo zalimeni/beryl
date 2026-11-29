@@ -33,6 +33,7 @@ const TEXT_PAIRS: readonly (readonly [string, string])[] = [
   ['retired-text', 'retired-bg'],
   ['caution', 'ground'],
   ['caution', 'surface'],
+  ['caution', 'caution-bg'],
   ['danger', 'ground'],
   ['danger', 'surface'],
   ['on-danger', 'danger'],

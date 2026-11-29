@@ -2,7 +2,7 @@
 
 This page explains the meal plan: the week view, how meals are added, swapped, and removed, and how the data is stored.
 
-Issues: #23, #25, #307, #338, #341, #349, #350, #351, #381, #448. The code is in `apps/web/app/(app)/plan/`, `apps/web/lib/plan/`, and `packages/core/src/plan/`. The table is in `supabase/migrations/20261118120000_meal_plan.sql`. Sides and desserts (#307) are in `supabase/migrations/20261122190000_plan_meals.sql`. Notes and the Frozen kind (#351) are in `supabase/migrations/20261125190000_plan_notes_frozen.sql`. The batch (#381) is in `supabase/migrations/20261126080000_plan_batch.sql`.
+Issues: #23, #25, #307, #338, #341, #349, #350, #351, #381, #445, #448. The code is in `apps/web/app/(app)/plan/`, `apps/web/lib/plan/`, and `packages/core/src/plan/`. The table is in `supabase/migrations/20261118120000_meal_plan.sql`. Sides and desserts (#307) are in `supabase/migrations/20261122190000_plan_meals.sql`. Notes and the Frozen kind (#351) are in `supabase/migrations/20261125190000_plan_notes_frozen.sql`. The batch (#381) is in `supabase/migrations/20261126080000_plan_batch.sql`.
 
 ## Who can use it
 
@@ -12,7 +12,7 @@ Admins and editors can see and change the plan. Non-members cannot. The database
 
 | Page        | What it does                                                                                                                                                                                                                                                          |
 | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/plan`     | The week. Seven day cards, each with its meals and an "Add a meal" button. Previous week and Next week move by seven days. `?week=YYYY-MM-DD` shows the week that holds that date.                                                                                    |
+| `/plan`     | The week. A day card for each day not folded away (see The week opens at today), each with its meals and an "Add a meal" button. Previous week and Next week move by seven days. `?week=YYYY-MM-DD` shows the week that holds that date.                              |
 | `/plan/add` | The recipe picker. `?on=YYYY-MM-DD` adds a meal to that day. `?on=…&swap=<entry id>` swaps one planned meal. `?on=…&meal=<entry id>&kind=side` (or `dessert`) adds a side or dessert to that meal. Search narrows the list, which holds recipes that are not retired. |
 
 Each meal links to its recipe. "Cooked" marks it cooked; see [cooked-log.md](cooked-log.md). "Swap" opens the picker for that meal only: the day and kind stay the same, and nothing else in the plan changes. "Remove" takes the meal off with no confirmation, because putting it back is one tap and nothing else is lost.
@@ -110,6 +110,26 @@ A plan week starts on the household's planning day (Settings, Household). With n
 **Add the week to groceries.** A primary button under the week range puts the recipes of the week's meals in the grocery basket (#390): each main and its extras, in plan order, each at its planned batch. A sheet confirms and offers "Review and send" and "Send now" (see [Grocery sync](grocery-sync.md#the-basket)). A meal already marked cooked is left out, and a recipe that shows twice counts once. The basket takes at most `SEND_RECIPES_LIMIT` recipes. With more, the first ones are added and a small note says so. A week with nothing to add has no button. The pure part is `weekRecipes` in `apps/web/lib/plan/week-groceries.ts`.
 
 An address with a bad date, or a date outside 2000 to 2199, shows the current week.
+
+## The week opens at today (#445)
+
+The current week opens at the day in focus, so it is on the first screen of a phone. Days before it fold into one row at the top.
+
+- **The folded row.** "Earlier this week", then a short count, then Show, for example `Mon – Fri · 2 cooked · 2 not marked · 1 day off`. It is a `details` (`EarlierDays`), closed to start. Opening it shows those days as they are on any other week. A link to a day inside it (`#day-…`, such as back from adding a meal) opens it and scrolls to the day. On the first day of the week there are no earlier days, so the row is not drawn. The count (`foldSummary` in `apps/web/lib/plan/fold.ts`) is: meals marked cooked, including ones that were not planned; planned meals not marked cooked (a recipe main that is not Leftovers); and days with a Day off note. A part that is zero is left out, and an empty row says "Nothing planned".
+- **The focus card.** A thicker accent border, the accent tint as its ground, and a filled badge. Text on it is `--text` and `--accent-tint-text` (`--muted` is only 4.49:1 on the dark tint, so the card swaps it), and the badge is `--on-accent` on `--accent`. `plan-focus.test.ts` checks 4.5:1 in both themes. The card has `aria-current="date"`.
+- **Other weeks.** A past week folds all seven days into one row, "Past week", with the same count. A future week shows full cards as before.
+- **Which day is in focus.** `focusDay` in `packages/core/src/plan/focus-day.ts`, from the current instant and the household time zone (`household_settings.timezone`, the setting `household_today()` reads; no zone means UTC):
+
+| Household time     | Focus day     | Badge                          |
+| ------------------ | ------------- | ------------------------------ |
+| 4:00am to 9:59pm   | that date     | "Today"                        |
+| 10:00pm to 11:59pm | the next date | the day name, such as "Monday" |
+| midnight to 3:59am | that date     | the day name                   |
+
+So after 10pm the next day's card is the focus and the old day folds up. Between 10pm and 4am the focus card keeps its day name and does not say Today. The table is tested at 9:59pm, 10:00pm, 3:59am, and 4:00am in New York and London, with daylight saving, month, and year ends. The page asks for the focus on every request (`loadPlanWeek`, and the page is `force-dynamic`), and with no `?week=` it shows the week that holds the focus, so after 10pm on the last day it shows next week. Everything else that depends on the day (the Cooked button, "Log a cooked meal", the week's groceries) still uses the household date from `household_today()`.
+
+- **A new day.** `PlanFocus` keeps the last focus day it showed in `localStorage` (`beryl:plan-focus-day`; a blocked store is ignored). When the focus day is not that one, the card plays a 300 ms arrival. A device that never showed Plan before does not animate. With `prefers-reduced-motion: reduce` there is no animation, and the card just shows its end state. On load it scrolls the focus card into view, unless the address names a day.
+- **Left open.** The page checks the day again when it becomes visible (`visibilitychange`) and once a minute. When the focus day, its label, or the household date has changed it calls `router.refresh()`, at most once every 30 seconds so a clock that disagrees with the server cannot loop.
 
 ## Suggestions
 

@@ -35,6 +35,89 @@
   gap: var(--space-2);
 }
 
+/* The day in focus (#445): a thicker accent border, a tinted ground, and a
+   filled badge. Text on the tint is --text and --accent-tint-text; the badge is
+   --on-accent on --accent. plan-focus.test.ts checks the contrast. */
+.plan-day-focus {
+  padding: calc(var(--space-4) - 1.5px);
+  border: 3px solid var(--accent);
+  background: var(--accent-tint);
+  /* --muted is 4.49:1 on the dark tint, so the card uses the tint's own text colour. */
+  --muted: var(--accent-tint-text);
+  scroll-margin-top: calc(var(--app-bar-offset) + var(--space-2));
+}
+
+.plan-day-badge {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: var(--accent);
+}
+
+/* A short arrival when the focus moves to a new day. Reduced motion gets the
+   end state with no animation. */
+@media (prefers-reduced-motion: no-preference) {
+  .plan-day-arrive {
+    animation: plan-day-arrive 300ms ease-out;
+  }
+}
+
+@keyframes plan-day-arrive {
+  from {
+    opacity: 0.4;
+    transform: translateY(-0.5rem);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* The folded row of earlier days. */
+.plan-earlier {
+  margin: 0 0 var(--space-3);
+  border: var(--outline-width) solid var(--outline);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.plan-earlier-summary {
+  justify-content: space-between;
+  padding: var(--space-2) var(--space-4);
+}
+
+.plan-earlier-summary::before {
+  display: none;
+}
+
+.plan-earlier-text {
+  display: grid;
+  min-width: 0;
+}
+
+.plan-earlier-count {
+  color: var(--muted);
+  font-size: var(--text-small);
+  font-weight: 700;
+}
+
+.plan-earlier-toggle {
+  flex: none;
+  color: var(--accent);
+}
+
+.plan-earlier-hide,
+.plan-earlier[open] .plan-earlier-show {
+  display: none;
+}
+
+.plan-earlier[open] .plan-earlier-hide {
+  display: inline;
+}
+
+.plan-days-earlier {
+  padding: var(--space-2) var(--space-3) var(--space-3);
+}
+
 .plan-meals {
   list-style: none;
   margin: 0 0 var(--space-3);

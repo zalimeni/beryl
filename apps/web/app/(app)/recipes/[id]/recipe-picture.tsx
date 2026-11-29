@@ -4,9 +4,9 @@ interface RecipePictureProps {
 }
 
 /**
- * The recipe's picture, at the top of the page. It draws nothing when there
+ * The recipe's picture, in the details below the steps. It draws nothing when there
  * is no picture, so a recipe without one looks as it did. The picture is
- * decorative: the heading above already names the dish.
+ * decorative: the title already names the dish.
  */
 export function RecipePicture({ src }: RecipePictureProps) {
   if (!src) return null;
