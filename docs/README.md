@@ -15,6 +15,7 @@ Project documentation. Put investigation notes in `docs/spikes/`. The top-level 
 - [Ingredient catalog](ingredient-catalog.md): the starter catalog migration, the naming and alias rules, the buy-as kinds, why it is safe on a database with rows, the cleanup page under More (Ingredients), and its effect on flagged lines.
 - [Settings, preferences, and notes](preferences.md): the household data the planner reads, who can edit it, and when notes expire.
 - [Recipes](recipes.md): the recipe pages and fields, how ingredient lines are typed and read, flagged lines, and how saving works.
+- [Feedback](feedback.md): the floating Send feedback button, the `feedback` table and its access rules, the triage list under More, treating the text as untrusted, and the SQL query for triage with Claude.
 - [Reset household data](reset.md): the admin-only Reset data button, what it deletes and keeps, and how pictures are removed.
 - [Stock check](stock-check.md): the weekly "Have it" / "Need it" question in the grocery review, the `pantry_checks` table, the household interval, and the ask-again rule.
 - [Meal plan](plan.md): the week view, adding, swapping, and removing meals, the plan week, and the `plan_entries` table.
