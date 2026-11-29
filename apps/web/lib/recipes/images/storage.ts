@@ -109,6 +109,34 @@ export async function removeRecipeImages(supabase: Client, recipeId: string): Pr
   return true;
 }
 
+/**
+ * Delete the files in a recipe's folder except the named ones (paths like
+ * `<recipe id>/<hash>.webp`). Used after a picture is replaced, so the old
+ * picture and its thumbnail go but the new ones stay. Returns false when a
+ * call failed. A leftover file is private and costs a little space.
+ */
+export async function removeRecipeImagesExcept(
+  supabase: Client,
+  recipeId: string,
+  keep: readonly string[],
+): Promise<boolean> {
+  const bucket = supabase.storage.from(IMAGE_BUCKET);
+  const { data, error } = await bucket.list(recipeId, { limit: 100 });
+  if (error) {
+    console.error('recipe image list failed');
+    return false;
+  }
+  const kept = new Set(keep);
+  const doomed = data.map((file) => `${recipeId}/${file.name}`).filter((path) => !kept.has(path));
+  if (doomed.length === 0) return true;
+  const removed = await bucket.remove(doomed);
+  if (removed.error) {
+    console.error('recipe image remove failed');
+    return false;
+  }
+  return true;
+}
+
 export type ImageVariant = 'thumb' | 'main';
 
 /**
