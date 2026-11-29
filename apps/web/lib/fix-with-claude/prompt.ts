@@ -7,14 +7,11 @@
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
- * Whether the claude.ai prefill link (`/new?q=`) is used. It is off because
- * Anthropic's help pages document prefill links only for the desktop app
- * (`claude://claude.ai/new?q=`) and for Claude Code, not for a chat opened
- * from a web link on a phone (checked 29 Nov 2026). While it is off, the
- * prompt is copied to the clipboard and the link only opens Claude. Turn it
- * on after trying it on an iPhone.
+ * Whether the claude.ai prefill link (`/new?q=`) is used. The owner tried
+ * `https://claude.ai/new?q=hello` on an iPhone on 29 Nov 2026 and Claude
+ * opened with the text filled in. Copying the prompt stays as a second action.
  */
-export const PREFILL_LINK_ENABLED = false;
+export const PREFILL_LINK_ENABLED = true;
 
 export const CLAUDE_NEW_URL = 'https://claude.ai/new';
 

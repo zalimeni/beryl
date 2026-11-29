@@ -3,11 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { FixWithClaude } from './fix-with-claude';
 
 describe('FixWithClaude', () => {
-  it('shows a plain button and the connector hint, and no link yet', () => {
+  it('shows a link that opens Claude with the prompt, a copy button, and the connector hint', () => {
     const html = renderToStaticMarkup(<FixWithClaude />);
     expect(html).toContain('Fix with Claude');
+    expect(html).toContain('href="https://claude.ai/new?q=Use%20the%20Beryl%20connector.');
+    expect(html).toContain('Copy prompt');
     expect(html).toContain('Needs the Beryl connector in Claude.');
-    expect(html).not.toContain('claude.ai');
   });
 
   it('builds a prompt for a recipe without throwing', () => {

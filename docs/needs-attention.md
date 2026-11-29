@@ -202,6 +202,14 @@ The sheet is `app/(app)/corrections/fix-line-sheet.tsx`. The server actions are 
 
 A flag cannot catch every mistake. On a recipe page, open "Check" on a line with no flag, then open "Report wrong reading". It records `reported_wrong` and flags the line, so it shows up here. The page confirms and offers "Fix it now", which opens the sheet in place.
 
+### Imported again; replace? (`import_again`)
+
+Issue #359, #432. A share of a page that is already saved as an edited recipe files this item, with Replace and Keep mine. For an edited recipe the share waits for a page read: it fetches the page once to fingerprint it before it answers.
+
+- **Keep mine** resolves the item and records `detail.resolution = 'kept'`. Replace and a plain Resolve do not.
+- **The fingerprint** is a SHA-256 of the recipe fields read from the page (title, source name, servings, active time, steps, ingredient text), stored in `detail.page_hash`. A later share of the same address files a new item only when its fingerprint differs from the one on the most recent item resolved with Keep mine. With no fingerprint (page unreadable, a preview only, or an older item) it files an item as before.
+- **When nothing is filed** because of Keep mine, the iPhone notice says the recipe is already saved, not "Replace or keep it in To fix".
+
 ### Resolve (other items)
 
 This marks the item as resolved. It records who and when. The item leaves the open list and the count on the tab drops. It stays in "Recently resolved".
@@ -214,8 +222,8 @@ Each item in "Recently resolved" has a "Reopen" button. It clears who resolved i
 
 Issue: #467 (part of #27). A "Fix with Claude" button sits under the "To fix" heading and, on a recipe that has lines in `lines_to_fix`, under the quick actions. It uses the owner's Claude subscription, through the Beryl connector. The app makes no AI call and sends no recipe text.
 
-- **The button copies a fixed prompt** and shows "Copied. Paste it into Claude." with an "Open Claude" link. If the clipboard is not available, the prompt shows in a box to copy by hand. The prompt tells Claude to use the Beryl connector, read the open lines with `get_fix_queue` (all of them, or one recipe's), propose an amount, unit, ingredient, and note for each, show a table, and save with `fix_lines` only when the person says OK. The builder is `apps/web/lib/fix-with-claude/prompt.ts`; the button is `components/fix-with-claude/`.
-- **The link is not prefilled yet.** Anthropic's help pages document prefill links only for the desktop app (`claude://claude.ai/new?q=`) and Claude Code, not for a chat opened from a web link on a phone (checked 29 Nov 2026). `PREFILL_LINK_ENABLED` is off, so "Open Claude" opens `https://claude.ai/new` and the prompt comes from the clipboard. To try the prefill (`https://claude.ai/new?q=<encoded prompt>`), turn the constant on and test it on an iPhone.
+- **"Fix with Claude" is a link that opens Claude with a fixed prompt filled in** (`https://claude.ai/new?q=<encoded prompt>`). A "Copy prompt" button beside it is the second way: it shows "Copied. Paste it into Claude." If the clipboard is not available, the prompt shows in a box to copy by hand. The prompt tells Claude to use the Beryl connector, read the open lines with `get_fix_queue` (all of them, or one recipe's), propose an amount, unit, ingredient, and note for each, show a table, and save with `fix_lines` only when the person says OK. The builder is `apps/web/lib/fix-with-claude/prompt.ts`; the button is `components/fix-with-claude/`.
+- **The prefill link works on an iPhone.** The owner tried `https://claude.ai/new?q=hello` on 29 Nov 2026 and Claude opened with the text filled in. `PREFILL_LINK_ENABLED` in `prompt.ts` is on; set it to false to open a blank chat instead.
 - **The lines are the ones in To fix** (`lines_to_fix`): new wordings stay in "New ingredients", and a line that was fixed or never flagged is refused. Saved lines leave the list the same way as after the Fix line sheet.
 - **Same rules as the sheet.** `fix_lines` checks the amount, unit, ingredient, and note with the sheet's rules, rebuilds the line text and item, records a `fixed_reading` correction with the first reading from the current parser, and clears the flag. A test in `apps/web/lib/corrections/connector-parity.test.ts` compares the two. It cannot create catalog ingredients: a name must already be in the catalog (name or alias), or Claude leaves the line for "New ingredients".
 - **Needs the connector.** The person must have added Beryl in Claude (see [Connector](connector.md#add-the-connector-in-claude-owner)).

@@ -1,6 +1,7 @@
 import 'server-only';
 import { createRecipesClient, PG_INSUFFICIENT_PRIVILEGE, PG_NO_DATA_FOUND } from '../recipes/db';
 import { nullableArg, toJson } from '../supabase/args';
+import type { Json } from '../supabase/database.types';
 import type { FoodGroup, ShelfLifeClass } from './types';
 import { buildCorrectionContext, lineWording } from '../corrections/context';
 import { loadLine, recordCorrection } from '../corrections/record';
@@ -194,11 +195,15 @@ export async function keepLine(lineId: string): Promise<Outcome> {
 }
 
 /** Mark an open item resolved, by this person, now. */
-export async function resolveItem(itemId: string, userId: string): Promise<Outcome> {
+export async function resolveItem(itemId: string, userId: string, detail?: Json): Promise<Outcome> {
   const supabase = await createRecipesClient();
   const { data, error } = await supabase
     .from('attention_items')
-    .update({ resolved_at: new Date().toISOString(), resolved_by: userId })
+    .update({
+      resolved_at: new Date().toISOString(),
+      resolved_by: userId,
+      ...(detail === undefined ? {} : { detail }),
+    })
     .eq('id', itemId)
     .is('resolved_at', null)
     .select('id');
