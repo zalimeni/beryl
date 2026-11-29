@@ -782,7 +782,7 @@ describe('privileges', () => {
     expect(rows[0]!.allowed).toBe(false);
   });
 
-  // Issue #317: CLAUDE.md rule 5. A function in public that anon or PUBLIC
+  // Issue #317: AGENTS.md rule 5. A function in public that anon or PUBLIC
   // can run is a hole, even a trigger function.
   it('let anon execute no function in public', async () => {
     const { rows } = await db.query<{ fn: string }>(

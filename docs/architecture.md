@@ -75,7 +75,7 @@ The household shops from its Reminders list. In the `v2` design (#291), Beryl se
 | Vercel                    | Hosts the web app and builds a preview for each pull request.                                                             | GitHub (deploy hooks). Beryl code does not call Vercel.     |
 | Claude (AI)               | Only through the connector. Claude calls Beryl. Beryl never calls an AI API.                                              | Claude calls the `mcp` function.                            |
 
-The app makes no direct AI calls. Do not add any. See `CLAUDE.md`.
+The app makes no direct AI calls. Do not add any. See `AGENTS.md`.
 
 ## 2. Components at a glance
 
