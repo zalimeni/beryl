@@ -24,6 +24,11 @@ vi.mock('../../../lib/groceries/share', () => ({
   loadSharePayload: (...a: unknown[]) => loadSharePayload(...a),
 }));
 
+const clearBasket = vi.fn();
+vi.mock('../../../lib/groceries/basket', () => ({
+  clearBasket: (...a: unknown[]) => clearBasket(...a),
+}));
+
 const loadGroceries = vi.fn();
 vi.mock('../../../lib/groceries/queries', () => ({
   loadGroceries: (...a: unknown[]) => loadGroceries(...a),
@@ -61,6 +66,7 @@ beforeEach(() => {
   loadReview.mockReset();
   saveCatalogKinds.mockReset().mockResolvedValue(0);
   sendGroceryLines.mockReset();
+  clearBasket.mockReset().mockResolvedValue(undefined);
   loadGroceries.mockReset().mockResolvedValue({ waiting: [], onList: [], bought: [] });
   loadSharePayload.mockReset().mockResolvedValue({ text: '{}', count: 0, rest: 0 });
 });
@@ -198,5 +204,36 @@ describe('sendReview', () => {
     sendGroceryLines.mockResolvedValue({ ok: true, queued: 1, merged: 0, skipped: 0 });
     loadSharePayload.mockRejectedValue(new Error('x'));
     expect(await sendReview(input)).toMatchObject({ status: 'sent', share: null, sync: null });
+  });
+});
+
+describe('sendReview and the basket (#390)', () => {
+  beforeEach(() => {
+    loadReview.mockReset().mockResolvedValue({
+      recipes: [{ id: A, title: 'Chilli' }],
+      lines: [lineRow],
+      openLines: [],
+    });
+  });
+
+  it('takes the sent recipes out of the basket', async () => {
+    sendGroceryLines.mockResolvedValue({ ok: true, queued: 1, merged: 0, skipped: 0 });
+    expect(await sendReview(input)).toMatchObject({ status: 'sent' });
+    expect(clearBasket).toHaveBeenCalledWith([A]);
+  });
+
+  it('keeps the basket when the send fails', async () => {
+    sendGroceryLines.mockResolvedValue({ ok: false, message: 'Something went wrong. Try again.' });
+    expect(await sendReview(input)).toMatchObject({ status: 'error' });
+    expect(clearBasket).not.toHaveBeenCalled();
+  });
+
+  it('still reports the send when the basket cannot be emptied', async () => {
+    sendGroceryLines.mockResolvedValue({ ok: true, queued: 1, merged: 0, skipped: 0 });
+    clearBasket.mockRejectedValue(new Error('clear basket', { cause: { code: 'XX000' } }));
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(await sendReview(input)).toMatchObject({ status: 'sent', queued: 1 });
+    expect(spy).toHaveBeenCalledWith('groceries: clear basket failed', { code: 'XX000' });
+    spy.mockRestore();
   });
 });

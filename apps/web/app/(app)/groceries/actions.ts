@@ -26,6 +26,7 @@ import { sendGroceryLines } from '../../../lib/groceries/send';
 import { loadGroceries } from '../../../lib/groceries/queries';
 import type { GroceryLineRow } from '../../../lib/groceries/types';
 import { loadSharePayload } from '../../../lib/groceries/share';
+import { clearBasket } from '../../../lib/groceries/basket';
 import { requireRole } from '../../../lib/auth/session';
 import { TAB_ROLES } from '../../../lib/nav/tabs';
 
@@ -123,6 +124,16 @@ export async function sendReview(raw: unknown): Promise<SendReviewResult> {
         code: (error as { cause?: { code?: string } }).cause?.code,
       });
     }
+    // The recipes are sent, so they leave the basket (#390). A failure here
+    // does not undo the send: the recipes stay in the basket until someone
+    // takes them out.
+    try {
+      await clearBasket(input.recipeIds);
+    } catch (error) {
+      console.error('groceries: clear basket failed', {
+        code: (error as { cause?: { code?: string } }).cause?.code,
+      });
+    }
     let share: Extract<SendReviewResult, { status: 'sent' }>['share'] = null;
     let sync: Extract<SendReviewResult, { status: 'sent' }>['sync'] = null;
     try {
@@ -136,6 +147,8 @@ export async function sendReview(raw: unknown): Promise<SendReviewResult> {
     }
     revalidatePath(PATH);
     revalidatePath('/groceries/review');
+    // The count on the Groceries tab sits in the layout.
+    revalidatePath('/', 'layout');
     return {
       status: 'sent',
       queued: sent.queued,
