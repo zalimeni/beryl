@@ -1308,6 +1308,53 @@ export type Database = {
           },
         ];
       };
+      starter_aliases: {
+        Row: {
+          alias: string;
+          ingredient_name: string;
+        };
+        Insert: {
+          alias: string;
+          ingredient_name: string;
+        };
+        Update: {
+          alias?: string;
+          ingredient_name?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'starter_aliases_ingredient_name_fkey';
+            columns: ['ingredient_name'];
+            isOneToOne: false;
+            referencedRelation: 'starter_catalog';
+            referencedColumns: ['name'];
+          },
+        ];
+      };
+      starter_catalog: {
+        Row: {
+          buy_as: Database['public']['Enums']['grocery_buy_as'] | null;
+          food_group: Database['public']['Enums']['food_group'];
+          grams_per_unit: Json;
+          name: string;
+          shelf_life_class: Database['public']['Enums']['shelf_life_class'];
+        };
+        Insert: {
+          buy_as?: Database['public']['Enums']['grocery_buy_as'] | null;
+          food_group: Database['public']['Enums']['food_group'];
+          grams_per_unit?: Json;
+          name: string;
+          shelf_life_class: Database['public']['Enums']['shelf_life_class'];
+        };
+        Update: {
+          buy_as?: Database['public']['Enums']['grocery_buy_as'] | null;
+          food_group?: Database['public']['Enums']['food_group'];
+          grams_per_unit?: Json;
+          name?: string;
+          shelf_life_class?: Database['public']['Enums']['shelf_life_class'];
+        };
+        Relationships: [];
+      };
     };
     Views: {
       active_preference_notes: {
@@ -1802,7 +1849,12 @@ export type Database = {
         };
         Returns: undefined;
       };
-      reset_household_data: { Args: never; Returns: Json };
+      reset_household_data: {
+        Args: {
+          p_reset_catalog?: boolean;
+        };
+        Returns: Json;
+      };
       resolve_ingredient_line: {
         Args: {
           add_alias?: string;

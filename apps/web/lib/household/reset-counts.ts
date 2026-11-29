@@ -117,5 +117,5 @@ export const KEPT_LINES: readonly string[] = [
   'Members and their roles',
   'Devices',
   'Household settings and preferences',
-  'The ingredient catalog',
+  'The ingredient catalog, unless you tick the box below',
 ];

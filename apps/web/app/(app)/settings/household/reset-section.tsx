@@ -2,7 +2,12 @@
 
 import { useActionState, useId, useRef, useState } from 'react';
 import { idle, type FormState } from '../../../../lib/forms';
-import { isResetConfirmed, RESET_FIELD, RESET_WORD } from '../../../../lib/household/reset-input';
+import {
+  isResetConfirmed,
+  RESET_CATALOG_FIELD,
+  RESET_FIELD,
+  RESET_WORD,
+} from '../../../../lib/household/reset-input';
 import { resetHouseholdAction } from './reset-actions';
 import '../settings.css';
 
@@ -63,6 +68,14 @@ export function ResetSection({ deleted, kept }: ResetSectionProps) {
               <li key={line}>{line}</li>
             ))}
           </ul>
+          <label>
+            <input type="checkbox" name={RESET_CATALOG_FIELD} />
+            Also reset the ingredient catalog to the starter list
+          </label>
+          <p>
+            Ingredients and other names you added are deleted. Starter ones you changed or deleted
+            come back as they were. An ingredient that a preference uses stays.
+          </p>
           <p>Your Reminders list is not changed. Lines already on the phone stay there.</p>
           <p>
             Corrections not yet exported are lost. Run the corrections export first if you want

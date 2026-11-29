@@ -33,7 +33,7 @@ function fakeClient(opts: {
     }),
   };
   const client = {
-    rpc: vi.fn(async () => {
+    rpc: vi.fn(async (_name: string, _args?: unknown) => {
       calls.order.push('rpc');
       return { error: opts.rpcError ?? null };
     }),
@@ -55,6 +55,18 @@ describe('resetHouseholdData', () => {
     expect(await resetHouseholdData(f.client)).toEqual({ ok: true, picturesRemoved: true });
     expect(f.calls.order[0]).toBe('rpc');
     expect(f.removed).toEqual([['r1/a.webp', 'r1/a-thumb.webp'], ['r2/b.webp']]);
+  });
+
+  it.each([
+    ['no options', undefined, false],
+    ['the catalog option on', { resetCatalog: true }, true],
+    ['the catalog option off', { resetCatalog: false }, false],
+  ])('sends %s to the database function', async (_name, options, expected) => {
+    const f = fakeClient({});
+    await resetHouseholdData(f.client, options);
+    expect(f.client.rpc).toHaveBeenCalledWith('reset_household_data', {
+      p_reset_catalog: expected,
+    });
   });
 
   it('leaves storage alone when the database step fails', async () => {
