@@ -19,6 +19,7 @@ import {
 } from './measure.ts';
 import { cleanLine, collapseSpace } from './normalize.ts';
 import { readAmount, type Amount, type Read } from './numbers.ts';
+import { resolvePepper } from './pepper.ts';
 import { takeLeadingNotes, takeParens, takeTrailingNotes, type Draft } from './notes.ts';
 import { singularizePhrase } from './singular.ts';
 import type { ParsedIngredient, PositionedIngredient } from './ingredient-types.ts';
@@ -384,7 +385,7 @@ export function parseIngredientLine(raw: string): ParsedIngredient {
   }
   const draft: Draft = { notes: label ? [label.name] : [], packageSize: null };
   readBody(label ? label.rest : text, result, draft);
-  return withReview(result);
+  return withReview(resolvePepper(result));
 }
 
 /** Lines that name a whole-recipe heading rather than a section. */

@@ -16,6 +16,7 @@ The list lives in `packages/core/src/catalog/starter-catalog.ts`, one ingredient
 - `coriander` means the leaf, as in UK recipes, and is an alias of `cilantro`. The spice is `ground coriander` or `coriander seed`.
 - A bare herb name means the fresh herb, except `oregano` and `bay leaf`, which are mostly sold dried. Dried herbs are their own ingredients.
 - A word that names two different foods is left out, so the line stays flagged and a person decides: `pepper` (spice or vegetable), `red pepper` (a bell pepper in the UK, cayenne in older US recipes), `mustard` (seed, powder, or sauce).
+- `pepper` is the exception that the parser settles, not the catalog (issue #439). The alias `pepper` points at `black pepper`, and the parser changes the item to `bell pepper` when the line counts the word as a vegetable. See "Pepper: spice or vegetable" in [ingredient-parsing.md](ingredient-parsing.md). A colour in front reaches the catalog by its own name: `red pepper` is `red bell pepper`, `green pepper` and `yellow pepper` are their bell peppers, and `orange pepper` is an alias of `bell pepper` (migration `20261129140000`).
 - A few generic words resolve to the usual product: `oil` to `vegetable oil`, `flour` to `all-purpose flour`, `yeast` to `active dry yeast`, `broth` to `stock`.
 - `grams_per_unit` is set only for the 27 rows the old seed carried. No other weights are given.
 - No alias is also a name, no alias belongs to two ingredients, and no key is ambiguous to the matcher. `starter-catalog.test.ts` checks all three.
