@@ -129,8 +129,8 @@ export function AddToBasketButton({
                 <span>{phase.text}</span>
               </p>
               <p className="hint">
-                Noted. {plural(phase.basketCount, 'recipe')} in the basket. Keep planning, and send
-                when you are ready.
+                {plural(phase.basketCount, 'recipe')} in the basket. Keep planning, and send when
+                you are ready.
               </p>
               {sendError === null ? null : (
                 <p role="alert" className="error">

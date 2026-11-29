@@ -1,13 +1,20 @@
 /* The floating feedback button (#339). It is fixed to the bottom right.
    On a phone it sits above the tab bar, so it covers neither the tabs nor the
    basket count. The z-index is under the tab bar's and far under the sheet,
-   which is in the top layer. */
+   which is in the top layer.
+
+   A page with its own bar of actions pinned at the bottom sets
+   `--feedback-lift` on the body (see below). The button then floats that far
+   higher, above the bar, in the same horizontal spot, so it never covers a bar
+   button. */
 
 .feedback-fab {
   position: fixed;
   z-index: 10;
   right: max(var(--space-4), env(safe-area-inset-right));
-  bottom: calc(var(--tab-bar-height) + env(safe-area-inset-bottom) + var(--space-3));
+  bottom: calc(
+    var(--tab-bar-height) + env(safe-area-inset-bottom) + var(--space-3) + var(--feedback-lift, 0px)
+  );
   /* A round icon button on a phone. The words are for screen readers. */
   inline-size: var(--tap-min);
   padding: 0;
@@ -29,22 +36,35 @@
 body:has(.feedback-fab) .app-bar ~ .page {
   padding-bottom: calc(
     var(--tab-bar-height) + env(safe-area-inset-bottom) + var(--space-6) + var(--tap-min) +
-      var(--space-3)
+      var(--space-3) + var(--feedback-lift, 0px)
   );
 }
 
-/* A page with its own bar of actions pinned to the bottom (the recipe editor's
-   Save, the recipe list's bulk actions, the groceries Send) would lose them
-   under the button. The button steps aside there. Feedback is still one tap
-   away on every other page. */
-body:has(.recipe-form .form-actions, .bulk-bar, .review-send) .feedback-fab {
-  display: none;
+/* How far to lift the button above a pinned bar: the bar's height, with room
+   for its buttons to wrap at 360 px wide (about 20 rem of content). The bars
+   are in `recipes.css` and `groceries.css`. If a bar's height changes, change
+   its line here.
+   - Recipe editor Save bar: one row of Save and Cancel, 4.4 rem. 5 rem.
+   - Recipe list bulk bar: the count row, an optional error line, and the
+     buttons on up to two rows, about 10.8 rem. 11.5 rem.
+   - Groceries Send button: 2.75 rem and its 1 rem offset. 4 rem. */
+body:has(.recipe-form .form-actions) {
+  --feedback-lift: 5rem;
+}
+
+body:has(.review-send) {
+  --feedback-lift: 4rem;
+}
+
+/* After the others, so the tallest bar wins if a page ever has two. */
+body:has(.bulk-bar) {
+  --feedback-lift: 11.5rem;
 }
 
 /* On a wide screen there is no tab bar at the bottom. The button shows its words. */
 @media (min-width: 45rem) {
   .feedback-fab {
-    bottom: max(var(--space-4), env(safe-area-inset-bottom));
+    bottom: calc(max(var(--space-4), env(safe-area-inset-bottom)) + var(--feedback-lift, 0px));
     inline-size: auto;
     padding: 0 var(--space-4);
   }
@@ -59,6 +79,8 @@ body:has(.recipe-form .form-actions, .bulk-bar, .review-send) .feedback-fab {
   }
 
   body:has(.feedback-fab) .app-bar ~ .page {
-    padding-bottom: calc(var(--space-7) + var(--tap-min) + var(--space-3));
+    padding-bottom: calc(
+      var(--space-7) + var(--tap-min) + var(--space-3) + var(--feedback-lift, 0px)
+    );
   }
 }

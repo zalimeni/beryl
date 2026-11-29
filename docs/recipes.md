@@ -588,9 +588,9 @@ A recipe can have one picture. A link import keeps the page's picture. An Instag
 
 1. **Find.** The import reads the picture address from the page (see [The picture](#the-picture)). Only `http` and `https` addresses of at most 2,000 characters count.
 2. **Carry.** The address goes to the review form as a hidden field, as text. The browser never loads it.
-3. **Fetch.** When a new recipe is saved, the server fetches the address with `fetchRecipeImage`. It shares one guarded fetch with the page import (`fetchGuarded` in `fetch-page.ts`): the same address rules, the same resolved-address check, the same hand-followed redirects (at most 3), no cookies, and the same 8 second limit. The body is read up to 5 MB. A private address, a redirect to one, a page, or anything over 5 MB is refused.
+3. **Fetch.** When a new recipe is saved, the server fetches the address with `fetchRecipeImage`. It shares one guarded fetch with the page import (`fetchGuarded` in `fetch-page.ts`): the same address rules, the same resolved-address check, the same hand-followed redirects (at most 3), no cookies, and the same 8 second limit. The body is read up to 5 MB. A private address, a redirect to one, a page, or anything over 5 MB is refused. This is the fetch cap; the stored file is held to a smaller one (step 5).
 4. **Check.** The bytes must start like a JPEG, PNG, or WebP. The type the site declares is not trusted. SVG and GIF are refused.
-5. **Re-encode.** sharp (the library Next.js already uses, and it runs on Vercel) reads the picture and writes two new WebP files: the page size (at most 800 pixels wide, never enlarged) and a 160 pixel square thumbnail for the list. Metadata such as EXIF is dropped. A picture over 40 million pixels is refused, so a small file cannot unpack into a huge one.
+5. **Re-encode.** sharp (the library Next.js already uses, and it runs on Vercel) reads the picture and writes two new WebP files: the page size (at most 800 pixels wide, never enlarged) and a 160 pixel square thumbnail for the list. Metadata such as EXIF is dropped. A picture over 40 million pixels is refused, so a small file cannot unpack into a huge one. An upload and a fetched picture go through this same step with the same sizes, and the stored file must be 2 MB or less after the re-encode, or the picture is refused.
 6. **Store.** Both files go to the private `recipe-images` bucket as `<recipe id>/<hash>.webp` and `<recipe id>/<hash>-thumb.webp`. The hash is the SHA-256 of the page-size file. `recipes.image_path` holds the first path. It must start with the recipe's own id (a check on the column).
 
 A picture that cannot be kept never stops the save. The recipe is saved without it, and the server logs a short reason code (never the address). The fetch happens on save and not on import, so reading a page and then leaving it leaves nothing in storage.
@@ -609,12 +609,8 @@ Issue: #336. The edit page has a Picture section under the form. Each button is 
 
 - **Remove picture.** Clears `image_path`, then deletes every file in the recipe's folder. The row is cleared first, so the picture is gone from the pages even if a file cannot be deleted.
 - **Fetch picture from the link.** Shown when the recipe's source is a web address. The server fetches that page with `fetchRecipePage`, reads the picture address with `findRecipeImageUrl`, and fetches the picture with `fetchRecipeImage`. Both are the guarded fetch of the import (https only, no private addresses, resolved addresses checked, hand-followed redirects, size and time limits). Then the picture is re-encoded like any other. A page with no usable picture says so and keeps the old picture.
-- **Upload from this device.** The form is drawn only once the page is live (without JavaScript it says so), so a full-size native post never hits the body limit. The browser first shrinks the photo (at most 1,600 pixels on the long side, JPEG) so it fits the server action body limit of about 1 MB. That is a convenience, not a check. The server checks the size (5 MB at most), reads the type from the bytes (JPEG, PNG, or WebP: the file name and declared type are ignored, SVG and GIF are refused), and re-encodes it with sharp, which drops EXIF and GPS data and limits pixels to 40 million. A browser that cannot read the photo (some HEIC files) sends it as it is, and it will probably be refused as too big.
+- **Upload from this device.** The file field has no `capture` attribute, so the phone offers the photo library and files, not the camera. The form is drawn only once the page is live (without JavaScript it says so), so a full-size native post never hits the body limit. The browser first shrinks the photo (at most 1,600 pixels on the long side, JPEG) so it fits the server action body limit of about 1 MB. That is a convenience, not a check. The server checks the size (2 MB at most; the shrunk photo is far under that, and the body limit is not raised), reads the type from the bytes (JPEG, PNG, or WebP: the file name and declared type are ignored, SVG and GIF are refused), and re-encodes it with sharp, which drops EXIF and GPS data and limits pixels to 40 million. A browser that cannot read the photo (some HEIC files) sends it as it is, and it will probably be refused as too big.
 - **Replacing.** The new files are stored first, then `image_path` is changed, then the old files are deleted (`removeRecipeImagesExcept`). A failure at any step leaves the old picture showing. If the row cannot be changed, only the files this call created are removed. A file that cannot be deleted stays private.
-
-#### Fetch pictures for older recipes
-
-More, Recipe pictures (`/settings/recipe-pictures`, admins only) runs the same fetch for recipes that have a web address as source and no picture. A run tries 5, 10, or 20 recipes (the server accepts only those, default 10), in the order of their ids, and stops starting new ones after 30 seconds (the page allows 60, and one recipe takes at most about 20), and adds a picture only where the recipe still has none. The result says how many were tried, how many got a picture, and how many are left. "Fetch the next ones" carries on after the last recipe tried, so recipes whose page shows no picture are not tried again in the same sitting. A later visit starts from the beginning again. Recipes that already have a picture are never touched.
 
 ### Access
 
@@ -638,6 +634,8 @@ Deleting a recipe removes its picture files too. The app does this through the S
 | What                | Limit                           |
 | ------------------- | ------------------------------- |
 | Picture, as fetched | 5 MB, JPEG, PNG, or WebP        |
+| Picture, uploaded   | 2 MB, JPEG, PNG, or WebP        |
+| Stored file         | 2 MB, after the re-encode       |
 | Pixels read         | 40 million                      |
 | Fetch time          | About 8 seconds, with redirects |
 | Redirects           | 3                               |
@@ -649,7 +647,7 @@ Deleting a recipe removes its picture files too. The app does this through the S
 
 - **Add recipes** (`capture`). It needs a function the `service_role` can call to store the file and set `image_path`. That is a separate piece of work.
 - **Changing or removing a picture** on the edit page.
-- **A backfill** for recipes saved before this. It is a separate issue.
+- **A backfill** for many recipes at once. The More page for it was removed. An older recipe gets a picture one at a time, with "Fetch picture from the link" in the editor.
 
 ### Untrusted pages
 

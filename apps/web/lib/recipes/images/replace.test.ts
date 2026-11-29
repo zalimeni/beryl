@@ -321,7 +321,7 @@ describe('uploadPictureBytes', () => {
 
   it.each([
     ['empty', new Uint8Array(0), 'size'],
-    ['over 5 MB', new Uint8Array(5 * 1024 * 1024 + 1), 'size'],
+    ['over 2 MB', new Uint8Array(2 * 1024 * 1024 + 1), 'size'],
     ['a page named like a picture', new TextEncoder().encode('<html>hello</html>'), 'unreadable'],
     ['SVG', new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"/>'), 'unreadable'],
     ['GIF', new TextEncoder().encode('GIF89a......'), 'unreadable'],

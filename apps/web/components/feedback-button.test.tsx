@@ -30,7 +30,9 @@ describe('FeedbackButton', () => {
 
 describe('feedback-button.css', () => {
   it('keeps the button above the tab bar on a phone', () => {
-    expect(css).toMatch(/bottom: calc\(var\(--tab-bar-height\) \+ env\(safe-area-inset-bottom\)/);
+    expect(css).toMatch(
+      /bottom: calc\(\s*var\(--tab-bar-height\) \+ env\(safe-area-inset-bottom\)/,
+    );
   });
 
   it('stays under the tab bar layer and clears the safe area at the right', () => {
@@ -38,10 +40,23 @@ describe('feedback-button.css', () => {
     expect(css).toMatch(/right: max\(var\(--space-4\), env\(safe-area-inset-right\)\)/);
   });
 
-  it('steps aside on pages with their own pinned bar of actions', () => {
-    for (const selector of ['.recipe-form .form-actions', '.bulk-bar', '.review-send']) {
-      expect(css).toContain(selector);
-    }
+  it('never hides the button, wherever the page pins a bar', () => {
+    expect(css).not.toContain('display: none');
+  });
+
+  it.each([
+    ['.recipe-form .form-actions', '5rem'],
+    ['.bulk-bar', '11.5rem'],
+    ['.review-send', '4rem'],
+  ])('floats above the pinned bar %s by %s', (selector, lift) => {
+    const rule = new RegExp(
+      `body:has\\(${selector.replace(/[.]/g, '\\.')}\\) \\{\\s*--feedback-lift: ${lift};`,
+    );
+    expect(css).toMatch(rule);
+  });
+
+  it('adds the lift to the button position and to the page padding, on a phone and wide', () => {
+    expect(css.match(/var\(--feedback-lift, 0px\)/g)).toHaveLength(4);
   });
 
   it('keeps the tap target at least 44px', () => {

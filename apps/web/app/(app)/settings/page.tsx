@@ -56,11 +56,6 @@ const MORE_SECTIONS: readonly MoreSection[] = [
         title: 'Ingredients',
         summary: 'Find and delete ingredients that nothing uses.',
       },
-      {
-        href: '/settings/recipe-pictures',
-        title: 'Recipe pictures',
-        summary: 'Fetch pictures for older recipes that have a link. Admins only.',
-      },
     ],
   },
   {
