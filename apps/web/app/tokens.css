@@ -25,6 +25,7 @@
   --retired-bg: #e9e4d8;
   --retired-text: #4f5b5e;
   --caution: #8a4b08;
+  --caution-bg: #fbecd2;
   --danger: #b42318;
   --on-danger: #ffffff;
   --badge-bg: #b42318;
@@ -109,6 +110,7 @@
     --retired-bg: #2a3533;
     --retired-text: #a9b8b4;
     --caution: #f6c46a;
+    --caution-bg: #3a2d10;
     --danger: #ff8a7a;
     --on-danger: #2b0a05;
     --badge-bg: #ff8a7a;
@@ -146,6 +148,7 @@
   --retired-bg: #2a3533;
   --retired-text: #a9b8b4;
   --caution: #f6c46a;
+  --caution-bg: #3a2d10;
   --danger: #ff8a7a;
   --on-danger: #2b0a05;
   --badge-bg: #ff8a7a;

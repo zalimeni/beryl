@@ -49,14 +49,57 @@
   flex: 1 0 100%;
 }
 
-/* Quiet: small, muted text. The negative margin keeps the 44px target
-   without making the row taller than a plain line. */
+/* An unflagged line: a small edit icon in a 44px target, muted. The negative
+   margin keeps the row no taller than a plain line. The disclosure marker
+   is not drawn, because the icon is the control. */
 .line-check > summary {
-  justify-content: flex-end;
+  justify-content: center;
+  width: var(--tap-min);
   margin-block: calc(var(--space-2) * -1);
+  margin-right: calc(var(--space-3) * -1);
   color: var(--muted);
+}
+
+.line-check > summary::before {
+  display: none;
+}
+
+.line-check[open] > summary {
+  margin-left: auto;
+}
+
+/* A flagged line: the row is tinted (the page adds `line-flagged` to the
+   item), and the reason sits on one line below the text with a Fix button.
+   Not colour alone: the reason is words, and the left edge is a bar. */
+.line-flag {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--space-3);
+  color: var(--caution);
   font-size: var(--text-small);
   font-weight: 700;
+}
+
+.line-flag-reason {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+
+.line-flag-fix {
+  flex: none;
+  color: var(--caution);
+  text-decoration: underline;
+}
+
+.card > div > ul.ingredients > li.line-flagged:is(:first-child, :last-child, :nth-child(n)) {
+  margin-inline: calc(var(--space-2) * -1);
+  padding: var(--space-2);
+  border-left: 0.25rem solid var(--caution);
+  border-radius: var(--radius-input);
+  background: var(--caution-bg);
 }
 
 .line-check-body {

@@ -20,7 +20,7 @@ import { getRecipe } from '../../../../lib/recipes/queries';
 import { hasOpenPartialFlag, listLinesToFixIds } from '../../../../lib/attention/queries';
 import { describeFlag, fixLinkFor } from '../../../../lib/recipes/review';
 import { missingPartsLabel, missingPartsOf } from '../../../../lib/attention/missing-parts';
-import { fixLineHref, readFixParams, recipeOnlyHref } from '../../../../lib/nav/redirects';
+import { readFixParams, recipeOnlyHref } from '../../../../lib/nav/redirects';
 import { SAVED_PARAM } from '../../../../lib/recipes/draft';
 import { recipeIdsWithSource } from '../../../../lib/recipe-sources/queries';
 import { CoursePills } from '../course-pills';
@@ -136,7 +136,11 @@ export default async function RecipePage({
                       const flag = describeFlag(line);
                       const fix = fixLinkFor(line.id, linesToFix);
                       return (
-                        <li key={line.id} id={`line-${line.id}`}>
+                        <li
+                          key={line.id}
+                          id={`line-${line.id}`}
+                          className={flag ? 'line-flagged' : undefined}
+                        >
                           <div className="line-row">
                             <span className="line-text">
                               <ScaledLine
@@ -178,22 +182,13 @@ export default async function RecipePage({
                               text={line.original_text}
                               initial={valuesForLine(line)}
                               flagged={line.needs_review}
+                              reason={flag ? `${flag}.` : null}
+                              fixFocus={fix.focus}
                               autoOpen={linked.lineId === line.id}
                               focus={linked.lineId === line.id ? linked.focus : null}
                               sourceRecipeId={withSource.has(recipe.id) ? recipe.id : null}
                             />
                           </div>
-                          {flag ? (
-                            <p className="flag">
-                              Check: {flag}.{' '}
-                              <Link
-                                href={fixLineHref(recipe.id, line.id, { focus: fix.focus })}
-                                scroll={false}
-                              >
-                                {fix.label}
-                              </Link>
-                            </p>
-                          ) : null}
                         </li>
                       );
                     })}
