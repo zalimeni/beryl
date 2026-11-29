@@ -171,7 +171,10 @@ export type Database = {
           created_by: string | null;
           id: string;
           issue_number: number | null;
+          kind: Database['public']['Enums']['feedback_kind'];
           page_path: string;
+          payload: Json | null;
+          recipe_id: string | null;
           status: Database['public']['Enums']['feedback_status'];
         };
         Insert: {
@@ -181,7 +184,10 @@ export type Database = {
           created_by?: string | null;
           id?: string;
           issue_number?: number | null;
+          kind?: Database['public']['Enums']['feedback_kind'];
           page_path: string;
+          payload?: Json | null;
+          recipe_id?: string | null;
           status?: Database['public']['Enums']['feedback_status'];
         };
         Update: {
@@ -191,7 +197,10 @@ export type Database = {
           created_by?: string | null;
           id?: string;
           issue_number?: number | null;
+          kind?: Database['public']['Enums']['feedback_kind'];
           page_path?: string;
+          payload?: Json | null;
+          recipe_id?: string | null;
           status?: Database['public']['Enums']['feedback_status'];
         };
         Relationships: [
@@ -200,6 +209,20 @@ export type Database = {
             columns: ['created_by'];
             isOneToOne: false;
             referencedRelation: 'users';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'feedback_recipe_id_fkey';
+            columns: ['recipe_id'];
+            isOneToOne: false;
+            referencedRelation: 'recipe_list';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'feedback_recipe_id_fkey';
+            columns: ['recipe_id'];
+            isOneToOne: false;
+            referencedRelation: 'recipes';
             referencedColumns: ['id'];
           },
         ];
@@ -1823,6 +1846,7 @@ export type Database = {
         | 'reported_wrong'
         | 'line_edited';
       device_purpose: 'sync' | 'recipes';
+      feedback_kind: 'general' | 'import_problem' | 'import_fixes';
       feedback_status: 'new' | 'triaged' | 'dismissed';
       food_group:
         | 'vegetable'
@@ -1892,6 +1916,7 @@ export const Constants = {
         'line_edited',
       ],
       device_purpose: ['sync', 'recipes'],
+      feedback_kind: ['general', 'import_problem', 'import_fixes'],
       feedback_status: ['new', 'triaged', 'dismissed'],
       food_group: [
         'vegetable',
