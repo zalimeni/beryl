@@ -202,6 +202,14 @@ The sheet is `app/(app)/corrections/fix-line-sheet.tsx`. The server actions are 
 
 A flag cannot catch every mistake. On a recipe page, open "Check" on a line with no flag, then open "Report wrong reading". It records `reported_wrong` and flags the line, so it shows up here. The page confirms and offers "Fix it now", which opens the sheet in place.
 
+### Imported again; replace? (`import_again`)
+
+Issue #359, #432. A share of a page that is already saved as an edited recipe files this item, with Replace and Keep mine. For an edited recipe the share waits for a page read: it fetches the page once to fingerprint it before it answers.
+
+- **Keep mine** resolves the item and records `detail.resolution = 'kept'`. Replace and a plain Resolve do not.
+- **The fingerprint** is a SHA-256 of the recipe fields read from the page (title, source name, servings, active time, steps, ingredient text), stored in `detail.page_hash`. A later share of the same address files a new item only when its fingerprint differs from the one on the most recent item resolved with Keep mine. With no fingerprint (page unreadable, a preview only, or an older item) it files an item as before.
+- **When nothing is filed** because of Keep mine, the iPhone notice says the recipe is already saved, not "Replace or keep it in To fix".
+
 ### Resolve (other items)
 
 This marks the item as resolved. It records who and when. The item leaves the open list and the count on the tab drops. It stays in "Recently resolved".

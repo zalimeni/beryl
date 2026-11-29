@@ -554,7 +554,7 @@ async function shareOfSaved(
   // from text the device sent, which is not the post, so the recipe stays.
   if (link !== null) return already(existing.title);
   if (existing.edited) {
-    await call(
+    const asked = await call(
       'recipes_ask_replace',
       {
         device_token_hash: hash,
@@ -564,6 +564,8 @@ async function shareOfSaved(
       },
       deps,
     );
+    // Kept before, and the page is the same: nothing was filed, so say "already saved".
+    if ((asked as { reason?: unknown } | null)?.reason === 'kept') return already(existing.title);
     return askedResponse(existing);
   }
 

@@ -323,6 +323,24 @@ describe('a link that is already saved', () => {
     expect(await hashOf(RECIPE_PAGE.replace('red lentils', 'green lentils'))).not.toBe(first);
   });
 
+  it('answers "already saved" when Keep mine held and nothing was filed', async () => {
+    const { handler } = setup(page(RECIPE_PAGE), {
+      ...saved(true),
+      recipes_ask_replace: { ok: true, data: { recorded: false, reason: 'kept' } },
+    });
+    const body = await read(await handler(post({ url: PAGE_URL })));
+    expect(body).toMatchObject({ ok: true, result: 'already_saved', recipe_id: RECIPE_ID });
+    expect(String(body.summary)).not.toContain('Replace or keep it');
+  });
+
+  it('still says "asked" when an item is open already', async () => {
+    const { handler } = setup(page(RECIPE_PAGE), {
+      ...saved(true),
+      recipes_ask_replace: { ok: true, data: { recorded: false, reason: 'open' } },
+    });
+    expect(await read(await handler(post({ url: PAGE_URL })))).toMatchObject({ result: 'asked' });
+  });
+
   it.each([
     ['cannot be read', { ok: false, failure: { kind: 'unreachable' } } as FetchResult],
     ['has no recipe', page('<html><body>hello</body></html>')],

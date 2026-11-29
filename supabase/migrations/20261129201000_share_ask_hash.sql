@@ -5,9 +5,14 @@
 -- active time, steps, and ingredient text; recipeReadingHash() in
 -- packages/core/src/add-recipes/draft.ts). The "Imported again; replace?"
 -- item stores it in detail.page_hash. A later share files a new item only
--- when its fingerprint differs from the one on the most recent resolved
--- item for the recipe. No fingerprint (page unreadable, or an item from
--- before this change) files an item as before.
+-- when its fingerprint differs from the one on the most recent item that
+-- was resolved with Keep mine (detail.resolution = 'kept'; Replace and a
+-- plain resolve do not count). No fingerprint (page unreadable, or an item
+-- from before this change) files an item as before.
+--
+-- recipes_ask_replace() answers {recorded, reason}: reason is 'kept' when
+-- nothing was filed because of Keep mine, and 'open' when an item is open
+-- already. The share says "already saved" for 'kept'.
 --
 -- Both functions below get one more argument, with a default, so a caller
 -- that does not send it still works. The old signatures are dropped first.
@@ -21,7 +26,7 @@ create function public.recipes_file_replace_item(
   p_url text,
   p_page_hash text default null
 )
-returns boolean
+returns text
 language plpgsql
 volatile
 security definer
@@ -33,7 +38,7 @@ declare
 begin
   select rec.title into found_title from public.recipes as rec where rec.id = p_recipe_id;
   if not found then
-    return false;
+    return 'missing';
   end if;
 
   if exists (
@@ -43,7 +48,7 @@ begin
       and ai.resolved_at is null
       and ai.recipe_id = p_recipe_id
   ) then
-    return false;
+    return 'open';
   end if;
 
   -- Kept before, and the page is the same as then: stay quiet.
@@ -52,11 +57,12 @@ begin
     from public.attention_items as ai
     where ai.kind = 'import_again'
       and ai.resolved_at is not null
+      and ai.detail ->> 'resolution' = 'kept'
       and ai.recipe_id = p_recipe_id
     order by ai.created_at desc, ai.id desc
     limit 1;
     if last_hash is not null and last_hash = p_page_hash then
-      return false;
+      return 'kept';
     end if;
   end if;
 
@@ -76,11 +82,11 @@ begin
     p_recipe_id,
     null
   );
-  return true;
+  return 'filed';
 end;
 $$;
 comment on function public.recipes_file_replace_item(uuid, text, text) is
-  'Internal. Adds an open import_again To fix item for the recipe unless one is open already, or unless p_page_hash equals detail.page_hash of the most recent resolved import_again item for the recipe (kept before, page unchanged). Stores p_page_hash in detail when given. Returns whether it added one.';
+  'Internal. Adds an open import_again To fix item for the recipe unless one is open already, or unless p_page_hash equals detail.page_hash of the most recent import_again item for the recipe that was resolved with Keep mine (kept before, page unchanged). Stores p_page_hash in detail when given. Returns ''filed'', ''open'' (one is open already), ''kept'' (kept before, page unchanged), or ''missing'' (no such recipe).';
 revoke execute on function public.recipes_file_replace_item(uuid, text, text)
   from public, anon, authenticated, service_role;
 
@@ -99,7 +105,7 @@ as $$
 declare
   device uuid := public.recipes_device(device_token_hash);
   rec public.recipes;
-  recorded boolean := false;
+  outcome text := 'none';
 begin
   if recipe_id is null or source_urls is null
      or pg_catalog.cardinality(source_urls) not between 1 and 8
@@ -123,13 +129,16 @@ begin
 
   -- Only an edited recipe is asked about.
   if coalesce(public.recipe_is_edited(rec.id), false) then
-    recorded := public.recipes_file_replace_item(rec.id, rec.source_url, recipes_ask_replace.page_hash);
+    outcome := public.recipes_file_replace_item(rec.id, rec.source_url, recipes_ask_replace.page_hash);
   end if;
-  return pg_catalog.jsonb_build_object('recorded', recorded);
+  return case outcome
+    when 'filed' then pg_catalog.jsonb_build_object('recorded', true)
+    else pg_catalog.jsonb_build_object('recorded', false, 'reason', outcome)
+  end;
 end;
 $$;
 comment on function public.recipes_ask_replace(text, uuid, text[], text) is
-  'For the recipes Edge Function, when a shared page is already saved and the recipe is edited. Checks the device (see recipes_device); the recipe must have one of source_urls (1 to 8) as its address. page_hash is optional: a SHA-256 hex fingerprint of the recipe read from the page. Adds an open import_again To fix item for the recipe with detail {url: the saved address, reason, source: "share", page_hash when given}, unless one is open already, the recipe is not edited, or the fingerprint equals the one on the most recent resolved item (Keep mine, page unchanged). Returns {recorded}. Raises SQLSTATE 28000, BR403, 22023 (outside the limits), or P0002 (no such recipe with that address).';
+  'For the recipes Edge Function, when a shared page is already saved and the recipe is edited. Checks the device (see recipes_device); the recipe must have one of source_urls (1 to 8) as its address. page_hash is optional: a SHA-256 hex fingerprint of the recipe read from the page. Adds an open import_again To fix item for the recipe with detail {url: the saved address, reason, source: "share", page_hash when given}, unless one is open already, the recipe is not edited, or the fingerprint equals the one on the most recent item resolved with Keep mine. Returns {recorded} and, when nothing was filed, reason: kept, open, missing, or none (not edited). Raises SQLSTATE 28000, BR403, 22023 (outside the limits), or P0002 (no such recipe with that address).';
 revoke execute on function public.recipes_ask_replace(text, uuid, text[], text)
   from public, anon, authenticated;
 grant execute on function public.recipes_ask_replace(text, uuid, text[], text) to service_role;
