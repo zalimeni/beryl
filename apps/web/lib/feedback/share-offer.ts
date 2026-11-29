@@ -45,3 +45,12 @@ export async function nothingLeftToFix(recipeId: string): Promise<boolean> {
   }
   return lines.count === 0 && items.count === 0 && recipe.data?.exclude_from_fixtures === false;
 }
+
+/**
+ * After a fix, given the recipe from `recipeOfFlaggedLine`: the recipe id when
+ * the prompt should be offered, else undefined.
+ */
+export async function shareOfferFor(flaggedRecipeId: string | null): Promise<string | undefined> {
+  if (flaggedRecipeId === null) return undefined;
+  return (await nothingLeftToFix(flaggedRecipeId)) ? flaggedRecipeId : undefined;
+}

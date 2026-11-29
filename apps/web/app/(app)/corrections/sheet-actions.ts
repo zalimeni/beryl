@@ -16,7 +16,7 @@ import {
   saveSheetLine,
   splitLine,
 } from '../../../lib/corrections/line-sheet-server';
-import { nothingLeftToFix, recipeOfFlaggedLine } from '../../../lib/feedback/share-offer';
+import { recipeOfFlaggedLine, shareOfferFor } from '../../../lib/feedback/share-offer';
 import { RECIPE_EDITOR_ROLES } from '../../../lib/recipes/access';
 import { createRecipesClient } from '../../../lib/recipes/db';
 import { loadCatalog } from '../../../lib/recipes/queries';
@@ -97,10 +97,10 @@ export async function saveSheetAction(input: unknown): Promise<SheetResult> {
   if (!saved.ok) return error(saved.message);
   refresh();
   const message = 'Saved. The line is fixed.';
-  if (flaggedIn !== null && (await nothingLeftToFix(flaggedIn))) {
-    return { status: 'success', message, shareRecipeId: flaggedIn };
-  }
-  return { status: 'success', message };
+  const shareRecipeId = await shareOfferFor(flaggedIn);
+  return shareRecipeId
+    ? { status: 'success', message, shareRecipeId }
+    : { status: 'success', message };
 }
 
 /** Split one stored line into two lines. Each part is read again. */
@@ -108,10 +108,15 @@ export async function splitSheetAction(input: unknown): Promise<SheetResult> {
   await requireRole(RECIPE_EDITOR_ROLES);
   const split = parseSplit(input);
   if (split === null) return error('Write both lines, one item each.');
+  const flaggedIn = await recipeOfFlaggedLine(split.line);
   const result = await splitLine(split.line, split.first, split.second);
   if (!result.ok) return error(result.message);
   refresh();
-  return { status: 'success', message: 'Split into two lines.' };
+  const message = 'Split into two lines.';
+  const shareRecipeId = await shareOfferFor(flaggedIn);
+  return shareRecipeId
+    ? { status: 'success', message, shareRecipeId }
+    : { status: 'success', message };
 }
 
 export interface SheetHints {
