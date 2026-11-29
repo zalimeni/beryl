@@ -69,9 +69,10 @@ body:has(.feedback-fab):has(.sticky-actions) .app-bar ~ .page {
   padding-bottom: calc(var(--tab-bar-height) + env(safe-area-inset-bottom));
 }
 
-/* A prompt open in the bar would sit under the button, so it steps aside. */
-body:has(.sticky-actions .plan-leftovers) .feedback-fab {
-  display: none;
+/* A "Leftovers?" prompt open in the bar is about 16 rem tall at 360 px wide.
+   The button floats above it, so it never covers the prompt. */
+body:has(.sticky-actions .plan-leftovers) {
+  --feedback-lift: 21rem;
 }
 
 /* After the others, so the tallest bar wins if a page ever has two. */
