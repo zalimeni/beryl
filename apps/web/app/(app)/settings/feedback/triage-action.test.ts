@@ -3,7 +3,8 @@ import { idle } from '../../../../lib/forms';
 
 const requireRole = vi.fn();
 const select = vi.fn();
-const eq = vi.fn(() => ({ select }));
+const eqStatus = vi.fn();
+const eq = vi.fn(() => ({ select, eq: eqStatus }));
 const update = vi.fn(() => ({ eq }));
 const from = vi.fn(() => ({ update }));
 
@@ -30,18 +31,22 @@ beforeEach(() => {
   requireRole.mockReset().mockResolvedValue({ userId: 'u', role: 'admin' });
   update.mockClear();
   eq.mockClear();
+  eqStatus.mockReset().mockResolvedValue({ error: null });
   select.mockReset().mockResolvedValue({ data: [{ id: ID }], error: null });
 });
 
 describe('triageFeedback', () => {
-  it('saving an issue number also sets the status to triaged', async () => {
+  it('saving an issue number sets new feedback to triaged, and only new', async () => {
     const state = await triageFeedback(idle, form({ intent: 'issue', issue_number: '#42' }));
-    expect(update).toHaveBeenCalledWith({ issue_number: 42, status: 'triaged' });
+    expect(update).toHaveBeenNthCalledWith(1, { issue_number: 42 });
+    expect(update).toHaveBeenNthCalledWith(2, { status: 'triaged' });
+    expect(eqStatus).toHaveBeenCalledWith('status', 'new');
     expect(state).toEqual({ status: 'success', message: 'Issue number saved.' });
   });
 
   it('clearing the issue number leaves the status alone', async () => {
     await triageFeedback(idle, form({ intent: 'issue', issue_number: '' }));
+    expect(update).toHaveBeenCalledTimes(1);
     expect(update).toHaveBeenCalledWith({ issue_number: null });
   });
 
