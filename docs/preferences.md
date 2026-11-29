@@ -132,7 +132,7 @@ The code for this rule is `noteExpiry` and `weekEndsOnFor` in `packages/core/src
 
 - The migration is `supabase/migrations/20261115030000_settings_preferences.sql`. Its tests are in `packages/db/src/preferences.test.ts`.
 - The time zone is in `supabase/migrations/20261115060000_household_timezone.sql`. It adds the `timezone` column, a trigger that checks the name, `household_today()`, and the new `active_preference_notes` view. Its tests are in `packages/db/src/household-timezone.test.ts`.
-- `timezone_source` is in `supabase/migrations/20261129160000_household_timezone_source.sql`. It adds one column and a column grant, with no function and no new policy. Its tests are in `packages/db/src/household-timezone-source.test.ts`.
+- `timezone_source` is in `supabase/migrations/20261129145000_household_timezone_source.sql`. It adds one column and a column grant, with no function and no new policy. Its tests are in `packages/db/src/household-timezone-source.test.ts`.
 - A check constraint cannot read the list of time zones, because that list is system data and not immutable. So a trigger checks the name against `pg_catalog.pg_timezone_names`. Two plain check constraints also keep the value non-blank and at most 64 characters.
 - The trigger does not re-check a value that did not change. A time zone that a later database version drops cannot block edits to other settings.
 - PGlite cannot set the clock. The tests pin the time by installing a copy of the real `household_today()` body with `now()` replaced by a fixed time.
