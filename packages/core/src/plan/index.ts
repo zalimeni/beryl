@@ -35,3 +35,10 @@ export {
   type AskInput,
   type AskSlot,
 } from './leftovers';
+export {
+  DAY_MOVES_AT_HOUR,
+  focusDay,
+  TODAY_RETURNS_AT_HOUR,
+  type FocusDay,
+  type FocusLabel,
+} from './focus-day';
