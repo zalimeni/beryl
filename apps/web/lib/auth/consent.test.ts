@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import type { Viewer } from './access';
 import {
   allowedRedirect,
+  clientDisplayId,
   clientDisplayName,
+  clientRows,
   consentSignInPath,
   CONSENT_FORM_ACTION_SOURCES,
   decideConsentAccess,
@@ -154,6 +156,71 @@ describe('clientDisplayName', () => {
     ['long', 'x'.repeat(100), `${'x'.repeat(80)}…`],
   ])('%s', (_name, input, expected) => {
     expect(clientDisplayName(input)).toBe(expected);
+  });
+});
+
+describe('clientDisplayId', () => {
+  const uuid = '0b6f0c1e-9a3f-4f53-8a64-3f1f6f0a2b11';
+  it.each([
+    ['a uuid', uuid, uuid],
+    [
+      'control characters and spaces removed',
+      ` ${uuid.slice(0, 8)}\u0000\n${uuid.slice(8)} `,
+      uuid,
+    ],
+    ['bidirectional override removed', `ab\u202ecd`, 'abcd'],
+    ['blank', '  ', 'Unknown'],
+    ['not a string', undefined, 'Unknown'],
+    ['long', 'x'.repeat(200), `${'x'.repeat(128)}…`],
+  ])('%s', (_name, input, expected) => {
+    expect(clientDisplayId(input)).toBe(expected);
+  });
+});
+
+describe('clientRows', () => {
+  it.each([
+    [
+      'name, id and host',
+      { id: 'c-1', name: 'Claude' },
+      'claude.ai',
+      [
+        ['App name', 'Claude'],
+        ['App ID', 'c-1'],
+        ['Sends you back to', 'claude.ai'],
+      ],
+    ],
+    [
+      'look-alike name shows the real id and host',
+      { id: 'c-evil', name: 'Claude (official)' },
+      'localhost:5000',
+      [
+        ['App name', 'Claude (official)'],
+        ['App ID', 'c-evil'],
+        ['Sends you back to', 'localhost:5000'],
+      ],
+    ],
+    [
+      'missing values',
+      {},
+      'claude.ai',
+      [
+        ['App name', 'An unnamed app'],
+        ['App ID', 'Unknown'],
+        ['Sends you back to', 'claude.ai'],
+      ],
+    ],
+    [
+      'markup stays as text',
+      { id: '<b>x</b>', name: '<img src=x>' },
+      'claude.ai',
+      [
+        ['App name', '<img src=x>'],
+        ['App ID', '<b>x</b>'],
+        ['Sends you back to', 'claude.ai'],
+      ],
+    ],
+  ])('%s', (_name, client, host, expected) => {
+    expect(clientRows(client, host).map((row) => [row.label, row.value])).toEqual(expected);
   });
 });
 

@@ -176,6 +176,39 @@ export function clientDisplayName(name: unknown): string {
   return chars.length > MAX_CLIENT_NAME ? `${chars.slice(0, MAX_CLIENT_NAME).join('')}…` : clean;
 }
 
+const MAX_CLIENT_ID = 128;
+
+/**
+ * The client id as Supabase returned it, to show as text. Supabase makes
+ * the id, so it is normally a UUID. Control characters are removed and a
+ * long value is cut, so an odd value cannot fill the page.
+ */
+export function clientDisplayId(id: unknown): string {
+  if (typeof id !== 'string') return 'Unknown';
+  const clean = [...id].filter((char) => !/[\p{C}\p{Z}]/u.test(char)).join('');
+  if (clean === '') return 'Unknown';
+  const chars = [...clean];
+  return chars.length > MAX_CLIENT_ID ? `${chars.slice(0, MAX_CLIENT_ID).join('')}…` : clean;
+}
+
+export type ConsentRow = { readonly label: string; readonly value: string };
+
+/**
+ * The lines that say which app asks: name, client id, and the host it sends
+ * the browser back to. The name is chosen by whoever registered the client,
+ * so the id and host sit beside it. Plain security text, shown as text.
+ */
+export function clientRows(
+  client: { readonly id?: unknown; readonly name?: unknown },
+  host: string,
+): ConsentRow[] {
+  return [
+    { label: 'App name', value: clientDisplayName(client.name) },
+    { label: 'App ID', value: clientDisplayId(client.id) },
+    { label: 'Sends you back to', value: host },
+  ];
+}
+
 /** A consent choice from the form. */
 export type ConsentDecision = 'approve' | 'deny';
 
