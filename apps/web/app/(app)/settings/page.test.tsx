@@ -17,6 +17,7 @@ const ORDER = [
   '/settings/preferences',
   'Catalog',
   '/settings/ingredients',
+  '/settings/recipe-pictures',
   'Devices',
   '/settings/devices',
   'App',
