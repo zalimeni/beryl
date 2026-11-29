@@ -150,8 +150,9 @@ const BUSY = 'A send is already running. Wait for it to finish.';
 
 /**
  * "Send now" from the confirmation (#390): send the whole basket with the
- * review's defaults, through the same path as the review step (`planSend`,
- * then `sendGroceryLines`, which is `grocery_queue_send`).
+ * review's defaults, through the same path as the review step (`planSend`),
+ * sent with `grocery_basket_send`, which claims the basket rows and calls
+ * `grocery_queue_send` in one transaction.
  *
  * The defaults are those of the review with nothing changed: pantry items
  * unticked, a kept stock answer decides its item, and nothing includes a
@@ -163,8 +164,9 @@ const BUSY = 'A send is already running. Wait for it to finish.';
  * - A flagged line that a batch cannot scale goes as written, with the batch
  *   (`bunch of asparagus • x2`), the same as "Add as written".
  *
- * The basket rows are claimed in the same transaction as the send (`grocery_basket_send`). The reply carries the share
- * text, so the press of "Send now" on the page can open the share sheet.
+ * A second phone that sends the same basket is refused. The reply carries
+ * the share text, so the press of "Send now" on the page can open the
+ * share sheet.
  */
 export async function sendBasketNow(): Promise<SendBasketResult> {
   const member = await requireRole(TAB_ROLES.groceries);

@@ -5,8 +5,9 @@
 -- so a person can keep planning and send once at the end. The basket is per
 -- household, so both phones see it. "Review and send" opens the review step
 -- with every recipe in the basket. "Send now" sends with the review defaults.
--- A recipe leaves the basket when its lines are sent (the app deletes the
--- rows after the send) or when a person takes it out.
+-- A recipe leaves the basket when its lines are sent (grocery_basket_send
+-- deletes the rows in the same transaction as the send) or when a person
+-- takes it out.
 --
 -- One row for each recipe: adding a recipe that is already in the basket
 -- replaces its batch, so the same recipe is never counted twice. The batch
@@ -16,7 +17,9 @@
 -- Access: admins and editors (the roles that see the Groceries tab) read,
 -- add, change the batch of, and remove entries. The API roles hold nothing
 -- by default in public, so every grant is explicit. service_role holds no
--- table right. No function is added.
+-- table right. Two functions are added: grocery_basket_cap (a trigger that
+-- holds the basket to 50 recipes) and grocery_basket_send (claims the rows
+-- and sends in one transaction, so a basket is sent once).
 
 -- ---------------------------------------------------------------------
 -- Table

@@ -257,6 +257,18 @@ describe('grocery_basket_send', () => {
   });
 
   it.each([
+    ['a repeated id', 'dup'],
+    ['a null id', 'null'],
+  ])('refuses %s, and keeps the basket', async (_name, kind) => {
+    const a = await basketRow(ids.recipeA);
+    const idsArg = kind === 'dup' ? [a, a] : [a, null];
+    const result = await code(actors.editor, SEND, [line(ids.recipeA), idsArg, [1, 1]]);
+    expect(['P0001', '22023']).toContain(result);
+    expect(await queued()).toBe(0);
+    expect(await inBasket()).toBe(1);
+  });
+
+  it.each([
     ['no rows', [[], []]],
     ['ids and batches of different lengths', [['30000000-0000-4000-8000-000000000001'], []]],
   ])('refuses %s', async (_name, [idsArg, batches]) => {
