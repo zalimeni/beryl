@@ -1,0 +1,23 @@
+/* The picture section of the recipe editor. */
+
+.picture-section {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-7);
+}
+
+.picture-section .recipe-picture {
+  margin: 0;
+}
+
+.picture-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.picture-upload {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+}

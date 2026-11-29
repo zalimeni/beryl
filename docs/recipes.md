@@ -16,7 +16,7 @@ Admins and editors can see and change recipes. Nobody else can. The database enf
 | `/recipes/new`       | Add a recipe.                                                                                                                                                                                                                                       |
 | `/import`            | Add a recipe from a web address or a Paprika file, and fix flagged items. See [Import from a URL](#import-from-a-url) and [Import from Paprika](#import-from-paprika).                                                                              |
 | `/recipes/[id]`      | Read a recipe. Change its status with one tap. Tick off steps and start timers (see [Ticking steps and timers](#ticking-steps-and-timers)). Each course and each tag links to the list filtered by it. The picture, if there is one, is at the top. |
-| `/recipes/[id]/edit` | Change any field. Delete the recipe here, after a second confirmation.                                                                                                                                                                              |
+| `/recipes/[id]/edit` | Change any field. Change or remove the picture (see [Changing a picture](#changing-a-picture)). Delete the recipe here, after a second confirmation.                                                                                                |
 
 ### Batch size
 
@@ -602,6 +602,19 @@ A picture that cannot be kept never stops the save. The recipe is saved without 
 - Both use plain `img` elements with an empty `alt`, because the title already names the dish. They do not use `next/image`: the address is signed and changes on every load, so an image proxy would add a way to fetch any host and a cache that never hits.
 - The server makes a signed address for each picture on each page load, with `createSignedUrls`. It is valid for one hour. The server uses the signed-in member's own client, so the storage policy decides who gets one.
 - The content security policy allows images from this site, from `data:`, and from the Supabase origin (read from `NEXT_PUBLIC_SUPABASE_URL`). Other sites are not allowed. See [Security headers](security.md).
+
+### Changing a picture
+
+Issue: #336. The edit page has a Picture section under the form. Each button is its own form with its own server action (`edit/picture-actions.ts`), apart from the recipe form, so changing a picture never saves or drops the text being edited. Only admins and editors can use them, and the table and storage policies enforce that. No migration was needed: the same `image_path` column, bucket, and policies are used, through the signed-in member's own client. The secret key is never used.
+
+- **Remove picture.** Clears `image_path`, then deletes every file in the recipe's folder. The row is cleared first, so the picture is gone from the pages even if a file cannot be deleted.
+- **Fetch picture from the link.** Shown when the recipe's source is a web address. The server fetches that page with `fetchRecipePage`, reads the picture address with `findRecipeImageUrl`, and fetches the picture with `fetchRecipeImage`. Both are the guarded fetch of the import (https only, no private addresses, resolved addresses checked, hand-followed redirects, size and time limits). Then the picture is re-encoded like any other. A page with no usable picture says so and keeps the old picture.
+- **Upload from this device.** The browser first shrinks the photo (at most 1,600 pixels on the long side, JPEG) so it fits the server action body limit of about 1 MB. That is a convenience, not a check. The server checks the size (5 MB at most), reads the type from the bytes (JPEG, PNG, or WebP: the file name and declared type are ignored, SVG and GIF are refused), and re-encodes it with sharp, which drops EXIF and GPS data and limits pixels to 40 million. A browser that cannot read the photo (some HEIC files) sends it as it is, and it will probably be refused as too big.
+- **Replacing.** The new files are stored first, then `image_path` is changed, then the old files are deleted (`removeRecipeImagesExcept`). A failure at any step leaves the old picture showing. If the row cannot be changed, only the files this call created are removed. A file that cannot be deleted stays private.
+
+#### Fetch pictures for older recipes
+
+More, Recipe pictures (`/settings/recipe-pictures`, admins only) runs the same fetch for recipes that have a web address as source and no picture. A run tries 5, 10, or 20 recipes (the server accepts only those, default 10), in the order of their ids, and stops starting new ones after 40 seconds. The result says how many were tried, how many got a picture, and how many are left. "Fetch the next ones" carries on after the last recipe tried, so recipes whose page shows no picture are not tried again in the same sitting. A later visit starts from the beginning again. Recipes that already have a picture are never touched.
 
 ### Access
 
