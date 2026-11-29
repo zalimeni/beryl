@@ -11,6 +11,7 @@
 /* Nothing in the page leads away. The Check controls and the extras go too. */
 .cook-focus .page a[href],
 .cook-focus .page-heading,
+.cook-focus .recipe-summary,
 .cook-focus .detail-pills,
 .cook-focus .facts,
 .cook-focus .course-list,
@@ -19,6 +20,7 @@
 .cook-focus .cooked-today,
 .cook-focus .line-check,
 .cook-focus .flag,
+.cook-focus .line-flag,
 .cook-focus .notice {
   display: none;
 }
@@ -75,4 +77,27 @@
   display: grid;
   gap: var(--space-3);
   margin-bottom: var(--space-4);
+}
+
+/* No tint or bar on a flagged line while cooking: its reason is hidden too. */
+.cook-focus
+  .card
+  > div
+  > ul.ingredients
+  > li.line-flagged:is(:first-child, :last-child, :nth-child(n)) {
+  margin-inline: 0;
+  padding-inline: 0;
+  border-left: 0;
+  background: none;
+}
+
+/* "Cooked today" is hidden in focus mode (Done offers "Mark cooked"), so Add
+   to groceries fills the bar alone. */
+.cook-focus .page:has(.sticky-actions) {
+  padding-bottom: 0;
+}
+
+.cook-focus .sticky-actions {
+  bottom: 0;
+  padding-bottom: calc(var(--space-3) + env(safe-area-inset-bottom));
 }
