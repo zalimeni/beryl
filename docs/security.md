@@ -11,6 +11,20 @@ The web app sends these headers on every route. They are built in `apps/web/lib/
 | `Strict-Transport-Security`           | `max-age=63072000; includeSubDomains`      | Enforced |
 | `Content-Security-Policy-Report-Only` | see below                                  | Report   |
 
+## The share page
+
+`/s/<token>` (see [Sharing](sharing.md)) is public, so it sends more. `buildShareHeaders()` in `apps/web/lib/security/headers.ts` is set for `/s/:token` after the rule for every route, so its values win:
+
+| Header            | Value                          |
+| ----------------- | ------------------------------ |
+| `Referrer-Policy` | `no-referrer`                  |
+| `Cache-Control`   | `private, no-store, max-age=0` |
+| `X-Robots-Tag`    | `noindex, nofollow, noarchive` |
+
+The link is the only secret, so nothing may keep a copy of the page, index it, or tell another site where it was. The page also sets `robots` and `referrer` meta tags.
+
+The route is public on purpose and is the only public route with a variable part. Only a hash of the token is stored. The anon function `shared_recipe()` returns only the allowed fields, answers null for every bad token, and limits failed lookups. A test fails when a public path is added. The trust assumptions of the rate limit are in [Sharing](sharing.md#where-the-client-address-comes-from-and-what-is-trusted).
+
 ## Content Security Policy
 
 The policy is report-only. The browser logs a violation in the console and blocks nothing. It stays this way until a person has checked a preview in a real browser (sign-in, recipe list, URL import, Paprika import) and seen no violations. Then rename the header to `Content-Security-Policy` in `buildSecurityHeaders`.
