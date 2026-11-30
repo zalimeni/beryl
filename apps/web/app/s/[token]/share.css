@@ -1,0 +1,44 @@
+/* The public recipe page. It stands alone: no app bar, no tab bar. */
+.share-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 1rem;
+  max-width: 44rem;
+  margin: 0 auto;
+}
+
+.share-name {
+  font-weight: 800;
+}
+
+.share-summary {
+  color: var(--muted, inherit);
+  margin: 0 0 1rem;
+}
+
+.share-list {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.share-list li {
+  margin: 0.4rem 0;
+  /* Recipe text is untrusted and may hold long words. */
+  overflow-wrap: anywhere;
+}
+
+.share-plain {
+  list-style: none;
+  padding-left: 0;
+}
+
+.share-notes {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.share-title {
+  overflow-wrap: anywhere;
+}

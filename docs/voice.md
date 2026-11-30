@@ -102,7 +102,7 @@ Shared phrases are in `apps/web/lib/voice/phrases.ts`:
 - `VOICE` holds every line that carries an endearment, and lines that more than one screen shares. A line with "love" or "dearie" must live here, not in a page.
 - `EMPTY_STATE_KEYS` names the `VOICE` lines that are empty-state lines.
 - `INTRO_POOLS` holds the intro lines for Plan, Recipes, Import, and Add recipe. Each pool has four lines or more. The owner approved every line. Do not change a line without the owner.
-- `SHARE_LINES` holds "A good recipe is a secret worth sharing." It is for the shared recipe page (#282), a single line, not built yet.
+- `SHARE_LINES` holds "A good recipe is a secret worth sharing." It is for the shared recipe page (#282): a single line beside the `sheet` pose. It does not rotate. See [Sharing](sharing.md).
 
 `apps/web/lib/voice/intros.ts` has `pickIntro(page, random)`. The page calls it on the server for each visit, so the line changes on every visit. The page passes the line to `<PageIntro>`. Do not pick again on the client. A page that shows an intro line sets `dynamic = 'force-dynamic'`, so no cache keeps one line.
 

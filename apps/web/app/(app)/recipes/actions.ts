@@ -1,5 +1,6 @@
 'use server';
 
+import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { requireRole } from '../../../lib/auth/session';
@@ -22,6 +23,9 @@ import {
   setRecipesStatus,
   setRecipeStatus,
 } from '../../../lib/recipes/mutations';
+import { createShareLink, stopSharing } from '../../../lib/sharing/mutations';
+import type { ShareState } from '../../../lib/sharing/state';
+import { shareUrl } from '../../../lib/sharing/token';
 import { attachRecipeImage } from '../../../lib/recipes/images/attach';
 import { IMAGE_SOURCE_FIELD } from '../../../lib/recipes/images/paths';
 import { IMPORT_RUN_FIELD, isRunId } from '../../../lib/import-log/ids';
@@ -199,4 +203,41 @@ export async function cookedTodayAction(
   if (result.planEntryId === undefined) return done;
   const prompt = await promptAfterCooked(result.planEntryId);
   return prompt ? { ...done, leftovers: prompt } : done;
+}
+
+/** "Share" and "Make a new link" on a recipe page. The new link shows once. */
+export async function shareRecipeAction(
+  _previous: ShareState,
+  formData: FormData,
+): Promise<ShareState> {
+  await requireRole(RECIPE_EDITOR_ROLES);
+  const input = parseActionInput('recipeId', formData);
+  if (!input.ok) return { status: 'error', message: 'That recipe was not found.' };
+  const result = await createShareLink(input.data.id);
+  if (!result.ok) return { status: 'error', message: result.message };
+  const requestHeaders = await headers();
+  const url = shareUrl(
+    requestHeaders.get('x-forwarded-proto'),
+    requestHeaders.get('x-forwarded-host') ?? requestHeaders.get('host'),
+    result.value,
+  );
+  if (url === null) {
+    return { status: 'error', message: 'The link could not be built. Try again.' };
+  }
+  revalidatePath(`/recipes/${input.data.id}`);
+  return { status: 'link', url };
+}
+
+/** "Stop sharing" on a recipe page. */
+export async function stopSharingAction(
+  _previous: ShareState,
+  formData: FormData,
+): Promise<ShareState> {
+  await requireRole(RECIPE_EDITOR_ROLES);
+  const input = parseActionInput('recipeId', formData);
+  if (!input.ok) return { status: 'error', message: 'That recipe was not found.' };
+  const result = await stopSharing(input.data.id);
+  if (!result.ok) return { status: 'error', message: result.message };
+  revalidatePath(`/recipes/${input.data.id}`);
+  return { status: 'stopped' };
 }
