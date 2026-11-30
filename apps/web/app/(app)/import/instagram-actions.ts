@@ -94,10 +94,7 @@ export type RereadTitlesState =
  * Only a recipe nobody has reviewed, whose title is still what the old reader
  * gave, changes. Admin or editor only. It does not mark a recipe reviewed.
  */
-export async function rereadTitlesAction(
-  _previous: RereadTitlesState,
-  _form: FormData,
-): Promise<RereadTitlesState> {
+export async function rereadTitlesAction(): Promise<RereadTitlesState> {
   await requireRole(RECIPE_EDITOR_ROLES);
   try {
     const changed = await rereadInstagramTitles();
