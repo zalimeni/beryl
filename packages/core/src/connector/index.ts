@@ -15,4 +15,16 @@ export { createKeyLookup, KeySourceError } from './keys';
 export { CONNECTOR_LIMITS } from './shape';
 export { TOOL_DEFINITIONS } from './tools';
 export { CONNECTOR_INSTRUCTIONS, UNTRUSTED_NOTE } from './untrusted';
-export { buildFixContext, buildFixPayload, FixInputError, parseFix, parseFixes } from './fix';
+export {
+  buildFixContext,
+  buildFixPayload,
+  EDIT_LIMITS,
+  FixInputError,
+  FOOD_GROUP_VALUES,
+  parseFix,
+  parseFixes,
+  parseNewIngredients,
+  parseSplits,
+  readSplitParts,
+  SHELF_LIFE_VALUES,
+} from './fix';
