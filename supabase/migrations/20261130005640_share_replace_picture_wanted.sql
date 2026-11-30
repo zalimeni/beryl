@@ -15,8 +15,9 @@
 --   and the recipes_update_admin_editor policy, so they clear it with a
 --   plain update. anon has no right on the table. No new grant is needed.
 -- - recipes_replace_recipe() sets it when the recipe is untouched and has
---   no picture (result replaced; an unchanged recipe writes nothing). Redefined with the same
---   signature, owner, search_path, and grants; only the flag step is new.
+--   no picture (result replaced; an unchanged recipe writes nothing).
+--   Redefined with the same signature, owner, search_path, and grants;
+--   only the flag step is new.
 
 alter table public.recipes
   add column picture_wanted_at timestamptz;

@@ -111,6 +111,23 @@ describe('picture_wanted_at', () => {
     expect(await wanted(id)).toBe(true);
   });
 
+  it('does not move on a second changing replace', async () => {
+    const id = await savedByShare();
+    await shareReplace(id, CHANGED);
+    const stamp = async () =>
+      (
+        await db.query<{ v: string }>(
+          'select picture_wanted_at::text as v from public.recipes where id = $1',
+          [id],
+        )
+      ).rows[0]!.v;
+    const first = await stamp();
+    expect(await shareReplace(id, { ...RECIPE, title: 'Even better lentil soup' })).toBe(
+      'replaced',
+    );
+    expect(await stamp()).toBe(first);
+  });
+
   it('is not set when the share changes nothing, so updated_at stays', async () => {
     const id = await savedByShare();
     expect(await shareReplace(id)).toBe('unchanged');

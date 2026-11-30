@@ -12,21 +12,36 @@ const WANTED = { id: ID, picture_wanted_at: '2026-11-30T00:00:00Z' };
 
 let claim: { data: unknown; error: unknown };
 const calls: string[] = [];
+const seen: unknown[][] = [];
 
 function client() {
   const chain = {
-    eq: () => chain,
-    not: () => chain,
+    eq: (...args: unknown[]) => {
+      seen.push(['eq', ...args]);
+      return chain;
+    },
+    not: (...args: unknown[]) => {
+      seen.push(['not', ...args]);
+      return chain;
+    },
     select: async () => {
       calls.push('claim');
       return claim;
     },
   };
-  return { from: () => ({ update: () => chain }) } as never;
+  return {
+    from: (table: string) => ({
+      update: (values: unknown) => {
+        seen.push(['update', table, values]);
+        return chain;
+      },
+    }),
+  } as never;
 }
 
 beforeEach(() => {
   calls.length = 0;
+  seen.length = 0;
   claim = { data: [{ id: ID }], error: null };
   fetchPictureFromLink.mockReset();
   fetchPictureFromLink.mockImplementation(async () => {
@@ -44,6 +59,11 @@ describe('fulfilPictureWanted', () => {
   it('clears the flag first, then fetches only if there is none', async () => {
     expect(await fulfilPictureWanted(client(), WANTED)).toBe(true);
     expect(calls).toEqual(['claim', 'fetch']);
+    expect(seen).toEqual([
+      ['update', 'recipes', { picture_wanted_at: null }],
+      ['eq', 'id', ID],
+      ['not', 'picture_wanted_at', 'is', null],
+    ]);
     expect(fetchPictureFromLink).toHaveBeenCalledWith(expect.anything(), ID, undefined, {
       onlyIfNone: true,
     });
