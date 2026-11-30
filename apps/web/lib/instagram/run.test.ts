@@ -304,7 +304,7 @@ describe('runInstagramImport', () => {
     const { deps } = makeDeps({
       now: () => clock,
       fetchPage: async (link) => {
-        clock += 100_000;
+        clock += 20_000;
         return { ok: true, finalUrl: link, html: postPage('A photo') };
       },
     });

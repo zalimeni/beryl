@@ -56,7 +56,7 @@ export const INSTAGRAM_RUN_LIMITS = {
   /** Pause between two fetches, in milliseconds. */
   delayMs: 1000,
   /** Stop starting new fetches after this long, so the run ends inside the function limit. */
-  timeBudgetMs: 240_000,
+  timeBudgetMs: 45_000,
   /** Links accepted in one request. */
   links: 5000,
   /** Characters of the collection name kept for the report. */

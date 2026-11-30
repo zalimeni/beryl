@@ -6,6 +6,7 @@ import { useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { CookPicture } from '../../../components/ui/logo';
 import { Notice } from '../../../components/ui/notice';
 import { carryOnText, describeFailReason } from '../../../lib/instagram/messages';
+import { runCollection } from '../../../lib/instagram/loop';
 import { describeExportFailure, readInstagramExportFile } from '../../../lib/instagram/read-export';
 import {
   chosenLinks,
@@ -14,7 +15,7 @@ import {
   summaryLines,
   type Choice,
 } from '../../../lib/instagram/review';
-import { INSTAGRAM_RUN_LIMITS, type AskedPost, type RunReport } from '../../../lib/instagram/run';
+import { type AskedPost, type RunReport } from '../../../lib/instagram/run';
 import { ReportImportButton } from '../../../components/feedback-button';
 import { toFixHref } from '../../../lib/nav/redirects';
 import { keepScreenAwake } from '../../../lib/paprika/wake-lock';
@@ -22,8 +23,11 @@ import { importInstagramPostsAction } from './instagram-actions';
 
 type View =
   | { kind: 'idle'; error: string | null; names: string[] }
-  | { kind: 'running'; count: number }
+  | { kind: 'running'; reached: number; total: number }
   | { kind: 'finished'; report: RunReport };
+
+const STOPPED_MESSAGE =
+  'Not to worry. The import stopped part way. What came across is kept. Run it again.';
 
 const noopSubscribe = () => () => undefined;
 
@@ -305,24 +309,31 @@ export function InstagramImport() {
     }
     const first = Number.isInteger(from) && from >= 1 && from <= pick.posts.length ? from - 1 : 0;
 
-    setView({ kind: 'running', count: pick.posts.length - first });
+    const links = pick.posts.map((post) => post.url);
+    const runId = crypto.randomUUID();
+    setView({ kind: 'running', reached: first, total: links.length });
     const stopAwake = keepScreenAwake();
     try {
-      const response = await importInstagramPostsAction({
-        links: pick.posts.map((post) => post.url),
-        start: first,
-        runId: crypto.randomUUID(),
+      const result = await runCollection({
+        first,
+        total: links.length,
+        call: (at) => importInstagramPostsAction({ links, start: at, runId }),
+        wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+        onProgress: (reached, total) => setView({ kind: 'running', reached, total }),
       });
-      if (!response.ok) return setView({ kind: 'idle', error: response.message, names: [] });
-      setStart(response.report.nextStart !== null ? response.report.nextStart + 1 : 1);
+      if (result.report === null) {
+        setStart(result.stoppedAt === null ? 1 : result.stoppedAt + 1);
+        return setView({
+          kind: 'idle',
+          error: result.message ?? STOPPED_MESSAGE,
+          names: [],
+        });
+      }
+      // The report says where to carry on. When the loop stopped early, that is the post it stopped at.
+      const report: RunReport = { ...result.report, nextStart: result.stoppedAt };
+      setStart(report.nextStart !== null ? report.nextStart + 1 : 1);
       setChoices({});
-      setView({ kind: 'finished', report: response.report });
-    } catch {
-      setView({
-        kind: 'idle',
-        error: 'Not to worry. The import stopped part way. What came across is kept. Run it again.',
-        names: [],
-      });
+      setView({ kind: 'finished', report });
     } finally {
       stopAwake();
     }
@@ -359,10 +370,11 @@ export function InstagramImport() {
     return (
       <div className="paprika-progress">
         <p role="status" aria-live="polite">
-          {`Reading up to ${Math.min(view.count, INSTAGRAM_RUN_LIMITS.postsPerRun)} posts`}
+          {`Read ${view.reached} of ${view.total}`}
         </p>
         <p className="hint">
-          We read one post at a time, so this takes a minute or two. Keep this page open.
+          We read one post at a time, so this takes a few minutes for a long collection. Keep this
+          page open.
         </p>
       </div>
     );
