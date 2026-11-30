@@ -131,8 +131,7 @@ describe('connector split_lines and the split sheet', () => {
     rows.forEach((row, i) => {
       const expected = app[i];
       expect(expected).not.toBeNull();
-      const { position: _position, section: _section, ...rest } = expected!;
-      expect(row).toEqual(rest);
+      expect(row).toEqual({ ...expected!, position: undefined, section: undefined });
     });
   });
 

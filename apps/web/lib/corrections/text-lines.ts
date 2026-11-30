@@ -6,12 +6,19 @@ import { createRecipesClient } from '../recipes/db';
 /**
  * "Not an ingredient": keep the line as plain text on the recipe, and leave
  * it out of groceries, To fix, and the catalog. One database call
- * (`mark_lines_not_ingredient`), which accepts only a line that is in To fix.
+ * (`mark_lines_not_ingredient`), which accepts only a line that is in To fix,
+ * or, with `onlyToFix` false (the Fix line sheet), any ingredient line.
  * Nothing is deleted, and `makeLineIngredient` undoes it.
  */
-export async function markNotIngredient(lineId: string): Promise<Outcome> {
+export async function markNotIngredient(
+  lineId: string,
+  options: { onlyToFix?: boolean } = {},
+): Promise<Outcome> {
   const supabase = await createRecipesClient();
-  const { error } = await supabase.rpc('mark_lines_not_ingredient', { line_ids: [lineId] });
+  const { error } = await supabase.rpc('mark_lines_not_ingredient', {
+    line_ids: [lineId],
+    only_to_fix: options.onlyToFix ?? true,
+  });
   if (error) return { ok: false, message: describe(error, 'mark line as text') };
   return { ok: true, value: undefined };
 }

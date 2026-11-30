@@ -7,8 +7,8 @@
 --    has no item, so To fix, New ingredients, "Match again", the grocery
 --    review, and the catalog all leave it out. A check constraint holds
 --    that, so no write can break it by accident.
--- 2. mark_lines_not_ingredient(): marks 1 to 50 To fix lines as text, in
---    one transaction. make_line_ingredient(): the undo. The line goes back
+-- 2. mark_lines_not_ingredient(): marks 1 to 50 To fix lines (or, from the
+--    Fix line sheet, any ingredient lines) as text, in one transaction. make_line_ingredient(): the undo. The line goes back
 --    to To fix for a person to read.
 -- 3. split_ingredient_lines(): replaces 1 to 50 To fix lines by 2 to 4
 --    lines each, in the same place, in one transaction. The caller reads
@@ -53,11 +53,16 @@ comment on column public.recipe_ingredients.kind is
 -- mark_lines_not_ingredient
 -- ---------------------------------------------------------------------
 
--- Only a line that is in lines_to_fix. The view applies row-level
--- security, so a line the caller cannot see is refused like any other.
--- The reading columns (quantity, unit, note) stay, so the undo can show
--- what the line was.
-create function public.mark_lines_not_ingredient(line_ids uuid[])
+-- By default, only a line that is in lines_to_fix (the connector never asks
+-- for more). With only_to_fix false, any ingredient line the caller can
+-- see, which is what the Fix line sheet offers on a line that is not
+-- flagged. The view and the table apply row-level security, so a line the
+-- caller cannot see is refused like any other. The reading columns
+-- (quantity, unit, note) stay, so the undo can show what the line was.
+create function public.mark_lines_not_ingredient(
+  line_ids uuid[],
+  only_to_fix boolean default true
+)
 returns integer
 language plpgsql
 volatile
@@ -89,21 +94,25 @@ begin
       canonical_ingredient_id = null,
       item = null
   where ri.id = any (line_ids)
-    and exists (select 1 from public.lines_to_fix as l where l.id = ri.id);
+    and ri.kind = 'ingredient'
+    and (
+      not coalesce(only_to_fix, true)
+      or exists (select 1 from public.lines_to_fix as l where l.id = ri.id)
+    );
   get diagnostics marked = row_count;
   if marked <> total then
-    raise exception 'line is not in To fix' using errcode = 'P0002';
+    raise exception 'line cannot be marked' using errcode = 'P0002';
   end if;
   return marked;
 end;
 $$;
 
-comment on function public.mark_lines_not_ingredient(uuid[]) is
-  'Marks 1 to 50 lines as text (not an ingredient) in one transaction: kind text, no flag, no ingredient, no item. Only a line that is in lines_to_fix is accepted; any other id, a line twice, or a line the caller cannot see raises P0002 or 22023 and nothing changes. Runs as the caller, so row-level security applies. Returns the number of lines marked.';
+comment on function public.mark_lines_not_ingredient(uuid[], boolean) is
+  'Marks 1 to 50 lines as text (not an ingredient) in one transaction: kind text, no flag, no ingredient, no item. Only a line that is in lines_to_fix is accepted, or with only_to_fix false any ingredient line; any other id, a text line, a line twice, or a line the caller cannot see raises P0002 or 22023 and nothing changes. Runs as the caller, so row-level security applies. Returns the number of lines marked.';
 
-revoke execute on function public.mark_lines_not_ingredient(uuid[])
+revoke execute on function public.mark_lines_not_ingredient(uuid[], boolean)
   from public, anon, service_role;
-grant execute on function public.mark_lines_not_ingredient(uuid[]) to authenticated;
+grant execute on function public.mark_lines_not_ingredient(uuid[], boolean) to authenticated;
 
 -- ---------------------------------------------------------------------
 -- make_line_ingredient

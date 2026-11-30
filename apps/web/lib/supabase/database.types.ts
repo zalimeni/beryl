@@ -1852,6 +1852,7 @@ export type Database = {
       mark_lines_not_ingredient: {
         Args: {
           line_ids: string[];
+          only_to_fix?: boolean;
         };
         Returns: number;
       };

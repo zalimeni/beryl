@@ -8,7 +8,7 @@ import type { FixFocus } from '../../../lib/nav/redirects';
 import { useOfferShare } from '../../../components/share-fixes';
 import { useNotify } from '../import/to-fix/notice';
 import { FixLineSheet } from './fix-line-sheet';
-import { saveSheetAction, splitSheetAction } from './sheet-actions';
+import { saveSheetAction, setKindSheetAction, splitSheetAction } from './sheet-actions';
 
 interface SheetProps {
   lineId: string;
@@ -50,9 +50,10 @@ export function LineFixSheet({
       showBuyAs
       sourceRecipeId={sourceRecipeId}
       focus={focus}
-      save={(values, includeBuyAs) =>
-        saveSheetAction({ line: lineId, values, includeBuyAs, rememberWording })
+      save={(values, includeBuyAs, newIngredient) =>
+        saveSheetAction({ line: lineId, values, includeBuyAs, rememberWording, newIngredient })
       }
+      setKind={(kind) => setKindSheetAction({ line: lineId, kind })}
       split={(first, second) => splitSheetAction({ line: lineId, first, second })}
       onSaved={(message, shareRecipeId) => {
         onSaved?.(message);

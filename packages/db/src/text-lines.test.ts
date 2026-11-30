@@ -188,6 +188,34 @@ describe('mark_lines_not_ingredient', () => {
   });
 });
 
+describe('mark_lines_not_ingredient with only_to_fix false', () => {
+  const any = (actor: Parameters<typeof queryAs>[1], lines: string[]) =>
+    as(
+      actor,
+      'select public.mark_lines_not_ingredient($1::uuid[], false) as v',
+      `{${lines.join(',')}}`,
+    );
+
+  it('marks a line that is not flagged, and refuses a text line', async () => {
+    await any(user(ids.editor), [ids.clean]);
+    expect(await kindOf(ids.clean)).toMatchObject({
+      kind: 'text',
+      item: null,
+      canonical_ingredient_id: null,
+    });
+    await expect(any(user(ids.editor), [ids.clean])).rejects.toMatchObject({ code: NO_DATA_FOUND });
+  });
+
+  it('is still closed to a person with no member row, anon, and service_role', async () => {
+    await expect(any(user(ids.outsider), [ids.clean])).rejects.toMatchObject({
+      code: NO_DATA_FOUND,
+    });
+    await expect(any(anon, [ids.clean])).rejects.toMatchObject({ code: INSUFFICIENT_PRIVILEGE });
+    await expect(any(service, [ids.clean])).rejects.toMatchObject({ code: INSUFFICIENT_PRIVILEGE });
+    expect((await kindOf(ids.clean)).kind).toBe('ingredient');
+  });
+});
+
 describe('make_line_ingredient', () => {
   const undo = (actor: Parameters<typeof queryAs>[1], id: string, item = 'Make  2X') =>
     as(actor, 'select public.make_line_ingredient($1, $2)', id, item);

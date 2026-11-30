@@ -185,10 +185,15 @@ From the top:
 - **From the recipe.** The line as the recipe first had it, read only, drawn as text. For a line the sheet has fixed before, it is the text from the earliest `parse_corrections` record of that line.
 - **Amount.** One field: `2`, `1 1/2`, or a range such as `3-4`.
 - **Unit.** The units from the core unit table, plus "No unit". A key with a different display word shows both, such as "can (tin)".
-- **Ingredient.** Up to six pills of likely catalog matches (the current match first), found from the words of the line, and an "Other…" pill that goes to the field. The field searches the catalog as you type.
+- **This line is** (stored lines only, not the editor). Ingredient (the default), Section heading, or Not an ingredient (#519). The last two hide the amount, unit, ingredient, and note, and Save makes the change: see [Text lines](#not-an-ingredient-text-lines) and the heading rule below.
+- **Ingredient name.** Up to six pills of likely catalog matches (the current match first), found from the words of the line. Under them the labelled name box is always shown (there is no "Other…" pill). Help text: "Pick a match above, or type a name. A new name is added to your ingredients." The field searches the catalog as you type.
 - **Note.** Preparation and size, such as "drained".
 - **How you buy it.** The buy-as kind of #304. It is shown for a stored line and left out in the editor, where the editor's own "How you buy it" list sits below the ingredients.
 - **Will read as.** The line rebuilt from the fields with `buildLineText` in `packages/core`, live as you change a field. It shows "Check the fields above." while a field is not valid.
+
+**A name that is not in the catalog.** Save does not refuse it. The sheet asks "Add “X” to your ingredients?" with the food group, how long it keeps, and how you buy it (the rules of "New ingredient", `createIngredientAction`, plus the buy-as kind). "Add and save" adds the entry (an insert into `canonical_ingredients`, which admins and editors may do) and saves the line with it; "Back" returns to the fields. If the same name was added a moment ago, that entry is used.
+
+**Section heading.** The line's text is written as a heading line ("Sauce:", the parser's own section header form, or kept as it is when the parser already reads it as one) and the recipe is saved through the editor's save, so the lines after it fall under that section until the next heading. The line is then no row: it is the section name of the lines after it. A text the parser cannot read back as a heading, or over 60 characters, is refused with a pointer to "Not an ingredient".
 
 Actions: **Save**, **Split into two lines** (two text fields, first guess from "and", each read again), and **Cancel**.
 
@@ -197,6 +202,16 @@ Actions: **Save**, **Split into two lines** (two text fields, first guess from "
 **Split.** The recipe is saved through the editor's own save (`save_recipe`) with the line replaced by the two texts, in the same section. Both lines are read again. The recipe counts as reviewed, as for any editor save, and the rewritten line is recorded as `line_edited`. The person stays on the same page.
 
 The sheet is `app/(app)/corrections/fix-line-sheet.tsx`. The server actions are in `app/(app)/corrections/sheet-actions.ts`, and the pure rules (amount reading, preview, pills, split) in `lib/corrections/line-sheet.ts`.
+
+### Not an ingredient (text lines)
+
+Issues #515 and #519. Some lines of an imported recipe are not ingredients: steps, headers, "1X 2X 3X" scaling buttons, calorie lines, credits. A person or Claude can mark one as **not an ingredient**. It is not deleted: the line stays on the recipe as plain text.
+
+- **State.** `recipe_ingredients.kind` is `ingredient` (the default) or `text`. A check constraint (`recipe_ingredients_text_line_plain`) holds that a text line has no flag (`needs_review` false), no ingredient, and no item, so To fix, New ingredients, "Match again", and the catalog's usage count leave it out without further rules. "Match again" also reads only `kind = 'ingredient'` lines, and the grocery review loads only those, so a text line is never bought.
+- **Where to mark it.** "Not an ingredient" on a To fix item; "This line is" in the Fix line sheet (any stored ingredient line, not only a flagged one: `mark_lines_not_ingredient(line_ids, only_to_fix => false)`); and the connector's `mark_not_ingredient`, which accepts To fix lines only. No correction record is written.
+- **On the recipe page.** A text line shows as plain text, with no amount scaling, no buy-as marker, and no fix control, and a **Make it an ingredient** button (44 px). That calls `make_line_ingredient(line_id, line_item)`: the line becomes an ingredient again, is flagged, and goes back to To fix (not New ingredients), with its item set from the parser. It keeps the amount, unit, and note it had.
+- **Editor saves.** `save_recipe` keeps a text line a text line: a new line with the same text and occurrence as an old text line stays text, whatever the editor sent. If the line's text is edited, it is a new line and an ingredient again.
+- **Not covered.** `recipe_list.missing_ingredients` still counts a text line as a line of text, so a recipe made only of text lines is not marked as missing ingredients.
 
 ### What an editor save does to To fix
 
@@ -235,7 +250,8 @@ Issue: #467 (part of #27). A "Fix with Claude" button sits under the "To fix" he
 - **"Fix with Claude" is a link that opens Claude with a fixed prompt filled in** (`https://claude.ai/new?q=<encoded prompt>`). A "Copy prompt" button beside it is the second way: it shows "Copied. Paste it into Claude." If the clipboard is not available, the prompt shows in a box to copy by hand. The prompt tells Claude to use the Beryl connector, read the open lines with `get_fix_queue` (all of them, or one recipe's), propose an amount, unit, ingredient, and note for each, show a table, and save with `fix_lines` only when the person says OK. The builder is `apps/web/lib/fix-with-claude/prompt.ts`; the button is `components/fix-with-claude/`.
 - **The prefill link works on an iPhone.** The owner tried `https://claude.ai/new?q=hello` on 29 Nov 2026 and Claude opened with the text filled in. `PREFILL_LINK_ENABLED` in `prompt.ts` is on; set it to false to open a blank chat instead.
 - **The lines are the ones in To fix** (`lines_to_fix`): new wordings stay in "New ingredients", and a line that was fixed or never flagged is refused. Saved lines leave the list the same way as after the Fix line sheet.
-- **Same rules as the sheet.** `fix_lines` checks the amount, unit, ingredient, and note with the sheet's rules, rebuilds the line text and item, records a `fixed_reading` correction with the first reading from the current parser, and clears the flag. A test in `apps/web/lib/corrections/connector-parity.test.ts` compares the two. It cannot create catalog ingredients: a name must already be in the catalog (name or alias), or Claude leaves the line for "New ingredients".
+- **More than readings.** The prompt is unchanged. The descriptions of `get_fix_queue` and the write tools tell Claude it may mark steps and headers as not an ingredient (`mark_not_ingredient`), split a line that holds several ingredients (`split_lines`), and add a catalog ingredient when none fits (`create_ingredients`), each only after the person says OK. See [Connector](connector.md#clear-the-rest-of-to-fix-515).
+- **Same rules as the sheet.** `fix_lines` checks the amount, unit, ingredient, and note with the sheet's rules, rebuilds the line text and item, records a `fixed_reading` correction with the first reading from the current parser, and clears the flag. A test in `apps/web/lib/corrections/connector-parity.test.ts` compares the two. It does not create catalog ingredients itself: a name must already be in the catalog (name or alias), so Claude calls `create_ingredients` first.
 - **Needs the connector.** The person must have added Beryl in Claude (see [Connector](connector.md#add-the-connector-in-claude-owner)).
 
 ## The tab and its count

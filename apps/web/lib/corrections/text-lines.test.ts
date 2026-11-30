@@ -37,7 +37,15 @@ describe('markNotIngredient', () => {
   it('marks one line through the database function', async () => {
     const { markNotIngredient } = await import('./text-lines');
     expect(await markNotIngredient(LINE)).toEqual({ ok: true, value: undefined });
-    expect(rpcs).toEqual([{ fn: 'mark_lines_not_ingredient', args: { line_ids: [LINE] } }]);
+    expect(rpcs).toEqual([
+      { fn: 'mark_lines_not_ingredient', args: { line_ids: [LINE], only_to_fix: true } },
+    ]);
+  });
+
+  it('marks a line that is not in To fix when asked', async () => {
+    const { markNotIngredient } = await import('./text-lines');
+    await markNotIngredient(LINE, { onlyToFix: false });
+    expect(rpcs[0]?.args).toEqual({ line_ids: [LINE], only_to_fix: false });
   });
 
   it('says plainly when the line is not in To fix', async () => {
