@@ -132,6 +132,7 @@ describe('runInstagramImport', () => {
     expect(report).toEqual({
       imported: [{ url: RECIPE, id: 'recipe-1', title: 'Weeknight dal', from: 'caption' }],
       noRecipe: [PHOTO],
+      noRecipeByMessage: [],
       failed: [{ url: BROKEN, reason: 'http-404' }],
       replaced: 0,
       unchanged: 0,
@@ -183,6 +184,22 @@ describe('runInstagramImport', () => {
     const { deps } = makeDeps({ fetchPage: async () => page });
     const report = await runInstagramImport(request([PHOTO]), deps);
     expect(report.failed).toEqual([{ url: PHOTO, reason }]);
+  });
+
+  it('counts a post that offers the recipe by message with no recipe, not as a failure', async () => {
+    const DM = url('MESSAGE001');
+    const { deps, recorded } = makeDeps({
+      fetchPage: async () => ({
+        ok: true,
+        finalUrl: DM,
+        html: postPage('Creamy pasta recipe! Comment RECIPE and I will send it to you in a DM'),
+      }),
+    });
+    const report = await runInstagramImport(request([DM]), deps);
+    expect(report.noRecipe).toEqual([DM]);
+    expect(report.noRecipeByMessage).toEqual([DM]);
+    expect(report.failed).toEqual([]);
+    expect(recorded).toEqual([]);
   });
 
   it('records a failure once per link', async () => {

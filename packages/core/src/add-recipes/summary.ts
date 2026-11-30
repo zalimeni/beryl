@@ -53,6 +53,7 @@ export type RecipesFailReason =
   | 'no-recipe'
   | 'paywalled'
   | 'recipe-not-parsed'
+  | 'recipe-by-message'
   | 'invalid-recipe';
 
 /** The To fix summary for a shared link that gave no recipe. */
@@ -60,6 +61,7 @@ export function failureItemSummary(reason: RecipesFailReason, instagram: boolean
   if (reason === 'recipe-not-parsed') {
     return 'A shared post mentions a recipe, but we could not read one.';
   }
+  if (reason === 'recipe-by-message') return 'The post offers the recipe by message only.';
   if (reason === 'paywalled') return 'A shared link has its recipe behind a paywall.';
   return instagram
     ? 'A shared Instagram post had no recipe we could read.'

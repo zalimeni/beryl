@@ -113,6 +113,7 @@ export type FailReason =
   | 'login-wall'
   | 'no-caption'
   | 'recipe-not-parsed'
+  | 'recipe-by-message'
   | 'several-links'
   | 'linked-page-failed'
   | 'linked-page-no-recipe'
@@ -144,7 +145,10 @@ export interface AskedPost {
 export interface RunReport {
   /** New recipes saved. */
   imported: ImportedPost[];
+  /** Posts with no recipe, and not a failure. No To fix item. */
   noRecipe: string[];
+  /** The posts in `noRecipe` that offer the recipe by comment or message only. */
+  noRecipeByMessage: string[];
   /** Posts that failed and are in To fix. A saved post that could not be read again is not here. */
   failed: FailedPost[];
   /** Saved recipes that nobody edited, replaced from the post. */
@@ -208,7 +212,7 @@ export interface RunDeps {
 type PostOutcome =
   | { kind: 'recipe'; recipe: CaptionRecipe; author: string | null; caption: string }
   | { kind: 'linked'; outcome: Extract<ImportOutcome, { ok: true }>; caption: string }
-  | { kind: 'no-recipe' }
+  | { kind: 'no-recipe'; byMessage?: boolean }
   | { kind: 'failed'; reason: FailReason; caption?: string };
 
 /** Import the one page a caption links to. Never throws. */
@@ -256,6 +260,8 @@ async function readPost(link: InstagramPostLink, deps: RunDeps): Promise<PostOut
     };
   }
   if (reading.kind === 'no-recipe') return reading;
+  // The post offers the recipe by comment or message: nothing to read or fix.
+  if (reading.reason === 'recipe-by-message') return { kind: 'no-recipe', byMessage: true };
   const links = findCaptionLinks(caption.text);
   if (links.length === 0) return { kind: 'failed', reason: reading.reason, caption: caption.text };
   const [only] = links;
@@ -354,6 +360,7 @@ export async function runInstagramImport(request: RunRequest, deps: RunDeps): Pr
   const report: RunReport = {
     imported: [],
     noRecipe: [],
+    noRecipeByMessage: [],
     failed: [],
     replaced: 0,
     unchanged: 0,
@@ -417,6 +424,7 @@ export async function runInstagramImport(request: RunRequest, deps: RunDeps): Pr
     const outcome = await readPost(link, deps);
     if (outcome.kind === 'no-recipe') {
       report.noRecipe.push(link.url);
+      if (outcome.byMessage === true) report.noRecipeByMessage.push(link.url);
       continue;
     }
     if (outcome.kind === 'failed') {

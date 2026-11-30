@@ -51,7 +51,7 @@ function Report({
   onApply: () => void;
   onAgain: () => void;
 }) {
-  const { imported, noRecipe, failed, unread, asked, nextStart, total } = report;
+  const { imported, noRecipe, noRecipeByMessage, failed, unread, asked, nextStart, total } = report;
   return (
     <Notice role="status">
       <div className="paprika-summary">
@@ -103,6 +103,9 @@ function Report({
                 {noRecipe.map((url) => (
                   <li key={url}>
                     <PostLink url={url} />
+                    {noRecipeByMessage.includes(url)
+                      ? ` ${describeFailReason('recipe-by-message')}`
+                      : null}
                   </li>
                 ))}
               </ul>
