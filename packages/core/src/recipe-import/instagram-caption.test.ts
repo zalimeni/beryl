@@ -276,6 +276,15 @@ describe('captionToRecipe titles', () => {
       'I could eat this every single day, no joke at all\nCRUNCHY THAI-STYLE MANGO SALAD',
       'Crunchy Thai-Style Mango Salad',
     ],
+    ['a serving label after a bar', 'Lemon Chicken | Serves 4', 'Lemon Chicken'],
+    ['a time label after a dash', 'Garlic Noodles — 15 minutes', 'Garlic Noodles'],
+    ['a calorie label after a bar', 'Tomato Soup | 300 kcal', 'Tomato Soup'],
+    ['a part with too few letters', 'Fish Tacos | 4 GF', 'Fish Tacos'],
+    [
+      'an ALL-CAPS line with an acronym',
+      'I could eat this every single day, no joke at all\nSMOKY BBQ CHICKEN BOWLS',
+      'Smoky BBQ Chicken Bowls',
+    ],
     [
       'only calls to action, the first line stays',
       'Follow for more\nShare this',

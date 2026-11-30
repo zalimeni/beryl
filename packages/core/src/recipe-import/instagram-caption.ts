@@ -289,12 +289,21 @@ function isAllCaps(text: string): boolean {
 }
 
 function titleCase(text: string): string {
-  return text
-    .toLowerCase()
-    .replace(/(^|[\s/-])(\p{L}+)/gu, (_all, before: string, word: string, offset: number) =>
-      offset > 0 && SMALL_WORDS.has(word) ? before + word : before + capitalize(word),
-    );
+  return text.replace(
+    /(^|[\s/-])(\p{L}+)/gu,
+    (_all, before: string, word: string, offset: number) => {
+      // A short acronym with no vowel (BBQ, BLT) stays upper case.
+      if (/^[^\P{L}AEIOUYaeiouy]{2,4}$/u.test(word) && word === word.toUpperCase()) {
+        return before + word;
+      }
+      const lower = word.toLowerCase();
+      return offset > 0 && SMALL_WORDS.has(lower) ? before + lower : before + capitalize(lower);
+    },
+  );
 }
+
+/** A part that is a serving, time, or nutrition label, not a dish name. */
+const LABEL_PART = /^\d|\b(?:serves?|servings?|mins?|minutes?|hours?|hrs?|calories|kcal)\b/i;
 
 /** A series label, hook, question, or call to action: not a dish name. */
 function isNotDish(text: string, inParts: boolean): boolean {
@@ -323,7 +332,10 @@ function readTitleLine(text: string): { title: string; bonus: number } | null {
   if (parts.length > 1) {
     const good = parts
       .map((part) => trimEdges(part).replace(/\.$/, ''))
-      .filter((part) => part !== '' && !isNotDish(part, true));
+      .filter(
+        (part) =>
+          part !== '' && letterCount(part) >= 3 && !LABEL_PART.test(part) && !isNotDish(part, true),
+      );
     const last = good[good.length - 1];
     const dropped = good.length < parts.length;
     if (last !== undefined && (dropped || /\|/.test(text))) return { title: last, bonus: 2 };
