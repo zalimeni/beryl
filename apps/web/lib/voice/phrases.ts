@@ -80,5 +80,5 @@ export const INTRO_POOLS = {
 
 export type IntroPage = keyof typeof INTRO_POOLS;
 
-/** For the shared recipe page (#282), single line, not built yet. */
+/** For the shared recipe page (#282): one fixed line, never rotated. */
 export const SHARE_LINES = ['A good recipe is a secret worth sharing.'] as const;

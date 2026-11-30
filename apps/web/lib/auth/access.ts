@@ -69,11 +69,22 @@ export function decideAccess(viewer: Viewer, allowed: readonly MemberRole[]): Ac
 
 // /auth/callback must be public: Google sign-in returns there before the
 // person has a session.
-const PUBLIC_PATHS = [SIGN_IN_PATH, '/auth/confirm', '/auth/callback'];
+export const PUBLIC_PATHS = [SIGN_IN_PATH, '/auth/confirm', '/auth/callback'] as const;
+
+/**
+ * The share page (#282) is the only public route with a variable part. Its
+ * pattern matches exactly `/s/<one segment>`: not `/s`, not `/s/`, not
+ * `/s/<token>/more`. Every other path stays behind sign-in. A test lists the
+ * public paths and fails when one is added.
+ */
+export const PUBLIC_PATH_PATTERNS: readonly RegExp[] = [/^\/s\/[^/]+$/];
 
 /** True for pages a signed-out visitor may open. */
 export function isPublicPath(pathname: string): boolean {
-  return PUBLIC_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`));
+  return (
+    PUBLIC_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`)) ||
+    PUBLIC_PATH_PATTERNS.some((pattern) => pattern.test(pathname))
+  );
 }
 
 /**
