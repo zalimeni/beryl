@@ -6,7 +6,9 @@
 // list is capped. Each page is fetched through the URL import's guarded
 // fetch (SSRF checks, 8 s, 2 MB), one at a time with a pause between, and at
 // most `postsPerRun` in one run. The caption is untrusted text: only the
-// recipe read from it is kept.
+// recipe read from it is kept, except on a failure: the caption (cut to 5000
+// characters, as plain text) goes in the To fix item's `detail.caption`, so
+// a person can read why the post failed.
 //
 // A caption that says the recipe is on a blog, with no ingredient list and
 // exactly one link that is not an Instagram link, imports that page instead.
@@ -33,6 +35,7 @@ import {
   type InstagramPostLink,
 } from '@beryl/core';
 import { isRunId } from '../import-log/ids';
+import { captionForDetail } from './caption-detail';
 import type { SourceInput } from '../recipe-sources/kinds';
 import type { AttentionInput } from '../attention/validate';
 import { buildIngredientRows, type RecipeIngredientRow } from '../recipes/build-rows';
@@ -53,7 +56,7 @@ export const INSTAGRAM_RUN_LIMITS = {
   /** Pause between two fetches, in milliseconds. */
   delayMs: 1000,
   /** Stop starting new fetches after this long, so the run ends inside the function limit. */
-  timeBudgetMs: 240_000,
+  timeBudgetMs: 45_000,
   /** Links accepted in one request. */
   links: 5000,
   /** Characters of the collection name kept for the report. */
@@ -110,6 +113,7 @@ export type FailReason =
   | 'login-wall'
   | 'no-caption'
   | 'recipe-not-parsed'
+  | 'recipe-by-message'
   | 'several-links'
   | 'linked-page-failed'
   | 'linked-page-no-recipe'
@@ -141,7 +145,10 @@ export interface AskedPost {
 export interface RunReport {
   /** New recipes saved. */
   imported: ImportedPost[];
+  /** Posts with no recipe, and not a failure. No To fix item. */
   noRecipe: string[];
+  /** The posts in `noRecipe` that offer the recipe by comment or message only. */
+  noRecipeByMessage: string[];
   /** Posts that failed and are in To fix. A saved post that could not be read again is not here. */
   failed: FailedPost[];
   /** Saved recipes that nobody edited, replaced from the post. */
@@ -188,6 +195,11 @@ export interface RunDeps {
   /** True when an open To fix item already names this link. */
   hasOpenFailure(url: string): Promise<boolean>;
   /**
+   * Add the caption to the open To fix item for this link, when that item has
+   * none (it was made before captions were kept). Best effort: it never throws.
+   */
+  addCaptionToOpenFailure?(url: string, caption: string): Promise<void>;
+  /**
    * Keep the post's caption and link as the recipe's source data, after the
    * recipe is saved or replaced. Best effort: it never throws.
    */
@@ -200,8 +212,8 @@ export interface RunDeps {
 type PostOutcome =
   | { kind: 'recipe'; recipe: CaptionRecipe; author: string | null; caption: string }
   | { kind: 'linked'; outcome: Extract<ImportOutcome, { ok: true }>; caption: string }
-  | { kind: 'no-recipe' }
-  | { kind: 'failed'; reason: FailReason };
+  | { kind: 'no-recipe'; byMessage?: boolean }
+  | { kind: 'failed'; reason: FailReason; caption?: string };
 
 /** Import the one page a caption links to. Never throws. */
 async function readLinkedPage(url: string, caption: string, deps: RunDeps): Promise<PostOutcome> {
@@ -209,12 +221,13 @@ async function readLinkedPage(url: string, caption: string, deps: RunDeps): Prom
   try {
     outcome = await deps.importLinked(url);
   } catch {
-    return { kind: 'failed', reason: 'linked-page-failed' };
+    return { kind: 'failed', reason: 'linked-page-failed', caption };
   }
   if (outcome.ok) return { kind: 'linked', outcome, caption };
   return {
     kind: 'failed',
     reason: outcome.noRecipe ? 'linked-page-no-recipe' : 'linked-page-failed',
+    caption,
   };
 }
 
@@ -247,10 +260,14 @@ async function readPost(link: InstagramPostLink, deps: RunDeps): Promise<PostOut
     };
   }
   if (reading.kind === 'no-recipe') return reading;
+  // The post offers the recipe by comment or message: nothing to read or fix.
+  if (reading.reason === 'recipe-by-message') return { kind: 'no-recipe', byMessage: true };
   const links = findCaptionLinks(caption.text);
-  if (links.length === 0) return { kind: 'failed', reason: reading.reason };
+  if (links.length === 0) return { kind: 'failed', reason: reading.reason, caption: caption.text };
   const [only] = links;
-  if (links.length > 1 || only === undefined) return { kind: 'failed', reason: 'several-links' };
+  if (links.length > 1 || only === undefined) {
+    return { kind: 'failed', reason: 'several-links', caption: caption.text };
+  }
   return readLinkedPage(only, caption.text, deps);
 }
 
@@ -291,12 +308,21 @@ const SUMMARIES: Partial<Record<FailReason, string>> = {
   'linked-page-no-recipe': 'An Instagram post links to a page with no recipe we could read.',
 };
 
-/** The To fix item for a post that failed. It holds the link and a code, never caption text. */
-export function instagramFailedItem(url: string, reason: FailReason): AttentionInput {
+/**
+ * The To fix item for a post that failed. It holds the link, a code, and the
+ * caption when the post gave one. The caption is untrusted: it is cut and
+ * cleaned here, and shown only as plain text.
+ */
+export function instagramFailedItem(
+  url: string,
+  reason: FailReason,
+  caption?: string,
+): AttentionInput {
+  const text = caption === undefined ? '' : captionForDetail(caption);
   return {
     kind: 'import_failed',
     summary: SUMMARIES[reason] ?? 'Import from an Instagram post did not finish.',
-    detail: { url, reason, source: 'instagram' },
+    detail: { url, reason, source: 'instagram', ...(text === '' ? {} : { caption: text }) },
   };
 }
 
@@ -334,6 +360,7 @@ export async function runInstagramImport(request: RunRequest, deps: RunDeps): Pr
   const report: RunReport = {
     imported: [],
     noRecipe: [],
+    noRecipeByMessage: [],
     failed: [],
     replaced: 0,
     unchanged: 0,
@@ -362,11 +389,14 @@ export async function runInstagramImport(request: RunRequest, deps: RunDeps): Pr
     }
   };
 
-  const fail = async (url: string, reason: FailReason): Promise<void> => {
+  const fail = async (url: string, reason: FailReason, caption?: string): Promise<void> => {
     report.failed.push({ url, reason });
     try {
-      if (!(await deps.hasOpenFailure(url)))
-        await deps.recordFailure(instagramFailedItem(url, reason));
+      if (!(await deps.hasOpenFailure(url))) {
+        await deps.recordFailure(instagramFailedItem(url, reason, caption));
+      } else if (caption !== undefined) {
+        await deps.addCaptionToOpenFailure?.(url, captionForDetail(caption));
+      }
     } catch {
       console.error('record instagram failure failed');
     }
@@ -394,12 +424,13 @@ export async function runInstagramImport(request: RunRequest, deps: RunDeps): Pr
     const outcome = await readPost(link, deps);
     if (outcome.kind === 'no-recipe') {
       report.noRecipe.push(link.url);
+      if (outcome.byMessage === true) report.noRecipeByMessage.push(link.url);
       continue;
     }
     if (outcome.kind === 'failed') {
       // A saved recipe stays as it is, and is not a To fix item.
       if (saved !== null) report.unread.push({ url: link.url, reason: outcome.reason });
-      else await fail(link.url, outcome.reason);
+      else await fail(link.url, outcome.reason, outcome.caption);
       continue;
     }
     let from: ImportedPost['from'] = 'caption';
@@ -413,7 +444,7 @@ export async function runInstagramImport(request: RunRequest, deps: RunDeps): Pr
         try {
           found = await deps.findExisting(outcome.outcome.lookupUrls);
         } catch {
-          await fail(link.url, 'save-failed');
+          await fail(link.url, 'save-failed', outcome.caption);
           continue;
         }
         saved = onlyRecipe(found);
@@ -438,7 +469,7 @@ export async function runInstagramImport(request: RunRequest, deps: RunDeps): Pr
     const parsed = parseRecipeForm(values);
     if (!parsed.ok) {
       if (saved !== null) report.unread.push({ url: link.url, reason: 'invalid-recipe' });
-      else await fail(link.url, 'invalid-recipe');
+      else await fail(link.url, 'invalid-recipe', outcome.caption);
       continue;
     }
     index ??= await deps.loadIndex();
@@ -453,8 +484,8 @@ export async function runInstagramImport(request: RunRequest, deps: RunDeps): Pr
       result = { ok: false, message: 'save threw' };
     }
     if (!result.ok) {
-      if (saved === null) await fail(link.url, 'save-failed');
-      else await fail(link.url, 'replace-failed');
+      if (saved === null) await fail(link.url, 'save-failed', outcome.caption);
+      else await fail(link.url, 'replace-failed', outcome.caption);
       continue;
     }
     await keepSource(deps, result.value, link.url, outcome.caption);

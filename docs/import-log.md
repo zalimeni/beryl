@@ -14,7 +14,7 @@ The page is `/import/log`, linked from the bottom of Import. Admins and editors 
 | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | Link (Import, then the editor) | One save of the prefilled editor. A replace from the "already saved" panel is a run of its own, and only logged when it wrote something. |
 | Paprika file                   | One pass over a file. The review pass for edited recipes is a second run.                                                                |
-| Instagram collection           | One request of up to 50 posts. The review pass is another run.                                                                           |
+| Instagram collection           | Every call of one press, in short calls of about 45 seconds that share one run id. The review pass is another run.                       |
 | Add recipes, Send to Beryl     | One share that saved a new recipe, or replaced a saved one that nobody edited.                                                           |
 
 The browser makes the run id (Paprika, Instagram) or the server does (link), so the batches of one run share one log entry. A recipe that an import wrote but did not change (`unchanged`) is not logged.
@@ -22,6 +22,18 @@ The browser makes the run id (Paprika, Instagram) or the server does (link), so 
 A replace is logged only for a recipe that an earlier logged run created. A recipe from before the log has no creating run, so replacing it is not listed.
 
 Undoing a run while it is still importing is not safe to rely on: undo stamps the run, and a later batch of that run is then refused by `record_import_batch` (the run is undone), so its recipes stay unlogged. Wait for an import to finish before undoing it.
+
+## Re-read titles (Instagram)
+
+Issue: #508. The Instagram section of Import has a "Re-read titles" button. It reads the stored caption (`recipe_sources.content`, `source_kind = 'instagram'`) of each Instagram recipe again and sets a new title. It is an ordinary server action as the signed-in admin or editor, under row-level security: no definer function and no migration. The code is in `apps/web/lib/instagram/retitle.ts` and `retitle-db.ts`.
+
+A recipe is retitled only when all of these hold:
+
+- `reviewed_at` is null.
+- Its title equals what the old reader gave the caption. The old reader is a frozen copy, `old-title.ts`, so a later change to the caption reader does not move it. A title a person typed, or any title that is not the old reading, is left alone.
+- The new reader finds a recipe in the caption and gives a different, non-empty title.
+
+The write sets only `title`, and checks the old title and `reviewed_at` again, so a recipe changed in between is skipped. The recipe is not marked reviewed. One press changes at most 300 titles, and the page then adds "Press again for the rest." The page says "Changed N titles." The stored caption is Markdown with escapes, which are taken out before either reader looks at it. The button is not tied to one run: it covers every unreviewed Instagram recipe in the household, and the title rule decides which change. It is not an import, so it writes no log entry and has no undo.
 
 ## Undo rules
 

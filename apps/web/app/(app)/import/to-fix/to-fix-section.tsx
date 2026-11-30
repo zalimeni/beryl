@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { formatDate } from '../../../../lib/attention/dates';
 import { detailEntries } from '../../../../lib/attention/detail';
+import { splitCaption } from '../../../../lib/instagram/caption-detail';
 import { itemLabel } from '../../../../lib/attention/kinds';
 import { valuesForLine } from '../../../../lib/corrections/fix-reading';
 import { describeLine } from '../../../../lib/attention/line-view';
@@ -341,7 +342,8 @@ function ItemCard({
   /** The household time zone for the dates, or null for UTC. */
   timeZone: string | null;
 }) {
-  const entries = detailEntries(item.detail);
+  const { caption, rest } = splitCaption(item.detail);
+  const entries = detailEntries(rest);
   return (
     <li className="item card">
       <p className="item-kind">{itemLabel(item.kind, item.detail)}</p>
@@ -363,6 +365,14 @@ function ItemCard({
             </div>
           ))}
         </dl>
+      ) : null}
+      {caption !== null ? (
+        <details className="disclosure">
+          <summary>Caption from the post</summary>
+          <div className="disclosure-body">
+            <p className="caption-text">{caption}</p>
+          </div>
+        </details>
       ) : null}
       <p className="hint">
         Added <time dateTime={item.created_at}>{formatDate(item.created_at, timeZone)}</time>

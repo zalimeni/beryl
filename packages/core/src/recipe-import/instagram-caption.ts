@@ -35,7 +35,9 @@ export type CaptionReading =
   /** No ingredient list and no mention of a recipe. Not a failure. */
   | { kind: 'no-recipe' }
   /** The caption speaks of a recipe, but no ingredient list could be read. */
-  | { kind: 'failed'; reason: 'recipe-not-parsed' };
+  | { kind: 'failed'; reason: 'recipe-not-parsed' }
+  /** The post offers the recipe by comment or message, and has no ingredient list. */
+  | { kind: 'failed'; reason: 'recipe-by-message' };
 
 /** Characters of caption read, at most. Instagram allows 2,200. */
 export const MAX_CAPTION_CHARS = 5000;
@@ -84,19 +86,51 @@ export function captionFromInstagramHtml(html: string): InstagramCaption | null 
   return null;
 }
 
-const INGREDIENTS_HEADING = /^ingredients?\b/i;
+const INGREDIENTS_HEADING = new RegExp(
+  '^(?:ingredients?|ingr[ée]dients?|ingredientes|zutaten|das brauchst du|shopping list|' +
+    "what you(?:['’]ll)? need|(?:here(?:['’]s| is) )?everything you need|" +
+    'grab the list of ingredients)\\b',
+  'i',
+);
 const METHOD_HEADING =
   /^(?:method|directions|instructions|steps|preparation|how to make(?: it)?|to make)\b/i;
 const NUMBERED_STEP = /^(?:step\s*)?\d{1,2}\s*[.):]\s+\S/i;
 const RECIPE_HINT =
   /\b(?:recipes?|ingredients?|link in (?:my |the )?bio|method|directions|instructions)\b/i;
+// "Comment recipe and I'll DM it", "recipe sent by message". Gaps are short and bounded.
+const BY_MESSAGE =
+  /\b(?:comment|dm|message|reply)\b[^\n]{0,60}\b(?:recipe|send|dm|link)\b|\b(?:recipe|link)\b[^\n]{0,60}\b(?:dms?|message|comments?)\b/i;
 // A bullet, emoji, or other mark in front of a line. Digits and fraction signs stay.
 const LEADING_MARKS = /^[^\p{L}\p{N}¼-¾⅐-⅞(]+/u;
 const TAG_OR_MENTION = /[#@][\p{L}\p{N}_.]+/gu;
 
+// Mathematical bold, italic, and script letters. Only these are normalized (NFKC):
+// a whole-caption NFKC would turn "½" into "1⁄2" and break the amount.
+const MATH_LETTERS = /[\u{1D400}-\u{1D7FF}]/gu;
+// A bracket in front of a line: "[save/share!] sheet pan bowls".
+const LEADING_BRACKET = /^[[【]([^\]】]{0,60})[\]】]\s*/u;
+const PROMPT_WORDS = /\b(?:save|share|follow|recipe|comment|link|bio|below|like|tag|dm)\b/i;
+// Markdown escapes ("\-", "\1.") and emphasis marks.
+const MARKDOWN_ESCAPE = /\\(?=[-*_.()#>+![\]\d])/g;
+const EMPHASIS = /\*+|__/g;
+
+/** The caption with unicode bold and italic letters made plain. */
+function plainLetters(text: string): string {
+  return text.replace(MATH_LETTERS, (letter) => letter.normalize('NFKC'));
+}
+
+function unwrapBracket(line: string): string {
+  const match = LEADING_BRACKET.exec(line);
+  if (match === null) return line;
+  const rest = line.slice(match[0].length);
+  if (rest === '') return match[1] ?? '';
+  return PROMPT_WORDS.test(match[1] ?? '') ? rest : `${match[1] ?? ''} ${rest}`;
+}
+
 /** Caption lines: plain text, no leading bullets or emoji, no blank or tag-only lines. */
 function captionLines(caption: string): string[] {
-  return htmlToLines(caption.slice(0, MAX_CAPTION_CHARS))
+  return htmlToLines(plainLetters(caption.slice(0, MAX_CAPTION_CHARS)))
+    .map((line) => unwrapBracket(line.trim().replace(MARKDOWN_ESCAPE, '').replace(EMPHASIS, '')))
     .filter((line) => !isNoise(line))
     .map((line) => line.replace(LEADING_MARKS, '').trim())
     .filter((line) => line !== '');
@@ -112,6 +146,18 @@ export function looksLikeIngredient(line: string): boolean {
     parsed.item !== null &&
     !parsed.reviewReasons.includes('digit-in-item') &&
     !parsed.reviewReasons.includes('leftover-words')
+  );
+}
+
+/** A short line with no amount that reads as an item: "Salt", "Smoked paprika". */
+function isPlainItem(line: string): boolean {
+  return (
+    line.length <= 40 &&
+    line.split(/\s+/).length <= 5 &&
+    !/[.!?:]$/.test(line) &&
+    !/\d/.test(line) &&
+    !isNoise(line) &&
+    !isHeading(line, METHOD_HEADING)
   );
 }
 
@@ -145,17 +191,22 @@ function headedBlock(lines: readonly string[]): Block | null {
     if (line.length > MAX_LINE_FOR_INGREDIENT) break;
     end += 1;
   }
-  const count = lines.slice(heading + 1, end).filter(looksLikeIngredient).length;
-  if (count < 2) return null;
+  const listed = lines.slice(heading + 1, end);
+  const count = listed.filter(looksLikeIngredient).length;
+  // Under a known heading, lines with no amount ("Salt", "Smoked paprika") count too,
+  // but one line with an amount is not enough on its own.
+  const plain = listed.filter(isPlainItem).length;
+  if (count < 2 && !(count >= 1 && count + plain >= 3)) return null;
   const method = isHeading(lines[end] ?? '', METHOD_HEADING) ? end + 1 : end;
   return { start: heading + 1, end, stepsFrom: method, introEnd: heading };
 }
 
-/** The longest run of ingredient lines (section headers allowed inside), if three or more. */
+/** The longest run of ingredient lines (section headers and no-amount items allowed inside), if three or more. */
 function runBlock(lines: readonly string[]): Block | null {
   let best: { start: number; end: number; count: number } | null = null;
   let start = -1;
   let count = 0;
+  let last = -1;
   for (let index = 0; index <= lines.length; index += 1) {
     const line = lines[index];
     const ingredient = line !== undefined && looksLikeIngredient(line);
@@ -163,8 +214,11 @@ function runBlock(lines: readonly string[]): Block | null {
     if (ingredient) {
       if (start < 0) start = index;
       count += 1;
-    } else if (!header) {
-      if (count > (best?.count ?? 0)) best = { start, end: index, count };
+      last = index;
+    } else if (header) {
+      last = index;
+    } else if (!(line !== undefined && count > 0 && isPlainItem(line))) {
+      if (count > (best?.count ?? 0)) best = { start, end: last + 1, count };
       start = -1;
       count = 0;
     }
@@ -174,17 +228,161 @@ function runBlock(lines: readonly string[]): Block | null {
   return { start: best.start, end: best.end, stepsFrom: method, introEnd: best.start };
 }
 
-/** A short title from the first intro line, without tags, mentions, or a trailing colon. */
+const EMOJI = new RegExp(
+  [
+    '\\p{Extended_Pictographic}',
+    '[\\u{FE0F}]',
+    '[\\u{200D}]',
+    '[\\u{20E3}]',
+    '[\\u{2190}-\\u{21FF}]',
+    '[\\u{2B00}-\\u{2BFF}]',
+    '[\\u{1F1E6}-\\u{1F1FF}]',
+  ].join('|'),
+  'gu',
+);
+const RECIPE_PHRASE =
+  /\b(?:full\s+|easy\s+)?recipe\s+(?:is\s+)?(?:below|in\s+(?:the\s+|my\s+)?(?:caption|comments?|bio)(?:\s+below)?)\b[\s,.:!–—-]*/gi;
+const NUTRITION_TAILS = [
+  /\s*[-–—|,:(]?\s*\b\d[\d,.]*\s*(?:k?cals?|calories)\b.*$/i,
+  /\s*[-–—|,:(]?\s*\b\d+(?:\.\d+)?\s*g\s+(?:protein|carbs?|fat|fib(?:re|er))\b.*$/i,
+];
+const SEPARATOR = /\s*[|—]\s*|\s+[~–-]\s+/;
+const SERIES =
+  /\b(?:series|collection|edition|season|diaries|challenge)\b|\b(?:ep(?:isode)?\.?|part|day|week|vol(?:ume)?\.?)\s*\d+/i;
+const CALL_TO_ACTION =
+  /\b(?:comment|dm me|follow|be sure to|don'?t forget|save (?:this|it|for)|share (?:this|with)|link in (?:my )?bio|tag (?:a|your)|subscribe|giveaway)\b/i;
+const HOOK_START =
+  /^(?:you (?:need|have to|must|won'?t)|this is|these are|try this|wait for it|pov|obsessed|trust me|stop|omg|wow|who knew|did you|i (?:can'?t|could|never|just|finally)|so good|my (?:go-?to|favou?rite))\b/i;
+const QUESTION_VERBS = ['try', 'eat', 'make', 'cook', 'like', 'want', 'bake'].join('|');
+const QUESTION_TRY = new RegExp(
+  `^(?:would|will|do|did)\\s+you\\s+(?:${QUESTION_VERBS})\\s+(?:to\\s+(?:try|eat|make)\\s+)?(?:these|this|those|my|some|a|an)\\s+(.{3,60}?)\\s*\\??$`,
+  'i',
+);
+const QUESTION_WORTH =
+  /^(?:are|is|do|does|can|should|would|will)\s+(?:these|this|those)\s+(.{3,60}?)\s+(?:worth|really|actually|too|as good|good|healthy|better|legit|the best|any good)\b.*$/i;
+const SMALL_WORDS = new Set(['a', 'and', 'in', 'of', 'on', 'the', 'with']);
+const MAX_TITLE_CHARS = 80;
+const MAX_TITLE_LINES = 8;
+
+const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+const letterCount = (text: string) => (text.match(/\p{L}/gu) ?? []).length;
+const wordCount = (text: string) => text.split(/\s+/).filter(Boolean).length;
+const trimEdges = (text: string) => text.replace(/^[\s,.:;!|~–—-]+|[\s:;,|~–—-]+$/g, '');
+
+/** A line without tags, emoji, brackets, "recipe below" phrases, or a nutrition tail. */
+function cleanTitleText(line: string): string {
+  let text = line.slice(0, 300).replace(TAG_OR_MENTION, ' ').replace(EMOJI, ' ');
+  text = text.replace(/\[[^\]]*\]/g, ' ').replace(RECIPE_PHRASE, ' ');
+  for (const tail of NUTRITION_TAILS) text = text.replace(tail, '');
+  return trimEdges(text.replace(/\s+/g, ' '));
+}
+
+function isAllCaps(text: string): boolean {
+  const words = wordCount(text);
+  return (
+    text.length <= 60 &&
+    words >= 2 &&
+    words <= 9 &&
+    letterCount(text) >= 6 &&
+    text === text.toUpperCase()
+  );
+}
+
+function titleCase(text: string): string {
+  return text.replace(
+    /(^|[\s/-])(\p{L}+)/gu,
+    (_all, before: string, word: string, offset: number) => {
+      // A short acronym with no vowel (BBQ, BLT) stays upper case.
+      if (/^[^\P{L}AEIOUYaeiouy]{2,4}$/u.test(word) && word === word.toUpperCase()) {
+        return before + word;
+      }
+      const lower = word.toLowerCase();
+      return offset > 0 && SMALL_WORDS.has(lower) ? before + lower : before + capitalize(lower);
+    },
+  );
+}
+
+/** A part that is a serving, time, or nutrition label, not a dish name. */
+const LABEL_PART = /^\d|\b(?:serves?|servings?|mins?|minutes?|hours?|hrs?|calories|kcal)\b/i;
+
+/** A series label, hook, question, or call to action: not a dish name. */
+function isNotDish(text: string, inParts: boolean): boolean {
+  return (
+    SERIES.test(text) ||
+    CALL_TO_ACTION.test(text) ||
+    HOOK_START.test(text) ||
+    text.endsWith('?') ||
+    (inParts && text.endsWith('!'))
+  );
+}
+
+/** "Would you try these lasagna potato boats?" becomes "Lasagna potato boats". */
+function dishFromQuestion(text: string): string | null {
+  const match = QUESTION_TRY.exec(text) ?? QUESTION_WORTH.exec(text);
+  const dish = match?.[1]?.trim() ?? '';
+  return dish === '' ? null : capitalize(dish);
+}
+
+/** The dish name a line offers, or null when it is a hook, series label, or call to action. */
+function readTitleLine(text: string): { title: string; bonus: number } | null {
+  if (letterCount(text) < 3) return null;
+  const asked = dishFromQuestion(text);
+  if (asked !== null) return { title: asked, bonus: 2 };
+  const parts = text.split(SEPARATOR).filter((part) => part.trim() !== '');
+  if (parts.length > 1) {
+    const good = parts
+      .map((part) => trimEdges(part).replace(/\.$/, ''))
+      .filter(
+        (part) =>
+          part !== '' && letterCount(part) >= 3 && !LABEL_PART.test(part) && !isNotDish(part, true),
+      );
+    const last = good[good.length - 1];
+    const dropped = good.length < parts.length;
+    if (last !== undefined && (dropped || /\|/.test(text))) return { title: last, bonus: 2 };
+    if (last === undefined) return null;
+  }
+  return isNotDish(text, false) ? null : { title: text, bonus: 0 };
+}
+
+function fitTitle(title: string): string {
+  const sentence = /^(.{10,}?[.!?])\s/.exec(title);
+  const short = title.length > MAX_TITLE_CHARS && sentence?.[1] !== undefined ? sentence[1] : title;
+  return truncateText(short, Math.min(MAX_TITLE_CHARS, LIMITS.title)).text;
+}
+
+/**
+ * A short dish name from the intro lines, best first: the first line that is
+ * not a hook, question, series label, or call to action, with tags, emoji,
+ * brackets, "recipe below" phrases, and nutrition tails removed. The text after
+ * a "|" or a dash wins when the part before is a series or hook. A short
+ * ALL-CAPS line just before the ingredients is the real name and wins. When no
+ * line is usable, the first line is cut at its first sentence.
+ */
 function titleFrom(lines: readonly string[], postTitle: string | null): string {
   const own = postTitle?.trim() ?? '';
   if (own !== '') return truncateText(own, LIMITS.title).text;
+  const candidates = lines.slice(0, MAX_TITLE_LINES);
+  const lastIndex = lines.length - 1;
+  if (lastIndex >= MAX_TITLE_LINES) candidates.push(lines[lastIndex] ?? '');
+  let best: { title: string; score: number } | null = null;
+  candidates.forEach((line, position) => {
+    const index = position < MAX_TITLE_LINES ? position : lastIndex;
+    const text = cleanTitleText(line);
+    const read = readTitleLine(text);
+    if (read === null) return;
+    const caps = isAllCaps(read.title);
+    const wordy = wordCount(read.title) > 12 ? 3 : 0;
+    const score = 10 - Math.min(index, MAX_TITLE_LINES) + read.bonus - wordy;
+    const total = score + (caps && index === lastIndex ? 6 : 0);
+    if (best === null || total > best.score) {
+      best = { title: caps ? titleCase(read.title) : read.title, score: total };
+    }
+  });
+  const picked = best as { title: string; score: number } | null;
+  if (picked !== null) return fitTitle(picked.title);
   for (const line of lines) {
-    if (isNoise(line)) continue;
-    let title = line.replace(TAG_OR_MENTION, '').replace(/\s+/g, ' ').trim();
-    const sentence = /^(.{10,}?[.!?])\s/.exec(title);
-    if (title.length > 80 && sentence?.[1] !== undefined) title = sentence[1];
-    title = title.replace(/[:\s]+$/, '');
-    if (title !== '') return truncateText(title, LIMITS.title).text;
+    const text = cleanTitleText(line);
+    if (letterCount(text) >= 3) return fitTitle(text.replace(/[:\s]+$/, ''));
   }
   return FALLBACK_TITLE;
 }
@@ -194,10 +392,14 @@ function titleFrom(lines: readonly string[], postTitle: string | null): string {
  * source has one. The caption's first line is used otherwise.
  */
 export function captionToRecipe(caption: string, postTitle: string | null = null): CaptionReading {
-  const lines = captionLines(caption);
+  const plain = plainLetters(caption.slice(0, MAX_CAPTION_CHARS));
+  const lines = captionLines(plain);
   const block = headedBlock(lines) ?? runBlock(lines);
   if (block === null) {
-    return RECIPE_HINT.test(caption)
+    if (RECIPE_HINT.test(plain) && BY_MESSAGE.test(plain)) {
+      return { kind: 'failed', reason: 'recipe-by-message' };
+    }
+    return RECIPE_HINT.test(plain)
       ? { kind: 'failed', reason: 'recipe-not-parsed' }
       : { kind: 'no-recipe' };
   }

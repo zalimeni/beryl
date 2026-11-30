@@ -5,6 +5,7 @@ import type { RunReport } from './run';
 const report = (over: Partial<RunReport> = {}): RunReport => ({
   imported: [],
   noRecipe: [],
+  noRecipeByMessage: [],
   failed: [],
   replaced: 0,
   unchanged: 0,

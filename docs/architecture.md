@@ -599,7 +599,7 @@ sequenceDiagram
   B->>W: importInstagramPostsAction(post links, start)
   W->>W: Check links (instagram.com /p/ or /reel/), cap 5,000
   W->>D: Find saved recipes with the same source links
-  loop up to 50 posts, 1 s apart, 240 s budget
+  loop up to 50 posts, 1 s apart, 45 s budget per call
     W->>I: GET post page (URL import guard)
     I-->>W: HTML
     W->>W: Caption from meta tags, find ingredient list

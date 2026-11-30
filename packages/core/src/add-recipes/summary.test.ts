@@ -40,6 +40,7 @@ describe('summaries', () => {
       failureItemSummary('recipe-not-parsed', true),
       'A shared post mentions a recipe, but we could not read one.',
     ],
+    [failureItemSummary('recipe-by-message', true), 'The post offers the recipe by message only.'],
   ])('%j', (actual, expected) => {
     expect(actual).toBe(expected);
   });
