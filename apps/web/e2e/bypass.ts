@@ -11,7 +11,15 @@ export function bypassHeadersFor(
   if (!secret) return {};
   let sameOrigin: boolean;
   try {
-    sameOrigin = new URL(requestUrl).origin === new URL(baseURL).origin;
+    const base = new URL(baseURL);
+    // Only http(s) bases have a real origin. Others (data:, blob:, about:)
+    // all have the opaque origin "null", which must never match.
+    if (base.protocol !== 'https:' && base.protocol !== 'http:') return {};
+    const target = new URL(requestUrl);
+    // blob: URLs report the origin of the page that made them, so check
+    // the scheme of the request itself too.
+    if (target.protocol !== 'https:' && target.protocol !== 'http:') return {};
+    sameOrigin = target.origin === base.origin;
   } catch {
     return {};
   }

@@ -35,6 +35,8 @@ export default defineConfig({
     // Never turn them on in CI: the workflow uploads this output (#409).
     trace: 'off',
     screenshot: 'only-on-failure',
+    // A service worker could make requests that the context route misses.
+    serviceWorkers: 'block',
     // The bypass headers are not set here. extraHTTPHeaders would send them
     // to every origin the page requests, Supabase included (#480). The
     // `test` fixture in e2e/helpers.ts adds them for the base URL origin only.

@@ -9,17 +9,26 @@ import { PEOPLE, type Person } from './people';
 export const writesAllowed = process.env.E2E_ALLOW_WRITES === 'true';
 
 /**
- * Every spec imports `test` from here. It adds the Vercel bypass headers
- * only to requests for the base URL origin, never to other origins such as
- * Supabase (#480).
+ * Every spec imports `test` from here (ESLint enforces it for *.e2e.ts). It
+ * adds the Vercel bypass headers only to requests for the base URL origin,
+ * never to other origins such as Supabase (#480).
+ *
+ * Until the bypass cookie is set, a same-origin request that redirects to
+ * another origin re-sends the header. Journeys must not follow external
+ * redirects. Once the context holds the `_vercel_jwt` cookie for the base
+ * URL, the headers are no longer added.
  */
 export const test = base.extend({
   context: async ({ context, baseURL }, provide) => {
     const secret = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
     if (secret && baseURL) {
+      let cookieSet = false;
       await context.route('**/*', async (route) => {
         const request = route.request();
-        const extra = bypassHeadersFor(request.url(), baseURL, secret);
+        if (!cookieSet) {
+          cookieSet = (await context.cookies(baseURL)).some((c) => c.name === '_vercel_jwt');
+        }
+        const extra = cookieSet ? {} : bypassHeadersFor(request.url(), baseURL, secret);
         if (Object.keys(extra).length === 0) return route.continue();
         return route.continue({ headers: { ...request.headers(), ...extra } });
       });
