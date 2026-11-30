@@ -18,7 +18,9 @@ export interface SuggestionCandidate extends OptionCandidate {
  * shown week) are dropped before ranking, so the list is filled from the
  * next ranked recipes and stays full after one is used. Recipes with the
  * course rank first, recipes with no course fill the places left, and other
- * courses are never offered. Fewer come back when fewer exist.
+ * courses are never offered. Fewer come back when fewer exist. With
+ * `withUncoursed` false (the mains-first list, #450) only recipes with the
+ * course are offered.
  */
 export function chooseSuggestions(
   candidates: readonly SuggestionCandidate[],
@@ -27,10 +29,11 @@ export function chooseSuggestions(
   today: string,
   windowDays: number,
   count: number,
+  withUncoursed = true,
 ): Offer[] {
   const open = candidates.filter((c) => !leftOut.has(c.id));
   const own = open.filter((c) => c.courses.includes(course));
-  const uncoursed = open.filter((c) => c.courses.length === 0);
+  const uncoursed = withUncoursed ? open.filter((c) => c.courses.length === 0) : [];
   const first = rankOptions(own, today, windowDays, count);
   // rankOptions cuts its count to 3 to 5, so cut again to the places left.
   const rest = rankOptions(uncoursed, today, windowDays, count).slice(

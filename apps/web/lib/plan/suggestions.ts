@@ -26,6 +26,7 @@ export async function loadSuggestions(
   day: string,
   exclude: readonly string[],
   course: RecipeCourse,
+  withUncoursed = true,
 ): Promise<Suggestion[]> {
   const supabase = await createClient();
   const [settings, stats, recipes, courses, week] = await Promise.all([
@@ -53,5 +54,5 @@ export async function loadSuggestions(
     cookCount: cooked.get(recipe.id)?.cook_count ?? 0,
   }));
   const { option_count: count, recency_window_days: window } = settings.data;
-  return chooseSuggestions(candidates, leftOut, course, today, window, count);
+  return chooseSuggestions(candidates, leftOut, course, today, window, count, withUncoursed);
 }
