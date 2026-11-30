@@ -14,6 +14,7 @@ import {
   resolveItem,
   matchLine,
 } from '../../../../lib/attention/mutations';
+import { markNotIngredient } from '../../../../lib/corrections/text-lines';
 import { REPLACE_ITEM_MESSAGES, replaceTarget } from '../../../../lib/attention/replace-item';
 import { loadReplaceItem } from '../../../../lib/attention/replace-item-db';
 import { replaceSavedFromPage } from '../../../../lib/recipes/import/replace-saved';
@@ -45,6 +46,28 @@ export async function keepLineAction(_prev: FormState, formData: FormData): Prom
   if (!result.ok) return failure(result.message);
   refresh();
   return successWithShare('Marked as checked.', await shareOfferFor(flaggedIn));
+}
+
+/**
+ * "Not an ingredient": a step, a heading, or a note. The line stays on the
+ * recipe as text, and leaves To fix and groceries.
+ */
+export async function markNotIngredientAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  await requireRole(RECIPE_EDITOR_ROLES);
+  const input = parseForm('lineId', formData);
+  if (!input.ok) return failure(input.message);
+
+  const flaggedIn = await recipeOfFlaggedLine(input.data.line);
+  const result = await markNotIngredient(input.data.line);
+  if (!result.ok) return failure(result.message);
+  refresh();
+  return successWithShare(
+    'Marked as not an ingredient. It stays on the recipe as text.',
+    await shareOfferFor(flaggedIn),
+  );
 }
 
 /** Match a line to an ingredient that already exists. */

@@ -216,6 +216,9 @@ describe('methods', () => {
       'get_week_plan',
       'get_fix_queue',
       'fix_lines',
+      'mark_not_ingredient',
+      'split_lines',
+      'create_ingredients',
     ]);
   });
 

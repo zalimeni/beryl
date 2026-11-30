@@ -8,9 +8,20 @@ import {
   guessSplit,
   previewText,
   SHEET_LIMITS,
+  type KindChange,
+  type LineKind,
+  type NewIngredientChoice,
   type SheetFieldErrors,
   type SheetValues,
 } from '../../../lib/corrections/line-sheet';
+import {
+  DEFAULT_FOOD_GROUP,
+  DEFAULT_SHELF_LIFE,
+  FOOD_GROUPS,
+  FOOD_GROUP_LABELS,
+  SHELF_LIFE_CLASSES,
+  SHELF_LIFE_LABELS,
+} from '../../../lib/attention/ingredient-options';
 import { BUY_AS_CHOICES } from '../../../lib/recipes/buy-as-overrides';
 import type { FixFocus } from '../../../lib/nav/redirects';
 import { SourceDataLink } from '../recipes/source-data';
@@ -34,7 +45,17 @@ export interface FixLineSheetProps {
    * `includeBuyAs` is false until the line's current kind has loaded, so a
    * save never clears a kind the sheet has not shown.
    */
-  save: (values: SheetValues, includeBuyAs: boolean) => Promise<SheetResult>;
+  save: (
+    values: SheetValues,
+    includeBuyAs: boolean,
+    newIngredient?: NewIngredientChoice,
+  ) => Promise<SheetResult>;
+  /**
+   * Say the line is a section heading or not an ingredient. Only for a stored
+   * line: with it, the sheet offers "This line is". Without it (the editor), the
+   * sheet is for ingredients only.
+   */
+  setKind?: (kind: KindChange) => Promise<SheetResult>;
   /** Replace the line with two lines. */
   split: (first: string, second: string) => Promise<SheetResult>;
   onSaved: (message: string, shareRecipeId?: string) => void;
@@ -44,6 +65,17 @@ export interface FixLineSheetProps {
    */
   sourceRecipeId?: string | null;
 }
+
+const KIND_CHOICES: readonly { value: LineKind; label: string }[] = [
+  { value: 'ingredient', label: 'Ingredient' },
+  { value: 'heading', label: 'Section heading' },
+  { value: 'text', label: 'Not an ingredient' },
+];
+
+const KIND_HELP: Record<Exclude<LineKind, 'ingredient'>, string> = {
+  heading: 'It becomes a heading for the lines after it, and is not an ingredient.',
+  text: 'It stays on the recipe as plain text, and is left out of groceries and To fix. You can turn it back into an ingredient on the recipe.',
+};
 
 /** The label of a unit in the list: "can (tin)" where the display word differs. */
 function unitLabel(key: string): string {
@@ -72,6 +104,7 @@ function SheetForm({
   showBuyAs,
   focus = null,
   save,
+  setKind,
   split,
   onSaved,
   sourceRecipeId = null,
@@ -87,6 +120,9 @@ function SheetForm({
   const [pending, setPending] = useState(false);
   const [buyAsLoaded, setBuyAsLoaded] = useState(false);
   const [splitting, setSplitting] = useState<[string, string] | null>(null);
+  const [lineKind, setLineKind] = useState<LineKind>('ingredient');
+  // A name that is not in the catalog, and the choices for adding it.
+  const [adding, setAdding] = useState<{ name: string; choice: NewIngredientChoice } | null>(null);
   const ingredientRef = useRef<HTMLInputElement>(null);
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -140,6 +176,14 @@ function SheetForm({
       onClose();
       return;
     }
+    if (result.newIngredient !== undefined) {
+      setAdding({
+        name: result.newIngredient,
+        choice: { foodGroup: DEFAULT_FOOD_GROUP, shelfLife: DEFAULT_SHELF_LIFE, buyAs: '' },
+      });
+      setMessage(null);
+      return;
+    }
     setMessage(result.message);
     setErrors(result.fieldErrors);
   };
@@ -147,7 +191,21 @@ function SheetForm({
   const onSave = () => {
     setPending(true);
     setMessage(null);
+    if (lineKind !== 'ingredient' && setKind) {
+      void setKind(lineKind).then(finish);
+      return;
+    }
     void save(values, showBuyAs && buyAsLoaded).then(finish);
+  };
+
+  const onAddAndSave = () => {
+    if (adding === null) return;
+    setPending(true);
+    setMessage(null);
+    void save(values, showBuyAs && buyAsLoaded, adding.choice).then((result) => {
+      if (result.status === 'error') setAdding(null);
+      finish(result);
+    });
   };
 
   const onSplit = () => {
@@ -169,6 +227,82 @@ function SheetForm({
         {errors[name]}
       </p>
     ) : null;
+
+  if (adding !== null) {
+    const setChoice = (name: keyof NewIngredientChoice, value: string) =>
+      setAdding({ name: adding.name, choice: { ...adding.choice, [name]: value } });
+    return (
+      <div className="fix-sheet">
+        <p className="fix-add-title">
+          <strong>Add “{adding.name}” to your ingredients?</strong>
+        </p>
+        <p className="hint">
+          It is saved on this line too. You can change it later in Ingredients.
+        </p>
+        <div className="field">
+          <label htmlFor={id('add-group')}>Food group</label>
+          <select
+            id={id('add-group')}
+            value={adding.choice.foodGroup}
+            onChange={(event) => setChoice('foodGroup', event.target.value)}
+          >
+            {FOOD_GROUPS.map((group) => (
+              <option key={group} value={group}>
+                {FOOD_GROUP_LABELS[group]}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="field">
+          <label htmlFor={id('add-shelf')}>How long it keeps</label>
+          <select
+            id={id('add-shelf')}
+            value={adding.choice.shelfLife}
+            onChange={(event) => setChoice('shelfLife', event.target.value)}
+          >
+            {SHELF_LIFE_CLASSES.map((choice) => (
+              <option key={choice} value={choice}>
+                {SHELF_LIFE_LABELS[choice]}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="field">
+          <label htmlFor={id('add-buy')}>How you buy it</label>
+          <select
+            id={id('add-buy')}
+            value={adding.choice.buyAs}
+            onChange={(event) => setChoice('buyAs', event.target.value)}
+          >
+            <option value="">Not sure yet</option>
+            {BUY_AS_CHOICES.filter((choice) => choice.value !== '').map((choice) => (
+              <option key={choice.value} value={choice.value}>
+                {choice.label}
+              </option>
+            ))}
+          </select>
+        </div>
+        {message ? (
+          <p role="alert" className="error">
+            {message}
+          </p>
+        ) : null}
+        <div className="action-row">
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={pending}
+            onClick={onAddAndSave}
+          >
+            {pending ? 'Saving…' : 'Add and save'}
+          </button>
+          <button type="button" className="btn btn-secondary" onClick={() => setAdding(null)}>
+            Back
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   if (splitting !== null) {
     return (
@@ -227,126 +361,159 @@ function SheetForm({
         <p className="fix-original-text">{original}</p>
       </section>
 
-      <div className="field">
-        <label htmlFor={id('amount')}>Amount</label>
-        <input
-          {...fieldProps('amount')}
-          type="text"
-          inputMode="decimal"
-          value={values.amount}
-          onChange={(event) => set('amount', event.target.value)}
-          autoComplete="off"
-          aria-describedby={[`${id('amount')}-hint`, errors.amount ? `${id('amount')}-error` : null]
-            .filter(Boolean)
-            .join(' ')}
-        />
-        <p id={`${id('amount')}-hint`} className="hint">
-          Such as 2, 1 1/2, or 3-4 for a range.
-        </p>
-        {fieldError('amount')}
-      </div>
-
-      <div className="field">
-        <label htmlFor={id('unit')}>Unit</label>
-        <select
-          {...fieldProps('unit')}
-          value={values.unit}
-          onChange={(event) => set('unit', event.target.value)}
-        >
-          <option value={NO_UNIT}>No unit</option>
-          {UNIT_KEYS.map((unit) => (
-            <option key={unit} value={unit}>
-              {unitLabel(unit)}
-            </option>
+      {setKind ? (
+        <fieldset className="fix-kind">
+          <legend className="fix-label">This line is</legend>
+          {KIND_CHOICES.map((choice) => (
+            <label key={choice.value} className="fix-kind-choice">
+              <input
+                type="radio"
+                name={id('kind')}
+                value={choice.value}
+                checked={lineKind === choice.value}
+                onChange={() => {
+                  setLineKind(choice.value);
+                  setMessage(null);
+                }}
+              />
+              <span>{choice.label}</span>
+            </label>
           ))}
-        </select>
-        {fieldError('unit')}
-      </div>
-
-      <div className="field">
-        <label htmlFor={id('ingredient')}>Ingredient</label>
-        {candidates.length > 0 ? (
-          <ul className="pill-row fix-pills" role="list" aria-label="Likely ingredients">
-            {candidates.map((name) => (
-              <li key={name}>
-                <button
-                  type="button"
-                  className="pill pill-plain fix-pill"
-                  aria-pressed={values.ingredient === name}
-                  onClick={() => set('ingredient', name)}
-                >
-                  {name}
-                </button>
-              </li>
-            ))}
-            <li>
-              <button
-                type="button"
-                className="pill pill-plain fix-pill"
-                onClick={() => ingredientRef.current?.focus()}
-              >
-                Other…
-              </button>
-            </li>
-          </ul>
-        ) : null}
-        <input
-          {...fieldProps('ingredient')}
-          ref={ingredientRef}
-          type="text"
-          list={id('names')}
-          value={values.ingredient}
-          maxLength={SHEET_LIMITS.ingredient}
-          onChange={(event) => onIngredientInput(event.target.value)}
-          autoComplete="off"
-          autoCapitalize="none"
-          spellCheck={false}
-        />
-        <datalist id={id('names')}>
-          {suggestions.map((name) => (
-            <option key={name} value={name} />
-          ))}
-        </datalist>
-        {fieldError('ingredient')}
-      </div>
-
-      <div className="field">
-        <label htmlFor={id('note')}>Note</label>
-        <input
-          {...fieldProps('note')}
-          type="text"
-          value={values.note}
-          maxLength={SHEET_LIMITS.note}
-          onChange={(event) => set('note', event.target.value)}
-          autoComplete="off"
-        />
-        <p className="hint">Preparation and size, such as drained or finely chopped.</p>
-        {fieldError('note')}
-      </div>
-
-      {showBuyAs ? (
-        <div className="field">
-          <label htmlFor={id('buyAs')}>How you buy it</label>
-          <select
-            {...fieldProps('buyAs')}
-            disabled={!buyAsLoaded}
-            value={values.buyAs}
-            onChange={(event) => set('buyAs', event.target.value)}
-          >
-            {BUY_AS_CHOICES.map((choice) => (
-              <option key={choice.value} value={choice.value}>
-                {choice.label}
-              </option>
-            ))}
-          </select>
-          {fieldError('buyAs')}
-        </div>
+        </fieldset>
       ) : null}
 
-      <p className="fix-preview" aria-live="polite">
-        <span className="fix-label">Will read as</span>
-        <strong>{preview ?? 'Check the fields above.'}</strong>
-      </p>
+      {lineKind === 'ingredient' ? (
+        <>
+          <div className="field">
+            <label htmlFor={id('amount')}>Amount</label>
+            <input
+              {...fieldProps('amount')}
+              type="text"
+              inputMode="decimal"
+              value={values.amount}
+              onChange={(event) => set('amount', event.target.value)}
+              autoComplete="off"
+              aria-describedby={[
+                `${id('amount')}-hint`,
+                errors.amount ? `${id('amount')}-error` : null,
+              ]
+                .filter(Boolean)
+                .join(' ')}
+            />
+            <p id={`${id('amount')}-hint`} className="hint">
+              Such as 2, 1 1/2, or 3-4 for a range.
+            </p>
+            {fieldError('amount')}
+          </div>
+
+          <div className="field">
+            <label htmlFor={id('unit')}>Unit</label>
+            <select
+              {...fieldProps('unit')}
+              value={values.unit}
+              onChange={(event) => set('unit', event.target.value)}
+            >
+              <option value={NO_UNIT}>No unit</option>
+              {UNIT_KEYS.map((unit) => (
+                <option key={unit} value={unit}>
+                  {unitLabel(unit)}
+                </option>
+              ))}
+            </select>
+            {fieldError('unit')}
+          </div>
+
+          <div className="field">
+            <label htmlFor={id('ingredient')}>Ingredient name</label>
+            {candidates.length > 0 ? (
+              <ul className="pill-row fix-pills" role="list" aria-label="Likely ingredients">
+                {candidates.map((name) => (
+                  <li key={name}>
+                    <button
+                      type="button"
+                      className="pill pill-plain fix-pill"
+                      aria-pressed={values.ingredient === name}
+                      onClick={() => set('ingredient', name)}
+                    >
+                      {name}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            <>
+              <input
+                {...fieldProps('ingredient')}
+                ref={ingredientRef}
+                type="text"
+                list={id('names')}
+                value={values.ingredient}
+                maxLength={SHEET_LIMITS.ingredient}
+                onChange={(event) => onIngredientInput(event.target.value)}
+                autoComplete="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                aria-describedby={[
+                  `${id('ingredient')}-hint`,
+                  errors.ingredient ? `${id('ingredient')}-error` : null,
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
+              />
+              <datalist id={id('names')}>
+                {suggestions.map((name) => (
+                  <option key={name} value={name} />
+                ))}
+              </datalist>
+              <p id={`${id('ingredient')}-hint`} className="hint">
+                {candidates.length > 0 ? 'Pick a match above, or type a name.' : 'Type a name.'} A
+                new name is added to your ingredients.
+              </p>
+            </>
+            {fieldError('ingredient')}
+          </div>
+
+          <div className="field">
+            <label htmlFor={id('note')}>Note</label>
+            <input
+              {...fieldProps('note')}
+              type="text"
+              value={values.note}
+              maxLength={SHEET_LIMITS.note}
+              onChange={(event) => set('note', event.target.value)}
+              autoComplete="off"
+            />
+            <p className="hint">Preparation and size, such as drained or finely chopped.</p>
+            {fieldError('note')}
+          </div>
+
+          {showBuyAs ? (
+            <div className="field">
+              <label htmlFor={id('buyAs')}>How you buy it</label>
+              <select
+                {...fieldProps('buyAs')}
+                disabled={!buyAsLoaded}
+                value={values.buyAs}
+                onChange={(event) => set('buyAs', event.target.value)}
+              >
+                {BUY_AS_CHOICES.map((choice) => (
+                  <option key={choice.value} value={choice.value}>
+                    {choice.label}
+                  </option>
+                ))}
+              </select>
+              {fieldError('buyAs')}
+            </div>
+          ) : null}
+
+          <p className="fix-preview" aria-live="polite">
+            <span className="fix-label">Will read as</span>
+            <strong>{preview ?? 'Check the fields above.'}</strong>
+          </p>
+        </>
+      ) : (
+        <p className="hint">{KIND_HELP[lineKind]}</p>
+      )}
 
       {message ? (
         <p role="alert" className="error">
@@ -358,14 +525,16 @@ function SheetForm({
         <button type="button" className="btn btn-primary" disabled={pending} onClick={onSave}>
           {pending ? 'Saving…' : 'Save'}
         </button>
-        <button
-          type="button"
-          className="btn btn-secondary"
-          disabled={pending}
-          onClick={() => setSplitting(guessSplit(original))}
-        >
-          Split into two lines
-        </button>
+        {lineKind === 'ingredient' ? (
+          <button
+            type="button"
+            className="btn btn-secondary"
+            disabled={pending}
+            onClick={() => setSplitting(guessSplit(original))}
+          >
+            Split into two lines
+          </button>
+        ) : null}
         <button type="button" className="btn btn-secondary" onClick={onClose}>
           Cancel
         </button>

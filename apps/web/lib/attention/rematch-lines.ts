@@ -99,6 +99,7 @@ async function writeUpdate(
     .from('recipe_ingredients')
     .update(update)
     .eq('id', id)
+    .eq('kind', 'ingredient')
     .is('canonical_ingredient_id', null)
     .is('fixed_at', null)
     .select('id');
@@ -122,6 +123,7 @@ export async function rematchBatch(
   let query = supabase
     .from('recipe_ingredients')
     .select('id, recipe_id, section, original_text, item, flag_only_unmatched, needs_review')
+    .eq('kind', 'ingredient')
     .is('canonical_ingredient_id', null)
     .is('fixed_at', null)
     .order('id')
@@ -155,6 +157,7 @@ export async function rematchBatch(
     const { count, error: countError } = await supabase
       .from('recipe_ingredients')
       .select('id', { count: 'exact', head: true })
+      .eq('kind', 'ingredient')
       .is('canonical_ingredient_id', null)
       .is('fixed_at', null)
       .gt('id', last);

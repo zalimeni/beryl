@@ -178,3 +178,19 @@ export function guessSplit(text: string): [string, string] {
 
 export const SHEET_LIMITS = { ingredient: FIX_LIMITS.ingredient, note: FIX_LIMITS.note } as const;
 export { NO_UNIT };
+
+// Line kind and new ingredients ----------------------------------------
+
+/** What the sheet says a line is. A heading names the lines after it. */
+export type LineKind = 'ingredient' | 'heading' | 'text';
+
+/** What the sheet sends to change the kind of a stored line. */
+export type KindChange = Exclude<LineKind, 'ingredient'>;
+
+/** The choices for an ingredient that is not in the catalog yet. */
+export interface NewIngredientChoice {
+  foodGroup: string;
+  shelfLife: string;
+  /** "" when not sure, or a buy-as kind. */
+  buyAs: string;
+}
