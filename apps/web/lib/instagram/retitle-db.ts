@@ -2,6 +2,9 @@ import 'server-only';
 import { createRecipesClient } from '../recipes/db';
 import { selectRetitles, type RetitleRow } from './retitle';
 
+/** Titles changed in one press. A second press does the rest. */
+export const RETITLE_LIMIT = 300;
+
 /** Rows read per request. The server caps one request at 1,000. */
 const PAGE = 500;
 
@@ -37,10 +40,11 @@ async function loadRows(): Promise<RetitleRow[]> {
  * reader gave (see `selectRetitles`). Runs as the signed-in member, so
  * row-level security decides which rows can change. Only `title` is written,
  * so `reviewed_at` stays null. Each write checks the title and `reviewed_at`
- * again, so a recipe changed in between is skipped. Gives the number written.
+ * again, so a recipe changed in between is skipped. Writes at most `RETITLE_LIMIT`. Gives the number written and whether more are left.
  */
-export async function rereadInstagramTitles(): Promise<number> {
-  const changes = selectRetitles(await loadRows());
+export async function rereadInstagramTitles(): Promise<{ changed: number; capped: boolean }> {
+  const all = selectRetitles(await loadRows());
+  const changes = all.slice(0, RETITLE_LIMIT);
   const supabase = await createRecipesClient();
   let changed = 0;
   for (const change of changes) {
@@ -54,5 +58,5 @@ export async function rereadInstagramTitles(): Promise<number> {
     if (error) throw new Error('retitle instagram recipe', { cause: error });
     changed += data.length;
   }
-  return changed;
+  return { changed, capped: all.length > RETITLE_LIMIT };
 }

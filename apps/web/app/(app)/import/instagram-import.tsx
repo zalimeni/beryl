@@ -273,6 +273,7 @@ export function InstagramImport() {
   const [collection, setCollection] = useState('');
   const [choices, setChoices] = useState<Record<string, Choice>>({});
   const [applying, setApplying] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
 
   async function run(event: FormEvent<HTMLFormElement>) {
@@ -346,16 +347,20 @@ export function InstagramImport() {
     setApplying(true);
     const stopAwake = keepScreenAwake();
     let merged = closeReview(report);
+    setNote(null);
     try {
-      let from: number | null = 0;
       const runId = crypto.randomUUID();
-      while (from !== null) {
-        const response: Awaited<ReturnType<typeof importInstagramPostsAction>> =
-          await importInstagramPostsAction({ links, start: from, replaceEdited: true, runId });
-        // If a pass fails, what came across is kept. Run the import again for the rest.
-        if (!response.ok) break;
-        merged = mergeReview(merged, response.report);
-        from = response.report.nextStart;
+      const result = await runCollection({
+        first: 0,
+        total: links.length,
+        call: (at) => importInstagramPostsAction({ links, start: at, replaceEdited: true, runId }),
+        wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+      });
+      if (result.report !== null) merged = mergeReview(merged, result.report);
+      if (result.stoppedAt !== null) {
+        setNote(
+          'Not to worry. The replacing stopped part way. What came across is kept, and the rest are as they were. Choose Replace again for those.',
+        );
       }
     } catch {
       console.error('instagram review pass failed');
@@ -382,14 +387,21 @@ export function InstagramImport() {
 
   if (view.kind === 'finished') {
     return (
-      <Report
-        report={view.report}
-        choices={choices}
-        applying={applying}
-        onChoices={setChoices}
-        onApply={() => void applyChoices(view.report)}
-        onAgain={() => setView({ kind: 'idle', error: null, names: [] })}
-      />
+      <>
+        {note !== null ? (
+          <p className="error" role="alert">
+            {note}
+          </p>
+        ) : null}
+        <Report
+          report={view.report}
+          choices={choices}
+          applying={applying}
+          onChoices={setChoices}
+          onApply={() => void applyChoices(view.report)}
+          onAgain={() => setView({ kind: 'idle', error: null, names: [] })}
+        />
+      </>
     );
   }
 

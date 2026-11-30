@@ -97,9 +97,9 @@ export type RereadTitlesState =
 export async function rereadTitlesAction(): Promise<RereadTitlesState> {
   await requireRole(RECIPE_EDITOR_ROLES);
   try {
-    const changed = await rereadInstagramTitles();
+    const { changed, capped } = await rereadInstagramTitles();
     if (changed > 0) revalidatePath('/', 'layout');
-    return { status: 'done', message: retitleResultText(changed) };
+    return { status: 'done', message: retitleResultText(changed, capped) };
   } catch {
     console.error('reread instagram titles failed');
     return {

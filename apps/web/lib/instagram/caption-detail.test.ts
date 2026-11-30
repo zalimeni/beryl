@@ -11,6 +11,8 @@ describe('captionForDetail', () => {
     ],
     ['drops control characters', 'a\u0000b\u0007c', 'abc'],
     ['drops zero-width and direction marks', 'a​b‮c⁦d', 'abcd'],
+    ['drops tag characters', 'a\u{e0041}\u{e007f}b', 'ab'],
+    ['drops noncharacters', 'a\ufffeb\uffffc', 'abc'],
     ['keeps tabs', 'a\tb', 'a\tb'],
   ])('%s', (_name, input, expected) => {
     expect(captionForDetail(input)).toBe(expected);

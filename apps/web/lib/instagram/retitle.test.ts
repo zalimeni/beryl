@@ -116,4 +116,8 @@ describe('retitleResultText', () => {
   ])('%i', (count, expected) => {
     expect(retitleResultText(count)).toBe(expected);
   });
+
+  it('says when more are left', () => {
+    expect(retitleResultText(300, true)).toBe('Changed 300 titles. Press again for the rest.');
+  });
 });

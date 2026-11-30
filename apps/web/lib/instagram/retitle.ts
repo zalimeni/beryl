@@ -62,6 +62,7 @@ export function selectRetitles(
 }
 
 /** "Changed N titles." The count is the number written, so one is "1 title". */
-export function retitleResultText(changed: number): string {
-  return `Changed ${changed} ${changed === 1 ? 'title' : 'titles'}.`;
+export function retitleResultText(changed: number, capped = false): string {
+  const text = `Changed ${changed} ${changed === 1 ? 'title' : 'titles'}.`;
+  return capped ? `${text} Press again for the rest.` : text;
 }
