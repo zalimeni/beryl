@@ -888,7 +888,7 @@ Admins and editors can bring the recipes in one Instagram Saved collection into 
 2. Choose Customise information and pick Saved only. Set the date range to All time and the format to JSON. Media quality does not matter: we never read photos.
 3. Instagram emails when the export is ready. Download the `.zip`. It stays available for a few days.
 4. Open the Import tab and find "From Instagram". Choose the `.zip`, or the `saved_collections.json` file from inside it. Type the collection name as it shows in Instagram. Case does not matter. When no collection has that name, the page says "No saved collection named ..." and lists the names found in the file.
-5. Press "Import posts". The page reads up to 50 posts, one at a time, so it takes a minute or two.
+5. Press "Import posts". The page reads the posts one at a time, in short calls of about 45 seconds each, and carries on by itself until the collection is done. It shows "Read N of M". Keep the page open. A long collection takes a few minutes.
 6. The report counts the recipes: "New", "Replaced from Instagram", "Kept, because you edited them", and "Already up to date". Under the counts are lists: new (each links to its recipe), no recipe found, saved but not read again, and failed (with a reason). If the collection listed edited recipes, a review step comes first. See [Saved posts are replaced](#saved-posts-are-replaced).
 7. If the collection has more posts, the report says where it stopped, and "Start from post" is filled in. Choose the file again and press "Import posts" to carry on.
 
@@ -919,7 +919,7 @@ Checked on 2026-11-18 against open-source readers of the export (see [Sources](#
 
 ### Reading a post
 
-Each post page is fetched through the [URL import's guarded fetch](#safety-guards): https only, public addresses only, 8 seconds, 2 MB, at most 3 redirects, no cookies, and the plain Beryl user agent. Posts are fetched one at a time with a one second pause, at most 50 in a run. A run also stops starting new fetches after 240 seconds. The Import page sets `maxDuration = 300` so the server action has time.
+Each post page is fetched through the [URL import's guarded fetch](#safety-guards): https only, public addresses only, 8 seconds, 2 MB, at most 3 redirects, no cookies, and the plain Beryl user agent. Posts are fetched one at a time with a one second pause, at most 50 in one call. A call also stops starting new fetches after 45 seconds and says where to carry on (`nextStart`). The browser calls again from there with the same run id until every post is reached, and merges the reports. A call that fails (a dropped connection) is tried once more after two seconds. If it fails again, the page keeps what came across and fills in the start field with the post to carry on from. The Import page sets `maxDuration = 300`, which is more than a call needs.
 
 The caption comes from the page's meta tags: `og:description`, else `description`, else `og:title`. Instagram writes them as `<n> likes, <n> comments - <user> on <date>: "<caption>".` and `<name> on Instagram: "<caption>"`. We take the text inside the quotes, and the user name for the source name ("@user on Instagram"). The rest of the page is dropped.
 
@@ -948,13 +948,13 @@ A caption with a recipe is saved with `save_recipe`, the same save path as URL i
 
 ### The report
 
-| List            | When                                                                                                                                                                               | To fix |
-| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
-| Imported        | The caption has a recipe and it saved, or its one linked page had a recipe and it saved (shown as "imported from a linked page").                                                  | No     |
-| No recipe found | The caption has no ingredient list and does not mention a recipe. Not a failure.                                                                                                   | No     |
-| Failed          | The page could not be read (an error, a timeout, a sign-in page, no caption), or the caption mentions a recipe ("recipe", "ingredients", "method", "link in bio") but has no list. | Yes    |
+| List            | When                                                                                                                                                                                 | To fix |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------ |
+| Imported        | The caption has a recipe and it saved, or its one linked page had a recipe and it saved (shown as "imported from a linked page").                                                    | No     |
+| No recipe found | The caption has no ingredient list and does not mention a recipe, or it offers the recipe by comment or message only ("The post offers the recipe by message only."). Not a failure. | No     |
+| Failed          | The page could not be read (an error, a timeout, a sign-in page, no caption), or the caption mentions a recipe ("recipe", "ingredients", "method", "link in bio") but has no list.   | Yes    |
 
-A failure records one `import_failed` item with the post link, a reason code, and `source: "instagram"`. It never holds caption text. As in URL import (#137), a link that already has an open item gets no second one.
+A failure records one `import_failed` item with the post link, a reason code, and `source: "instagram"`. It also holds the post's caption in `detail.caption`, when the page gave one: cut to 5,000 characters, hidden characters removed, and shown only as plain text under "Caption from the post" on the To fix card, so a person can see why the post failed. A post that failed in an earlier run gets its caption added to its open item the next time it is read. As in URL import (#137), a link that already has an open item gets no second one.
 
 A post whose link matches a saved recipe's source address, in either the `/p/` or `/reel/` form, is skipped and counted as "already in the book".
 
@@ -973,17 +973,17 @@ A caption with no mention of a recipe does not follow its links, even when it ha
 
 ### Limits
 
-| What                              | Limit                                                                   |
-| --------------------------------- | ----------------------------------------------------------------------- |
-| Export file                       | Just under 4 GB. Read in slices; only the collections file is unpacked  |
-| Entries in the zip directory      | 65,534 (a directory over 16 MB is refused). Zip64 is refused            |
-| Collections file                  | 20 MB packed and 20 MB unpacked                                         |
-| Unpacked size against packed size | At most 200 times, checked once the output is over 1 MB                 |
-| JSON nesting                      | 50 levels                                                               |
-| Rows read from the file           | 50,000. Collections kept: 500. Name: 100 characters                     |
-| Links sent to the server          | 5,000 in one request                                                    |
-| Posts fetched in one run          | 50, one at a time, one second apart, and none started after 240 seconds |
-| Caption                           | 5,000 characters. Ingredient and step limits as for URL import          |
+| What                              | Limit                                                                  |
+| --------------------------------- | ---------------------------------------------------------------------- |
+| Export file                       | Just under 4 GB. Read in slices; only the collections file is unpacked |
+| Entries in the zip directory      | 65,534 (a directory over 16 MB is refused). Zip64 is refused           |
+| Collections file                  | 20 MB packed and 20 MB unpacked                                        |
+| Unpacked size against packed size | At most 200 times, checked once the output is over 1 MB                |
+| JSON nesting                      | 50 levels                                                              |
+| Rows read from the file           | 50,000. Collections kept: 500. Name: 100 characters                    |
+| Links sent to the server          | 5,000 in one request                                                   |
+| Posts fetched in one call         | 50, one at a time, one second apart, and none started after 45 seconds |
+| Caption                           | 5,000 characters. Ingredient and step limits as for URL import         |
 
 ### Safety rules
 
