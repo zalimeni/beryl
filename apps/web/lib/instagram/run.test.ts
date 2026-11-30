@@ -191,6 +191,77 @@ describe('runInstagramImport', () => {
     expect(deps.recordFailure).not.toHaveBeenCalled();
   });
 
+  describe('the caption on a failed post', () => {
+    const HINT = url('HINT000001');
+    const hintPage = (caption: string): FetchResult => ({
+      ok: true,
+      finalUrl: HINT,
+      html: postPage(caption),
+    });
+    const CAPTION =
+      'Cozy soup recipe, see the pot\nCook it slowly & enjoy [x](javascript:alert(1))';
+
+    it('is stored in detail.caption as plain text', async () => {
+      const { deps, recorded } = makeDeps({ fetchPage: async () => hintPage(CAPTION) });
+      await runInstagramImport(request([HINT]), deps);
+      expect(recorded).toHaveLength(1);
+      expect(recorded[0]?.detail).toEqual({
+        url: HINT,
+        reason: 'recipe-not-parsed',
+        source: 'instagram',
+        caption: CAPTION,
+      });
+    });
+
+    it('is cut to 5000 characters and loses hidden characters', async () => {
+      const long = `recipe ${'a'.repeat(6000)}`;
+      const { deps, recorded } = makeDeps({
+        fetchPage: async () => hintPage(`recipe\u200b with\u202e marks\n${long}`),
+      });
+      await runInstagramImport(request([HINT]), deps);
+      const caption = (recorded[0]?.detail as { caption: string }).caption;
+      expect(caption.length).toBeLessThanOrEqual(5000);
+      expect(caption).not.toMatch(/[\u200b\u202e]/);
+      expect(caption.startsWith('recipe with marks')).toBe(true);
+    });
+
+    it.each([
+      ['a fetch failure', BROKEN],
+      ['a post with no caption', url('NOCAPTION1')],
+    ])('is not stored for %s', async (_name, link) => {
+      const { deps, recorded } = makeDeps({
+        fetchPage: async (target) =>
+          target === BROKEN
+            ? PAGES[BROKEN]!
+            : { ok: true, finalUrl: target, html: '<html></html>' },
+      });
+      await runInstagramImport(request([link]), deps);
+      expect(recorded[0]?.detail).not.toHaveProperty('caption');
+    });
+
+    it('is stored when the linked page fails', async () => {
+      const caption = 'Soup recipe on the blog https://example.test/soup';
+      const { deps, recorded } = makeDeps({
+        fetchPage: async () => hintPage(caption),
+        importLinked: async () => ({ ok: false, message: 'no', noRecipe: true }) as ImportOutcome,
+      });
+      await runInstagramImport(request([HINT]), deps);
+      expect(recorded[0]?.detail).toMatchObject({ reason: 'linked-page-no-recipe', caption });
+    });
+
+    it('is added to an open item that has none', async () => {
+      const addCaptionToOpenFailure = vi.fn(async () => undefined);
+      const { deps } = makeDeps({
+        fetchPage: async () => hintPage(CAPTION),
+        hasOpenFailure: async () => true,
+        addCaptionToOpenFailure,
+      });
+      await runInstagramImport(request([HINT]), deps);
+      expect(deps.recordFailure).not.toHaveBeenCalled();
+      expect(addCaptionToOpenFailure).toHaveBeenCalledWith(HINT, CAPTION);
+    });
+  });
+
   it('keeps going when recording a failure throws', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const { deps } = makeDeps({ hasOpenFailure: async () => Promise.reject(new Error('db')) });

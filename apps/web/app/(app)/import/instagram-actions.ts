@@ -1,7 +1,11 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { hasOpenImportFailure, recordAttentionItem } from '../../../lib/attention';
+import {
+  addCaptionToOpenFailure,
+  hasOpenImportFailure,
+  recordAttentionItem,
+} from '../../../lib/attention';
 import { collectSaves } from '../../../lib/import-log/collect';
 import { recordImport } from '../../../lib/import-log/record';
 import { saveRecipeSource } from '../../../lib/recipe-sources/save';
@@ -54,6 +58,7 @@ export async function importInstagramPostsAction(input: unknown): Promise<Instag
       attachImage: (recipeId, imageUrl) =>
         attachRecipeImage(recipeId, imageUrl, undefined, { onlyIfNone: true }),
       hasOpenFailure: hasOpenImportFailure,
+      addCaptionToOpenFailure,
       saveSource: saveRecipeSource,
       recordFailure: async (item) => {
         await recordAttentionItem(item);
