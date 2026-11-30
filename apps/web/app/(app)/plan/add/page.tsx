@@ -18,6 +18,7 @@ import { canHoldNote } from '../../../../lib/plan/notes';
 import { SLOT_LABELS, isPlanSlot } from '../../../../lib/plan/options';
 import { loadRecipeCourses } from '../../../../lib/plan/courses';
 import { getPlanEntry, listExtras, loadHouseholdToday } from '../../../../lib/plan/queries';
+import { mainsOnly, onlyMains, pickDetail } from '../../../../lib/plan/picker-rows';
 import { offersInOrder } from '../../../../lib/plan/select';
 import { loadSuggestions } from '../../../../lib/plan/suggestions';
 import { MAX_LIMIT, parseFilters, type SearchParamsInput } from '../../../../lib/recipes/filters';
@@ -106,6 +107,12 @@ export default async function AddMealPage({
   const addingMeal = !swapping && !addingExtra && !logging;
   // Frozen offers any recipe, with search and no suggestions: it is not a cook.
   const frozen = slot === 'frozen' && addingMeal;
+  // A weeknight meal or prep session lists mains only until the person asks
+  // for every course (#450). A search always looks at every recipe.
+  const allCourses = first(params.courses) === 'all';
+  const mainsView = mainsOnly({ addingMeal, slot, searched, allCourses });
+  // The kinds that list mains first. Others have no course filter to undo.
+  const mainsFirstKind = mainsOnly({ addingMeal, slot, searched: false, allCourses: false });
   const showNote = addingMeal && canHoldNote(slot);
   const noteSuggestions = showNote ? suggestNotes(await loadEarlierNotes(), '') : [];
   const taken = meal?.recipeId
@@ -127,6 +134,7 @@ export default async function AddMealPage({
               day,
               [...taken, ...(entry?.recipeId ? [entry.recipeId] : [])],
               course,
+              !mainsView,
             ),
           ),
   ]);
@@ -140,7 +148,20 @@ export default async function AddMealPage({
             .map(({ id, title }) => ({ id, title, courses: courses.get(id) ?? [] })),
           course,
         );
-  const shown = ordered.slice(0, PICK_LIMIT);
+  const picks = mainsView ? onlyMains(ordered) : ordered;
+  const shown = picks.slice(0, PICK_LIMIT);
+  // One muted line for each recipe: its course and total time.
+  const detailOf = new Map(
+    recipes.items.map((recipe) => [
+      recipe.id,
+      pickDetail(courses.get(recipe.id) ?? [], recipe.active_minutes, recipe.unattended_minutes),
+    ]),
+  );
+  const withDetail = (offer: { id: string; title: string }) => ({
+    id: offer.id,
+    title: offer.title,
+    detail: detailOf.get(offer.id) ?? null,
+  });
 
   return (
     <Page back={{ href: weekHref(day, day), label: 'Back to the week' }}>
@@ -162,6 +183,7 @@ export default async function AddMealPage({
           {meal ? <input type="hidden" name="kind" value={kind} /> : null}
           {logging ? <input type="hidden" name="log" value="1" /> : null}
           {!swapping && !meal && !logging ? <input type="hidden" name="slot" value={slot} /> : null}
+          {allCourses ? <input type="hidden" name="courses" value="all" /> : null}
           {first(params.all) === '1' ? <input type="hidden" name="all" value="1" /> : null}
           <div className="field">
             <label htmlFor="plan-q">Search recipes</label>
@@ -182,14 +204,15 @@ export default async function AddMealPage({
         currentRecipeId={entry?.recipeId ?? null}
         showNote={showNote}
         noteSuggestions={noteSuggestions}
-        recipes={shown.map(({ id, title }) => ({ id, title }))}
-        hasMore={leftoversOnly ? false : recipes.hasMore || ordered.length > PICK_LIMIT}
+        recipes={shown.map(withDetail)}
+        hasMore={leftoversOnly ? false : recipes.hasMore || picks.length > PICK_LIMIT}
         searched={searched}
-        suggestions={suggestions}
+        suggestions={suggestions.map(withDetail)}
         suggestionsTitle={frozen ? 'Frozen leftovers' : undefined}
         slot={slot}
         query={filters.q}
         leftoversOnly={leftoversOnly}
+        courseView={mainsView ? 'mains' : mainsFirstKind && !searched ? 'all' : null}
       />
     </Page>
   );

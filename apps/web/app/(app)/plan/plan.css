@@ -180,6 +180,15 @@
   padding: 0;
 }
 
+.plan-pick-text {
+  display: grid;
+  min-width: 0;
+}
+
+.plan-pick-detail {
+  margin: 0;
+}
+
 .plan-pick {
   display: flex;
   align-items: center;
@@ -217,14 +226,25 @@
 }
 
 .plan-kind-link {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
   min-height: var(--tap-min);
-  line-height: var(--tap-min);
-}
-
-.plan-kind-link[aria-current='true'] {
+  padding: 0 var(--space-4);
+  border: var(--outline-width) solid var(--outline);
+  border-radius: var(--radius-button);
+  background: var(--surface);
+  color: var(--text);
   font-weight: 700;
   text-decoration: none;
+}
+
+/* The chosen kind is a filled chip. aria-current carries it for a screen
+   reader, and the fill and the weight carry it for the eye. */
+.plan-kind-link[aria-current='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+  font-weight: 800;
 }
 
 .plan-kind-hint {
