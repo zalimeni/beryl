@@ -355,3 +355,35 @@
 .plan-menu-body form {
   width: 100%;
 }
+
+/* The "Yesterday" row at the top of today's card (#446). One small row: the
+   meal, then two 44px buttons. It wraps on a narrow screen. */
+.plan-yesterday {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.plan-yesterday-text {
+  margin: 0;
+  color: var(--muted);
+}
+
+.plan-yesterday-actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.plan-yesterday-actions form {
+  margin: 0;
+}
+
+.plan-yesterday .error {
+  flex-basis: 100%;
+  margin: 0;
+}

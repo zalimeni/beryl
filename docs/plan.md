@@ -2,7 +2,7 @@
 
 This page explains the meal plan: the week view, how meals are added, swapped, and removed, and how the data is stored.
 
-Issues: #23, #25, #307, #338, #341, #349, #350, #351, #381, #445, #448. The code is in `apps/web/app/(app)/plan/`, `apps/web/lib/plan/`, and `packages/core/src/plan/`. The table is in `supabase/migrations/20261118120000_meal_plan.sql`. Sides and desserts (#307) are in `supabase/migrations/20261122190000_plan_meals.sql`. Notes and the Frozen kind (#351) are in `supabase/migrations/20261125190000_plan_notes_frozen.sql`. The batch (#381) is in `supabase/migrations/20261126080000_plan_batch.sql`.
+Issues: #23, #25, #307, #338, #341, #349, #350, #351, #381, #445, #446, #448, #450. The code is in `apps/web/app/(app)/plan/`, `apps/web/lib/plan/`, and `packages/core/src/plan/`. The table is in `supabase/migrations/20261118120000_meal_plan.sql`. Sides and desserts (#307) are in `supabase/migrations/20261122190000_plan_meals.sql`. Notes and the Frozen kind (#351) are in `supabase/migrations/20261125190000_plan_notes_frozen.sql`. The batch (#381) is in `supabase/migrations/20261126080000_plan_batch.sql`.
 
 ## Who can use it
 
@@ -36,6 +36,15 @@ Each card shows at most: the title, its kind, one main button, the batch chips, 
 - **The step.** When such leftovers exist, each recipe in the swap picker links to a step before anything is saved (`/plan/add?on=…&swap=…&to=<recipe>`). It lists the days, shows **Keep leftovers** (ticked), and shows the batch chips (the same ones as the plan card, but a tap here only chooses). Under the chips a plain line says the leftovers days depend on the batch. **Swap** saves everything; Cancel goes back to the week. Ticked, the leftovers entries follow the new recipe. Unticked, they are removed, with any sides and dessert on them. The tick and the swap are separate: the person can swap either way.
 - **No leftovers.** The swap is as before, with the batch from the rule above. There is no extra step.
 - **One save, no transaction.** `swapPlanEntry` (`apps/web/lib/plan/swap.ts`) works out the leftovers again on the server, and refuses a swap unless the leftovers are the ones the step showed (their ids are sent back and only compared, never used for a write). If they changed, or the step was skipped, the person is sent back to the step with a plain note. A swap to the recipe the meal already has is refused. It swaps the meal and its batch in one update, then updates the extras and the leftovers. A client cannot run these in one transaction and there is no migration, so if a later write fails the meal is put back and the person sees one error saying the swap was not saved. If putting it back fails too, the error says the meal was swapped and to check the week.
+
+## Yesterday's unmarked meal (#446)
+
+Meals often go unmarked, and once the day turns they fold into "Earlier this week". So today's card asks about yesterday.
+
+- **When it shows.** One small row at the top of today's card (the card of the household date, `week.today`) for each meal planned yesterday that has no cooked row: a recipe main that is a Weeknight meal, a Prep session, or Frozen with a recipe (`yesterdayUnmarked` in `apps/web/lib/plan/yesterday.ts`, on top of `isCountedMeal`). Leftovers, notes (Day off, free text), sides and desserts never ask. When today is the first day of the plan week, yesterday is read from the week before on its own.
+- **The row.** `Yesterday: <recipe>` with **Cooked** and **Didn't**, both 44px (`YesterdayRow`). The labels are plain.
+- **Cooked.** The same action as the card button (`markCookedAction`), so the same cooked row is written, with its sides and dessert, dated yesterday (a meal marked on or after its day is recorded on its planned day). The row goes because the meal is now cooked. The leftovers prompt follows as it does for the card button.
+- **Didn't.** Records nothing. There is no cooked row and no change to the plan. The row hides, and the device remembers it: the meal's plan entry id goes into `localStorage` under `beryl:plan-didnt` (a list of the newest 30 ids; a blocked store is ignored, and then the row stays until the meal is marked). It is not in `plan_entries`, so another device or browser asks again, and the meal still counts as not marked in "Earlier this week" and plan versus actual. No migration.
 
 ## Meals, sides, and dessert
 
