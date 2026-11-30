@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { leftoversHref, logHref, pickExtraHref, pickHref, weekHref } from './links';
+import { kindHref, leftoversHref, logHref, pickExtraHref, pickHref, weekHref } from './links';
 
 const ENTRY = '3f2b8c1e-5d4a-4e7b-9a60-1c2d3e4f5a6b';
 
@@ -18,5 +18,14 @@ describe('plan links', () => {
     [leftoversHref('2026-11-18', ENTRY), `/plan?week=2026-11-18&leftovers=${ENTRY}#leftovers`],
   ])('%s', (actual, expected) => {
     expect(actual).toBe(expected);
+  });
+});
+
+describe('kindHref courses', () => {
+  it.each([
+    [false, '/plan/add?on=2026-11-20&slot=weeknight_meal'],
+    [true, '/plan/add?on=2026-11-20&slot=weeknight_meal&courses=all'],
+  ])('allCourses %s', (allCourses, expected) => {
+    expect(kindHref('2026-11-20', 'weeknight_meal', '', false, allCourses)).toBe(expected);
   });
 });

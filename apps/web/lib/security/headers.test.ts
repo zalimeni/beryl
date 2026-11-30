@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildCsp, buildSecurityHeaders, supabaseOrigins } from './headers';
+import { buildCsp, buildSecurityHeaders, buildShareHeaders, supabaseOrigins } from './headers';
 
 const url = 'https://example.invalid';
 
@@ -80,5 +80,15 @@ describe('buildSecurityHeaders', () => {
   it('sends the policy as report-only, not enforced', () => {
     expect(headers.has('Content-Security-Policy-Report-Only')).toBe(true);
     expect(headers.has('Content-Security-Policy')).toBe(false);
+  });
+});
+
+describe('buildShareHeaders', () => {
+  it.each([
+    ['Referrer-Policy', 'no-referrer'],
+    ['Cache-Control', 'private, no-store, max-age=0'],
+    ['X-Robots-Tag', 'noindex, nofollow, noarchive'],
+  ])('%s: %s', (key, value) => {
+    expect(buildShareHeaders()).toContainEqual({ key, value });
   });
 });

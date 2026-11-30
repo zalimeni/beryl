@@ -80,7 +80,11 @@ async function savedByShare(): Promise<string> {
     'select public.recipes_save_recipe($1, $2, $3) as v',
     [hash, JSON.stringify(RECIPE), JSON.stringify(ROWS)],
   );
-  return rows[0]!.v.id;
+  const id = rows[0]!.v.id;
+  // The first save asks for a picture too (issue #500). These tests cover
+  // the replace step only, so start from a recipe with no flag.
+  await db.query('update public.recipes set picture_wanted_at = null where id = $1', [id]);
+  return id;
 }
 
 const CHANGED = { ...RECIPE, title: 'Better lentil soup' };

@@ -46,12 +46,20 @@ export function logHref(date: string): string {
 /**
  * The picker for a new meal on `date` with a kind chosen, keeping the search
  * text. The kind is in the address so the list can follow it (#350). `all`
- * shows every recipe for Leftovers.
+ * shows every recipe for Leftovers. `courses` is 'all' to list every course
+ * for a meal that lists mains first (#450).
  */
-export function kindHref(date: string, slot: string, query = '', all = false): string {
+export function kindHref(
+  date: string,
+  slot: string,
+  query = '',
+  all = false,
+  allCourses = false,
+): string {
   const params = new URLSearchParams({ on: date, slot });
   if (query) params.set('q', query);
   if (all) params.set('all', '1');
+  if (allCourses) params.set('courses', 'all');
   return `/plan/add?${params.toString()}`;
 }
 

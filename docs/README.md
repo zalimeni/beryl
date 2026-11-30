@@ -17,6 +17,7 @@ Project documentation. Put investigation notes in `docs/spikes/`. The top-level 
 - [Settings, preferences, and notes](preferences.md): the household data the planner reads, who can edit it, and when notes expire.
 - [Recipes](recipes.md): the recipe pages and fields, how ingredient lines are typed and read, flagged lines, and how saving works.
 - [Feedback](feedback.md): the floating Send feedback button, the `feedback` table and its access rules, the triage list under More, treating the text as untrusted, and the SQL query for triage with Claude.
+- [Sharing a recipe by link](sharing.md): the anonymous share link, the one public route, the token and its hash, the rate limit and what it trusts, and why every bad link looks the same.
 - [Reset household data](reset.md): the admin-only Reset data button, what it deletes and keeps, and how pictures are removed.
 - [Stock check](stock-check.md): stock levels, the burn-down estimate, the "Have it" / "Need it" question and Adjust chips in the grocery review, the Pantry page, the `pantry_checks` table, the stock mode, and the ask-again rule.
 - [Meal plan](plan.md): the week view, adding, swapping, and removing meals, the plan week, and the `plan_entries` table.
@@ -26,6 +27,7 @@ Project documentation. Put investigation notes in `docs/spikes/`. The top-level 
 - [Fixture capture](fixture-capture.md): the tool that collects anonymized real-world ingredient lines and JSON-LD structures for tests, and how to run it.
 - [Corrections export](corrections-export.md): the weekly workflow that turns corrections into fixtures, the export login, the one-time setup, and the open-source model.
 - [Add recipes](add-recipes.md): the share-sheet Shortcut that saves a recipe link with a device token, the `recipes` function contract, the role and rate-limit checks, and the To fix fallback.
+- [Add recipes: async shares](add-recipes-async.md): design for quick shares that are never lost and show on the Import page.
 - [Import log](import-log.md): the list of import runs under Import, and undo of one run: what it deletes, what it keeps, and the tables and functions behind it.
 - [Grocery sync](grocery-sync.md): the `v2` design (Beryl sends its own marked lines to Reminders and knows only those), buy-as kinds, combine rules, the review step, the `v2` Shortcut contract, the data plan, the owner decisions of 21 Nov, device tokens, and deploy.
 - [Testing](testing.md): browser tests on preview branches with Playwright, the seed data and test people, how to run the tests locally, and the owner setup steps.
