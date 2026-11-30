@@ -2,7 +2,7 @@
 
 This page describes how a recipe link goes from the iPhone share sheet straight into Beryl, with no Safari and no sign-in. It gives the Shortcut build steps, the contract of the `recipes` Edge Function, what Beryl saves, the security checks, and how to deploy.
 
-Issue: #252. The older path, which opens the Import page in Safari, is in [Install](install.md).
+Issue: #252. A design for async shares, with every share listed on the Import page, is in [Add recipes: async shares](add-recipes-async.md). The older path, which opens the Import page in Safari, is in [Install](install.md).
 
 ## What happens
 
@@ -58,7 +58,7 @@ In the Shortcuts app, make a new Shortcut named **Add recipes**:
    - URL: `<your-supabase-url>/functions/v1/recipes/v1/recipes`
    - Method: **POST**
    - Headers: `Authorization` = `Bearer <device token>`
-   - Request Body: **JSON**, with two **Text** fields:
+   - Request Body: **JSON**, with three **Text** fields:
      - `url` = **Shortcut Input**
      - `text` = **Clipboard**
      - `text_source` = `clipboard` (type it as plain **Text**)
