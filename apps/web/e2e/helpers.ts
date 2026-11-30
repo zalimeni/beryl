@@ -14,7 +14,7 @@ export const writesAllowed = process.env.E2E_ALLOW_WRITES === 'true';
  * Supabase (#480).
  */
 export const test = base.extend({
-  context: async ({ context, baseURL }, use) => {
+  context: async ({ context, baseURL }, provide) => {
     const secret = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
     if (secret && baseURL) {
       await context.route('**/*', async (route) => {
@@ -24,7 +24,7 @@ export const test = base.extend({
         return route.continue({ headers: { ...request.headers(), ...extra } });
       });
     }
-    await use(context);
+    await provide(context);
   },
 });
 export { expect };
