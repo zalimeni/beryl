@@ -206,6 +206,14 @@ describe('captionToRecipe', () => {
     expect(captionToRecipe(caption)).toEqual({ kind: 'failed', reason: 'recipe-not-parsed' });
   });
 
+  it.each([
+    ['comment and DM', 'Crispy rice bowls! Comment "recipe" and I will DM it to you'],
+    ['recipe by message', 'Full recipe sent by DM to everyone who comments below'],
+    ['reply for the link', 'Want the recipe? Reply with the word BOWL and get the link'],
+  ])('reports recipe by message for %s', (_name, caption) => {
+    expect(captionToRecipe(caption)).toEqual({ kind: 'failed', reason: 'recipe-by-message' });
+  });
+
   it('reads a long caption quickly', () => {
     const caption = 'Ingredients:\n' + '2 cups flour\n'.repeat(1000) + 'Mix.\n'.repeat(1000);
     const started = performance.now();

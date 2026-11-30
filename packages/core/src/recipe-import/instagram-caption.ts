@@ -35,7 +35,9 @@ export type CaptionReading =
   /** No ingredient list and no mention of a recipe. Not a failure. */
   | { kind: 'no-recipe' }
   /** The caption speaks of a recipe, but no ingredient list could be read. */
-  | { kind: 'failed'; reason: 'recipe-not-parsed' };
+  | { kind: 'failed'; reason: 'recipe-not-parsed' }
+  /** The post offers the recipe by comment or message, and has no ingredient list. */
+  | { kind: 'failed'; reason: 'recipe-by-message' };
 
 /** Characters of caption read, at most. Instagram allows 2,200. */
 export const MAX_CAPTION_CHARS = 5000;
@@ -90,6 +92,9 @@ const METHOD_HEADING =
 const NUMBERED_STEP = /^(?:step\s*)?\d{1,2}\s*[.):]\s+\S/i;
 const RECIPE_HINT =
   /\b(?:recipes?|ingredients?|link in (?:my |the )?bio|method|directions|instructions)\b/i;
+// "Comment recipe and I'll DM it", "recipe sent by message". Gaps are short and bounded.
+const BY_MESSAGE =
+  /\b(?:comment|dm|message|reply)\b[^\n]{0,60}\b(?:recipe|send|dm|link)\b|\b(?:recipe|link)\b[^\n]{0,60}\b(?:dms?|message|comments?)\b/i;
 // A bullet, emoji, or other mark in front of a line. Digits and fraction signs stay.
 const LEADING_MARKS = /^[^\p{L}\p{N}¼-¾⅐-⅞(]+/u;
 const TAG_OR_MENTION = /[#@][\p{L}\p{N}_.]+/gu;
@@ -197,6 +202,9 @@ export function captionToRecipe(caption: string, postTitle: string | null = null
   const lines = captionLines(caption);
   const block = headedBlock(lines) ?? runBlock(lines);
   if (block === null) {
+    if (RECIPE_HINT.test(caption) && BY_MESSAGE.test(caption)) {
+      return { kind: 'failed', reason: 'recipe-by-message' };
+    }
     return RECIPE_HINT.test(caption)
       ? { kind: 'failed', reason: 'recipe-not-parsed' }
       : { kind: 'no-recipe' };
