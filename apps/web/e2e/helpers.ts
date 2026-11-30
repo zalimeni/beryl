@@ -1,4 +1,5 @@
 import { expect, test as base, type Page } from '@playwright/test';
+import { bypassHeadersFor } from './bypass';
 import { PEOPLE, type Person } from './people';
 
 /**
@@ -7,7 +8,25 @@ import { PEOPLE, type Person } from './people';
  */
 export const writesAllowed = process.env.E2E_ALLOW_WRITES === 'true';
 
-export const test = base;
+/**
+ * Every spec imports `test` from here. It adds the Vercel bypass headers
+ * only to requests for the base URL origin, never to other origins such as
+ * Supabase (#480).
+ */
+export const test = base.extend({
+  context: async ({ context, baseURL }, use) => {
+    const secret = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
+    if (secret && baseURL) {
+      await context.route('**/*', async (route) => {
+        const request = route.request();
+        const extra = bypassHeadersFor(request.url(), baseURL, secret);
+        if (Object.keys(extra).length === 0) return route.continue();
+        return route.continue({ headers: { ...request.headers(), ...extra } });
+      });
+    }
+    await use(context);
+  },
+});
 export { expect };
 
 export function requireWrites(): void {
