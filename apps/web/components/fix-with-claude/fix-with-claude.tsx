@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { buildFixPrompt, claudeLink } from '../../lib/fix-with-claude/prompt';
+import { ConnectorStatus } from './connector-status';
 
 type State = 'idle' | 'copied' | 'failed';
 
@@ -9,9 +10,16 @@ type State = 'idle' | 'copied' | 'failed';
  * "Fix with Claude": a link that opens Claude with a fixed prompt filled in,
  * and a "Copy prompt" button as the second way. Claude reads the open To fix
  * lines through the Beryl connector, so the prompt holds no recipe text. With
- * no `recipeId` it covers the whole To fix list.
+ * no `recipeId` it covers the whole To fix list. `connectorLastUsedAt` is
+ * from `loadConnectorLastUsed` (null for never, undefined if unknown).
  */
-export function FixWithClaude({ recipeId = null }: { recipeId?: string | null }) {
+export function FixWithClaude({
+  recipeId = null,
+  connectorLastUsedAt,
+}: {
+  recipeId?: string | null;
+  connectorLastUsedAt?: string | null;
+}) {
   const [state, setState] = useState<State>('idle');
   const prompt = buildFixPrompt(recipeId);
 
@@ -41,7 +49,7 @@ export function FixWithClaude({ recipeId = null }: { recipeId?: string | null })
           Copy prompt
         </button>
       </p>
-      <p className="hint">Needs the Beryl connector in Claude.</p>
+      <ConnectorStatus lastUsedAt={connectorLastUsedAt} />
       {state === 'idle' ? null : (
         <div role="status">
           {state === 'copied' ? (
