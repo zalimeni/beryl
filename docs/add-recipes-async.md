@@ -29,7 +29,13 @@ The request is the same as today (`POST /v1/recipes`, see [Add recipes](add-reci
 4. **Not done in time.** The function answers `202` with `ok: true`, `result: "working"`, `state: "working"`, `share_id`, and the "still reading" summary. The work goes on in the background (`EdgeRuntime.waitUntil`). When it ends, it writes the result to the share row.
 5. **Lost work.** A share that stays `working` for more than 10 minutes (for example, the function was stopped) counts as `failed` when it is read, with reason `timeout`. **Try again** on the Import page runs the read again from the web app with the same link and text.
 
-The background step must finish inside the Edge Function run limits. Check the current Supabase limits for background tasks before the build, and keep the page fetch limit (8 seconds) as it is.
+The background step must finish inside the Edge Function run limits ([Supabase limits](https://supabase.com/docs/guides/functions/limits), checked 30 Nov 2026):
+
+- Wall clock: 150 seconds on the Free plan, 400 seconds on paid plans, per worker, including background tasks.
+- CPU time: 2 seconds per worker. Waiting on the network does not count. This is the tight limit: reading a large page and parsing its ingredient lines uses CPU. Keep the page fetch limit (8 seconds, 2 MB) as it is.
+- Memory: 256 MB.
+
+`EdgeRuntime.waitUntil(promise)` keeps the worker running until the promise settles; a limit stops it partway ([Supabase background tasks](https://supabase.com/docs/guides/functions/background-tasks)). So the background work must write `failed` in a `catch`, and the 10-minute `working` rule covers a worker that was stopped. Local runs need `policy = "per_worker"` under `[edge_runtime]` in `supabase/config.toml`, or the CLI stops background tasks after each request.
 
 ### Share states
 
