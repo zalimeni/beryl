@@ -12,6 +12,8 @@ import { saveRecipeSource } from '../../../lib/recipe-sources/save';
 import { requireRole } from '../../../lib/auth/session';
 import { parseRunRequest, runInstagramImport, type RunReport } from '../../../lib/instagram/run';
 import { findSavedBySourceUrls } from '../../../lib/instagram/saved';
+import { rereadInstagramTitles } from '../../../lib/instagram/retitle-db';
+import { retitleResultText } from '../../../lib/instagram/retitle';
 import { RECIPE_EDITOR_ROLES } from '../../../lib/recipes/access';
 import { buildIndex } from '../../../lib/recipes/build-rows';
 import { fetchRecipePage } from '@beryl/core';
@@ -78,6 +80,34 @@ export async function importInstagramPostsAction(input: unknown): Promise<Instag
     return {
       ok: false,
       message: 'Something went wrong on our side. Run the import again to carry on.',
+    };
+  }
+}
+
+export type RereadTitlesState =
+  | { readonly status: 'idle' }
+  | { readonly status: 'done'; readonly message: string }
+  | { readonly status: 'error'; readonly message: string };
+
+/**
+ * Re-read the titles of saved Instagram recipes from their stored captions.
+ * Only a recipe nobody has reviewed, whose title is still what the old reader
+ * gave, changes. Admin or editor only. It does not mark a recipe reviewed.
+ */
+export async function rereadTitlesAction(
+  _previous: RereadTitlesState,
+  _form: FormData,
+): Promise<RereadTitlesState> {
+  await requireRole(RECIPE_EDITOR_ROLES);
+  try {
+    const changed = await rereadInstagramTitles();
+    if (changed > 0) revalidatePath('/', 'layout');
+    return { status: 'done', message: retitleResultText(changed) };
+  } catch {
+    console.error('reread instagram titles failed');
+    return {
+      status: 'error',
+      message: 'Something went wrong on our side, so some titles may not have changed. Try again.',
     };
   }
 }
