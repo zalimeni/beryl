@@ -784,7 +784,8 @@ describe('privileges', () => {
 
   // Issue #317: AGENTS.md rule 5. A function in public that anon or PUBLIC
   // can run is a hole, even a trigger function.
-  it('let anon execute no function in public', async () => {
+  // The one exception is shared_recipe(), the public share-link lookup (#282).
+  it('let anon execute only shared_recipe in public', async () => {
     const { rows } = await db.query<{ fn: string }>(
       `select p.oid::regprocedure::text as fn
        from pg_proc p
@@ -792,7 +793,7 @@ describe('privileges', () => {
          and has_function_privilege('anon', p.oid, 'execute')
        order by 1`,
     );
-    expect(rows.map((row) => row.fn)).toEqual([]);
+    expect(rows.map((row) => row.fn)).toEqual(['shared_recipe(text,text)']);
   });
 
   it('give PUBLIC execute on no function in public', async () => {

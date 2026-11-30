@@ -1203,6 +1203,55 @@ export type Database = {
           },
         ];
       };
+      recipe_share_links: {
+        Row: {
+          created_at: string;
+          created_by: string | null;
+          id: string;
+          recipe_id: string;
+          revoked_at: string | null;
+          token_hash: string;
+        };
+        Insert: {
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          recipe_id: string;
+          revoked_at?: string | null;
+          token_hash: string;
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          recipe_id?: string;
+          revoked_at?: string | null;
+          token_hash?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'recipe_share_links_created_by_fkey';
+            columns: ['created_by'];
+            isOneToOne: false;
+            referencedRelation: 'users';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'recipe_share_links_recipe_id_fkey';
+            columns: ['recipe_id'];
+            isOneToOne: false;
+            referencedRelation: 'recipe_list';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'recipe_share_links_recipe_id_fkey';
+            columns: ['recipe_id'];
+            isOneToOne: false;
+            referencedRelation: 'recipes';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       recipe_sources: {
         Row: {
           captured_at: string;
@@ -1330,6 +1379,24 @@ export type Database = {
             referencedColumns: ['id'];
           },
         ];
+      };
+      share_lookup_limits: {
+        Row: {
+          bucket: string;
+          failures: number;
+          window_start: string;
+        };
+        Insert: {
+          bucket: string;
+          failures: number;
+          window_start: string;
+        };
+        Update: {
+          bucket?: string;
+          failures?: number;
+          window_start?: string;
+        };
+        Relationships: [];
       };
       starter_aliases: {
         Row: {
@@ -1653,6 +1720,13 @@ export type Database = {
         };
         Returns: Json;
       };
+      create_recipe_share_link: {
+        Args: {
+          recipe: string;
+          token_hash: string;
+        };
+        Returns: string;
+      };
       current_member_role: { Args: never; Returns: Database['public']['Enums']['member_role'] };
       delete_unused_catalog_entry: {
         Args: {
@@ -1890,6 +1964,12 @@ export type Database = {
         };
         Returns: undefined;
       };
+      revoke_recipe_share_link: {
+        Args: {
+          recipe: string;
+        };
+        Returns: boolean;
+      };
       save_recipe: {
         Args: {
           ingredients: Json;
@@ -1920,6 +2000,13 @@ export type Database = {
           recipe_ids: string[];
         };
         Returns: number;
+      };
+      shared_recipe: {
+        Args: {
+          client_ip?: string;
+          token: string;
+        };
+        Returns: Json;
       };
       undo_import_run: {
         Args: {
