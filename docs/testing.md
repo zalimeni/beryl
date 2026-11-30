@@ -87,7 +87,7 @@ They are in `apps/web/e2e/`. They run in a phone-sized Chromium.
 
 **URL import is not tested yet.** A preview cannot reach a fixture page without a live third-party site, and the import fetches from the server, so a page on the test machine is out of reach. Add that journey when there is a fixture host the preview can reach.
 
-The journeys that sign in write to the database. They run only when `E2E_ALLOW_WRITES=true`. The workflow sets it. Never set it for production. The smoke tests need no sign-in and write nothing.
+The journeys that sign in write to the database. They run only when `E2E_ALLOW_WRITES=true`. In CI the workflow sets it only when the repository variable `E2E_ALLOW_WRITES` is `true`. Set that variable only after Supabase branching is on, so each preview has its own database. Without branching, a preview uses the production database, and the journeys must not run there. Never set it for production. The smoke tests need no sign-in and write nothing.
 
 ## Run the tests locally
 

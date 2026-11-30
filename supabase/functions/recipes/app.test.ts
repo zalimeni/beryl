@@ -135,7 +135,7 @@ Deno.test('a saved link that nobody edited is replaced from the page', async () 
   );
 });
 
-Deno.test('a saved link that was edited is asked about, with no page fetched', async () => {
+Deno.test('a saved link that was edited is asked about, with the page fingerprint', async () => {
   const seen: Seen[] = [];
   const rpc = {
     ...RPC_OK,
@@ -147,7 +147,14 @@ Deno.test('a saved link that was edited is asked about, with no page fetched', a
   const response = await createApp(newStyle, fakeFetch(seen, rpc), publicResolve)(share());
   assertEquals((await response.json()).result, 'asked');
   assertEquals(rpcNames(seen), ['recipes_begin', 'recipes_ask_replace']);
-  assertEquals(pageCalls(seen).length, 0);
+  // The page is read once, only to fingerprint it for Keep mine. It is not saved.
+  assertEquals(
+    pageCalls(seen).map((call) => call.url),
+    [PAGE_URL],
+  );
+  const asked = rpcCalls(seen).find((call) => call.url.endsWith('/recipes_ask_replace'));
+  const hash = (asked?.body as { page_hash?: unknown } | null)?.page_hash;
+  assertEquals(typeof hash === 'string' && /^[0-9a-f]{64}$/.test(hash), true);
 });
 
 Deno.test('a new-style key goes on the apikey header only, and never to a page', async () => {
