@@ -4,10 +4,12 @@
 // (apps/web/lib/corrections/fix-reading.ts and line-sheet.ts), and a test in
 // apps/web compares the two. No I/O.
 
+import { componentParts } from '../ingredients/component';
 import { buildLineText } from '../ingredients/line-text';
+import { buildCatalogIndex, matchLineItem, type CatalogEntry } from '../ingredients/match';
 import { buildParserReading, type ParserReading } from '../ingredients/reading';
 import { parseIngredientLine } from '../ingredients/parse';
-import { reviewReasonsWithMatch } from '../ingredients/rows';
+import { reviewReasonsWithMatch, toRecipeIngredientRows } from '../ingredients/rows';
 import { UNIT_TABLE } from '../ingredients/units';
 import { cleanUntrusted } from './untrusted';
 import { PARSER_VERSION } from '../ingredients/version';
@@ -258,5 +260,260 @@ export function buildFixPayload(
     correction: buildFixContext(line),
     original_text: originalText,
     item: parseIngredientLine(originalText).item,
+  };
+}
+
+// Not an ingredient, split, and create ingredient ------------------------
+
+/** Limits of the three other write tools. They match the app's forms. */
+export const EDIT_LIMITS = {
+  /** Lines, splits, or ingredients per call. */
+  perCall: 50,
+  /** A split line has at least this many parts, and at most the second. */
+  partsMin: 2,
+  partsMax: 4,
+  /** A part is a line of the recipe, as in the Fix line sheet. */
+  partChars: 300,
+  /** A catalog name or alias, as in the New ingredient form. */
+  nameChars: 100,
+  aliases: 10,
+} as const;
+
+/** Labels of the `food_group`, `shelf_life_class`, and `grocery_buy_as` enums. */
+export const FOOD_GROUP_VALUES = [
+  'vegetable',
+  'fruit',
+  'grain',
+  'protein',
+  'dairy',
+  'legume',
+  'nut_seed',
+  'fat_oil',
+  'herb_spice',
+  'sweetener',
+  'condiment',
+  'beverage',
+  'other',
+] as const;
+export const SHELF_LIFE_VALUES = ['staple', 'long_life', 'perishable'] as const;
+export const BUY_AS_VALUES = ['pantry', 'whole', 'measured'] as const;
+
+// eslint-disable-next-line no-control-regex
+const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
+
+function checkedKeys(args: Args, allowed: readonly string[], what: string): void {
+  for (const key of Object.keys(args)) {
+    if (!allowed.includes(key)) throw new FixInputError(`unknown ${what}: ${key.slice(0, 40)}`);
+  }
+}
+
+function oneList(args: Args, key: string): unknown[] {
+  const list = args[key];
+  if (!Array.isArray(list) || list.length === 0) throw new FixInputError(`${key} must be a list`);
+  if (list.length > EDIT_LIMITS.perCall) {
+    throw new FixInputError(`send at most ${EDIT_LIMITS.perCall} in ${key} per call`);
+  }
+  return list;
+}
+
+function asObject(raw: unknown, what: string): Args {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+    throw new FixInputError(`each ${what} must be an object`);
+  }
+  return raw as Args;
+}
+
+function lineIdOf(raw: unknown): string {
+  if (typeof raw !== 'string' || !UUID.test(raw))
+    throw new FixInputError('line_id must be a line id');
+  return raw.toLowerCase();
+}
+
+/** Check the `line_ids` argument of `mark_not_ingredient`: one to fifty lines, each once. */
+export function parseMarkLines(args: Args): string[] {
+  checkedKeys(args, ['line_ids'], 'argument');
+  const ids = oneList(args, 'line_ids').map(lineIdOf);
+  if (new Set(ids).size !== ids.length) throw new FixInputError('each line may appear once');
+  return ids;
+}
+
+/** One split: a To fix line, and the 2 to 4 lines that replace it. */
+export interface SplitRequest {
+  lineId: string;
+  parts: string[];
+}
+
+/**
+ * Check the `splits` argument of `split_lines`. Each part is a line of the
+ * recipe: trimmed, 1 to 300 characters, on one line, as `splitSheetAction`
+ * requires.
+ */
+export function parseSplits(args: Args): SplitRequest[] {
+  checkedKeys(args, ['splits'], 'argument');
+  const splits = oneList(args, 'splits').map((raw): SplitRequest => {
+    const one = asObject(raw, 'split');
+    checkedKeys(one, ['line_id', 'parts'], 'split field');
+    const parts = one['parts'];
+    if (
+      !Array.isArray(parts) ||
+      parts.length < EDIT_LIMITS.partsMin ||
+      parts.length > EDIT_LIMITS.partsMax
+    ) {
+      throw new FixInputError(
+        `parts must be ${EDIT_LIMITS.partsMin} to ${EDIT_LIMITS.partsMax} lines of text`,
+      );
+    }
+    const texts = parts.map((part) => {
+      if (typeof part !== 'string') throw new FixInputError('each part must be text');
+      const trimmed = part.trim();
+      if (trimmed === '') throw new FixInputError('write every part, one ingredient each');
+      if ([...trimmed].length > EDIT_LIMITS.partChars) {
+        throw new FixInputError(`a part must be at most ${EDIT_LIMITS.partChars} characters`);
+      }
+      if (CONTROL.test(trimmed)) throw new FixInputError('a part must be one line of plain text');
+      return trimmed;
+    });
+    return { lineId: lineIdOf(one['line_id']), parts: texts };
+  });
+  const seen = new Set<string>();
+  for (const split of splits) {
+    if (seen.has(split.lineId)) throw new FixInputError('each line may appear once');
+    seen.add(split.lineId);
+  }
+  return splits;
+}
+
+/** A row for `split_ingredient_lines`: the keys the function reads. */
+export interface SplitPartRow {
+  original_text: string;
+  quantity: number | null;
+  quantity_max: number | null;
+  unit: string | null;
+  canonical_ingredient_id: string | null;
+  note: string | null;
+  needs_review: boolean;
+  item: string | null;
+  flag_only_unmatched: boolean;
+}
+
+/** The catalog and the part names of a recipe, for reading split parts. */
+export interface SplitContext {
+  catalog: readonly CatalogEntry[];
+  /** Section headings of the recipe's lines, for "all of the sauce" lines. */
+  sectionNames: readonly string[];
+}
+
+/**
+ * Read each part as the recipe editor does (the parser, then the catalog),
+ * so a split line is saved as the app's split saves it. A part that reads
+ * as a section heading is refused: it is not a line.
+ */
+export function readSplitParts(
+  parts: readonly string[],
+  section: string | null,
+  context: SplitContext,
+): SplitPartRow[] {
+  const index = buildCatalogIndex(context.catalog);
+  const known = componentParts({ sectionNames: context.sectionNames });
+  return parts.map((text) => {
+    const parsed = parseIngredientLine(text);
+    if (parsed.isSectionHeader) {
+      throw new FixInputError('a part reads as a section heading; write an ingredient line');
+    }
+    const match =
+      parsed.item === null
+        ? { id: null, method: 'none' as const }
+        : matchLineItem(parsed.item, index);
+    const [row] = toRecipeIngredientRows([{ ...parsed, section }], [match], known);
+    if (row === undefined) throw new FixInputError('a part could not be read');
+    return {
+      original_text: row.original_text,
+      quantity: row.quantity,
+      quantity_max: row.quantity_max,
+      unit: row.unit,
+      canonical_ingredient_id: row.canonical_ingredient_id,
+      note: row.note,
+      needs_review: row.needs_review,
+      item: row.item,
+      flag_only_unmatched: row.flag_only_unmatched,
+    };
+  });
+}
+
+/** One catalog ingredient to add. Names are lowercase with single spaces. */
+export interface NewIngredient {
+  name: string;
+  foodGroup: (typeof FOOD_GROUP_VALUES)[number] | null;
+  shelfLife: (typeof SHELF_LIFE_VALUES)[number] | null;
+  buyAs: (typeof BUY_AS_VALUES)[number] | null;
+  aliases: string[];
+}
+
+function catalogName(raw: unknown, what: string): string {
+  if (typeof raw !== 'string') throw new FixInputError(`${what} must be text`);
+  const name = normalizeName(raw);
+  if (name === '') throw new FixInputError(`${what} must not be blank`);
+  if ([...name].length > EDIT_LIMITS.nameChars) {
+    throw new FixInputError(`${what} must be at most ${EDIT_LIMITS.nameChars} characters`);
+  }
+  if (CONTROL.test(name)) throw new FixInputError(`${what} must use letters and numbers only`);
+  return name;
+}
+
+function choice<T extends string>(value: unknown, values: readonly T[], what: string): T | null {
+  if (value === undefined || value === null || value === '') return null;
+  if (typeof value !== 'string' || !(values as readonly string[]).includes(value)) {
+    throw new FixInputError(`${what} must be one of: ${values.join(', ')}`);
+  }
+  return value as T;
+}
+
+/**
+ * Check the `ingredients` argument of `create_ingredients`, with the rules of
+ * the New ingredient form (`createIngredientAction`): a lowercase name of 1
+ * to 100 characters, a food group, how long it keeps, and, as in the grocery
+ * review, how it is bought. Aliases are optional. Every name and alias is
+ * used once across the call.
+ */
+export function parseNewIngredients(args: Args): NewIngredient[] {
+  checkedKeys(args, ['ingredients'], 'argument');
+  const made = oneList(args, 'ingredients').map((raw): NewIngredient => {
+    const one = asObject(raw, 'ingredient');
+    checkedKeys(one, ['name', 'food_group', 'shelf_life', 'buy_as', 'aliases'], 'ingredient field');
+    const name = catalogName(one['name'], 'name');
+    const rawAliases = one['aliases'];
+    if (rawAliases !== undefined && !Array.isArray(rawAliases)) {
+      throw new FixInputError('aliases must be a list');
+    }
+    if ((rawAliases?.length ?? 0) > EDIT_LIMITS.aliases) {
+      throw new FixInputError(`give at most ${EDIT_LIMITS.aliases} aliases`);
+    }
+    const aliases = [...new Set((rawAliases ?? []).map((a) => catalogName(a, 'an alias')))];
+    if (aliases.includes(name)) throw new FixInputError('an alias must differ from the name');
+    return {
+      name,
+      foodGroup: choice(one['food_group'], FOOD_GROUP_VALUES, 'food_group'),
+      shelfLife: choice(one['shelf_life'], SHELF_LIFE_VALUES, 'shelf_life'),
+      buyAs: choice(one['buy_as'], BUY_AS_VALUES, 'buy_as'),
+      aliases,
+    };
+  });
+  const seen = new Set<string>();
+  for (const word of made.flatMap((m) => [m.name, ...m.aliases])) {
+    if (seen.has(word))
+      throw new FixInputError(`"${word.slice(0, 40)}" is used twice in this call`);
+    seen.add(word);
+  }
+  return made;
+}
+
+/** The argument of `create_catalog_ingredients`. */
+export function newIngredientPayload(item: NewIngredient): Record<string, unknown> {
+  return {
+    name: item.name,
+    ...(item.foodGroup === null ? {} : { food_group: item.foodGroup }),
+    ...(item.shelfLife === null ? {} : { shelf_life_class: item.shelfLife }),
+    ...(item.buyAs === null ? {} : { buy_as: item.buyAs }),
+    aliases: item.aliases,
   };
 }
