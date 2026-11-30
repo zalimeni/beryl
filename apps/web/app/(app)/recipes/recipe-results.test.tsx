@@ -165,3 +165,17 @@ describe('the review marker', () => {
     expect(markup.match(/need a check/g)).toHaveLength(1);
   });
 });
+
+describe('the empty list', () => {
+  it.each([
+    ['no filters', {}, 'No recipes in the book yet.'],
+    ['a search with no match', { q: 'zzz' }, 'No recipes match these filters.'],
+  ])('with %s, shows the right note and an add link', async (_label, params, note) => {
+    data.items = [];
+    const { prelude } = await prerender(await RecipeResults({ filters: parseFilters(params) }));
+    const markup = await new Response(prelude).text();
+    expect(markup).toContain(note);
+    expect(markup).toContain('href="/recipes/new"');
+    expect(markup).not.toContain('Select');
+  });
+});
