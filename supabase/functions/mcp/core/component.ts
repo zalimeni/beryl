@@ -9,11 +9,14 @@ import { normalizeUnit } from './units.ts';
  * "1 portion of the dressing from above", "pastry (see below)". Nothing
  * there is bought, so the grocery review leaves them out. Pure.
  *
- * A line counts only when it reads as a reference (a "the" in front, a
- * "from above" or "(see below)" behind, or "reserved"/"prepared" in front)
- * AND what it refers to is a part of this recipe: a section heading ("For
- * the sauce"), or the title of a component recipe that the method names.
- * "1 jar pasta sauce" is no reference, so it is still bought.
+ * A line counts only when it refers to a part of this recipe: a section
+ * heading ("For the sauce"), or the title of a component recipe that the
+ * method names. A heading needs a signal that the line is a reference: a
+ * "the" in front, a "from above" or "(see below)" behind, "reserved" or
+ * "prepared" in front, or a trailing "ingredients" or "mixture" ("sauce
+ * ingredients"). A component recipe title may also be named bare ("1 portion
+ * chimichurri"), but never after a unit. "1 jar pasta sauce" is no reference,
+ * so it is still bought.
  */
 
 /** What a recipe offers as parts. Build it with `componentParts`. */
@@ -84,12 +87,13 @@ const TRAILING_MARKER =
   /[\s,(-]*\(?\s*(?:(?:from|see|as|made|prepared|listed|given|in)\s+)?(?:the\s+)?(?:above|below|earlier|recipe|method|steps?)\s*\)?\s*$/i;
 
 /**
- * "the sauce mixture", "the dry ingredients": a trailing word that says "the parts made here".
- * Stripped only after a leader ("the", "your", "reserved"), and only when the whole words
- * found nothing, so a heading such as "Spice mix" still matches as written. Bare "mix" is no
- * marker: "cake mix" and "trail mix" are bought.
+ * "sauce ingredients", "the sauce mixture": a trailing word that says "the parts made here".
+ * Stripped only when the whole words found nothing, so a heading such as "Dry ingredients"
+ * still matches as written. It counts with or without a leader, since nobody buys "sauce
+ * ingredients" or "cake mixture". Bare "mix" is no marker: it is a real product word ("cake
+ * mix", "trail mix"), so "mix" needs a leader and a heading of its own ("the spice mix").
  */
-const TRAILING_PARTS = /\s+(?:mixture|ingredients)\s*$/;
+const TRAILING_PARTS = /\s+(mixture|ingredients)\s*$/;
 
 /** "the above" with nothing else: the part listed just before this line. */
 const ABOVE = /\babove\s*\)?\s*$/;
@@ -171,14 +175,14 @@ export function findComponent(
   text = text.replace(TRAILING_MARKER, '');
   text = text.replace(/\([^)]*\)/g, ' ').split(',')[0] as string;
   const all = text.split(/\s+/).filter(Boolean);
-  const stripped = TRAILING_PARTS.test(text)
-    ? text.replace(TRAILING_PARTS, '').split(/\s+/).filter(Boolean)
-    : null;
+  const suffix = TRAILING_PARTS.exec(text)?.[1] ?? null;
+  const stripped =
+    suffix === null ? null : text.replace(TRAILING_PARTS, '').split(/\s+/).filter(Boolean);
   if (above && parts.names.size > 0 && all.every(isFiller)) {
     return nearestBefore(parts, section);
   }
 
-  const lookup = (words: string[], bare: boolean): string | null => {
+  const lookup = (words: string[], bare: boolean, trailing: boolean): string | null => {
     let led = false;
     while (words.length > 1 && LEADERS.has(words[0] as string)) {
       words.shift();
@@ -187,7 +191,7 @@ export function findComponent(
     const key = normalizePart(words.join(' '));
     if (!key) return null;
     const named = parts.names.get(key);
-    if (named !== undefined && (led || marked)) return named;
+    if (named !== undefined && (led || marked || trailing)) return named;
     // A component recipe may be named bare ("1 portion chimichurri"). Only
     // counts, portion words and "of" may stand before it, never a unit:
     // "1 jar pasta sauce" is shop-bought sauce, not the recipe "pasta sauce".
@@ -195,11 +199,17 @@ export function findComponent(
     if (title !== undefined && (led || marked || bare)) return title;
     return null;
   };
-  const read = (words: string[]): string | null =>
-    lookup(stripAmount([...words], true), false) ?? lookup(stripAmount([...words], false), true);
-  // The words as written first. Then without a trailing "mixture" or "ingredients",
-  // which counts only behind a leader or a "from above".
-  return read(all) ?? (stripped === null ? null : read(stripped));
+  const read = (words: string[], trailing: boolean): string | null =>
+    lookup(stripAmount([...words], true), false, trailing) ??
+    lookup(stripAmount([...words], false), true, trailing);
+  // The words as written first. Then without a trailing "mixture" or "ingredients".
+  // "mixture" may also stand for a heading that says "mix": "the spice mixture" is "Spice mix".
+  if (stripped === null) return read(all, false);
+  return (
+    read(all, false) ??
+    read(stripped, true) ??
+    (suffix === 'mixture' ? read([...stripped, 'mix'], true) : null)
+  );
 }
 
 /** The heading before `section` in the recipe's order; the last heading when it is unknown. */
