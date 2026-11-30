@@ -8,15 +8,16 @@ Claude reads Beryl's data through the connector. Some of that data was written b
 
 ## Untrusted text in Beryl
 
-| Text                          | Where it comes from                                    | Stored in                                             |
-| ----------------------------- | ------------------------------------------------------ | ----------------------------------------------------- |
-| Recipe title, notes, steps    | URL import, Paprika import, or a person in the editor  | `recipes.title`, `recipes.notes`, `recipes.steps`     |
-| Source name and address       | URL import or Paprika import                           | `recipes.source_name`, `recipes.source_url`           |
-| Ingredient lines and sections | Imports or the editor                                  | `recipe_ingredients.original_text`, `section`, `item` |
-| Tags                          | Paprika import or the editor. Cleaned by the tag rules | `recipes.tags`                                        |
-| Ingredient catalog names      | The starter catalog, or a person fixing a line         | `canonical_ingredients.name`                          |
-| Grocery item names            | The Reminders sync Shortcut, or a person               | grocery tables. No connector tool returns them yet.   |
-| Captured posts                | The capture inbox, not built yet                       | None yet                                              |
+| Text                          | Where it comes from                                    | Stored in                                                                |
+| ----------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------ |
+| Recipe title, notes, steps    | URL import, Paprika import, or a person in the editor  | `recipes.title`, `recipes.notes`, `recipes.steps`                        |
+| Source name and address       | URL import or Paprika import                           | `recipes.source_name`, `recipes.source_url`                              |
+| Ingredient lines and sections | Imports or the editor                                  | `recipe_ingredients.original_text`, `section`, `item`                    |
+| Tags                          | Paprika import or the editor. Cleaned by the tag rules | `recipes.tags`                                                           |
+| Ingredient catalog names      | The starter catalog, or a person fixing a line         | `canonical_ingredients.name`                                             |
+| Grocery item names            | The Reminders sync Shortcut, or a person               | grocery tables. No connector tool returns them yet.                      |
+| Captured posts                | The capture inbox, not built yet                       | None yet                                                                 |
+| Feedback and shared fixes     | The feedback button, or a shared import fix            | `feedback.body`, `feedback.payload`. No connector tool returns them yet. |
 
 Beryl does not yet record whether a recipe came from a person or an import (a #63 scope item). Until it does, the connector treats every stored free-text field as untrusted, even text a household member typed.
 
@@ -90,6 +91,7 @@ These parts of #63 remain open:
 - The other write tools, and their small blast radius (no deletes, no bulk changes, suggestions queue, per-call limits). See #27 and #28. `fix_lines` follows these rules: no deletes, 50 per call.
 - An audit of agent writes (`agent_actions`, and a `source` column), which #27 plans.
 - The capture inbox and its recipe-only tool.
+- Feedback. The feedback text and the payloads of shared import fixes (original line text and the fixed reading) are untrusted. If a connector tool ever reads feedback, it must return that text inside `untrusted`.
 - A review of this threat model by a person.
 
 ## Residual risk
