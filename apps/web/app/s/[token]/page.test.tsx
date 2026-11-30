@@ -44,7 +44,7 @@ describe('the shared recipe page', () => {
   it('draws all recipe text as plain text', async () => {
     load.mockResolvedValue(recipe);
     const html = await render();
-    expect(html).not.toMatch(/<(script|img|b|i|u)[ >]/);
+    expect(html).not.toMatch(/<(script|img|b|i|u)[\s>/]/i);
     expect(html).toContain('&lt;script&gt;');
     expect(html).toContain('Family &lt;i&gt;note&lt;/i&gt;');
   });

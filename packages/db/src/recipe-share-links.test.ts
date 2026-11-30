@@ -64,7 +64,7 @@ async function lookup(token: string | null, ip: string | null = '203.0.113.9') {
     db,
     anon,
     'select public.shared_recipe($1, $2) as r',
-    [token, ip],
+    [token === null ? null : sha(token), ip],
   );
   return rows[0]!.r;
 }
@@ -238,9 +238,17 @@ describe('no oracle', () => {
 });
 
 describe('rate limit', () => {
-  it('refuses a client after 30 failures, valid token included', async () => {
+  const rawLookup = async (hash: string | null, ip: string | null) =>
+    (
+      await queryAs<{ r: unknown }>(db, anon, 'select public.shared_recipe($1, $2) as r', [
+        hash,
+        ip,
+      ])
+    ).rows[0]!.r;
+
+  it('refuses a client after 20 failures, valid token included', async () => {
     await share(user(ids.admin), TOKEN);
-    for (let i = 0; i < 30; i += 1) expect(await lookup(`nope${i}`, '192.0.2.1')).toBeNull();
+    for (let i = 0; i < 20; i += 1) expect(await lookup(`nope${i}`, '192.0.2.1')).toBeNull();
     expect(await lookup(TOKEN, '192.0.2.1')).toBeNull();
     // Another client is not affected.
     expect(await lookup(TOKEN, '192.0.2.2')).toMatchObject({ title: 'Shared pie' });
@@ -248,30 +256,64 @@ describe('rate limit', () => {
     const { rows } = await db.query<{ failures: number }>(
       `select failures from public.share_lookup_limits where bucket = 'all'`,
     );
-    expect(rows[0]!.failures).toBe(30);
+    expect(rows[0]!.failures).toBe(20);
   });
 
-  it('refuses everyone after 1000 failures in total', async () => {
+  it('never refuses on the total: a valid token opens, and nothing more is written', async () => {
     await share(user(ids.admin), TOKEN);
     await db.query(
       `insert into public.share_lookup_limits (bucket, window_start, failures)
-       values ('all', now(), 1000)`,
+       values ('all', now(), 10000)`,
     );
-    expect(await lookup(TOKEN, '192.0.2.3')).toBeNull();
+    expect(await lookup(TOKEN, '192.0.2.3')).toMatchObject({ title: 'Shared pie' });
+    expect(await lookup('nope', '192.0.2.3')).toBeNull();
+    const { rows } = await db.query<{ bucket: string; failures: number }>(
+      'select bucket, failures from public.share_lookup_limits',
+    );
+    expect(rows).toEqual([{ bucket: 'all', failures: 10000 }]);
   });
 
   it('starts a new window after an hour', async () => {
     await share(user(ids.admin), TOKEN);
     await db.query(
       `insert into public.share_lookup_limits (bucket, window_start, failures)
-       values ('all', now() - interval '61 minutes', 1000)`,
+       values ('all', now() - interval '61 minutes', 10000)`,
     );
-    expect(await lookup(TOKEN)).toMatchObject({ title: 'Shared pie' });
+    expect(await lookup('nope')).toBeNull();
+    const { rows } = await db.query<{ failures: number }>(
+      `select failures from public.share_lookup_limits where bucket = 'all'`,
+    );
+    expect(rows[0]!.failures).toBe(1);
   });
 
   it('stores no client address', async () => {
     await lookup('nope', '192.0.2.77');
     const { rows } = await db.query('select bucket from public.share_lookup_limits');
     expect(JSON.stringify(rows)).not.toContain('192.0.2.77');
+  });
+
+  it.each([
+    ['one IPv6 /64 is one client', '2001:db8:1:2::1', '2001:db8:1:2:ffff::9', 1],
+    ['different /64s are two', '2001:db8:1:2::1', '2001:db8:1:3::1', 2],
+    ['IPv4 is by /32', '192.0.2.1', '192.0.2.2', 2],
+    ['bad text shares the unknown bucket', 'not an ip', "'; drop", 1],
+    ['null is the unknown bucket too', null, 'x', 1],
+  ])('%s', async (_name, first, second, buckets) => {
+    await lookup('nope', first);
+    await lookup('nope', second);
+    const { rows } = await db.query<{ n: number }>(
+      `select count(*)::int as n from public.share_lookup_limits where bucket <> 'all'`,
+    );
+    expect(rows[0]!.n).toBe(buckets);
+  });
+
+  it('treats a malformed hash as an ordinary counted miss, with no error', async () => {
+    for (const bad of ['short', 'A'.repeat(64), TOKEN, '']) {
+      expect(await rawLookup(bad, '192.0.2.50')).toBeNull();
+    }
+    const { rows } = await db.query<{ failures: number }>(
+      `select failures from public.share_lookup_limits where bucket = 'all'`,
+    );
+    expect(rows[0]!.failures).toBe(4);
   });
 });

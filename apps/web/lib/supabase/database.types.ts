@@ -2004,7 +2004,7 @@ export type Database = {
       shared_recipe: {
         Args: {
           client_ip?: string;
-          token: string;
+          token_hash: string;
         };
         Returns: Json;
       };

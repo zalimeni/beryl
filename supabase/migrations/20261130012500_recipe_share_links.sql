@@ -18,8 +18,8 @@
 --   active link, if any, and adds a new one. This is both "Share" and
 --   "Make a new link".
 -- - revoke_recipe_share_link(): admin or editor. "Stop sharing".
--- - shared_recipe(): the only function anon may run. It returns the
---   allowed fields of one shared recipe, or null.
+-- - shared_recipe(): the only function anon may run. It takes the hash of
+--   a token and returns the allowed fields of one shared recipe, or null.
 --
 -- Errors: 42501 when the caller is not an admin or an editor, P0002 when
 -- the recipe does not exist, 22023 for a malformed hash.
@@ -179,23 +179,32 @@ grant execute on function public.revoke_recipe_share_link(uuid) to authenticated
 -- shared_recipe
 -- ---------------------------------------------------------------------
 
--- The only function anon may run. It gives the same answer, null, for an
--- unknown token, a revoked one, a malformed one, and a refused one, and it
--- takes the same steps for the first three: hash whatever text arrived,
--- look the hash up, count one failure. A refused lookup is refused before
--- the token is looked at, so it says nothing about the token.
+-- The only function anon may run. It takes the SHA-256 hash of the token,
+-- never the token: the web server hashes whatever text arrived, so the
+-- token never reaches the database. It gives the same answer, null, for an
+-- unknown hash, a revoked one, a malformed one (not 64 lowercase hex
+-- characters: an ordinary miss, counted, no error), and a refused one, and
+-- the first three take the same steps: look the hash up, count one failure.
+-- A refused lookup is refused before the hash is looked at.
 --
 -- client_ip is passed in by the web server, from the platform's trusted
 -- header. The publishable key is public, so a caller who talks to the
--- database directly can send any value: the per-client limit is a guard
--- against a careless client, and the total limit is what holds. See
+-- database directly can send any value. The per-client limit is therefore
+-- advisory. Guessing a 256-bit token is not feasible at any rate, so that is
+-- acceptable. The binding per-client limit is a Vercel Firewall rule. See
 -- docs/sharing.md.
 --
--- Limits, per one-hour window: 30 failures per client, 1000 in total. At
--- the limit every lookup is refused, valid or not, and nothing more is
--- written, so the table stays small. A 256-bit token cannot be guessed at
--- this rate; the limits guard load and noise, not the token.
-create function public.shared_recipe(token text, client_ip text default null)
+-- The address is cast to inet (a bad value goes to the 'unknown' bucket),
+-- bucketed by /64 for IPv6 and /32 for IPv4, and stored as a hash (hashed,
+-- not anonymised: a plain SHA-256 of an address can be reversed).
+--
+-- Limits, per one-hour window:
+-- - 20 failures per client bucket. At the limit that client's lookups are
+--   refused, valid or not.
+-- - 10000 counted failures in total. The total NEVER refuses. At the cap the
+--   lookup still runs and returns hits, and no counter row is written, so
+--   the single 'all' row stops being a hot spot and the table cannot grow.
+create function public.shared_recipe(token_hash text, client_ip text default null)
 returns jsonb
 language plpgsql
 volatile
@@ -203,23 +212,33 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_hash text := pg_catalog.encode(
-    pg_catalog.sha256(pg_catalog.convert_to(pg_catalog.left(coalesce(token, ''), 200), 'UTF8')),
-    'hex');
-  v_ip text := 'ip:' || pg_catalog.encode(
-    pg_catalog.sha256(pg_catalog.convert_to(pg_catalog.left(coalesce(client_ip, ''), 100), 'UTF8')),
-    'hex');
+  v_hash text := case when token_hash ~ '^[0-9a-f]{64}$' then token_hash end;
+  v_inet inet;
+  v_bucket text;
+  v_ip text;
   v_now timestamptz := pg_catalog.now();
   v_blocked boolean;
+  v_over_cap boolean;
   v_result jsonb;
 begin
-  select coalesce(pg_catalog.bool_or(
-           (b.bucket = 'all' and b.failures >= 1000)
-           or (b.bucket = v_ip and b.failures >= 30)), false)
-  into v_blocked
-  from public.share_lookup_limits as b
-  where b.bucket in ('all', v_ip)
-    and b.window_start > v_now - interval '1 hour';
+  begin
+    v_inet := pg_catalog.left(coalesce(client_ip, ''), 100)::inet;
+  exception when others then
+    v_inet := null;
+  end;
+  v_bucket := case
+    when v_inet is null then 'unknown'
+    else pg_catalog.host(pg_catalog.network(
+           pg_catalog.set_masklen(v_inet, case pg_catalog.family(v_inet) when 6 then 64 else 32 end)))
+  end;
+  v_ip := 'ip:' || pg_catalog.encode(
+    pg_catalog.sha256(pg_catalog.convert_to(v_bucket, 'UTF8')), 'hex');
+
+  select exists (
+    select 1 from public.share_lookup_limits as b
+    where b.bucket = v_ip and b.failures >= 20
+      and b.window_start > v_now - interval '1 hour')
+  into v_blocked;
   if v_blocked then
     return null;
   end if;
@@ -251,8 +270,16 @@ begin
     return v_result;
   end if;
 
-  -- A failure. Drop stale client rows, then count it for the client and in
-  -- total.
+  -- A miss. Over the total cap, write nothing.
+  select exists (
+    select 1 from public.share_lookup_limits as b
+    where b.bucket = 'all' and b.failures >= 10000
+      and b.window_start > v_now - interval '1 hour')
+  into v_over_cap;
+  if v_over_cap then
+    return null;
+  end if;
+
   delete from public.share_lookup_limits as s
   where s.bucket <> 'all' and s.window_start <= v_now - interval '1 hour';
 
@@ -271,7 +298,7 @@ begin
 end;
 $$;
 comment on function public.shared_recipe(text, text) is
-  'For the public share page. Looks the token up by its SHA-256 hash and returns the shared recipe''s allowed fields: title, source_name, source_url, servings, active_minutes, unattended_minutes, tags, steps, notes, and ingredients [{section, text}]. No ids, no status, no member names. Returns null for an unknown, revoked, or malformed token, and for a refused lookup. Counts failed lookups per client_ip (30 an hour) and in total (1000 an hour) and refuses every lookup at the limit.';
+  'For the public share page. Takes the SHA-256 hex hash of the token (never the token) and returns the shared recipe''s allowed fields: title, source_name, source_url, servings, active_minutes, unattended_minutes, tags, steps, notes, and ingredients [{section, text}]. No ids, no status, no member names. Returns null for an unknown, revoked, or malformed hash, and for a refused lookup. Counts failed lookups per client bucket (20 an hour; the client address is cast to inet and bucketed by /64 or /32) and refuses that client at the limit. The total (10000 an hour) never refuses: over it, lookups still work and no counter is written.';
 
 revoke execute on function public.shared_recipe(text, text)
   from public, authenticated, service_role;

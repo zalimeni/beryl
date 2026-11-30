@@ -1,7 +1,7 @@
 import 'server-only';
 import { createClient } from '@supabase/supabase-js';
 import { getClientEnv } from '../env';
-import { MAX_TOKEN_TEXT } from './token';
+import { hashShareToken, MAX_TOKEN_TEXT } from './token';
 import { parseSharedRecipe, type SharedRecipe } from './shared-recipe';
 
 /**
@@ -26,7 +26,8 @@ export async function loadSharedRecipe(
     },
   );
   const { data, error } = await supabase.rpc('shared_recipe', {
-    token: token.slice(0, MAX_TOKEN_TEXT),
+    // Always the hash of whatever text arrived: the token never reaches the database.
+    token_hash: hashShareToken(token.slice(0, MAX_TOKEN_TEXT)),
     client_ip: clientAddress,
   });
   if (error) {

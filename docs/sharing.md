@@ -26,7 +26,8 @@ The page has no app bar, no tab bar, and no link into the app except a plain "Si
 
 - 32 bytes from the platform's CSPRNG (`crypto.randomBytes`), written as base64url: 43 characters, 256 bits. See `lib/sharing/token.ts`.
 - Never a recipe id, a counter, or anything derived from the recipe.
-- The web server makes the token and sends the database only its SHA-256 hash (64 lowercase hex characters). The token never reaches the database, its logs, or a backup. Lookup is by hash.
+- The web server makes the token and sends the database only its SHA-256 hash (64 lowercase hex characters). This holds for the public lookup too: `loadSharedRecipe` always sends the hash of whatever text arrived, so the token never reaches the database, its logs, or a backup. Lookup is by hash.
+- The token is in the address, so it appears in Vercel's request logs. That is inherent to a link in the path, and only the owner can read those logs.
 - Because only the hash is kept, **a link cannot be shown again**. The new link shows once, after "Share" or "Make a new link", with Copy and, where the browser has one, the phone's share sheet. To send the recipe again, make a new link, which stops the old one.
 
 ## Pieces
@@ -36,7 +37,7 @@ The page has no app bar, no tab bar, and no link into the app except a plain "Si
 | `recipe_share_links`                     | One row per link: hash, recipe, who made it, when, and `revoked_at`. A partial unique index allows one active link per recipe.                |
 | `create_recipe_share_link(recipe, hash)` | Admin or editor. Revokes the active link and adds the new one in one step. Locks the recipe row, so two people sharing at once cannot clash.  |
 | `revoke_recipe_share_link(recipe)`       | Admin or editor. "Stop sharing". Takes effect at once.                                                                                        |
-| `shared_recipe(token, client_ip)`        | The one function `anon` may run. Returns the allowed fields as json, or null.                                                                 |
+| `shared_recipe(token_hash, client_ip)`   | The one function `anon` may run. Takes the token's hash, never the token. Returns the allowed fields as json, or null.                        |
 | `share_lookup_limits`                    | Counters for failed lookups.                                                                                                                  |
 | `/s/[token]`                             | The public page. `apps/web/app/s/[token]/`, outside the `(app)` group. Server rendered, never cached.                                         |
 | `lib/sharing/`                           | Token, client address, reading the answer, the lookup (`queries.ts`), and the make and stop mutations.                                        |
@@ -54,38 +55,51 @@ Two tests guard this. `lib/auth/public-routes.test.ts` fails when the list of pu
 
 An unknown token, a stopped one, a malformed one, and one refused by the rate limit all give the same answer:
 
-- The database returns null for all four. `shared_recipe` hashes whatever text arrived (cut to 200 characters, so a long token cannot cost more), looks the hash up, and counts one failure. A stopped link is not found by the same query that does not find an unknown one, so the steps do not differ.
+- The database returns null for all four. `shared_recipe` takes a hash. Text that is not 64 lowercase hex characters is an ordinary miss: counted, null, no error. A stopped link is not found by the same query that does not find an unknown one, so the steps do not differ. The web server hashes whatever text arrived (cut to 200 characters, so a long token cannot cost more).
 - The page calls `notFound()`. Next sends `404` and `app/s/[token]/not-found.tsx`, a static page: "This link is not available". It names no recipe and says nothing about whether one exists.
 - The page title is the same for everyone.
 
 What is not hidden, and why it does not matter:
 
-- A valid link takes less work than a miss, because a miss writes a counter row. That tells a holder of a valid link nothing new, and a guesser cannot reach a valid token (below).
+- A valid link takes less work than a miss, because a miss writes counter rows (until the total cap). That tells a holder of a valid link nothing new, and a guesser cannot reach a valid token (below).
 - A token with a broken percent escape (`%zz`) gets Next's own plain `500`, before the page runs, as on every route in the app. A valid token is base64url and never contains one, so this says nothing about any recipe.
 - The page's script data repeats the visitor's own token back to them.
 
 ## Scanning resistance and the rate limit
 
-A 256-bit token cannot be guessed. The limit guards load and noise, not the token.
+A 256-bit token cannot be guessed at any rate. The limits guard load and noise, not the token.
 
-`shared_recipe` counts failed lookups in `share_lookup_limits`, in a fixed one-hour window:
+There are two layers. The binding one is outside the database.
 
-- **30 failures per client.** The key is `ip:` and the SHA-256 of the client address. The table holds no address.
-- **1000 failures in total** (the `all` bucket).
-
-At a limit, every lookup is refused, a valid token too, with the same null answer. A refused lookup writes nothing, so the table cannot grow past about 1000 rows an hour, and stale client rows are deleted on the next failure. The counter is in the database, like `capture_rate_limits`, so it holds across Vercel instances. A Vercel firewall rule was not used: it is not in the repo, so it could not be tested or reviewed here. It can be added on top.
+1. **Vercel Firewall rate limit (binding, per client).** The platform sees the real client address, which the database does not. This is an owner step, because firewall rules are not in the repo. See "Owner step" below. A `429` from the firewall does not depend on the token, so it is not an oracle.
+2. **Database counters (advisory, per client).** `shared_recipe` counts failed lookups in `share_lookup_limits`, in a fixed one-hour window:
+   - **20 failures per client bucket.** At that limit this client's lookups are refused, a valid token too, with the same null answer. A refused lookup writes nothing.
+   - **10000 counted failures in total** (the `all` bucket). The total **never refuses**. At the cap the lookup still runs and returns hits, and no counter row is written, so the single `all` row stops being a write hot spot and the table cannot grow past the cap. The counter is in the database, like `capture_rate_limits`, so it holds across Vercel instances. Stale client rows are deleted on the next counted failure.
 
 ### Where the client address comes from, and what is trusted
 
 The Next server reads the address from `x-vercel-forwarded-for`, which Vercel sets and which replaces any value the visitor sent. It falls back to `x-real-ip` and `x-forwarded-for` for a local run, and to one shared bucket (`unknown`) when there is none. The server passes it to the RPC. See `lib/sharing/client-ip.ts`.
 
+In the database the value is cast to `inet`. A value that does not cast goes to the `unknown` bucket. IPv6 is bucketed by /64 and IPv4 by /32, so one household's range is one client. The bucket key is `ip:` and the SHA-256 of the bucket address. It is hashed, not anonymised: a plain hash of an address can be reversed by trying every address. No secret is used to key it.
+
 The trust assumptions:
 
-1. The RPC is granted to `anon`, and the publishable key is public. Anyone can call `shared_recipe` directly, with any `client_ip`. So the per-client limit is not a security boundary. It can be dodged by sending different addresses, or used to lock out one address by sending someone else's. It is a guard against a careless client and a first line against noise.
-2. The total limit is the one that holds, because it does not depend on the address. The cost is that a person who calls the RPC directly can use up the total in an hour, and then all share links refuse lookups until the window ends. The household's own use of the app is not affected. The limit is high enough that a real visitor with a mistyped link never reaches it.
-3. The server's call uses the publishable key only and ignores the visitor's cookies, so a signed-in member's session is never sent. A signed-in member and a stranger are treated the same.
+1. **Direct callers can spoof `client_ip`.** The RPC is granted to `anon`, and the publishable key is public. Anyone can call `shared_recipe` directly with any address. So the per-client limit in the database is advisory: it can be dodged by sending different addresses, or used to fill one address's bucket by sending someone else's. This is acceptable because guessing a 256-bit token is infeasible. The binding per-client limit is the Vercel Firewall rule.
+2. **The total cannot lock anyone out.** Because the total never refuses, a direct caller cannot stop share links from opening. The worst case is that the counters stop recording for the rest of the hour.
+3. **No session is sent.** The server's call uses the publishable key only and ignores the visitor's cookies, so a signed-in member and a stranger are treated the same.
 
 An alternative was a secret key on the server and an RPC for `service_role` only, which would make the address trustworthy. The web app has no secret key by design (see [Configuration](configuration.md)), so this was not done.
+
+### Owner step: the Vercel Firewall rule
+
+Set this once, in the Vercel dashboard. Check that the plan supports rate-limit rules first.
+
+1. Open Vercel, then the `beryl` project, then Firewall, then add a Custom rule.
+2. Condition: request path starts with `/s/`.
+3. Action: Rate limit, by IP, fixed window, 60 requests per minute. When the limit is passed: Deny (`429`).
+4. Save and publish the change.
+
+A member opening a link a few times is far below 60 a minute.
 
 ## Revoke at once
 
