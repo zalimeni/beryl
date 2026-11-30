@@ -117,6 +117,29 @@ export type Database = {
         };
         Relationships: [];
       };
+      connector_usage: {
+        Row: {
+          last_used_at: string;
+          user_id: string;
+        };
+        Insert: {
+          last_used_at: string;
+          user_id: string;
+        };
+        Update: {
+          last_used_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'connector_usage_user_fkey';
+            columns: ['user_id'];
+            isOneToOne: true;
+            referencedRelation: 'users';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       cooked_meals: {
         Row: {
           cooked_on: string;
@@ -1613,6 +1636,8 @@ export type Database = {
       };
       can_claim_first_admin: { Args: never; Returns: boolean };
       claim_first_admin: { Args: never; Returns: undefined };
+      connector_status: { Args: never; Returns: string };
+      connector_touch: { Args: never; Returns: undefined };
       correction_context_reasons: {
         Args: {
           correction: Json;

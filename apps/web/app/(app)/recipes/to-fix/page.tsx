@@ -4,6 +4,7 @@ import { FixWithClaude } from '../../../../components/fix-with-claude/fix-with-c
 import { Page } from '../../../../components/ui/page';
 import { SkeletonCards } from '../../../../components/ui/skeleton';
 import { requireRole } from '../../../../lib/auth/session';
+import { loadConnectorLastUsed } from '../../../../lib/connector/queries';
 import { readImportParams, type SearchParamsInput } from '../../../../lib/import/params';
 import { TO_FIX_ID } from '../../../../lib/nav/redirects';
 import { RECIPE_EDITOR_ROLES } from '../../../../lib/recipes/access';
@@ -28,7 +29,11 @@ export default async function ToFixPage({
 }) {
   // Convenience check. The actions check the role again, and row-level
   // security guards the data.
-  const [, params] = await Promise.all([requireRole(RECIPE_EDITOR_ROLES), searchParams]);
+  const [, params, connectorLastUsed] = await Promise.all([
+    requireRole(RECIPE_EDITOR_ROLES),
+    searchParams,
+    loadConnectorLastUsed(),
+  ]);
   const { pinnedRecipeId, onlyRecipeId, limit } = readImportParams(params);
 
   return (
@@ -43,7 +48,7 @@ export default async function ToFixPage({
       />
       <section id={TO_FIX_ID} aria-labelledby="to-fix-heading" className="to-fix">
         <h2 id="to-fix-heading">To fix</h2>
-        <FixWithClaude />
+        <FixWithClaude connectorLastUsedAt={connectorLastUsed} />
         <Suspense fallback={<SkeletonCards count={2} lines={3} />}>
           <ToFixSection limit={limit} pinnedRecipeId={pinnedRecipeId} onlyRecipeId={onlyRecipeId} />
         </Suspense>
