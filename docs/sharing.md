@@ -69,12 +69,11 @@ What is not hidden, and why it does not matter:
 
 A 256-bit token cannot be guessed at any rate. The limits guard load and noise, not the token.
 
-There are two layers. The binding one is outside the database.
+The project is on the Vercel Hobby plan, which has no custom rate-limit rules (owner, 30 Nov). The only limit is in the database, and it is advisory (see the trust assumptions below). This is accepted: guessing a 256-bit token is infeasible at any rate, so the limit guards only against abuse and log noise. Vercel's automatic platform protection applies to all plans.
 
-1. **Vercel Firewall rate limit (binding, per client).** The platform sees the real client address, which the database does not. This is an owner step, because firewall rules are not in the repo. See "Owner step" below. A `429` from the firewall does not depend on the token, so it is not an oracle.
-2. **Database counters (advisory, per client).** `shared_recipe` counts failed lookups in `share_lookup_limits`, in a fixed one-hour window:
-   - **20 failures per client bucket.** At that limit this client's lookups are refused, a valid token too, with the same null answer. A refused lookup writes nothing.
-   - **10000 counted failures in total** (the `all` bucket). The total **never refuses**. At the cap the lookup still runs and returns hits, and no counter row is written, so the single `all` row stops being a write hot spot and the table cannot grow past the cap. The counter is in the database, like `capture_rate_limits`, so it holds across Vercel instances. Stale client rows are deleted on the next counted failure.
+- **Database counters (advisory, per client).** `shared_recipe` counts failed lookups in `share_lookup_limits`, in a fixed one-hour window:
+  - **20 failures per client bucket.** At that limit this client's lookups are refused, a valid token too, with the same null answer. A refused lookup writes nothing.
+  - **10000 counted failures in total** (the `all` bucket). The total **never refuses**. At the cap the lookup still runs and returns hits, and no counter row is written, so the single `all` row stops being a write hot spot and the table cannot grow past the cap. The counter is in the database, like `capture_rate_limits`, so it holds across Vercel instances. Stale client rows are deleted on the next counted failure.
 
 ### Where the client address comes from, and what is trusted
 
@@ -84,15 +83,15 @@ In the database the value is cast to `inet`. A value that does not cast goes to 
 
 The trust assumptions:
 
-1. **Direct callers can spoof `client_ip`.** The RPC is granted to `anon`, and the publishable key is public. Anyone can call `shared_recipe` directly with any address. So the per-client limit in the database is advisory: it can be dodged by sending different addresses, or used to fill one address's bucket by sending someone else's. This is acceptable because guessing a 256-bit token is infeasible. The binding per-client limit is the Vercel Firewall rule.
+1. **Direct callers can spoof `client_ip`.** The RPC is granted to `anon`, and the publishable key is public. Anyone can call `shared_recipe` directly with any address. So the per-client limit in the database is advisory: it can be dodged by sending different addresses, or used to fill one address's bucket by sending someone else's. This is acceptable because guessing a 256-bit token is infeasible. On a plan with Vercel Firewall rate limits, a rule on `/s/*` can make the per-client limit binding (see below).
 2. **The total cannot lock anyone out.** Because the total never refuses, a direct caller cannot stop share links from opening. The worst case is that the counters stop recording for the rest of the hour.
 3. **No session is sent.** The server's call uses the publishable key only and ignores the visitor's cookies, so a signed-in member and a stranger are treated the same.
 
 An alternative was a secret key on the server and an RPC for `service_role` only, which would make the address trustworthy. The web app has no secret key by design (see [Configuration](configuration.md)), so this was not done.
 
-### Owner step: the Vercel Firewall rule
+### Optional: a Vercel Firewall rule
 
-Set this once, in the Vercel dashboard. Check that the plan supports rate-limit rules first.
+Not set today: the Hobby plan has no custom rate-limit rules. On a plan that has them, set this once in the Vercel dashboard.
 
 1. Open Vercel, then the `beryl` project, then Firewall, then add a Custom rule.
 2. Condition: request path starts with `/s/`.
