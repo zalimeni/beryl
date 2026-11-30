@@ -68,6 +68,22 @@ function CompactRow({ recipe, selecting }: { recipe: RecipeListItem; selecting: 
   );
 }
 
+/**
+ * The panel for an empty list. `filtered` is a search or filter with no match,
+ * and not filtered is a household with no recipes at all.
+ */
+export function EmptyList({ filtered }: { filtered: boolean }) {
+  return (
+    <div className="empty" role="status">
+      {filtered ? <LogoBust size={120} /> : <CookPicture pose="book" size={120} />}
+      <p>{filtered ? 'No recipes match these filters.' : 'No recipes in the book yet.'}</p>
+      <Link href="/recipes/new" className="btn btn-dashed">
+        Add recipe
+      </Link>
+    </div>
+  );
+}
+
 /** Enter or leave select mode. The filters and the page size stay. */
 function SelectToggle({ filters }: { filters: RecipeFilters }) {
   return (
@@ -130,13 +146,7 @@ export async function RecipeResults({ filters }: { filters: RecipeFilters }) {
     <>
       {items.length > 0 ? <SelectToggle filters={filters} /> : null}
       {items.length === 0 ? (
-        <div className="empty" role="status">
-          {filtered ? <LogoBust size={120} /> : <CookPicture pose="book" size={120} />}
-          <p>{filtered ? 'No recipes match these filters.' : 'No recipes in the book yet.'}</p>
-          <Link href="/recipes/new" className="btn btn-dashed">
-            Add recipe
-          </Link>
-        </div>
+        <EmptyList filtered={filtered} />
       ) : (
         <BulkStatusForm selecting={filters.select}>
           {density === 'compact' ? (
