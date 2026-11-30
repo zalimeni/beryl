@@ -256,7 +256,7 @@ const CALL_TO_ACTION =
   /\b(?:comment|dm me|follow|be sure to|don'?t forget|save (?:this|it|for)|share (?:this|with)|link in (?:my )?bio|tag (?:a|your)|subscribe|giveaway)\b/i;
 const HOOK_START =
   /^(?:you (?:need|have to|must|won'?t)|this is|these are|try this|wait for it|pov|obsessed|trust me|stop|omg|wow|who knew|did you|i (?:can'?t|could|never|just|finally)|so good|my (?:go-?to|favou?rite))\b/i;
-const QUESTION_VERBS = 'try|eat|make|cook|love|like|want|bake|crave';
+const QUESTION_VERBS = ['try', 'eat', 'make', 'cook', 'like', 'want', 'bake'].join('|');
 const QUESTION_TRY = new RegExp(
   `^(?:would|will|do|did)\\s+you\\s+(?:${QUESTION_VERBS})\\s+(?:to\\s+(?:try|eat|make)\\s+)?(?:these|this|those|my|some|a|an)\\s+(.{3,60}?)\\s*\\??$`,
   'i',
