@@ -4,7 +4,7 @@ import { createClient } from '../supabase/server';
 /**
  * When the signed-in person last used the Claude connector: an ISO time, or
  * null for never. Undefined when the lookup failed, so a page can say less
- * rather than say "not connected" wrongly. Logs the error code only.
+ * rather than claim anything. Logs the error code only.
  */
 export async function loadConnectorLastUsed(): Promise<string | null | undefined> {
   const supabase = await createClient();
