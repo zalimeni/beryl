@@ -6,10 +6,10 @@ import type { Database } from '../supabase/database.types';
 import type { RecipeIngredientRow, RecipeRow } from './types';
 import { createRecipesClient } from './db';
 import {
-  rolesFor,
   searchPatterns,
   statusesFor,
   tagArrayElement,
+  timeLimit,
   type RecipeFilters,
 } from './filters';
 
@@ -47,7 +47,7 @@ const LIST_COLUMNS =
 const MAX_ROWS_PER_REQUEST = 1000;
 
 /**
- * List recipes, by title, then by id, so the order is total and
+ * List recipes, by the chosen sort (title by default, or the date added), then by id, so the order is total and
  * a longer page starts with the shorter one. It reads the `recipe_list`
  * view, which carries the flagged-line marker and runs with the caller's
  * rights, so row-level security applies. A search matches the view's
@@ -63,8 +63,13 @@ export async function listRecipes(filters: RecipeFilters): Promise<RecipeList> {
   while (rows.length < wanted) {
     const from = rows.length;
     const to = Math.min(wanted, from + MAX_ROWS_PER_REQUEST) - 1;
-    const { data, error } = await listQuery(supabase, filters)
-      .order('title')
+    const query = listQuery(supabase, filters);
+    // Every order ends with the id, so it is total.
+    const ordered =
+      filters.sort === 'title'
+        ? query.order('title')
+        : query.order('created_at', { ascending: filters.sort === 'oldest' });
+    const { data, error } = await ordered
       .order('id')
       .range(from, to)
       // `recipe_list` is a view, so every generated column allows null. The
@@ -84,8 +89,10 @@ function listQuery(supabase: SupabaseClient<Database>, filters: RecipeFilters) {
   let query = supabase.from('recipe_list').select(LIST_COLUMNS).or(VISIBLE_RECIPES_OR);
   const statuses = statusesFor(filters.status);
   if (statuses !== null) query = query.in('status', statuses);
-  if (filters.role !== null) query = query.in('role', rolesFor(filters.role));
-  if (filters.maxActive !== null) query = query.lte('active_minutes', filters.maxActive);
+  // lt leaves out a recipe with no active time, since null is not less than anything.
+  if (filters.time !== null) query = query.lt('active_minutes', timeLimit(filters.time));
+  if (filters.source === 'hand') query = query.is('source_kind', null);
+  else if (filters.source !== null) query = query.eq('source_kind', filters.source);
   if (filters.reviewed === 'no') query = query.is('reviewed_at', null);
   if (filters.reviewed === 'yes') query = query.not('reviewed_at', 'is', null);
   // One ilike per word, so every word must match. The builder sends each

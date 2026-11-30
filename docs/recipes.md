@@ -12,7 +12,7 @@ Admins and editors can see and change recipes. Nobody else can. The database enf
 
 | Page                 | What it does                                                                                                                                                                                                                                                                                                                                    |
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/recipes`           | The list. Search by title or ingredient and filter by status, role, course, review, active time, and tag. Change the status of many recipes at once. Each card shows the recipe's picture, or its letter when it has none.                                                                                                                      |
+| `/recipes`           | The list. Search by title or ingredient and filter by status, course, time, source, review, and tag, and sort by title or date added. Change the status of many recipes at once. Each card shows the recipe's picture, or its letter when it has none.                                                                                          |
 | `/recipes/new`       | Add a recipe.                                                                                                                                                                                                                                                                                                                                   |
 | `/import`            | Add a recipe from a web address or a Paprika file, and fix flagged items. See [Import from a URL](#import-from-a-url) and [Import from Paprika](#import-from-paprika).                                                                                                                                                                          |
 | `/recipes/[id]`      | Read a recipe. Ingredients first (see [The recipe page layout](#the-recipe-page-layout)). Change its status with one tap, below the steps. Tick off steps and start timers (see [Ticking steps and timers](#ticking-steps-and-timers)). Each course and each tag links to the list filtered by it. The picture, if there is one, is at the top. |
@@ -302,32 +302,37 @@ Deleting a recipe is separate. It is only on the edit page. It needs a second pr
 | `quick`  | Suits a quick cook.         |
 | `either` | Suits both.                 |
 
-A recipe marked `either` suits both uses, so the role filter on the list includes it:
-
-| Filter choice    | Shows recipes marked |
-| ---------------- | -------------------- |
-| Quick, or either | `quick` and `either` |
-| Prep, or either  | `prep` and `either`  |
-| Either only      | `either`             |
-| Any (no filter)  | Every role           |
+The list does not filter by role. Nearly every import has the default `either`, so the filter told you nothing (#514). The role stays on the recipe and in the editor, and the connector's `search_recipes` still takes `role`. An old `role=` address is ignored.
 
 ## Search and filters
 
-The list is sorted by last change, newest first. The filters live in the web address, so you can bookmark a search.
+The list is sorted by title by default. The filters and the sort live in the web address, so you can bookmark a search.
 
-| Filter             | Query string | Notes                                                                                              |
-| ------------------ | ------------ | -------------------------------------------------------------------------------------------------- |
-| Search             | `q`          | Matches words in the title, source, notes, or ingredient lines. Case does not matter. See below.   |
-| Status             | `status`     | `to_try`, `keep`, `retired`, or `all`. The default shows to try and keep.                          |
-| Role               | `role`       | `prep`, `quick`, or `either`. `prep` and `quick` also show `either`. See [Roles](#roles).          |
-| Max active minutes | `maxActive`  | Shows recipes with at most this many active minutes. Recipes with no active time set are left out. |
-| Review             | `reviewed`   | `no` shows recipes not reviewed yet (`reviewed_at` is empty). `yes` shows the rest.                |
-| Tag                | `tag`        | Shows recipes with this tag. It is cleaned with the tag rules, so `Soup` finds `soup`. See below.  |
-| Course             | `course`     | Shows recipes with this course: one of the eight in [Courses](#courses). Anything else is ignored. |
-| Select mode        | `select`     | `1` turns on select mode. See [Change many at once](#change-many-at-once). It is not a filter.     |
-| Page size          | `limit`      | Starts at 20. "Load more" adds 20, up to 1000. A larger value is cut to 1000.                      |
+| Filter      | Query string | Notes                                                                                                                                                                                                                    |
+| ----------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Search      | `q`          | Matches words in the title, source, notes, or ingredient lines. Case does not matter. See below.                                                                                                                         |
+| Status      | `status`     | `all`, `keep`, or `to_try`. `all` is the default, is left out of the address, and shows every recipe. An old `status=active`, `retired`, or other value falls back to `all`. The recipe's own status field is unchanged. |
+| Time        | `time`       | `30` is "Under 30 min" and `60` is "Under 1 h". It uses active time and is strict: 30 active minutes is not under 30. A recipe with no active time shows only under "Any time". Old `maxActive` addresses are ignored.   |
+| Source      | `source`     | `instagram`, `paprika`, `link` ("Web link"), `shared` ("Shared from phone"), or `hand` ("Added by hand"). See [Source rule](#source-rule).                                                                               |
+| Sort        | `sort`       | `title` (the default, left out of the address), `newest`, or `oldest`. The dates are when the recipe was added, `recipes.created_at`, which for an import is the import date. Ties end by id.                            |
+| Review      | `reviewed`   | `no` shows recipes not reviewed yet (`reviewed_at` is empty). `yes` shows the rest.                                                                                                                                      |
+| Tag         | `tag`        | Shows recipes with this tag. It is cleaned with the tag rules, so `Soup` finds `soup`. See below.                                                                                                                        |
+| Course      | `course`     | Shows recipes with this course: one of the eight in [Courses](#courses). Anything else is ignored.                                                                                                                       |
+| Select mode | `select`     | `1` turns on select mode. See [Change many at once](#change-many-at-once). It is not a filter.                                                                                                                           |
+| Page size   | `limit`      | Starts at 20. "Load more" adds 20, up to 1000. A larger value is cut to 1000.                                                                                                                                            |
 
-The search form is a `next/form` GET form to `/recipes`. Without JavaScript it is a plain form that reloads the page. With JavaScript, pressing Enter or **Search**, or choosing a status or role, is a client navigation: the app bar and tab bar stay, and the list shows a loading skeleton (marked `aria-busy`, with a "Loading recipes" status) until the new results arrive. Typing searches live: see [Live search and suggestions](#live-search-and-suggestions). The parameter names above are the same either way. A new search is a new `Suspense` boundary keyed by the filters without `limit` (`searchKey`), so "Load more" keeps the list on screen. The key leaves out `select` too, so entering select mode keeps the list on screen.
+The search form is a `next/form` GET form to `/recipes`. Without JavaScript it is a plain form that reloads the page. With JavaScript, pressing Enter or **Search**, or choosing from a menu, is a client navigation: the app bar and tab bar stay, and the list shows a loading skeleton (marked `aria-busy`, with a "Loading recipes" status) until the new results arrive. Typing searches live: see [Live search and suggestions](#live-search-and-suggestions). The parameter names above are the same either way. A new search is a new `Suspense` boundary keyed by the filters without `limit` (`searchKey`), so "Load more" keeps the list on screen. The key leaves out `select` too, so entering select mode keeps the list on screen.
+
+### Source rule
+
+The database works out where a recipe came from, in the `recipe_list` view column `source_kind` (migration `20261130021500_recipe_list_source.sql`). The first match wins:
+
+1. The recipe's `recipe_sources` row: `link`, `paprika`, `instagram`, or `shared`.
+2. The import run that created the recipe (`import_run_recipes` with `kind = 'created'`, then `import_runs.source`), with the same four values. This covers recipes with no source row.
+3. `recipes.source_url` is set and not blank: `link`.
+4. None of these: no source, shown as "Added by hand" (`source=hand`).
+
+The view also carries `created_at`, for the sort.
 
 ### Live search and suggestions
 

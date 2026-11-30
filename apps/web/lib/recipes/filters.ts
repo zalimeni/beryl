@@ -1,29 +1,66 @@
 // Read and write the recipe list's query string. Pure.
 
 import { normalizeTag } from '@beryl/core';
-import type { RecipeCourse, RecipeRole, RecipeStatus } from './types';
-import { isRecipeCourse, isRecipeRole } from './options';
+import type { RecipeCourse, RecipeStatus } from './types';
+import { isRecipeCourse } from './options';
 
-/** Status choices for the list. `active` hides retired recipes. */
-export const STATUS_FILTERS = ['active', 'to_try', 'keep', 'retired', 'all'] as const;
+/**
+ * Status choices for the list. `all` is the default and shows every recipe.
+ * An old `active` or `retired` address falls back to `all`.
+ */
+export const STATUS_FILTERS = ['all', 'keep', 'to_try'] as const;
 export type StatusFilter = (typeof STATUS_FILTERS)[number];
 
 export const STATUS_FILTER_LABELS: Readonly<Record<StatusFilter, string>> = {
-  active: 'To try and keep',
-  to_try: 'To try',
-  keep: 'Keep',
-  retired: 'Retired',
   all: 'All',
+  keep: 'Keep',
+  to_try: 'To try',
 };
 
 /**
- * Role choices in the list's filter. A recipe marked "either" suits both
- * uses, so it also shows under "quick" and "prep". The labels say so.
+ * Time choices in the list's filter. They use active time, the hands-on part.
+ * "Under" is strict: a recipe with exactly 30 active minutes is not under 30.
+ * A recipe with no active time shows only under "Any time". The value is the
+ * limit in minutes, and is the `time` parameter.
  */
-export const ROLE_FILTER_LABELS: Readonly<Record<RecipeRole, string>> = {
-  quick: 'Quick, or either',
-  prep: 'Prep, or either',
-  either: 'Either only',
+export const TIME_FILTERS = ['30', '60'] as const;
+export type TimeFilter = (typeof TIME_FILTERS)[number];
+
+export const TIME_FILTER_LABELS: Readonly<Record<TimeFilter, string>> = {
+  '30': 'Under 30 min',
+  '60': 'Under 1 h',
+};
+
+/**
+ * Source choices in the list's filter, and the `source` parameter. Each is
+ * a value of `recipe_list.source_kind`, except `hand`, which is a recipe with
+ * no source (`source_kind` is null). The database works out the kind: the
+ * recipe's source row, else the import run that made it, else `link` when it
+ * has a web address.
+ */
+export const SOURCE_FILTERS = ['instagram', 'paprika', 'link', 'shared', 'hand'] as const;
+export type SourceFilter = (typeof SOURCE_FILTERS)[number];
+
+export const SOURCE_FILTER_LABELS: Readonly<Record<SourceFilter, string>> = {
+  instagram: 'Instagram',
+  paprika: 'Paprika',
+  link: 'Web link',
+  shared: 'Shared from phone',
+  hand: 'Added by hand',
+};
+
+/**
+ * Sort choices, and the `sort` parameter. `title` is the default and is left
+ * out of the address. The dates are when the recipe was added, which for an
+ * import is the import date.
+ */
+export const SORT_CHOICES = ['title', 'newest', 'oldest'] as const;
+export type SortChoice = (typeof SORT_CHOICES)[number];
+
+export const SORT_LABELS: Readonly<Record<SortChoice, string>> = {
+  title: 'Title',
+  newest: 'Newest added',
+  oldest: 'Oldest added',
 };
 
 /**
@@ -43,15 +80,17 @@ export const PAGE_SIZE = 20;
 /** The most recipes the list shows. A larger `limit` is cut to this. */
 export const MAX_LIMIT = 1000;
 export const MAX_QUERY_LENGTH = 100;
-export const MAX_ACTIVE_MINUTES_FILTER = 10_080;
 
 export interface RecipeFilters {
   /** Search text, matched against titles, sources, notes, and ingredients. Empty means no search. */
   q: string;
   status: StatusFilter;
-  role: RecipeRole | null;
-  /** Show recipes with at most this many active minutes. Null means any. */
-  maxActive: number | null;
+  /** Show recipes with less active time than this. Null means any time. */
+  time: TimeFilter | null;
+  /** Show only recipes from this source. Null means any. */
+  source: SourceFilter | null;
+  /** The order of the list. */
+  sort: SortChoice;
   /** Show only recipes not reviewed (`no`) or reviewed (`yes`). Null means any. */
   reviewed: ReviewFilter | null;
   /** Show only recipes with this tag, cleaned with the tag rules. Null means any. */
@@ -90,12 +129,6 @@ export function withoutEmptyParams(params: SearchParamsInput): string | null {
   return query === '' ? '' : `?${query}`;
 }
 
-function wholeNumber(raw: string, min: number, max: number): number | null {
-  if (!/^\d{1,6}$/.test(raw.trim())) return null;
-  const value = Number(raw);
-  return value >= min && value <= max ? value : null;
-}
-
 /** The page size from the query string: at least PAGE_SIZE, cut to MAX_LIMIT. */
 function pageLimit(raw: string): number {
   if (!/^\d+$/.test(raw.trim())) return PAGE_SIZE;
@@ -105,44 +138,32 @@ function pageLimit(raw: string): number {
 
 /** The statuses a filter choice stands for. Null means every status. */
 export function statusesFor(filter: StatusFilter): RecipeStatus[] | null {
-  switch (filter) {
-    case 'active':
-      return ['to_try', 'keep'];
-    case 'all':
-      return null;
-    default:
-      return [filter];
-  }
+  return filter === 'all' ? null : [filter];
 }
 
-/**
- * The recipe roles a role filter stands for. "quick" and "prep" also match
- * recipes marked "either". "either" matches only those.
- */
-export function rolesFor(role: RecipeRole): RecipeRole[] {
-  switch (role) {
-    case 'quick':
-      return ['quick', 'either'];
-    case 'prep':
-      return ['prep', 'either'];
-    case 'either':
-      return ['either'];
-  }
+/** The active-minute limit a time choice stands for. */
+export function timeLimit(time: TimeFilter): number {
+  return Number(time);
 }
 
 /** Read the filters from the query string. Anything unusable falls back to its default. */
 export function parseFilters(params: SearchParamsInput): RecipeFilters {
   const statusRaw = first(params.status);
-  const roleRaw = first(params.role);
+  const timeRaw = first(params.time);
+  const sourceRaw = first(params.source);
+  const sortRaw = first(params.sort);
   const reviewedRaw = first(params.reviewed);
   const courseRaw = first(params.course);
   return {
     q: first(params.q).replace(/\s+/g, ' ').trim().slice(0, MAX_QUERY_LENGTH),
     status: (STATUS_FILTERS as readonly string[]).includes(statusRaw)
       ? (statusRaw as StatusFilter)
-      : 'active',
-    role: isRecipeRole(roleRaw) ? roleRaw : null,
-    maxActive: wholeNumber(first(params.maxActive), 0, MAX_ACTIVE_MINUTES_FILTER),
+      : 'all',
+    time: (TIME_FILTERS as readonly string[]).includes(timeRaw) ? (timeRaw as TimeFilter) : null,
+    source: (SOURCE_FILTERS as readonly string[]).includes(sourceRaw)
+      ? (sourceRaw as SourceFilter)
+      : null,
+    sort: (SORT_CHOICES as readonly string[]).includes(sortRaw) ? (sortRaw as SortChoice) : 'title',
     reviewed: (REVIEW_FILTERS as readonly string[]).includes(reviewedRaw)
       ? (reviewedRaw as ReviewFilter)
       : null,
@@ -169,9 +190,10 @@ export function listPaging(filters: RecipeFilters, hasMore: boolean): ListPaging
 export function hasActiveFilters(filters: RecipeFilters): boolean {
   return (
     filters.q !== '' ||
-    filters.status !== 'active' ||
-    filters.role !== null ||
-    filters.maxActive !== null ||
+    filters.status !== 'all' ||
+    filters.time !== null ||
+    filters.source !== null ||
+    filters.sort !== 'title' ||
     filters.reviewed !== null ||
     filters.tag !== null ||
     filters.course !== null
@@ -189,9 +211,10 @@ export function filtersToQuery(
   const merged = { ...filters, ...overrides };
   const params = new URLSearchParams();
   if (merged.q !== '') params.set('q', merged.q);
-  if (merged.status !== 'active') params.set('status', merged.status);
-  if (merged.role !== null) params.set('role', merged.role);
-  if (merged.maxActive !== null) params.set('maxActive', String(merged.maxActive));
+  if (merged.status !== 'all') params.set('status', merged.status);
+  if (merged.time !== null) params.set('time', merged.time);
+  if (merged.source !== null) params.set('source', merged.source);
+  if (merged.sort !== 'title') params.set('sort', merged.sort);
   if (merged.reviewed !== null) params.set('reviewed', merged.reviewed);
   if (merged.tag !== null) params.set('tag', merged.tag);
   if (merged.course !== null) params.set('course', merged.course);

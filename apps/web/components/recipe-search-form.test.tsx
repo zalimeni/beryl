@@ -15,9 +15,10 @@ function render(tag: string | null, clearTagHref = '/recipes') {
   return renderToStaticMarkup(
     <RecipeSearchForm
       q=""
-      status="active"
-      role={null}
-      maxActive={null}
+      status="all"
+      time={null}
+      source={null}
+      sort="title"
       reviewed={null}
       course={null}
       tag={tag}
@@ -46,13 +47,59 @@ describe('RecipeSearchForm tag filter', () => {
   });
 });
 
-describe('RecipeSearchForm max active minutes', () => {
-  it('says beside the field that recipes with no active time are left out', () => {
-    const markup = render(null);
-    expect(markup).toContain('aria-describedby="maxActive-hint"');
-    expect(markup).toContain(
-      '<p id="maxActive-hint" class="hint">Recipes with no active time are left out.</p>',
-    );
+function options(markup: string, name: string): string[][] {
+  const menu = new RegExp(`<select id="${name}" name="${name}"[^>]*>(.*?)</select>`, 's').exec(
+    markup,
+  )![1]!;
+  return [...menu.matchAll(/<option value="([^"]*)"[^>]*>([^<]*)</g)].map((m) => [m[1]!, m[2]!]);
+}
+
+describe('RecipeSearchForm time, source, and sort', () => {
+  const markup = render(null);
+
+  it('has a Status menu with All, Keep, and To try only', () => {
+    expect(options(markup, 'status')).toEqual([
+      ['all', 'All'],
+      ['keep', 'Keep'],
+      ['to_try', 'To try'],
+    ]);
+  });
+
+  it('has no Role filter and no max-minutes box', () => {
+    expect(markup).not.toContain('name="role"');
+    expect(markup).not.toContain('name="maxActive"');
+  });
+
+  it.each([
+    [
+      'time',
+      [
+        ['', 'Any time'],
+        ['30', 'Under 30 min'],
+        ['60', 'Under 1 h'],
+      ],
+    ],
+    [
+      'source',
+      [
+        ['', 'Any'],
+        ['instagram', 'Instagram'],
+        ['paprika', 'Paprika'],
+        ['link', 'Web link'],
+        ['shared', 'Shared from phone'],
+        ['hand', 'Added by hand'],
+      ],
+    ],
+    [
+      'sort',
+      [
+        ['title', 'Title'],
+        ['newest', 'Newest added'],
+        ['oldest', 'Oldest added'],
+      ],
+    ],
+  ])('has the %s menu', (name, expected) => {
+    expect(options(markup, name)).toEqual(expected);
   });
 });
 
@@ -61,9 +108,10 @@ describe('RecipeSearchForm course filter', () => {
     return renderToStaticMarkup(
       <RecipeSearchForm
         q=""
-        status="active"
-        role={null}
-        maxActive={null}
+        status="all"
+        time={null}
+        source={null}
+        sort="title"
         reviewed={null}
         course={course}
         tag={null}
