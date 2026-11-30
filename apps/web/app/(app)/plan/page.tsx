@@ -17,6 +17,7 @@ import { weekBasketEntries, weekBatches, weekRecipes } from '../../../lib/plan/w
 import { listPlanEntries, loadPlanWeek, type PlanEntry } from '../../../lib/plan/queries';
 import { isUuid } from '../../../lib/plan/input';
 import { loadLeftoversPrompt } from '../../../lib/plan/leftovers-prompt';
+import { yesterdayUnmarked } from '../../../lib/plan/yesterday';
 import { VOICE } from '../../../lib/voice/phrases';
 import { listUnplannedMeals, type UnplannedMeal } from '../../../lib/cooked/queries';
 import { cx } from '../../../lib/ui/cx';
@@ -27,6 +28,7 @@ import { MealActionButton } from './meal-action-button';
 import { LeftoversPrompt } from './leftovers-prompt';
 import { MealMenu } from './meal-menu';
 import { PlanFocus } from './plan-focus';
+import { YesterdayRow } from './yesterday-row';
 import { PlannedMeal, type DayTiming } from './planned-meal';
 
 /** The id of a day's card. The focus card is the one that the page scrolls to. */
@@ -52,6 +54,16 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
     listPlanEntries(week.start, last),
     listUnplannedMeals(week.start, last),
   ]);
+  // Yesterday's unmarked meals ask on today's card (#446). Yesterday is in the
+  // week before when today is the first day, so that day is read on its own.
+  const yesterday = addDays(week.today, -1);
+  const holdsToday = week.start <= week.today && week.today <= last;
+  const yesterdayEntries = !holdsToday
+    ? []
+    : yesterday >= week.start
+      ? entries
+      : await listPlanEntries(yesterday, yesterday);
+  const askYesterday = yesterdayUnmarked(yesterdayEntries, yesterday);
   const summary = planVersusActualLabel(
     planVersusActual(
       // A meal counts once. Its sides and dessert are cooked with it. A note
@@ -75,6 +87,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
       weekEntries={entries}
       entries={entries.filter((entry) => entry.plannedOn === day)}
       unplanned={unplanned.filter((meal) => meal.cookedOn === day)}
+      yesterday={day === week.today ? askYesterday : []}
     />
   );
 
@@ -171,6 +184,7 @@ function Day({
   weekEntries,
   entries,
   unplanned,
+  yesterday,
 }: {
   date: string;
   today: string;
@@ -180,6 +194,8 @@ function Day({
   weekEntries: readonly PlanEntry[];
   entries: readonly PlanEntry[];
   unplanned: readonly UnplannedMeal[];
+  /** Meals planned yesterday that were not marked. Only today's card gets any. */
+  yesterday: readonly PlanEntry[];
 }) {
   const hasMeals = entries.length > 0 || unplanned.length > 0;
   const timing: DayTiming = date < today ? 'past' : date === today ? 'today' : 'future';
@@ -194,6 +210,9 @@ function Day({
         {focus === 'today' ? <span className="pill plan-day-badge">Today</span> : null}
         {focus === 'dayName' ? <span className="pill plan-day-badge">{dayName(date)}</span> : null}
       </h2>
+      {yesterday.map((entry) => (
+        <YesterdayRow key={entry.id} entryId={entry.id} title={entry.recipeTitle} />
+      ))}
       {hasMeals ? (
         <ul className="plan-meals">
           {groupMeals(entries).map((meal) => {

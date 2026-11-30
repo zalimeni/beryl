@@ -10,6 +10,13 @@ import { DAY_OFF, NOTE_MAX } from '../../../../lib/plan/notes';
 import { PLAN_SLOTS, SLOT_LABELS, type PlanSlot } from '../../../../lib/plan/options';
 import { logCookedAction, pickRecipeAction } from '../actions';
 
+/** A recipe in the list, with the muted line under its title (course and total time). */
+interface PickItem {
+  id: string;
+  title: string;
+  detail?: string | null;
+}
+
 interface PickRecipeFormProps {
   day: string;
   /** The planned meal being swapped, or null to add a new one. */
@@ -25,11 +32,11 @@ interface PickRecipeFormProps {
   swapStepHref?: string | null;
   /** The recipe the swapped meal has now. It is not offered again. */
   currentRecipeId: string | null;
-  recipes: readonly { id: string; title: string }[];
+  recipes: readonly PickItem[];
   hasMore: boolean;
   searched: boolean;
   /** Ranked options shown above the list. Empty when searching. */
-  suggestions: readonly { id: string; title: string }[];
+  suggestions: readonly PickItem[];
   /** The heading over `suggestions`. Defaults to Suggestions. */
   suggestionsTitle?: string;
   /** The kind of meal being added. Each kind is a link, so the list can follow it. */
@@ -42,6 +49,12 @@ interface PickRecipeFormProps {
   showNote?: boolean;
   /** Earlier notes, distinct, newest first, offered while typing a note. */
   noteSuggestions?: readonly string[];
+  /**
+   * For a meal that lists mains first (#450): `mains` when the list holds only
+   * mains, with the other courses behind a link, and `all` when every course
+   * was asked for. Null for any other list.
+   */
+  courseView?: 'mains' | 'all' | null;
 }
 
 /**
@@ -66,6 +79,7 @@ export function PickRecipeForm({
   leftoversOnly = false,
   showNote = false,
   noteSuggestions = [],
+  courseView = null,
 }: PickRecipeFormProps) {
   const [state, action, pending] = useActionState(
     logging ? logCookedAction : pickRecipeAction,
@@ -82,7 +96,7 @@ export function PickRecipeForm({
     (recipe) => recipe.id !== currentRecipeId && !suggested.has(recipe.id),
   );
   const label = swapId ? 'Swap in' : logging ? 'Cooked' : 'Add';
-  const pickButton = (recipe: { id: string; title: string }) =>
+  const pickButton = (recipe: PickItem) =>
     swapStepHref ? (
       <a href={`${swapStepHref}&to=${recipe.id}`} className="btn btn-primary">
         {label}
@@ -93,6 +107,19 @@ export function PickRecipeForm({
         {label}
         <span className="visually-hidden"> {recipe.title}</span>
       </button>
+    );
+
+  const showAllCoursesLink = (
+    <a href={kindHref(day, chosenSlot, query, false, true)}>Show all courses</a>
+  );
+  const pickTitle = (recipe: PickItem) =>
+    recipe.detail ? (
+      <span className="plan-pick-text">
+        <span>{recipe.title}</span>
+        <span className="hint plan-pick-detail">{recipe.detail}</span>
+      </span>
+    ) : (
+      <span>{recipe.title}</span>
     );
 
   const noteSection = (kind: PlanSlot) => (
@@ -231,7 +258,7 @@ export function PickRecipeForm({
                 <ul className="plan-picks">
                   {suggestions.map((recipe) => (
                     <li key={recipe.id} className="plan-pick">
-                      <span>{recipe.title}</span>
+                      {pickTitle(recipe)}
                       {pickButton(recipe)}
                     </li>
                   ))}
@@ -252,7 +279,16 @@ export function PickRecipeForm({
               </p>
             </div>
           ) : null}
-          {choices.length === 0 && suggestions.length === 0 && !leftoversOnly ? (
+          {choices.length === 0 && suggestions.length === 0 && courseView === 'mains' ? (
+            <div className="empty">
+              <p>No mains in the book yet.</p>
+              <p>{showAllCoursesLink}</p>
+            </div>
+          ) : null}
+          {choices.length === 0 &&
+          suggestions.length === 0 &&
+          !leftoversOnly &&
+          courseView !== 'mains' ? (
             <div className="empty">
               {searched ? <LogoBust size={120} /> : <CookPicture pose="book" size={120} />}
               <p>{searched ? 'No recipes match that search.' : 'No recipes in the book yet.'}</p>
@@ -267,6 +303,14 @@ export function PickRecipeForm({
                     ? 'Planned or cooked lately'
                     : 'All recipes'}
               </h2>
+              {courseView === 'mains' ? (
+                <p className="hint">Showing mains. {showAllCoursesLink}</p>
+              ) : null}
+              {courseView === 'all' ? (
+                <p className="hint">
+                  <a href={kindHref(day, chosenSlot, query)}>Show mains only</a>
+                </p>
+              ) : null}
               {leftoversOnly ? (
                 <p className="hint">
                   Only food that will exist.{' '}
@@ -277,7 +321,7 @@ export function PickRecipeForm({
                 <ul className="plan-picks">
                   {choices.map((recipe) => (
                     <li key={recipe.id} className="plan-pick">
-                      <span>{recipe.title}</span>
+                      {pickTitle(recipe)}
                       {pickButton(recipe)}
                     </li>
                   ))}
