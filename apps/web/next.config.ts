@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import type { NextConfig } from 'next';
 import { appVersion } from './lib/brand/version';
 import { cookSources, logoSources } from './lib/brand/logo-file';
-import { buildSecurityHeaders } from './lib/security/headers';
+import { buildSecurityHeaders, buildShareHeaders } from './lib/security/headers';
 
 // The logo images are public/logo.* (the full badge) and public/logo-mark.*
 // (the small mark), public/logo-bust.* (the head and shoulders), and
@@ -50,7 +50,11 @@ const nextConfig: NextConfig = {
       supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL,
       dev: process.env.NODE_ENV !== 'production',
     });
-    return [{ source: '/:path*', headers }];
+    return [
+      { source: '/:path*', headers },
+      // Later rules win for the same header name. See docs/sharing.md.
+      { source: '/s/:token', headers: buildShareHeaders() },
+    ];
   },
 };
 

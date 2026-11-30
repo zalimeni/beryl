@@ -87,3 +87,17 @@ export function buildSecurityHeaders(options: HeaderOptions = {}): HeaderPair[] 
     { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains' },
   ];
 }
+
+/**
+ * Headers for the public share page (`/s/<token>`, #282). They come after the
+ * headers for every route, and a later rule wins for the same name. The link
+ * is the only secret, so nothing may keep a copy of the page or tell another
+ * site where it was: no referrer, no cache, no search index.
+ */
+export function buildShareHeaders(): HeaderPair[] {
+  return [
+    { key: 'Referrer-Policy', value: 'no-referrer' },
+    { key: 'Cache-Control', value: 'private, no-store, max-age=0' },
+    { key: 'X-Robots-Tag', value: 'noindex, nofollow, noarchive' },
+  ];
+}

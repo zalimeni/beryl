@@ -42,7 +42,7 @@ beforeEach(async () => {
       public.grocery_purchases, public.preferences, public.preference_notes,
       public.canonical_ingredients, public.parse_corrections, public.import_runs,
       public.pantry_checks, public.grocery_basket, public.feedback,
-      public.connector_usage cascade;
+      public.share_lookup_limits, public.connector_usage cascade;
   `);
   await db.query(
     `insert into public.members (user_id, role) values ($1, 'admin'), ($2, 'editor')`,
@@ -98,6 +98,14 @@ beforeEach(async () => {
   await db.query(
     `insert into public.recipe_sources (recipe_id, source_kind, content) values ($1, 'paprika', 'x')`,
     [ids.recipeA],
+  );
+  await db.query(`insert into public.recipe_share_links (recipe_id, token_hash) values ($1, $2)`, [
+    ids.recipeA,
+    'c'.repeat(64),
+  ]);
+  await db.query(
+    `insert into public.share_lookup_limits (bucket, window_start, failures)
+     values ('all', now(), 1)`,
   );
   await db.query(
     `insert into public.plan_entries (id, planned_on, slot, recipe_id)
@@ -172,6 +180,7 @@ const DELETED = [
   'public.import_run_recipes',
   'public.import_run_ingredients',
   'public.recipe_sources',
+  'public.recipe_share_links',
   'public.pantry_checks',
   'public.grocery_basket',
 ] as const;
@@ -188,6 +197,7 @@ const KEPT = [
   'public.starter_catalog',
   'public.starter_aliases',
   'public.recipes_rate_limits',
+  'public.share_lookup_limits',
   'public.feedback',
   'auth.users',
 ] as const;

@@ -196,7 +196,7 @@ The owner's art is only cropped, scaled, and recoloured. It is never redrawn. Th
 | Cook pose: `worried`              | `cook-worried.png`   | Error pages, import failures, not found, and no access                  |
 | Cook pose: `thumbs-up`            | `cook-thumbs-up.png` | A clean import summary, and the empty grocery list                      |
 | Cook pose: `book`                 | `cook-book.png`      | The empty recipe list, the empty add-a-meal list, and the Recipes intro |
-| Cook pose: `sheet`                | `cook-sheet.png`     | The Import intro                                                        |
+| Cook pose: `sheet`                | `cook-sheet.png`     | The Import intro, and the shared recipe page (`/s/[token]`)             |
 | Cook pose: `welcome`              | `cook-welcome.png`   | The first-admin claim on the no-access page                             |
 
 - **Where the cook goes.** The top app bar holds only the circle mark. A cook picture may sit in the intro of Import, Recipes, Plan, and Add recipe, at 72px (`<PageIntro>` in `components/page-intro.tsx`: the picture left of one muted line, centred, 12px gap, 16px above the first section). Poses otherwise go only in empty, error, and success panels. The empty grocery list shows the `thumbs-up` pose in an empty panel (120px). A list with items has no picture, and Groceries has no intro picture. Never put one in a page header or the app bar. The pose says how she feels. Use the bust in an empty panel that has no pose of its own.

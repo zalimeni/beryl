@@ -112,7 +112,8 @@ Code: `apps/web`. Framework: Next.js 16 with the App Router, and React 19. It is
 | `/groceries`                                                      | `(app)` | Beryl's own lines, by state.                                   |
 | `/settings/*`                                                     | `(app)` | Household, preferences, members, devices, account, appearance. |
 | `/attention`, `/recipes/import`                                   | `(app)` | Redirects to `/import` or `/recipes/to-fix`. Old links work.   |
-| `/sign-in`, `/auth/confirm`, `/auth/callback`                     | none    | Sign-in. These are the only public pages.                      |
+| `/sign-in`, `/auth/confirm`, `/auth/callback`                     | none    | Sign-in.                                                       |
+| `/s/[token]`                                                      | none    | A recipe shared by link. Public. See [Sharing](sharing.md).    |
 | `/no-access`                                                      | none    | A signed-in person with no member row. Claim admin lives here. |
 | `/oauth/consent`                                                  | none    | The consent page for the connector (section 5.3).              |
 | `/pwa-icons/[file]`, `/manifest.webmanifest`                      | none    | Install icons and manifest. No sign-in needed.                 |
@@ -153,7 +154,7 @@ Next.js 16 calls it the proxy. The file is `apps/web/proxy.ts`. It runs before e
 1. It refreshes the session cookie (`updateSession`). Server components cannot write cookies, so this is the one place that refreshes an expired token.
 2. It redirects. A signed-out visitor goes to `/sign-in?next=<path>`. A signed-in visitor on `/sign-in` goes home.
 
-It does not check roles. Pages do that, and RLS enforces it. The public paths are `/sign-in`, `/auth/confirm`, and `/auth/callback`. The matcher skips static files, images, fonts, the manifest, and the icon routes. A browser fetches those without cookies, and a redirect would break installing the app.
+It does not check roles. Pages do that, and RLS enforces it. The public paths are `/sign-in`, `/auth/confirm`, `/auth/callback`, and `/s/<token>` (exactly one segment after `/s/`, #282). A test fails if another appears. The matcher skips static files, images, fonts, the manifest, and the icon routes. A browser fetches those without cookies, and a redirect would break installing the app.
 
 `safeNextPath()` in `lib/auth/access.ts` turns any `next` value into a same-site path. It refuses `//host`, backslashes, and control characters.
 
@@ -211,7 +212,7 @@ Other facts:
 ### 4.2 The RLS model
 
 - Every table has RLS on. Policies apply to the `authenticated` role only.
-- `anon` has no privilege on any table. A signed-out request gets a permission error.
+- `anon` has no privilege on any table. A signed-out request gets a permission error. The one thing `anon` may do is run `shared_recipe()`, which reads a recipe through a hashed share token (#282).
 - Each migration revokes all table rights from `anon`, `authenticated`, and `service_role`. It then grants only what is needed. Column-level grants limit which columns a person can insert or update. For example, nobody can set a timestamp or move a `members` row to another user.
 - `service_role` (the secret key) has no right on any table, view, or sequence in `public`. It bypasses RLS, so a table right would reach every row. It can only run the six definer functions that `grocery-sync` and `recipes` call. The default privileges of `postgres` in `public` no longer include `service_role`, so a new table, sequence, or function stays closed to it unless a migration grants it. Migration `20261121190000_service_role_reach.sql` set this up (#152).
 - The default privileges of `postgres` in `public` grant `anon` and `authenticated` nothing either, so a new table, view, sequence, or function stays closed until its migration grants it (#280, `20261121200000_no_default_api_grants.sql`). New functions still get `execute` for `PUBLIC` from Postgres, so each migration revokes it. The `supabase_admin` defaults still grant to all API roles; the migration role cannot change them, and no object in `public` belongs to that role.
@@ -229,16 +230,18 @@ Other facts:
 
 **Security definer functions** run with their owner's rights. Each has an empty `search_path`. Each revokes `execute` from `public` and `anon`, then grants it to the roles that need it. These are the definer functions:
 
-| Function                                                                                                        | Who may run it                    | Why it is definer                                                                       |
-| --------------------------------------------------------------------------------------------------------------- | --------------------------------- | --------------------------------------------------------------------------------------- |
-| `current_member_role()`                                                                                         | `authenticated`                   | Lets policies read `members` without a loop.                                            |
-| `claim_first_admin()`, `can_claim_first_admin()`                                                                | `authenticated`                   | Bootstrap. See section 5.2.                                                             |
-| `add_member_by_email()`                                                                                         | `authenticated`                   | Reads `auth.users`. It checks first that the caller is an admin.                        |
-| `grocery_last_sync()`                                                                                           | `authenticated`                   | Gives non-admins the last sync times without the device rows.                           |
-| `grocery_sync_pull_v2()`, `grocery_sync_push_v2()`, `grocery_sync_device()`                                     | `service_role` (the first two)    | The Edge Function calls them. Section 6.5.                                              |
-| `recipes_begin()`, `recipes_catalog()`, `recipes_save_recipe()`, `recipes_record_failure()`, `recipes_device()` | `service_role` (all but the last) | The `recipes` function calls them. Section 6.7.                                         |
-| `grocery_queue_send()`                                                                                          | `authenticated`                   | Writes a reviewed send in one transaction, after it checks that the caller is a member. |
-| Triggers: `members_keep_last_admin`, `parse_corrections_before_insert`, `recipes_sync_corrections_exportable`   | none (trigger only)               | They need rights the caller lacks.                                                      |
+| Function                                                                                                        | Who may run it                    | Why it is definer                                                                                  |
+| --------------------------------------------------------------------------------------------------------------- | --------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `current_member_role()`                                                                                         | `authenticated`                   | Lets policies read `members` without a loop.                                                       |
+| `claim_first_admin()`, `can_claim_first_admin()`                                                                | `authenticated`                   | Bootstrap. See section 5.2.                                                                        |
+| `add_member_by_email()`                                                                                         | `authenticated`                   | Reads `auth.users`. It checks first that the caller is an admin.                                   |
+| `grocery_last_sync()`                                                                                           | `authenticated`                   | Gives non-admins the last sync times without the device rows.                                      |
+| `grocery_sync_pull_v2()`, `grocery_sync_push_v2()`, `grocery_sync_device()`                                     | `service_role` (the first two)    | The Edge Function calls them. Section 6.5.                                                         |
+| `recipes_begin()`, `recipes_catalog()`, `recipes_save_recipe()`, `recipes_record_failure()`, `recipes_device()` | `service_role` (all but the last) | The `recipes` function calls them. Section 6.7.                                                    |
+| `grocery_queue_send()`                                                                                          | `authenticated`                   | Writes a reviewed send in one transaction, after it checks that the caller is a member.            |
+| `create_recipe_share_link()`, `revoke_recipe_share_link()`                                                      | `authenticated`                   | Write `recipe_share_links`, which no API role can write. Each checks for admin or editor.          |
+| `shared_recipe()`                                                                                               | `anon` (the only such function)   | The public share page. Returns the allowed fields for one hashed token. See [Sharing](sharing.md). |
+| Triggers: `members_keep_last_admin`, `parse_corrections_before_insert`, `recipes_sync_corrections_exportable`   | none (trigger only)               | They need rights the caller lacks.                                                                 |
 
 **Security invoker functions** run as the caller, so RLS applies to every row they touch. They are `save_recipe`, `save_recipe_recording_edits`, `set_recipes_status`, `resolve_ingredient_line`, `record_line_correction`, `fix_ingredient_line`, `match_ingredient_line`, `create_ingredient_for_line`, `correction_context_reasons`, and `household_today`. Each one does several writes in one transaction, so a failure changes nothing.
 
