@@ -78,6 +78,12 @@ describe('isPublicPath', () => {
     ['/auth/confirmed', false],
     ['/auth/callbacks', false],
     ['/settings/account', false],
+    ['/s/abc123_-XYZ', true],
+    ['/s', false],
+    ['/s/', false],
+    ['/s/abc/def', false],
+    ['/share/abc', false],
+    ['/recipes/s/abc', false],
   ])('%s -> %s', (path, expected) => {
     expect(isPublicPath(path)).toBe(expected);
   });
@@ -98,6 +104,9 @@ describe('proxyRedirect', () => {
     ['/auth/callback', '?code=x', false, null],
     ['/auth/callback', '?code=x', true, null],
     ['/sign-in', '', true, { pathname: '/', search: '' }],
+    ['/s/abc123', '', false, null],
+    ['/s/abc123', '', true, null],
+    ['/s', '', false, { pathname: '/sign-in', search: '?next=%2Fs' }],
     ['/', '', true, null],
     ['/settings/members', '', true, null],
     ['/auth/confirm', '', true, null],

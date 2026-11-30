@@ -37,6 +37,8 @@ import { RecipePicture } from './recipe-picture';
 import { StockMarker } from './stock-marker';
 import { loadReviewStock } from '../../../../lib/groceries/review-stock';
 import { stockLevelFor } from '../../../../lib/groceries/review-stock-input';
+import { SharePanel } from './share-panel';
+import { isShared } from '../../../../lib/sharing/mutations';
 import { CookFocus } from './cook-focus';
 import { CookSteps } from './cook-steps';
 import { TimerBar } from './cook-timers';
@@ -69,7 +71,7 @@ export default async function RecipePage({
   // The role check and the recipe load run together. A redirect drops the load.
   const [, found] = await Promise.all([requireRole(RECIPE_EDITOR_ROLES), getRecipe(id)]);
   if (!found) notFound();
-  const [stats, linesToFix, incomplete, pictures, withSource, stock, connectorLastUsed] =
+  const [stats, linesToFix, incomplete, pictures, withSource, stock, connectorLastUsed, shared] =
     await Promise.all([
       getCookStats(found.recipe.id),
       listLinesToFixIds(found.recipe.id),
@@ -95,6 +97,8 @@ export default async function RecipePage({
       ).catch(() => null),
       // When Claude last used the connector, for the Fix with Claude hint.
       loadConnectorLastUsed(),
+      // Whether the recipe has an active share link. The link itself is never stored.
+      isShared(found.recipe.id),
     ]);
   const { recipe, ingredients } = found;
   const linked = readFixParams(query);
@@ -279,6 +283,8 @@ export default async function RecipePage({
           ) : null}
 
           <RecipePicture src={pictures.get(recipe.id)} />
+
+          <SharePanel recipeId={recipe.id} shared={shared} />
 
           {withSource.has(recipe.id) ? <SourceDataLink recipeId={recipe.id} /> : null}
           {withSource.has(recipe.id) || recipe.source_url ? (
