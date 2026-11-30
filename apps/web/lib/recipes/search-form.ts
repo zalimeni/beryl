@@ -17,21 +17,23 @@ export function submitsOnChange(control: { tagName: string }): boolean {
 export interface SearchFormValues {
   q: string;
   status: string;
-  role: string;
-  maxActive: string;
+  time: string;
+  source: string;
+  sort: string;
   reviewed: string;
   course: string;
 }
 
 /** The field values that show `filters`. An unset filter is an empty string. */
 export function searchFormValues(
-  filters: Pick<RecipeFilters, 'q' | 'status' | 'role' | 'maxActive' | 'reviewed' | 'course'>,
+  filters: Pick<RecipeFilters, 'q' | 'status' | 'time' | 'source' | 'sort' | 'reviewed' | 'course'>,
 ): SearchFormValues {
   return {
     q: filters.q,
     status: filters.status,
-    role: filters.role ?? '',
-    maxActive: filters.maxActive === null ? '' : String(filters.maxActive),
+    time: filters.time ?? '',
+    source: filters.source ?? '',
+    sort: filters.sort,
     reviewed: filters.reviewed ?? '',
     course: filters.course ?? '',
   };

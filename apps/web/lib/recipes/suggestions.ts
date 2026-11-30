@@ -6,7 +6,6 @@ import {
   type VocabularyEntry,
 } from '@beryl/core';
 import { createRecipesClient } from './db';
-import { statusesFor } from './filters';
 
 // PostgREST returns at most 1000 rows per request by default.
 const PAGE = 1000;
@@ -27,7 +26,7 @@ export async function loadVocabulary(): Promise<VocabularyEntry[]> {
       .from('recipe_list')
       .select('id, title, tags, courses')
       .or(VISIBLE_RECIPES_OR)
-      .in('status', statusesFor('active') ?? [])
+      .in('status', ['to_try', 'keep'])
       .order('id')
       .range(from, from + PAGE - 1);
     if (error) throw new Error('load suggestion recipes', { cause: error });

@@ -63,8 +63,9 @@ export default async function RecipesPage({
             <RecipeSearchForm
               q={filters.q}
               status={filters.status}
-              role={filters.role}
-              maxActive={filters.maxActive}
+              time={filters.time}
+              source={filters.source}
+              sort={filters.sort}
               reviewed={filters.reviewed}
               course={filters.course}
               tag={filters.tag}
