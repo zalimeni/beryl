@@ -12,8 +12,9 @@ describe('PickRecipeForm', () => {
   async function render(props: {
     swapId?: string | null;
     mealId?: string | null;
-    recipes?: readonly { id: string; title: string }[];
-    suggestions?: readonly { id: string; title: string }[];
+    recipes?: readonly { id: string; title: string; detail?: string | null }[];
+    suggestions?: readonly { id: string; title: string; detail?: string | null }[];
+    courseView?: 'mains' | 'all' | null;
     searched?: boolean;
     slot?: 'weeknight_meal' | 'prep_session' | 'leftovers' | 'frozen';
     query?: string;
@@ -38,6 +39,7 @@ describe('PickRecipeForm', () => {
         leftoversOnly={props.leftoversOnly}
         showNote={props.showNote}
         noteSuggestions={props.noteSuggestions}
+        courseView={props.courseView}
       />,
     );
   }
@@ -46,6 +48,47 @@ describe('PickRecipeForm', () => {
     const markup = await render({});
     expect(markup).toContain('Kind of meal');
     expect(markup).not.toContain('name="meal"');
+  });
+
+  it.each([
+    ['weeknight_meal', 'Weeknight meal'],
+    ['prep_session', 'Prep session'],
+  ] as const)('marks only the chosen kind (%s) as current', async (slot, label) => {
+    const markup = await render({ slot });
+    const current = markup.match(/aria-current="true"[^>]*>([^<]*)</g) ?? [];
+    expect(current).toHaveLength(1);
+    expect(current[0]).toContain(label);
+  });
+
+  it('shows course and time in one muted line, and nothing when there is no detail', async () => {
+    const markup = await render({
+      recipes: [
+        { id: 'r-1', title: 'Chilli', detail: 'Main · 45 min' },
+        { id: 'r-2', title: 'Plain' },
+      ],
+    });
+    expect(markup).toContain('plan-pick-detail">Main · 45 min<');
+    expect(markup.match(/plan-pick-detail/g)).toHaveLength(1);
+  });
+
+  it.each([
+    ['mains', true, 'Show all courses', 'Show mains only'],
+    ['all', false, 'Show mains only', 'Show all courses'],
+  ] as const)('with the %s view the link is the other way', async (view, _m, present, absent) => {
+    const markup = await render({ courseView: view });
+    expect(markup).toContain(present);
+    expect(markup).not.toContain(absent);
+  });
+
+  it('has no course link for other lists', async () => {
+    const markup = await render({ courseView: null });
+    expect(markup).not.toContain('Show all courses');
+    expect(markup).not.toContain('Show mains only');
+  });
+
+  it('keeps the courses in the all-courses link', async () => {
+    const markup = await render({ courseView: 'mains', query: '' });
+    expect(markup).toContain('courses=all');
   });
 
   it.each([

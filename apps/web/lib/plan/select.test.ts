@@ -77,6 +77,25 @@ describe('chooseSuggestions', () => {
   });
 });
 
+describe('chooseSuggestions with mains only', () => {
+  it.each([
+    [
+      'no course is not offered',
+      [recipe('m1', null, ['main']), recipe('u1', null, []), recipe('d1', null, ['dessert'])],
+      ['m1'],
+    ],
+    [
+      'mains keep their rank',
+      [recipe('m2', '2026-02-01'), recipe('m1', '2026-01-01')],
+      ['m1', 'm2'],
+    ],
+  ])('%s', (_name, candidates, expected) => {
+    expect(ids(chooseSuggestions(candidates, new Set(), 'main', today, 14, 4, false))).toEqual(
+      expected,
+    );
+  });
+});
+
 describe('leftoverRecipeIds', () => {
   const day = '2026-11-27'; // Thursday
   const weekStart = '2026-11-23'; // Monday
