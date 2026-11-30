@@ -120,7 +120,7 @@ describe('captionToRecipe', () => {
     expect(captionToRecipe(RECIPE_CAPTION)).toEqual({
       kind: 'recipe',
       recipe: {
-        title: 'Lemon Garlic Pasta 🍋 ready in 20 minutes!',
+        title: 'Lemon Garlic Pasta ready in 20 minutes!',
         ingredients: [
           '200 g spaghetti',
           '2 tbsp olive oil',
@@ -220,6 +220,187 @@ describe('captionToRecipe', () => {
     const reading = captionToRecipe(caption);
     expect(performance.now() - started).toBeLessThan(1000);
     expect(reading.kind === 'recipe' && reading.recipe.ingredients.length).toBeLessThanOrEqual(100);
+  });
+});
+
+const LIST = 'Ingredients:\n2 cups flour\n1 egg\n3 tbsp butter';
+const titleOf = (intro: string) => {
+  const reading = captionToRecipe(`${intro}\n${LIST}`);
+  return reading.kind === 'recipe' ? reading.recipe.title : reading.kind;
+};
+
+describe('captionToRecipe titles', () => {
+  it.each([
+    ['a pipe after a series name', 'Weeknight Series | Lemon Ricotta Pasta', 'Lemon Ricotta Pasta'],
+    ['a dash after a hook', 'You have to try this — Garlic Butter Salmon', 'Garlic Butter Salmon'],
+    ['a tilde after an episode label', 'Salads Ep 3 ~ Peach Burrata Salad.', 'Peach Burrata Salad'],
+    ['a bracketed save prompt', '[save/share!] sheet pan bowls', 'sheet pan bowls'],
+    ['a nutrition tail', 'Chicken Parm Bake 402 Calories 40g Protein 9g Fat', 'Chicken Parm Bake'],
+    ['a protein tail in brackets', 'Tofu Stir Fry (350 cal, 30g protein)', 'Tofu Stir Fry'],
+    [
+      'a "would you try these" question',
+      'Would you try these lasagna potato boats?',
+      'Lasagna potato boats',
+    ],
+    ['an "are these worth" question', 'Are these easy muffins worth the hype', 'Easy muffins'],
+    [
+      'recipe-below phrase glued to the name',
+      'Recipe is in the caption below👇Creamy Tomato Soup',
+      'Creamy Tomato Soup',
+    ],
+    ['trailing emoji and arrows', 'Honey Garlic Chicken 🍯🍗 ➡️', 'Honey Garlic Chicken'],
+    ['unicode bold letters', '𝗖𝗿𝗶𝘀𝗽𝘆 𝗖𝗵𝗶𝗰𝗸𝗽𝗲𝗮 𝗪𝗿𝗮𝗽𝘀', 'Crispy Chickpea Wraps'],
+  ])('takes the name from %s', (_name, intro, expected) => {
+    expect(titleOf(intro)).toBe(expected);
+  });
+
+  it.each([
+    [
+      'a question, then the name',
+      'Is putting whole tomatoes in a pan peculiar?\nSticky Tomato Rice',
+      'Sticky Tomato Rice',
+    ],
+    [
+      'a call to action, then the name',
+      'RECIPE BELOW, be sure to follow\nSmoky Bean Chili',
+      'Smoky Bean Chili',
+    ],
+    [
+      'a comment prompt, then the name',
+      'Comment "recipe" and I will send it\nPesto Gnocchi',
+      'Pesto Gnocchi',
+    ],
+    ['a series label, then the name', 'Episode 7 of Dinner Club\nMiso Aubergine', 'Miso Aubergine'],
+    [
+      'an ALL-CAPS line before the ingredients',
+      'I could eat this every single day, no joke at all\nCRUNCHY THAI-STYLE MANGO SALAD',
+      'Crunchy Thai-Style Mango Salad',
+    ],
+    [
+      'only calls to action, the first line stays',
+      'Follow for more\nShare this',
+      'Follow for more',
+    ],
+  ])('skips %s', (_name, intro, expected) => {
+    expect(titleOf(intro)).toBe(expected);
+  });
+
+  it('falls back to the first line when it is the only one', () => {
+    expect(titleOf('Is putting whole tomatoes in a pan peculiar?')).toBe(
+      'Is putting whole tomatoes in a pan peculiar?',
+    );
+  });
+
+  it('keeps a title to 80 characters', () => {
+    expect(titleOf(`Name ${'word '.repeat(60)}`).length).toBeLessThanOrEqual(80);
+  });
+});
+
+describe('captionToRecipe reader widening', () => {
+  const LIST_LINES = ['2 cups flour', '1 egg', '3 tbsp butter'];
+  const read = (caption: string) => {
+    const reading = captionToRecipe(caption);
+    return reading.kind === 'recipe' ? reading.recipe.ingredients : reading;
+  };
+
+  it.each([
+    ["What you'll need", "What you'll need:"],
+    ['a curly apostrophe', 'What you’ll need'],
+    ['Here is everything you need', "Here's everything you need"],
+    ['Grab the list of ingredients', 'Grab the list of ingredients 👇'],
+    ['Shopping list', 'Shopping list'],
+    ['Zutaten', 'Zutaten:'],
+    ['Das brauchst du', 'Das brauchst du:'],
+    ['Ingrédients', 'Ingrédients :'],
+    ['Ingredientes', 'Ingredientes'],
+  ])('knows the heading %s', (_name, heading) => {
+    expect(read(`Nice dish\n${heading}\n${LIST_LINES.join('\n')}\nMethod\nMix and bake.`)).toEqual(
+      LIST_LINES,
+    );
+  });
+
+  it.each([
+    ['check marks', LIST_LINES.map((line) => `✅ ${line}`)],
+    ['green hearts', LIST_LINES.map((line) => `💚 ${line}`)],
+    ['escaped dashes', LIST_LINES.map((line) => `\\- ${line}`)],
+    ['escaped stars', LIST_LINES.map((line) => `\\* ${line}`)],
+    ['dots', LIST_LINES.map((line) => `• ${line}`)],
+    ['en dashes', LIST_LINES.map((line) => `– ${line}`)],
+    ['bold marks', LIST_LINES.map((line) => `**${line}**`)],
+  ])('reads bullets of %s', (_name, lines) => {
+    expect(read(`Nice dish\nIngredients\n${lines.join('\n')}\nMethod\nMix and bake.`)).toEqual(
+      LIST_LINES,
+    );
+  });
+
+  it('removes markdown escapes from steps', () => {
+    const reading = captionToRecipe(
+      `Nice dish\nIngredients\n${LIST_LINES.join('\n')}\n\\1. Mix.\n\\2. Bake.`,
+    );
+    expect(reading.kind === 'recipe' && reading.recipe.steps).toEqual(['Mix.', 'Bake.']);
+  });
+
+  it('reads unicode bold ingredient lines and headings', () => {
+    const caption = '𝗜𝗻𝗴𝗿𝗲𝗱𝗶𝗲𝗻𝘁𝘀\n𝟮 cups flour\n𝟭 egg\n𝟯 tbsp butter\nMethod\nMix.';
+    expect(read(caption)).toEqual(LIST_LINES);
+  });
+
+  it('keeps a half sign as an amount', () => {
+    expect(read('Ingredients\n½ cup milk\n1 egg\nMethod\nMix.')).toEqual(['½ cup milk', '1 egg']);
+  });
+
+  it('keeps lines without amounts in a headed block', () => {
+    expect(
+      read('Dish\nIngredients\n2 cups flour\nSalt\nPepper\nSmoked paprika\n1 egg\nMethod\nMix.'),
+    ).toEqual(['2 cups flour', 'Salt', 'Pepper', 'Smoked paprika', '1 egg']);
+  });
+
+  it('reads one amount line and several plain items under a heading', () => {
+    expect(read('Dish\nZutaten\n2 Eier\nSalz\nPfeffer\nMuskat')).toEqual([
+      '2 Eier',
+      'Salz',
+      'Pfeffer',
+      'Muskat',
+    ]);
+  });
+
+  it('keeps plain items inside a run with no heading', () => {
+    expect(read('Dish\n2 cups flour\nSalt\n1 egg\nPepper\n3 tbsp butter\nMix well.')).toEqual([
+      '2 cups flour',
+      'Salt',
+      '1 egg',
+      'Pepper',
+      '3 tbsp butter',
+    ]);
+  });
+
+  it.each([
+    ['plain words and one amount', 'Snack ideas\n2 apples\nPeanut butter\nYogurt\nGranola'],
+    ['a heading with prose', 'What you need is patience. Kind words help too, and love.'],
+    ['a shopping list heading with prose', 'Shopping list for the weekend: eggs, milk, bread.'],
+    ['a status update', 'Zutaten sammeln war heute schön'],
+  ])('finds no recipe in %s', (_name, caption) => {
+    expect(captionToRecipe(caption)).toEqual({ kind: 'no-recipe' });
+  });
+
+  it.each([
+    ['a bold comment prompt', '𝗖𝗼𝗺𝗺𝗲𝗻𝘁 "recipe" and I will DM you the link'],
+    ['a plain DM offer', 'Want the full recipe? DM me the word PASTA'],
+    ['a reply offer', 'Reply "recipe" to this post and I will send it over\n#easydinner'],
+  ])('reads %s as recipe by message', (_name, caption) => {
+    expect(captionToRecipe(caption)).toEqual({ kind: 'failed', reason: 'recipe-by-message' });
+  });
+
+  it('prefers a real list over an offer to message', () => {
+    const caption = `Comment "recipe" for the DM!\nIngredients\n${LIST_LINES.join('\n')}`;
+    expect(captionToRecipe(caption).kind).toBe('recipe');
+  });
+
+  it('reads a long hostile caption quickly', () => {
+    const caption = `Comment dm recipe ${'comment '.repeat(500)}\n` + 'Salt\n'.repeat(500);
+    const started = performance.now();
+    captionToRecipe(caption);
+    expect(performance.now() - started).toBeLessThan(1000);
   });
 });
 
