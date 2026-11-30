@@ -80,6 +80,15 @@ Issue #467. The Claude prompt behind the "Fix with Claude" button ([Needs attent
 - **No other effects.** It cannot delete, create recipes or ingredients, change `buy_as`, or touch anything outside `recipe_ingredients` and `parse_corrections`. It does not yet write an agent audit row (#27 keeps that for its `agent_actions` slice); each correction row records the fix, with the parser version.
 - **Concurrent edits.** There is no locking. If a line was fixed in the app meanwhile, the call is refused for that line and Claude can read the list again.
 
+### Connector status (last use)
+
+The "Fix with Claude" button shows whether Claude is connected: "✓ Connected to Claude, last used 2 days ago", for any recorded use, however long ago. With no record, or if the lookup fails, it makes no claim and shows "Uses the Beryl connector in Claude." with a "How to connect" link to `/settings/connector`. It never claims Claude is missing.
+
+- **What is recorded.** One timestamp per person, `connector_usage.last_used_at`, and nothing else: no token, no tool name, no arguments. Beryl cannot see whether Claude still holds a valid token (Supabase Auth keeps those), so use is the only signal.
+- **How.** After the function verifies a token, `usage.ts` calls `connector_touch()` through PostgREST with the person's own token. The SQL function is `security definer`, takes no user id, and uses `auth.uid()`. It writes only for a household member, and at most once every 10 minutes per person. The function also skips the call for 10 minutes per person in each running copy. A failure is logged as a status and code and never fails the request. The call has a 2 second timeout.
+- **Reading.** The web app calls `connector_status()`, which returns the caller's own `last_used_at` or null. Any recorded use counts as connected, with no age limit (`connectorLastUsed` in `apps/web/lib/connector/status.ts`). Both functions are for `authenticated` only. The table has no grants for any API role, and `service_role` is not involved.
+- **Limits.** A person who has connected but not yet asked Claude anything has no record, so the line stays neutral until Claude's first request, which is `initialize` on connect. Removing the connector in Claude does not clear the row, so the line keeps showing the last use.
+
 ### Limits
 
 | What                     | Limit                                                          |

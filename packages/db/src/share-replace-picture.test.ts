@@ -80,7 +80,11 @@ async function savedByShare(): Promise<string> {
     'select public.recipes_save_recipe($1, $2, $3) as v',
     [hash, JSON.stringify(RECIPE), JSON.stringify(ROWS)],
   );
-  return rows[0]!.v.id;
+  const id = rows[0]!.v.id;
+  // The first save asks for a picture too (issue #500). These tests cover
+  // the replace step only, so start from a recipe with no flag.
+  await db.query('update public.recipes set picture_wanted_at = null where id = $1', [id]);
+  return id;
 }
 
 const CHANGED = { ...RECIPE, title: 'Better lentil soup' };
@@ -109,6 +113,23 @@ describe('picture_wanted_at', () => {
     expect(await wanted(id)).toBe(false);
     expect(await shareReplace(id, CHANGED)).toBe('replaced');
     expect(await wanted(id)).toBe(true);
+  });
+
+  it('does not move on a second changing replace', async () => {
+    const id = await savedByShare();
+    await shareReplace(id, CHANGED);
+    const stamp = async () =>
+      (
+        await db.query<{ v: string }>(
+          'select picture_wanted_at::text as v from public.recipes where id = $1',
+          [id],
+        )
+      ).rows[0]!.v;
+    const first = await stamp();
+    expect(await shareReplace(id, { ...RECIPE, title: 'Even better lentil soup' })).toBe(
+      'replaced',
+    );
+    expect(await stamp()).toBe(first);
   });
 
   it('is not set when the share changes nothing, so updated_at stays', async () => {
