@@ -45,8 +45,6 @@ describe('findComponent: section headings', () => {
     'the soy sauce',
     'soy sauce mixture',
     'soy sauce ingredients',
-    'sauce ingredients',
-    'sauce mixture',
     'the sauce mix',
     'sauce mix',
     'the mixture',
@@ -105,6 +103,35 @@ describe('findComponent: mix and mixture', () => {
     expect(findComponent('all of the above', parts, 'sauce')).toBeNull();
     expect(findComponent('all of the above', parts, null)).toBeNull();
     expect(findComponent('all of the above', parts)).toBe('assembly');
+  });
+});
+
+describe('findComponent: bare "ingredients" and "mixture"', () => {
+  const parts = componentParts({ sectionNames: ['Sauce', 'Cake', 'Spice mix'] });
+  it.each([
+    ['sauce ingredients', 'Sauce'],
+    ['cake mixture', 'Cake'],
+    ['Sauce Ingredients', 'Sauce'],
+    ['all of the cake mixture', 'Cake'],
+    // "mixture" may stand for a heading that says "mix", with or without a leader.
+    ['the spice mixture', 'Spice mix'],
+    ['spice mixture', 'Spice mix'],
+  ])('%s is %s', (line, want) => {
+    expect(findComponent(line, parts)).toBe(want);
+  });
+
+  it.each([
+    'cake mix', // "mix" is a product word and needs a leader
+    'sauce mix',
+    'spice ingredients', // no heading "Spice"
+    'taco ingredients',
+    'pancake mixture',
+  ])('%s stays bought', (line) => {
+    expect(findComponent(line, parts)).toBeNull();
+  });
+
+  it('matches a component recipe title bare', () => {
+    expect(findComponent('chimichurri ingredients', withRecipe)).toBe('Chimichurri');
   });
 });
 

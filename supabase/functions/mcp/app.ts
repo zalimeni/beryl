@@ -21,6 +21,7 @@ import { createUserDb } from './core/db.ts';
 import { createConnectorHandler } from './core/handler.ts';
 import { verifyAccessToken } from './core/jwt.ts';
 import { createKeyLookup } from './core/keys.ts';
+import { createUsageRecorder } from './usage.ts';
 
 /** The part of `Deno.env` this function reads. */
 export interface Env {
@@ -46,15 +47,38 @@ export function createApp(
     nowMs: () => Date.now(),
   });
 
+  // Only event names, tool names, statuses, and error codes. Never a
+  // token, a header, an argument, or stored text.
+  const logError = (event: string, fields: Record<string, unknown>) => console.error(event, fields);
+
+  // Records the last use for the web app's "Connected to Claude" status. It
+  // runs as the person, with a short timeout, and never fails a request.
+  const recordUse = createUsageRecorder({
+    touch: async (token) => {
+      await createUserDb({
+        supabaseUrl: settings.supabaseUrl,
+        publishableKey: settings.publishableKey,
+        accessToken: token,
+        fetch: fetchFn,
+        timeoutMs: 2_000,
+      }).rpc('connector_touch');
+    },
+    nowMs: () => Date.now(),
+    logError,
+  });
+
   const handler = createConnectorHandler({
     config: settings.config,
-    verify: (token) =>
-      verifyAccessToken(token, {
+    verify: async (token) => {
+      const claims = await verifyAccessToken(token, {
         issuer: settings.config.issuer,
         audience: 'authenticated',
         nowSeconds: Math.floor(Date.now() / 1000),
         getKey,
-      }),
+      });
+      await recordUse(token, claims.userId);
+      return claims;
+    },
     dbFor: (token) =>
       createUserDb({
         supabaseUrl: settings.supabaseUrl,
@@ -62,9 +86,7 @@ export function createApp(
         accessToken: token,
         fetch: fetchFn,
       }),
-    // Only event names, tool names, statuses, and error codes. Never a
-    // token, a header, an argument, or stored text.
-    logError: (event, fields) => console.error(event, fields),
+    logError,
   });
 
   return handler;

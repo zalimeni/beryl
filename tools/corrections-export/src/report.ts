@@ -121,7 +121,7 @@ function feedbackNote(feedback: ReportInput['feedback']): string[] {
   if (feedback === undefined) return [];
   return [
     feedback === null
-      ? 'Shared import fixes: not readable by this login (the view `fixture_export_api.fixture_export_import_fixes` is missing). Skipped.'
+      ? 'Shared import fixes: not readable by this login (the view `fixture_export_api.fixture_export_import_fixes` is not there yet). Skipped.'
       : `Shared import fixes: ${feedback.rows} corrections read, ${feedback.kept} new lines after the checks, ${feedback.alreadyKnown} already known (shared fixes never replace a known line), ${feedback.malformed} skipped for a bad shared day.` +
         (feedback.capReached ? ' The cap was reached. The next run reads the rest.' : ''),
     '',

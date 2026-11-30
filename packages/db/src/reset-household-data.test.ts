@@ -41,12 +41,16 @@ beforeEach(async () => {
       public.attention_items, public.grocery_queue,
       public.grocery_purchases, public.preferences, public.preference_notes,
       public.canonical_ingredients, public.parse_corrections, public.import_runs,
-      public.pantry_checks, public.grocery_basket, public.feedback cascade;
+      public.pantry_checks, public.grocery_basket, public.feedback,
+      public.connector_usage cascade;
   `);
   await db.query(
     `insert into public.members (user_id, role) values ($1, 'admin'), ($2, 'editor')`,
     [ids.admin, ids.editor],
   );
+  await db.query(`insert into public.connector_usage (user_id, last_used_at) values ($1, now())`, [
+    ids.admin,
+  ]);
   await db.query(
     `insert into public.grocery_devices (id, name, token_hash, created_by, purpose)
      values ($1, 'Test phone', $2, $3, 'sync')`,
@@ -175,6 +179,7 @@ const DELETED = [
 const KEPT = [
   'public.members',
   'public.grocery_devices',
+  'public.connector_usage',
   'public.household_settings',
   'public.preferences',
   'public.preference_notes',

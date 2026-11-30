@@ -91,7 +91,11 @@ jobs:
     env:
       # Values pass through the environment, never into the script text.
       E2E_BASE_URL: ${{ needs.guard.outputs.url }}
-      E2E_ALLOW_WRITES: 'true'
+      # Journeys that sign in write to the database. Previews use the
+      # production database unless Supabase branching is on, so writes stay
+      # off until the owner sets the repository variable E2E_ALLOW_WRITES to
+      # true after turning branching on (docs/testing.md).
+      E2E_ALLOW_WRITES: ${{ vars.E2E_ALLOW_WRITES == 'true' && 'true' || 'false' }}
       NEXT_TELEMETRY_DISABLED: '1'
     steps:
       # Skip cleanly until the owner has set the bypass secret. Without it a

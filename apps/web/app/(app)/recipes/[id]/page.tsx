@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { after } from 'next/server';
 import { FixWithClaude } from '../../../../components/fix-with-claude/fix-with-claude';
+import { loadConnectorLastUsed } from '../../../../lib/connector/queries';
 import { Notice } from '../../../../components/ui/notice';
 import { PARTIAL_FLAG } from '../../../../lib/recipes/import/messages';
 import { Card } from '../../../../components/ui/card';
@@ -68,30 +69,33 @@ export default async function RecipePage({
   // The role check and the recipe load run together. A redirect drops the load.
   const [, found] = await Promise.all([requireRole(RECIPE_EDITOR_ROLES), getRecipe(id)]);
   if (!found) notFound();
-  const [stats, linesToFix, incomplete, pictures, withSource, stock] = await Promise.all([
-    getCookStats(found.recipe.id),
-    listLinesToFixIds(found.recipe.id),
-    hasOpenPartialFlag(found.recipe.id),
-    // A short-lived signed address, made for this view. Empty when the recipe has no picture.
-    createRecipesClient().then((client) => {
-      // A share asked for a picture (picture_wanted_at): fetch it once after
-      // the page is sent, so the page never waits on the source site. It
-      // shows from the next view.
-      if (found.recipe.picture_wanted_at !== null) {
-        after(() => fulfilPictureWanted(client, found.recipe));
-      }
-      return signRecipeImages(client, [found.recipe], 'main');
-    }),
-    // Only whether a source is kept. The content loads when the sheet opens.
-    recipeIdsWithSource([found.recipe.id]),
-    // The stock level of each pantry ingredient, for the small marker. A failed read
-    // leaves the markers unset: the page still opens.
-    loadReviewStock(
-      found.ingredients.flatMap((l) =>
-        l.canonical_ingredient_id ? [l.canonical_ingredient_id] : [],
-      ),
-    ).catch(() => null),
-  ]);
+  const [stats, linesToFix, incomplete, pictures, withSource, stock, connectorLastUsed] =
+    await Promise.all([
+      getCookStats(found.recipe.id),
+      listLinesToFixIds(found.recipe.id),
+      hasOpenPartialFlag(found.recipe.id),
+      // A short-lived signed address, made for this view. Empty when the recipe has no picture.
+      createRecipesClient().then((client) => {
+        // A share asked for a picture (picture_wanted_at): fetch it once after
+        // the page is sent, so the page never waits on the source site. It
+        // shows from the next view.
+        if (found.recipe.picture_wanted_at !== null) {
+          after(() => fulfilPictureWanted(client, found.recipe));
+        }
+        return signRecipeImages(client, [found.recipe], 'main');
+      }),
+      // Only whether a source is kept. The content loads when the sheet opens.
+      recipeIdsWithSource([found.recipe.id]),
+      // The stock level of each pantry ingredient, for the small marker. A failed read
+      // leaves the markers unset: the page still opens.
+      loadReviewStock(
+        found.ingredients.flatMap((l) =>
+          l.canonical_ingredient_id ? [l.canonical_ingredient_id] : [],
+        ),
+      ).catch(() => null),
+      // When Claude last used the connector, for the Fix with Claude hint.
+      loadConnectorLastUsed(),
+    ]);
   const { recipe, ingredients } = found;
   const linked = readFixParams(query);
   const now = new Date();
@@ -209,7 +213,9 @@ export default async function RecipePage({
           ) : null}
         </section>
 
-        {linesToFix !== null && linesToFix.size > 0 ? <FixWithClaude recipeId={recipe.id} /> : null}
+        {linesToFix !== null && linesToFix.size > 0 ? (
+          <FixWithClaude recipeId={recipe.id} connectorLastUsedAt={connectorLastUsed} />
+        ) : null}
 
         <section aria-labelledby="steps-heading">
           <h2 id="steps-heading">Steps</h2>
