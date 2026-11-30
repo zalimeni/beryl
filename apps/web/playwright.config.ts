@@ -13,7 +13,6 @@ import { defineConfig, devices } from '@playwright/test';
 // The test people's passwords have public test defaults in e2e/people.ts.
 
 const baseURL = process.env.E2E_BASE_URL ?? 'http://localhost:3000';
-const bypassSecret = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
 const chromePath = process.env.E2E_CHROME_PATH;
 
 export default defineConfig({
@@ -36,14 +35,11 @@ export default defineConfig({
     // Never turn them on in CI: the workflow uploads this output (#409).
     trace: 'off',
     screenshot: 'only-on-failure',
-    // The site sends every request to its own origin, so the bypass header
-    // goes nowhere else. Vercel documents this setup for Playwright.
-    extraHTTPHeaders: bypassSecret
-      ? {
-          'x-vercel-protection-bypass': bypassSecret,
-          'x-vercel-set-bypass-cookie': 'true',
-        }
-      : {},
+    // A service worker could make requests that the context route misses.
+    serviceWorkers: 'block',
+    // The bypass headers are not set here. extraHTTPHeaders would send them
+    // to every origin the page requests, Supabase included (#480). The
+    // `test` fixture in e2e/helpers.ts adds them for the base URL origin only.
   },
   projects: [
     {

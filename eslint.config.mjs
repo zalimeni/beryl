@@ -24,5 +24,25 @@ export default defineConfig([
     extends: [nextVitals, nextTypescript],
     settings: { next: { rootDir: 'apps/web' } },
   },
+  {
+    // E2E specs must get `test` from ./helpers, which adds the bypass
+    // headers for the base origin only (#480).
+    files: ['apps/web/e2e/**/*.e2e.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@playwright/test',
+              importNames: ['test', 'expect', 'default'],
+              message: 'Import test and expect from ./helpers.',
+              allowTypeImports: true,
+            },
+          ],
+        },
+      ],
+    },
+  },
   prettier,
 ]);
