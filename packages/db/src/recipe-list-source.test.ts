@@ -1,12 +1,16 @@
 import type { PGlite } from '@electric-sql/pglite';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createMigratedDb } from './migrated-db';
-import { createAuthUser, queryAs, user } from './rls';
+import { anon, createAuthUser, queryAs, user } from './rls';
 
 // recipe_list.created_at and recipe_list.source_kind (issue #514).
 
 const adminId = '00000000-0000-4000-8000-00000000000a';
 const admin = user(adminId);
+const editorId = '00000000-0000-4000-8000-00000000000e';
+const outsiderId = '00000000-0000-4000-8000-000000000000';
+const editor = user(editorId);
+const outsider = user(outsiderId);
 const r = (n: number) => `10000000-0000-4000-8000-00000000000${n}`;
 const run = (n: number) => `90000000-0000-4000-8000-00000000000${n}`;
 
@@ -14,12 +18,15 @@ let db: PGlite;
 
 beforeAll(async () => {
   db = await createMigratedDb();
-  await createAuthUser(db, adminId);
+  for (const id of [adminId, editorId, outsiderId]) await createAuthUser(db, id);
 }, 60_000);
 
 beforeEach(async () => {
   await db.exec('truncate public.members, public.recipes, public.import_runs cascade');
-  await db.query(`insert into public.members (user_id, role) values ($1, 'admin')`, [adminId]);
+  await db.query(
+    `insert into public.members (user_id, role) values ($1, 'admin'), ($2, 'editor')`,
+    [adminId, editorId],
+  );
 });
 
 afterAll(async () => {
@@ -108,5 +115,28 @@ describe('recipe_list.created_at', () => {
       `select to_char(created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS') as iso from public.recipe_list`,
     );
     expect(rows[0]!.iso).toBe('2026-01-02T03:04:05');
+  });
+});
+
+describe('who can read the new columns', () => {
+  const read = 'select id, created_at, source_kind from public.recipe_list';
+
+  it('lets an editor read them', async () => {
+    await addRecipe(1);
+    await addSourceRow(1, 'paprika');
+    const { rows } = await queryAs<{ source_kind: string | null }>(db, editor, read);
+    expect(rows.map((row) => row.source_kind)).toEqual(['paprika']);
+  });
+
+  it('shows a signed-in non-member no recipes', async () => {
+    await addRecipe(1);
+    await addSourceRow(1, 'paprika');
+    const { rows } = await queryAs(db, outsider, read);
+    expect(rows).toEqual([]);
+  });
+
+  it('refuses anon', async () => {
+    await addRecipe(1);
+    await expect(queryAs(db, anon, read)).rejects.toMatchObject({ code: '42501' });
   });
 });

@@ -106,7 +106,8 @@ with (security_invoker = true) as
     ) as source_kind
   from public.recipes as rec;
 
-revoke all on table public.recipe_list from anon, authenticated, service_role;
+revoke all on table public.recipe_list
+  from public, anon, authenticated, service_role;
 grant select on table public.recipe_list to authenticated;
 
 comment on view public.recipe_list is
