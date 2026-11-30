@@ -39,6 +39,6 @@ describe('pickDetail', () => {
     [[], 10, null, 'No course · 10 min'],
     [['breakfast'], null, null, 'Breakfast'],
   ] as const)('%j, %s, %s gives %s', (courses, active, unattended, expected) => {
-    expect(pickDetail(courses as RecipeCourse[], active, unattended)).toBe(expected);
+    expect(pickDetail(courses as readonly RecipeCourse[], active, unattended)).toBe(expected);
   });
 });

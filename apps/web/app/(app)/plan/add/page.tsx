@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Form from 'next/form';
 import { notFound } from 'next/navigation';
-import { canLogCookedOn, isPlanDate } from '@beryl/core';
+import { canLogCookedOn, isPlanDate, type RecipeCourse } from '@beryl/core';
 import { Card } from '../../../../components/ui/card';
 import { Page } from '../../../../components/ui/page';
 import { requireRole } from '../../../../lib/auth/session';
@@ -28,6 +28,8 @@ import { PickRecipeForm } from './pick-recipe-form';
 import { SwapStep } from './swap-step';
 
 export const metadata: Metadata = { title: 'Add a meal · Beryl' };
+
+type CourseOffer = { id: string; title: string; courses: readonly RecipeCourse[] };
 
 /** How many recipes the picker lists. A search narrows the rest. */
 const PICK_LIMIT = 30;
@@ -142,13 +144,15 @@ export default async function AddMealPage({
     ? offersInOrder(await loadLeftoverRecipeIds(day), recipes.items)
     : frozen
       ? recipes.items.map(({ id, title }) => ({ id, title }))
-      : orderByCourse(
-          recipes.items
-            .filter((recipe) => !taken.includes(recipe.id))
-            .map(({ id, title }) => ({ id, title, courses: courses.get(id) ?? [] })),
-          course,
+      : (mainsView ? onlyMains : (all: readonly CourseOffer[]) => [...all])(
+          orderByCourse(
+            recipes.items
+              .filter((recipe) => !taken.includes(recipe.id))
+              .map(({ id, title }) => ({ id, title, courses: courses.get(id) ?? [] })),
+            course,
+          ),
         );
-  const picks = mainsView ? onlyMains(ordered) : ordered;
+  const picks = ordered;
   const shown = picks.slice(0, PICK_LIMIT);
   // One muted line for each recipe: its course and total time.
   const detailOf = new Map(
