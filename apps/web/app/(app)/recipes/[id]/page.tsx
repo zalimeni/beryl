@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { after } from 'next/server';
 import { FixWithClaude } from '../../../../components/fix-with-claude/fix-with-claude';
 import { loadConnectorLastUsed } from '../../../../lib/connector/queries';
 import { Notice } from '../../../../components/ui/notice';
@@ -17,6 +18,7 @@ import { groupBySection } from '../../../../lib/recipes/ingredients-text';
 import { tagHref } from '../../../../lib/recipes/filters';
 import { createRecipesClient } from '../../../../lib/recipes/db';
 import { signRecipeImages } from '../../../../lib/recipes/images/storage';
+import { fulfilPictureWanted } from '../../../../lib/recipes/images/wanted';
 import { getRecipe } from '../../../../lib/recipes/queries';
 import { hasOpenPartialFlag, listLinesToFixIds } from '../../../../lib/attention/queries';
 import { describeFlag, fixLinkFor } from '../../../../lib/recipes/review';
@@ -73,7 +75,15 @@ export default async function RecipePage({
       listLinesToFixIds(found.recipe.id),
       hasOpenPartialFlag(found.recipe.id),
       // A short-lived signed address, made for this view. Empty when the recipe has no picture.
-      createRecipesClient().then((client) => signRecipeImages(client, [found.recipe], 'main')),
+      createRecipesClient().then((client) => {
+        // A share asked for a picture (picture_wanted_at): fetch it once after
+        // the page is sent, so the page never waits on the source site. It
+        // shows from the next view.
+        if (found.recipe.picture_wanted_at !== null) {
+          after(() => fulfilPictureWanted(client, found.recipe));
+        }
+        return signRecipeImages(client, [found.recipe], 'main');
+      }),
       // Only whether a source is kept. The content loads when the sheet opens.
       recipeIdsWithSource([found.recipe.id]),
       // The stock level of each pantry ingredient, for the small marker. A failed read

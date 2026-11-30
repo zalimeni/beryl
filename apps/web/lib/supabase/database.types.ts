@@ -1251,6 +1251,7 @@ export type Database = {
           id: string;
           image_path: string | null;
           notes: string | null;
+          picture_wanted_at: string | null;
           reviewed_at: string | null;
           role: Database['public']['Enums']['recipe_role'];
           servings: number | null;
@@ -1271,6 +1272,7 @@ export type Database = {
           id?: string;
           image_path?: string | null;
           notes?: string | null;
+          picture_wanted_at?: string | null;
           reviewed_at?: string | null;
           role?: Database['public']['Enums']['recipe_role'];
           servings?: number | null;
@@ -1291,6 +1293,7 @@ export type Database = {
           id?: string;
           image_path?: string | null;
           notes?: string | null;
+          picture_wanted_at?: string | null;
           reviewed_at?: string | null;
           role?: Database['public']['Enums']['recipe_role'];
           servings?: number | null;
