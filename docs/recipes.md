@@ -86,7 +86,7 @@ The home page `/` sends every member (admin or editor) to `/recipes`.
 | Active minutes        | Hands-on time. A whole number from 0 to 10080. Optional.                                                                                                |
 | Unattended minutes    | Time the recipe cooks, bakes, rests, or chills on its own. Same limits. Optional.                                                                       |
 | Role                  | `prep`, `quick`, or `either`. See below. The default is `either`.                                                                                       |
-| Status                | `to_try`, `keep`, or `retired`. See below. The default is `to_try`.                                                                                     |
+| Status                | `to_try` or `keep`. See below. The default is `to_try`.                                                                                                 |
 | Servings              | A whole number from 1 to 1000. Optional.                                                                                                                |
 | Ingredients           | One ingredient per line. See [Typing ingredients](#typing-ingredients).                                                                                 |
 | Steps                 | One step per line. See [Typing steps](#typing-steps).                                                                                                   |
@@ -284,13 +284,14 @@ Blank lines are ignored. A stored step that has a line break inside it is shown 
 
 ## Statuses
 
-| Status    | Meaning                                     |
-| --------- | ------------------------------------------- |
-| `to_try`  | Not cooked yet.                             |
-| `keep`    | In regular rotation.                        |
-| `retired` | No longer cooked. It stays in the database. |
+| Status   | Meaning              |
+| -------- | -------------------- |
+| `to_try` | Not cooked yet.      |
+| `keep`   | In regular rotation. |
 
-Retiring is a status change. It does not delete anything. The list hides retired recipes by default. Choose "Retired" or "All" in the status filter to see them. You can change a status from the recipe page without opening the editor.
+You can change a status from the recipe page without opening the editor.
+
+There was a third status, Retired, until #524. Migration `20261230162600_drop_retired_bulk_tags.sql` moved those recipes to `to_try`, without marking them reviewed or moving their `updated_at`. The `recipe_status` enum still holds `retired`, because removing a value means a new type, and the check constraint `recipes_status_not_retired` refuses it.
 
 Deleting a recipe is separate. It is only on the edit page. It needs a second press on a red button. It removes the recipe and its ingredient lines for good.
 
@@ -308,18 +309,18 @@ The list does not filter by role. Nearly every import has the default `either`, 
 
 The list is sorted by title by default. The filters and the sort live in the web address, so you can bookmark a search.
 
-| Filter      | Query string | Notes                                                                                                                                                                                                                    |
-| ----------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Search      | `q`          | Matches words in the title, source, notes, or ingredient lines. Case does not matter. See below.                                                                                                                         |
-| Status      | `status`     | `all`, `keep`, or `to_try`. `all` is the default, is left out of the address, and shows every recipe. An old `status=active`, `retired`, or other value falls back to `all`. The recipe's own status field is unchanged. |
-| Time        | `time`       | `30` is "Under 30 min" and `60` is "Under 1 h". It uses active time and is strict: 30 active minutes is not under 30. A recipe with no active time shows only under "Any time". Old `maxActive` addresses are ignored.   |
-| Source      | `source`     | `instagram`, `paprika`, `link` ("Web link"), `shared` ("Shared from phone"), or `hand` ("Added by hand"). See [Source rule](#source-rule).                                                                               |
-| Sort        | `sort`       | `title` (the default, left out of the address), `newest`, or `oldest`. The dates are when the recipe was added, `recipes.created_at`, which for an import is the import date. Ties end by id.                            |
-| Review      | `reviewed`   | `no` shows recipes not reviewed yet (`reviewed_at` is empty). `yes` shows the rest.                                                                                                                                      |
-| Tag         | `tag`        | Shows recipes with this tag. It is cleaned with the tag rules, so `Soup` finds `soup`. See below.                                                                                                                        |
-| Course      | `course`     | Shows recipes with this course: one of the eight in [Courses](#courses). Anything else is ignored.                                                                                                                       |
-| Select mode | `select`     | `1` turns on select mode. See [Change many at once](#change-many-at-once). It is not a filter.                                                                                                                           |
-| Page size   | `limit`      | Starts at 20. "Load more" adds 20, up to 1000. A larger value is cut to 1000.                                                                                                                                            |
+| Filter      | Query string | Notes                                                                                                                                                                                                                  |
+| ----------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Search      | `q`          | Matches words in the title, source, notes, or ingredient lines. Case does not matter. See below.                                                                                                                       |
+| Status      | `status`     | `all`, `keep`, or `to_try`. `all` is the default, is left out of the address, and shows every recipe. An old `status=active`, `retired`, or other value falls back to `all`.                                           |
+| Time        | `time`       | `30` is "Under 30 min" and `60` is "Under 1 h". It uses active time and is strict: 30 active minutes is not under 30. A recipe with no active time shows only under "Any time". Old `maxActive` addresses are ignored. |
+| Source      | `source`     | `instagram`, `paprika`, `link` ("Web link"), `shared` ("Shared from phone"), or `hand` ("Added by hand"). See [Source rule](#source-rule).                                                                             |
+| Sort        | `sort`       | `title` (the default, left out of the address), `newest`, or `oldest`. The dates are when the recipe was added, `recipes.created_at`, which for an import is the import date. Ties end by id.                          |
+| Review      | `reviewed`   | `no` shows recipes not reviewed yet (`reviewed_at` is empty). `yes` shows the rest.                                                                                                                                    |
+| Tag         | `tag`        | Shows recipes with this tag. It is cleaned with the tag rules, so `Soup` finds `soup`. See below.                                                                                                                      |
+| Course      | `course`     | Shows recipes with this course: one of the eight in [Courses](#courses). Anything else is ignored.                                                                                                                     |
+| Select mode | `select`     | `1` turns on select mode. See [Change many at once](#change-many-at-once). It is not a filter.                                                                                                                         |
+| Page size   | `limit`      | Starts at 20. "Load more" adds 20, up to 1000. A larger value is cut to 1000.                                                                                                                                          |
 
 The search form is a `next/form` GET form to `/recipes`. Without JavaScript it is a plain form that reloads the page. With JavaScript, pressing Enter or **Search**, or choosing from a menu, is a client navigation: the app bar and tab bar stay, and the list shows a loading skeleton (marked `aria-busy`, with a "Loading recipes" status) until the new results arrive. Typing searches live: see [Live search and suggestions](#live-search-and-suggestions). The parameter names above are the same either way. A new search is a new `Suspense` boundary keyed by the filters without `limit` (`searchKey`), so "Load more" keeps the list on screen. The key leaves out `select` too, so entering select mode keeps the list on screen.
 
@@ -338,7 +339,7 @@ The view also carries `created_at`, for the sort.
 
 With JavaScript on, the search field is a combobox (`RecipeSearchBox`). About 200 ms after typing stops (`LIVE_SEARCH_DELAY_MS`), it calls `router.replace` with the form's fields and the new `q`, in a transition, with `scroll: false`. No page loads, and the address stays in step, so back, reload, and sharing work. Empty fields are left out of the address (`liveSearchHref`). Enter or **Search** still sends the form at once. Without JavaScript nothing changes. The page, not the box, runs the search, so live results use `listQuery`, with `VISIBLE_RECIPES_OR` and every other filter.
 
-Suggestions complete the word being typed, from two letters. They come from a vocabulary that the box fetches once, on first focus, from `GET /recipes/suggestions` (JSON, `Cache-Control: private, max-age=60`, for members who may use the recipe pages, otherwise 401 or 403). `loadVocabulary` (`apps/web/lib/recipes/suggestions.ts`) builds it from `recipe_list` rows that are not retired and pass `VISIBLE_RECIPES_OR`, so a hidden recipe suggests nothing. It has three kinds of entry, each with the number of recipes it is in:
+Suggestions complete the word being typed, from two letters. They come from a vocabulary that the box fetches once, on first focus, from `GET /recipes/suggestions` (JSON, `Cache-Control: private, max-age=60`, for members who may use the recipe pages, otherwise 401 or 403). `loadVocabulary` (`apps/web/lib/recipes/suggestions.ts`) builds it from the `recipe_list` rows that pass `VISIBLE_RECIPES_OR`, so a hidden recipe suggests nothing. It has three kinds of entry, each with the number of recipes it is in:
 
 - **Word.** A word of a title or of an ingredient's canonical name.
 - **Tag.** A tag of a recipe. Choosing it sets the tag filter.
@@ -362,12 +363,12 @@ A recipe is reviewed once a person saves it in the editor. Changing its status, 
 
 ## Change many at once
 
-Select mode sets the status of many recipes in one step, for example after a large import.
+Select mode sets the status of many recipes in one step, for example after a large import. It also adds or removes one tag on many recipes, for example to flag them for a later look.
 
 1. Optionally choose **Review: Not reviewed yet**, and press **Load more** until the recipes you want are shown.
 2. Press **Select** above the list. A tick box comes in on each row, and the row links pause. A tap anywhere on a row ticks it.
 3. Press **Select all shown**, or tick rows one by one. The bar at the bottom says how many are selected.
-4. Press **Keep**, or **To try** or **Retire**.
+4. Press **Keep** or **To try**. To tag them instead, see [Tag many at once](#tag-many-at-once).
 
 The list refreshes in place and the ticks clear. The bar says how many changed, such as "Marked 50 recipes as keep." A status change does not mark a recipe reviewed, so with "Not reviewed yet" chosen the changed recipes stay in the list. Press **Done** to leave select mode. After an error the ticks stay.
 
@@ -379,6 +380,20 @@ The change is one call per 200 selected recipes to `public.set_recipes_status(re
 - It changes `status` only. It never sets or clears `reviewed_at`, because a status change is not a review.
 - It takes at most 200 ids, so the app batches larger changes. An empty list, a null id, a null status, or a nested array is refused, and nothing changes.
 - An id that does not exist, or that row-level security hides, is skipped. A repeated id counts once.
+
+### Tag many at once
+
+1. Tick recipes in select mode, as above.
+2. Press **Tag**. A panel opens with one box, **Tag name**, which suggests the tags in use. You can also type a new one, such as "bad title".
+3. Press **Add tag** or **Remove tag**. Enter in the box adds the tag.
+
+The bar says what happened, such as "Added “bad title” to 3 recipes.", and links to the list filtered by that tag. The ticks clear. After an error they stay.
+
+The tag is cleaned as the editor cleans it: lowercase, single spaces, 1 to 40 characters. It cannot have a comma. Stored tags are all lowercase, so no two differ only by case. A recipe keeps its other tags and has at most 20. When one ticked recipe has no room, nothing in that call changes.
+
+A tag that is a course word, such as "dinner", is refused when you add it. The editor would turn it into a course, and select mode never changes courses. Removing such a tag is allowed.
+
+The change is a call to `public.set_recipes_tag(recipe_ids uuid[], tag text, present boolean)`, batched by 200 like the status change. It returns the number of recipes that changed. It runs as the caller (`security invoker`), only `authenticated` can run it, and it never writes `reviewed_at` or `courses`. A recipe that already has the tag (or, on removal, lacks it) is not written, so its `updated_at` stays.
 
 ## How saving works
 
