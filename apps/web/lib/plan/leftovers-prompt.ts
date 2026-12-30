@@ -136,20 +136,19 @@ export async function freezeLeftovers(entryId: string): Promise<MutationResult> 
 
 /**
  * The recipes whose leftovers were frozen in the last 3 months, newest first,
- * each once, never a retired recipe. The Frozen picker offers them first.
+ * each once. The Frozen picker offers them first.
  * Read as the signed-in user.
  */
 export async function loadFrozenLeftovers(today: string): Promise<{ id: string; title: string }[]> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from('cooked_meals')
-    .select('recipe_id, cooked_on, recipes!inner(title, status)')
+    .select('recipe_id, cooked_on, recipes!inner(title)')
     .eq('leftovers_frozen', true)
     .gte('cooked_on', frozenOfferFrom(today))
-    .neq('recipes.status', 'retired')
     .order('cooked_on', { ascending: false })
     .overrideTypes<
-      { recipe_id: string; cooked_on: string; recipes: { title: string; status: string } }[],
+      { recipe_id: string; cooked_on: string; recipes: { title: string } }[],
       { merge: false }
     >();
   if (error) throw new Error('load frozen leftovers', { cause: error });

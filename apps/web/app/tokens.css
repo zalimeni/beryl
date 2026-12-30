@@ -22,8 +22,6 @@
   --keep-text: #0b4f49;
   --to-try-bg: #f6e3c4;
   --to-try-text: #7a4a0a;
-  --retired-bg: #e9e4d8;
-  --retired-text: #4f5b5e;
   --caution: #8a4b08;
   --caution-bg: #fbecd2;
   --danger: #b42318;
@@ -107,8 +105,6 @@
     --keep-text: #bff0e8;
     --to-try-bg: #4a3a17;
     --to-try-text: #f6dfa8;
-    --retired-bg: #2a3533;
-    --retired-text: #a9b8b4;
     --caution: #f6c46a;
     --caution-bg: #3a2d10;
     --danger: #ff8a7a;
@@ -145,8 +141,6 @@
   --keep-text: #bff0e8;
   --to-try-bg: #4a3a17;
   --to-try-text: #f6dfa8;
-  --retired-bg: #2a3533;
-  --retired-text: #a9b8b4;
   --caution: #f6c46a;
   --caution-bg: #3a2d10;
   --danger: #ff8a7a;

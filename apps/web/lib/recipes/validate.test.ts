@@ -137,7 +137,7 @@ describe('parseRecipeForm', () => {
     ],
     ['role', { role: 'sometimes' }, 'Choose prep, quick, or either.'],
     ['role', { role: '' }, 'Choose prep, quick, or either.'],
-    ['status', { status: 'gone' }, 'Choose to try, keep, or retired.'],
+    ['status', { status: 'gone' }, 'Choose to try or keep.'],
     [
       'notes',
       { notes: 'x'.repeat(LIMITS.notes + 1) },

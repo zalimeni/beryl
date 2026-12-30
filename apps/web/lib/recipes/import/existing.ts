@@ -3,7 +3,8 @@ import { chunkByLength } from '../../paprika/dedupe';
 import { createRecipesClient } from '../db';
 import type { ExistingRecipe } from './replace';
 import type { StoredRecipe } from './unchanged';
-import type { RecipeCourse, RecipeRole, RecipeStatus } from '../types';
+import { recipeStatus } from '../options';
+import type { RecipeCourse, RecipeRole, StoredStatus } from '../types';
 
 // A lookup address must stay short, so ids go in groups.
 const QUERY_CHARS = 3000;
@@ -20,7 +21,7 @@ export interface ExistingRow {
   created_at: string;
   reviewed_at: string | null;
   notes: string | null;
-  status: RecipeStatus;
+  status: StoredStatus;
   role: RecipeRole;
   unattended_minutes: number | null;
   exclude_from_fixtures: boolean;
@@ -66,7 +67,7 @@ export async function toExisting(rows: readonly ExistingRow[]): Promise<Existing
     createdAt: row.created_at,
     reviewedAt: row.reviewed_at,
     notes: row.notes,
-    status: row.status,
+    status: recipeStatus(row.status),
     role: row.role,
     unattendedMinutes: row.unattended_minutes,
     excludeFromFixtures: row.exclude_from_fixtures,
@@ -96,5 +97,5 @@ export async function loadStoredRecipe(id: string): Promise<StoredRecipe | null>
     .eq('recipe_id', id)
     .order('position');
   if (lines.error) throw new Error('load stored lines', { cause: lines.error });
-  return { ...recipe.data, lines: lines.data };
+  return { ...recipe.data, status: recipeStatus(recipe.data.status), lines: lines.data };
 }

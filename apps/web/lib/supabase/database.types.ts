@@ -2043,6 +2043,14 @@ export type Database = {
         };
         Returns: number;
       };
+      set_recipes_tag: {
+        Args: {
+          present: boolean;
+          recipe_ids: string[];
+          tag: string;
+        };
+        Returns: number;
+      };
       shared_recipe: {
         Args: {
           client_ip?: string;

@@ -16,8 +16,8 @@ describe('recipeSummary', () => {
       '30 min cook · Keep',
     ],
     [
-      { courses: ['dessert'], active_minutes: 10, unattended_minutes: null, status: 'retired' },
-      'Dessert · 10 min prep · Retired',
+      { courses: ['dessert'], active_minutes: 10, unattended_minutes: null, status: 'keep' },
+      'Dessert · 10 min prep · Keep',
     ],
     [{ courses: [], active_minutes: null, unattended_minutes: null, status: 'keep' }, 'Keep'],
   ] as const)('%j reads %s', (recipe, expected) => {

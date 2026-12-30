@@ -30,7 +30,6 @@ const TEXT_PAIRS: readonly (readonly [string, string])[] = [
   ['accent-tint-text', 'surface'],
   ['keep-text', 'keep-bg'],
   ['to-try-text', 'to-try-bg'],
-  ['retired-text', 'retired-bg'],
   ['caution', 'ground'],
   ['caution', 'surface'],
   ['caution', 'caution-bg'],

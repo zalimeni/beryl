@@ -395,8 +395,43 @@
   gap: var(--space-2);
 }
 
-.bulk-bar-actions .btn-primary {
+.bulk-bar-actions > .btn-primary {
   flex: 1 1 8rem;
+}
+
+/* Closed, the Tag button sits with the others. Open, it takes its own line. */
+.bulk-tag[open] {
+  flex: 1 0 100%;
+}
+
+.bulk-tag > summary {
+  list-style: none;
+}
+
+.bulk-tag > summary::-webkit-details-marker {
+  display: none;
+}
+
+.bulk-tag-panel {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.bulk-tag-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.bulk-tag-actions .btn {
+  flex: 1 1 8rem;
+}
+
+.bulk-tag-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap-min);
 }
 
 @media (min-width: 45rem) {

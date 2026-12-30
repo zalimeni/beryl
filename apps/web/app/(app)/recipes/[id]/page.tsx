@@ -11,6 +11,7 @@ import { Page } from '../../../../components/ui/page';
 import { RolePill } from '../../../../components/ui/pill';
 import { valuesForLine } from '../../../../lib/corrections/fix-reading';
 import { requireRole } from '../../../../lib/auth/session';
+import { recipeStatus } from '../../../../lib/recipes/options';
 import { RECIPE_EDITOR_ROLES } from '../../../../lib/recipes/access';
 import { isWebAddress, sourceLabel } from '../../../../lib/recipes/format';
 import { BUY_AS_SHORT } from '../../../../lib/recipes/buy-as-overrides';
@@ -129,7 +130,9 @@ export default async function RecipePage({
   return (
     <Page title={recipe.title} back={{ href: '/recipes', label: 'All recipes' }}>
       <ClearRecipeDraft recipeId={recipe.id} flag={query[SAVED_PARAM]} />
-      <p className="recipe-summary">{recipeSummary(recipe)}</p>
+      <p className="recipe-summary">
+        {recipeSummary({ ...recipe, status: recipeStatus(recipe.status) })}
+      </p>
       <CookFocus recipeId={recipe.id} title={recipe.title} />
       <TimerBar recipeId={recipe.id} />
       {incomplete ? (
@@ -251,7 +254,7 @@ export default async function RecipePage({
         </section>
 
         <div className="recipe-details">
-          <QuickActions recipeId={recipe.id} status={recipe.status} />
+          <QuickActions recipeId={recipe.id} status={recipeStatus(recipe.status)} />
 
           <div className="pill-row detail-pills">
             <RolePill role={recipe.role} />
