@@ -650,3 +650,17 @@ describe('who may call them', () => {
     expect(await run(service, sql, args(hash))).toEqual({ status: 'error', code: ROLE_REFUSED });
   });
 });
+
+describe('a recipe the connector changed (edited_at)', () => {
+  it('is asked about on a re-share, never replaced', async () => {
+    const id = await savedByShare();
+    await db.query('update public.recipes set edited_at = now() where id = $1', [id]);
+    expect(await begin()).toMatchObject({ value: { existing: { id, edited: true } } });
+    expect(await replace(id, { ...RECIPE, title: 'From the page' })).toMatchObject({
+      value: { result: 'asked' },
+    });
+    expect(await scalar('select title as v from public.recipes where id = $1', [id])).toBe(
+      'Lentil soup',
+    );
+  });
+});

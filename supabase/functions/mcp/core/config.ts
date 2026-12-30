@@ -6,7 +6,8 @@
 //
 // Supabase sets SUPABASE_URL and the publishable key in every Edge Function.
 // The MCP URL and the issuer follow from SUPABASE_URL, so the function
-// needs no secrets of its own. MCP_RESOURCE_URL overrides the MCP URL, for
+// needs no secrets of its own. BERYL_APP_URL, the web app's address, is
+// optional: with it, results link to a recipe. MCP_RESOURCE_URL overrides the MCP URL, for
 // a custom domain; it must equal the URL entered in Claude exactly.
 // MCP_AUTH_ISSUER overrides the issuer, should the tokens' `iss` differ. This
 // file never reads a secret or service-role key.
@@ -41,6 +42,21 @@ function httpsUrl(name: string, value: string): string {
     throw new Error(`${name} must use https`);
   }
   return value.replace(/\/+$/, '');
+}
+
+/**
+ * The web app's base address from BERYL_APP_URL, with no trailing slash, or
+ * null. grocery-sync reads the same secret. A missing or bad value only means
+ * that results give a path, so it never stops the function.
+ */
+function appUrl(value: string | undefined): string | null {
+  try {
+    const url = new URL(value?.trim() ?? '');
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
+    return `${url.origin}${url.pathname}`.replace(/\/+$/, '');
+  } catch {
+    return null;
+  }
 }
 
 /** The publishable key: a new-style key if there is one, else the legacy anon key. */
@@ -83,6 +99,7 @@ export function connectorSettings(env: EnvReader): ConnectorSettings {
       resourceUrl,
       issuer,
       allowedOrigins: [...DEFAULT_ALLOWED_ORIGINS, ...extraOrigins],
+      appUrl: appUrl(env('BERYL_APP_URL')),
     },
     supabaseUrl,
     publishableKey: publishableKey(env),

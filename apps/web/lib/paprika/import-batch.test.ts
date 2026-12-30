@@ -399,6 +399,7 @@ describe('batches that overlap', () => {
               existing: {
                 id,
                 reviewedAt: null,
+                editedAt: null,
                 createdAt: '2026-11-01T10:00:00Z',
                 hasLineWork: false,
                 tags: [],

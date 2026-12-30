@@ -11,6 +11,7 @@ describe('connectorSettings', () => {
         resourceUrl: 'https://ref.example.test/functions/v1/mcp',
         issuer: 'https://ref.example.test/auth/v1',
         allowedOrigins: ['https://claude.ai', 'https://claude.com'],
+        appUrl: null,
       },
       supabaseUrl: 'https://ref.example.test',
       publishableKey: 'anon-key',
@@ -31,6 +32,15 @@ describe('connectorSettings', () => {
     expect(settings.config.issuer).toBe('https://auth.example.test/auth/v1');
     expect(settings.jwksUrl).toBe('https://auth.example.test/auth/v1/.well-known/jwks.json');
     expect(settings.config.allowedOrigins).toContain('https://a.example.test');
+  });
+
+  it.each([
+    ['https://app.example.test/', 'https://app.example.test'],
+    ['https://app.example.test/beryl?x=1', 'https://app.example.test/beryl'],
+    ['javascript:alert(1)', null],
+    ['not a url', null],
+  ])('reads BERYL_APP_URL %j', (value, expected) => {
+    expect(connectorSettings(env({ ...base, BERYL_APP_URL: value })).config.appUrl).toBe(expected);
   });
 
   it.each([

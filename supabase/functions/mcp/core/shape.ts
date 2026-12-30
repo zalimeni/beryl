@@ -33,7 +33,8 @@ export const CONNECTOR_LIMITS = {
   detailTitleChars: 200,
   sourceChars: 200,
   urlChars: 300,
-  notesChars: 2000,
+  // The editor's limit, so update_recipe can rewrite notes without losing any.
+  notesChars: 10_000,
   lines: 80,
   lineChars: 200,
   steps: 40,
@@ -274,7 +275,9 @@ export function shapeRecipe(
       steps: steps.items,
     },
   };
-  // Every field is capped, so only the steps can push past the budget.
+  // Steps are dropped to fit. The other fields are capped one by one, and at
+  // their largest together they can still pass the budget, which is well
+  // inside what Claude accepts.
   while (JSON.stringify(detail).length > L.recipeChars && detail.untrusted.steps.length > 0) {
     detail.untrusted.steps.pop();
     detail.steps_omitted += 1;

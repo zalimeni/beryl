@@ -98,6 +98,7 @@ const existing = (over: Partial<ExistingRecipe> = {}): ExistingRecipe => ({
   excludeFromFixtures: false,
   tags: [],
   courses: [],
+  editedAt: null,
   hasLineWork: false,
   ...over,
 });
