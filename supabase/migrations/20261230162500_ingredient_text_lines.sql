@@ -24,6 +24,7 @@
 --    plus that one rule; same signature, return value, owner, security
 --    invoker, search_path, and grants.
 -- 6. recipe_list.missing_ingredients leaves text lines out.
+-- 7. No correction of a marked line is exported (parse_corrections.never_export).
 --
 -- Every function runs as the caller (security invoker), so row-level
 -- security applies to each read and write, and none writes anything but
@@ -32,8 +33,9 @@
 -- revokes execute from public, anon, and service_role and grants it to
 -- authenticated.
 --
--- Both corrections have no corrected reading, so the corrections export
--- keeps the line text in its unlabelled file and scores neither one.
+-- Neither correction has a corrected reading. The export keeps the text of
+-- a split line in its unlabelled file, unscored. It never gets the text of a
+-- marked line (see the last section).
 -- The caller sends the first reading (parsed, parser_version,
 -- flag_reasons), as it does for fix_ingredient_line().
 
@@ -927,3 +929,125 @@ comment on column public.recipe_list.created_at is
   'When the recipe was added. For an import this is the import date. The list sorts by it.';
 comment on column public.recipe_list.source_kind is
   'Where the recipe came from: link, paprika, instagram, or shared, or null for a recipe added by hand. From its recipe_sources row, else the import run that created it, else link when source_url is set. The list filters on it.';
+
+-- ---------------------------------------------------------------------
+-- Marked lines stay out of shared test data
+-- ---------------------------------------------------------------------
+
+-- A line marked "not an ingredient" can be a credit that names a person, and
+-- exported lines go into a repo that may become public. So no correction of
+-- such a line is ever exported. exportable alone cannot hold that, because
+-- recipes_sync_corrections_exportable sets it again from the recipe's
+-- switch. never_export is the lasting mark: whenever it is true, a trigger
+-- keeps exportable false. No API role can set or clear it.
+alter table public.parse_corrections
+  add column never_export boolean not null default false;
+
+comment on column public.parse_corrections.never_export is
+  'True for a correction of a line that is, or was, marked not an ingredient (recipe_ingredients.kind text). Such a row is never exportable, whatever the recipe''s exclude_from_fixtures says. Set by triggers only.';
+
+-- On insert, a correction of a text line (such as an editor rewrite of one)
+-- is marked. On insert and update, a marked row is not exportable. The name
+-- sorts after parse_corrections_before_insert, so it runs after it.
+create function public.parse_corrections_never_export()
+returns trigger
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
+begin
+  if tg_op = 'INSERT' and exists (
+    select 1
+    from public.recipe_ingredients as ri
+    where ri.id = new.recipe_ingredient_id
+      and ri.kind = 'text'
+  ) then
+    new.never_export := true;
+  end if;
+  if new.never_export then
+    new.exportable := false;
+  end if;
+  return new;
+end;
+$$;
+
+comment on function public.parse_corrections_never_export() is
+  'Trigger function. Sets never_export on a new correction of a text line, and keeps exportable false on every row with never_export.';
+
+revoke execute on function public.parse_corrections_never_export()
+  from public, anon, authenticated, service_role;
+
+create trigger parse_corrections_never_export
+  before insert or update on public.parse_corrections
+  for each row execute function public.parse_corrections_never_export();
+
+-- When a line becomes a text line, its earlier corrections are marked too:
+-- those linked to it, and those of the same recipe with the same text, which
+-- an earlier editor save unlinked. It runs as the function owner, because
+-- API roles cannot update parse_corrections.
+create function public.recipe_ingredients_keep_text_private()
+returns trigger
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
+begin
+  update public.parse_corrections as pc
+  set never_export = true
+  where pc.recipe_ingredient_id = new.id
+     or (
+       pc.recipe_id = new.recipe_id
+       and pc.original_text = pg_catalog.left(new.original_text, 300)
+     );
+  return null;
+end;
+$$;
+
+comment on function public.recipe_ingredients_keep_text_private() is
+  'Trigger function. When a line is a text line, sets never_export on its corrections and on those of its recipe with the same text.';
+
+revoke execute on function public.recipe_ingredients_keep_text_private()
+  from public, anon, authenticated, service_role;
+
+create trigger recipe_ingredients_keep_text_private
+  after insert or update of kind on public.recipe_ingredients
+  for each row
+  when (new.kind = 'text')
+  execute function public.recipe_ingredients_keep_text_private();
+
+-- Shared import fixes carry a copy of the corrections in the feedback
+-- payload, perhaps made before the line was marked. The view of
+-- 20261129203000_fixture_export_import_fixes.sql with one more rule: a
+-- correction whose text is that of a never_export row of the same recipe is
+-- left out.
+create or replace view fixture_export_api.fixture_export_import_fixes as
+  select
+    c ->> 'original_text' as original_text,
+    c -> 'parsed' as parsed,
+    c -> 'corrected' as corrected,
+    c ->> 'kind' as kind,
+    c ->> 'parser_version' as parser_version,
+    c -> 'flag_reasons' as flag_reasons,
+    left(c ->> 'created_at', 10) as created_on,
+    (f.created_at at time zone 'UTC')::date as shared_on
+  from public.feedback as f
+  join public.recipes as r on r.id = f.recipe_id
+  cross join lateral jsonb_array_elements(
+    case
+      when jsonb_typeof(f.payload -> 'corrections') = 'array' then f.payload -> 'corrections'
+      else '[]'::jsonb
+    end
+  ) as c
+  where f.kind = 'import_fixes'
+    and f.status <> 'dismissed'
+    and not r.exclude_from_fixtures
+    and jsonb_typeof(c) = 'object'
+    and not exists (
+      select 1
+      from public.parse_corrections as pc
+      where pc.recipe_id = f.recipe_id
+        and pc.never_export
+        and pc.original_text = left(c ->> 'original_text', 300)
+    );

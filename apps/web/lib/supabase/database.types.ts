@@ -880,6 +880,7 @@ export type Database = {
           flag_reasons: string[];
           id: string;
           kind: Database['public']['Enums']['correction_kind'];
+          never_export: boolean;
           original_text: string;
           parsed: Json;
           parser_version: string;
@@ -895,6 +896,7 @@ export type Database = {
           flag_reasons?: string[];
           id?: string;
           kind: Database['public']['Enums']['correction_kind'];
+          never_export?: boolean;
           original_text: string;
           parsed: Json;
           parser_version: string;
@@ -910,6 +912,7 @@ export type Database = {
           flag_reasons?: string[];
           id?: string;
           kind?: Database['public']['Enums']['correction_kind'];
+          never_export?: boolean;
           original_text?: string;
           parsed?: Json;
           parser_version?: string;

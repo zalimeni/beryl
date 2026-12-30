@@ -499,6 +499,58 @@ describe('create_catalog_ingredients', () => {
   });
 });
 
+describe('marked lines and the corrections export', () => {
+  const exported = async () =>
+    (
+      await db.query<{ original_text: string }>(
+        'select original_text from public.fixture_export_lines order by original_text',
+      )
+    ).rows.map((r) => r.original_text);
+  const report = (id: string) =>
+    as(
+      user(ids.editor),
+      `select public.record_line_correction($1, 'reported_wrong', '{}'::jsonb, null, '1', null)`,
+      id,
+    );
+  const setSwitch = (on: boolean) =>
+    db.query('update public.recipes set exclude_from_fixtures = $1', [on]);
+
+  it('never exports a marked line, also after the recipe switch changes', async () => {
+    await mark(user(ids.editor), [ids.step]);
+    await report(ids.salt);
+    expect(await exported()).toEqual(['salt and pepper']);
+    await setSwitch(true);
+    expect(await exported()).toEqual([]);
+    await setSwitch(false);
+    expect(await exported()).toEqual(['salt and pepper']);
+  });
+
+  it('takes back the earlier corrections of a line when it is marked', async () => {
+    await report(ids.step);
+    expect(await exported()).toEqual(['Make 2X']);
+    await mark(user(ids.editor), [ids.step]);
+    expect(await exported()).toEqual([]);
+  });
+
+  it('takes back a correction that a save unlinked from the line', async () => {
+    await report(ids.step);
+    await db.query('update public.parse_corrections set recipe_ingredient_id = null');
+    await mark(user(ids.editor), [ids.step]);
+    expect(await exported()).toEqual([]);
+  });
+
+  it('keeps out a record made while the line is text', async () => {
+    await mark(user(ids.editor), [ids.step]);
+    await db.query('delete from public.parse_corrections');
+    await as(
+      user(ids.editor),
+      `select public.record_line_correction($1, 'line_edited', '{}'::jsonb, null, '1', null)`,
+      ids.step,
+    );
+    expect(await exported()).toEqual([]);
+  });
+});
+
 describe('recipe_list and text lines', () => {
   it('counts a recipe with only text lines as missing ingredients', async () => {
     const missing = async () =>
