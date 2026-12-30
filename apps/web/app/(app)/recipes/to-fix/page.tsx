@@ -11,6 +11,7 @@ import { RECIPE_EDITOR_ROLES } from '../../../../lib/recipes/access';
 import { ToFixSection } from '../../import/to-fix/to-fix-section';
 import { RecipeTabs } from '../recipe-tabs';
 import { ToFixCount } from '../to-fix-count';
+export const unstable_dynamicStaleTime = 0;
 
 export const metadata: Metadata = { title: 'To fix · Beryl' };
 

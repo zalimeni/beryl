@@ -12,6 +12,7 @@ import { TAB_ROLES } from '../../../../lib/nav/tabs';
 import { BasketRecipes } from './basket-recipes';
 import { ReviewForm } from './review-form';
 import '../groceries.css';
+export const unstable_dynamicStaleTime = 0;
 
 export const metadata: Metadata = { title: 'Review groceries · Beryl' };
 // The open lines change with every send. Never serve a cached review.

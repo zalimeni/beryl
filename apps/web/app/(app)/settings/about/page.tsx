@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { LogoBadge } from '../../../../components/ui/logo';
 import { Page } from '../../../../components/ui/page';
 import { requireSignedIn } from '../../../../lib/auth/session';
+export const unstable_dynamicStaleTime = 0;
 
 export const metadata: Metadata = { title: 'About Beryl · Beryl' };
 

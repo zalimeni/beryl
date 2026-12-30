@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import type { NextConfig } from 'next';
 import { appVersion } from './lib/brand/version';
 import { cookSources, logoSources } from './lib/brand/logo-file';
+import { CLIENT_CACHE_SECONDS } from './lib/nav/cache';
 import { buildSecurityHeaders, buildShareHeaders } from './lib/security/headers';
 
 // The logo images are public/logo.* (the full badge) and public/logo-mark.*
@@ -24,6 +25,9 @@ const nextConfig: NextConfig = {
   transpilePackages: ['@beryl/core'],
   // Stop `next dev` writing a generated AGENTS.md into this folder.
   agentRules: false,
+  // A visited page is drawn again from the client cache, so going back to a tab
+  // shows no loading frame. See docs/navigation.md (#533).
+  experimental: { staleTimes: { dynamic: CLIENT_CACHE_SECONDS } },
   env: {
     NEXT_PUBLIC_LOGO_SRC: logo.logo,
     NEXT_PUBLIC_LOGO_MARK_SRC: logo.mark,
