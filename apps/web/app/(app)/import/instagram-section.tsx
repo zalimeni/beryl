@@ -1,5 +1,5 @@
 import { RecentRunList } from '../../../components/recent-runs';
-import type { RecentRun } from '../../../lib/import-log/progress';
+import type { RecentRuns } from '../../../lib/import-log/progress';
 import { InstagramImport } from './instagram-import';
 import { RereadTitles } from './reread-titles';
 
@@ -7,7 +7,7 @@ import { RereadTitles } from './reread-titles';
  * The "From Instagram" section of the Import page. It explains the export,
  * then shows the client component that reads the file in the browser.
  */
-export function InstagramSection({ runs }: { runs: readonly RecentRun[] }) {
+export function InstagramSection({ runs }: { runs: Promise<RecentRuns> }) {
   return (
     <section aria-labelledby="instagram-heading">
       <h2 id="instagram-heading">From Instagram</h2>
@@ -38,7 +38,7 @@ export function InstagramSection({ runs }: { runs: readonly RecentRun[] }) {
       </noscript>
       <InstagramImport runs={runs} />
       <RereadTitles />
-      <RecentRunList runs={runs} />
+      <RecentRunList runs={runs} source="instagram" />
     </section>
   );
 }

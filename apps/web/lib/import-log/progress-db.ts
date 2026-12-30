@@ -3,7 +3,7 @@ import { loadHouseholdTimeZone } from '../attention/queries';
 import { formatDate } from '../attention/dates';
 import { createRecipesClient } from '../recipes/db';
 import type { RunSource } from './format';
-import { RECENT_LIMIT, runState, type RecentRun } from './progress';
+import { RECENT_LIMIT, runState, type RecentRun, type RecentRuns } from './progress';
 
 // The writes go through the definer functions of
 // 20261230162900_import_run_progress.sql, which check the member and the run.
@@ -116,16 +116,6 @@ export async function pendingLinks(runId: string, userId: string): Promise<strin
   return data?.pending_links ?? null;
 }
 
-async function loggedRecipes(runId: string): Promise<number> {
-  const supabase = await createRecipesClient();
-  const { count, error } = await supabase
-    .from('import_run_recipes')
-    .select('id', { count: 'exact', head: true })
-    .eq('run_id', runId);
-  if (error) throw new Error('count import run recipes', { cause: error });
-  return count ?? 0;
-}
-
 async function recentOf(
   source: RunSource,
   userId: string,
@@ -135,33 +125,29 @@ async function recentOf(
   const { data, error } = await supabase
     .from('import_runs')
     .select(
-      'id, label, created_by, created_at, undone_at, state, total_count, done_count, saved_count, check_count, failed_count, file_size, progress_at',
+      'id, label, created_by, created_at, undone_at, state, total_count, done_count, saved_count, check_count, failed_count, file_size, progress_at, import_run_recipes!import_run_recipes_run_id_fkey(count)',
     )
     .eq('source', source)
     .order('created_at', { ascending: false })
     .limit(RECENT_LIMIT);
   if (error) throw new Error('list recent import runs', { cause: error });
   const now = Date.now();
-  return Promise.all(
-    data.map(async (row) => ({
-      id: row.id,
-      source,
-      label: row.label,
-      when: formatDate(row.created_at, timeZone),
-      mine: row.created_by === userId,
-      state: runState(row, now),
-      total: row.total_count,
-      done: row.done_count,
-      // A batch that stopped part way is logged but not counted.
-      saved: Math.max(row.saved_count ?? 0, await loggedRecipes(row.id)),
-      toFix: row.check_count,
-      failed: row.failed_count,
-      fileSize: row.file_size,
-    })),
-  );
+  return data.map((row) => ({
+    id: row.id,
+    source,
+    label: row.label,
+    when: formatDate(row.created_at, timeZone),
+    mine: row.created_by === userId,
+    state: runState(row, now),
+    total: row.total_count,
+    done: row.done_count,
+    // A batch that stopped part way is logged but not counted.
+    saved: Math.max(row.saved_count ?? 0, row.import_run_recipes[0]?.count ?? 0),
+    toFix: row.check_count,
+    failed: row.failed_count,
+    fileSize: row.file_size,
+  }));
 }
-
-export type RecentRuns = Record<RunSource, RecentRun[]>;
 
 /** The newest runs of each source. Empty lists when they cannot be read: the importers still work. */
 export async function listRecentRuns(userId: string): Promise<RecentRuns> {

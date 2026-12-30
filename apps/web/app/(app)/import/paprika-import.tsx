@@ -3,8 +3,8 @@
 import Link from 'next/link';
 import { useRef, useSyncExternalStore, type FormEvent } from 'react';
 import { BUSY_MESSAGE, useImportRunner, type PaprikaFile } from '../../../components/import-runner';
-import { useShownRuns } from '../../../components/recent-runs';
-import { runToCarryOn, type RecentRun } from '../../../lib/import-log/progress';
+import { StoppedRun } from '../../../components/recent-runs';
+import type { RecentRun, RecentRuns } from '../../../lib/import-log/progress';
 import { postStep } from '../../../lib/import-log/step-client';
 import { CookPicture } from '../../../components/ui/logo';
 import { Notice } from '../../../components/ui/notice';
@@ -40,7 +40,7 @@ async function sendPhoto(recipeId: string, photo: { bytes: Uint8Array; type: str
 
 const noopSubscribe = () => () => undefined;
 
-export function PaprikaImport({ runs }: { runs: readonly RecentRun[] }) {
+export function PaprikaImport({ runs }: { runs: Promise<RecentRuns> }) {
   // The controls wait for the page to be ready, so nothing is pressed before it can work.
   const ready = useSyncExternalStore(
     noopSubscribe,
@@ -56,14 +56,15 @@ export function PaprikaImport({ runs }: { runs: readonly RecentRun[] }) {
     paprikaFile: lastRun,
     paprikaAbort: controller,
   } = runner;
-  const stopped = runToCarryOn(useShownRuns(runs));
+  // The stopped run whose "Carry on" sent the form.
+  const resuming = useRef<RecentRun | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
 
   async function start(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     // The button that sent the form says whether to carry on a stopped run.
     const submitter = (event.nativeEvent as SubmitEvent).submitter;
-    const resume = submitter?.getAttribute('value') === 'carry-on' ? stopped : null;
+    const resume = submitter?.getAttribute('value') === 'carry-on' ? resuming.current : null;
     const form = new FormData(event.currentTarget);
     const file = fileInput.current?.files?.[0];
     if (!file) {
@@ -131,7 +132,7 @@ export function PaprikaImport({ runs }: { runs: readonly RecentRun[] }) {
     carried: boolean,
     pass: (input: Parameters<typeof runPaprikaImport>[0]) => Promise<RunResult>,
   ) {
-    const abort = new AbortController();
+    const abort = runner.newCancel();
     controller.current = abort;
     setView({ kind: 'running', progress: { phase: 'reading' }, stopping: false });
     const stopAwake = keepScreenAwake();
@@ -299,16 +300,24 @@ export function PaprikaImport({ runs }: { runs: readonly RecentRun[] }) {
 
   return (
     <form className="paprika-import form" onSubmit={start} noValidate>
-      {stopped !== null ? (
-        <Notice role="status">
-          <p>{`Not to worry. An import stopped after ${stopped.done} of ${stopped.total} recipes. What came across is kept. Choose the same file below, then press Carry on.`}</p>
-          <div className="form-actions">
-            <button type="submit" value="carry-on" className="btn btn-secondary" disabled={!ready}>
-              Carry on
-            </button>
-          </div>
-        </Notice>
-      ) : null}
+      <StoppedRun runs={runs} source="paprika">
+        {(stopped) => (
+          <Notice role="status">
+            <p>{`Not to worry. An import stopped after ${stopped.done} of ${stopped.total} recipes. What came across is kept. Choose the same file below, then press Carry on.`}</p>
+            <div className="form-actions">
+              <button
+                type="submit"
+                value="carry-on"
+                className="btn btn-secondary"
+                disabled={!ready}
+                onClick={() => (resuming.current = stopped)}
+              >
+                Carry on
+              </button>
+            </div>
+          </Notice>
+        )}
+      </StoppedRun>
 
       {view.error !== null ? (
         <p id="paprika-error" role="alert" className="error">

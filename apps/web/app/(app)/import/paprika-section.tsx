@@ -1,5 +1,5 @@
 import { RecentRunList } from '../../../components/recent-runs';
-import type { RecentRun } from '../../../lib/import-log/progress';
+import type { RecentRuns } from '../../../lib/import-log/progress';
 import './paprika.css';
 import { PaprikaImport } from './paprika-import';
 
@@ -8,7 +8,7 @@ import { PaprikaImport } from './paprika-import';
  * shows the client component that reads the file in the browser. The page adds
  * this one component and nothing else.
  */
-export function PaprikaSection({ runs }: { runs: readonly RecentRun[] }) {
+export function PaprikaSection({ runs }: { runs: Promise<RecentRuns> }) {
   return (
     <section aria-labelledby="paprika-heading">
       <h2 id="paprika-heading">From Paprika</h2>
@@ -38,7 +38,7 @@ export function PaprikaSection({ runs }: { runs: readonly RecentRun[] }) {
         </p>
       </noscript>
       <PaprikaImport runs={runs} />
-      <RecentRunList runs={runs} />
+      <RecentRunList runs={runs} source="paprika" />
     </section>
   );
 }

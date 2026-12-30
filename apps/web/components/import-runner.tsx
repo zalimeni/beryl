@@ -23,6 +23,7 @@ import {
 import { importChangedAction } from '../app/(app)/import/run-actions';
 import type { RunReport } from '../lib/instagram/run';
 import type { Choice } from '../lib/instagram/review';
+import { createRunControl } from '../lib/import-log/run-control';
 import { postStep } from '../lib/import-log/step-client';
 import type { Progress } from '../lib/paprika/run';
 import type { AskedRecipe, Outcome, Totals } from '../lib/paprika/summary';
@@ -107,6 +108,8 @@ export interface ImportRunner {
   runningId: string | null;
   /** Aborted when the app is left, such as on sign-out. */
   lifetime: () => AbortSignal;
+  /** For "Cancel import". Aborted with the app too. */
+  newCancel: () => AbortController;
   /** Clear the page cache after an import wrote something. */
   changed: () => void;
 }
@@ -170,18 +173,9 @@ export function ImportRunnerProvider({ children }: Readonly<{ children: ReactNod
   const [runningId, setRunningId] = useState<string | null>(null);
   const paprikaFile = useRef<PaprikaFile | null>(null);
   const paprikaAbort = useRef<AbortController | null>(null);
-  const busy = useRef(false);
-  const life = useRef<AbortController | null>(null);
+  const [control] = useState(createRunControl);
 
-  useEffect(() => {
-    const controller = new AbortController();
-    life.current = controller;
-    const paprikaRun = paprikaAbort;
-    return () => {
-      controller.abort();
-      paprikaRun.current?.abort();
-    };
-  }, []);
+  useEffect(() => control.mount(), [control]);
 
   // A link result is shown for one stay on Import. One that arrives while the
   // person is elsewhere waits for them.
@@ -195,13 +189,9 @@ export function ImportRunnerProvider({ children }: Readonly<{ children: ReactNod
 
   const actions = useMemo(
     () => ({
-      claim: () => {
-        if (busy.current) return false;
-        busy.current = true;
-        return true;
-      },
+      claim: () => control.claim(),
       release: () => {
-        busy.current = false;
+        control.release();
         setRunningId(null);
       },
       track: (runId: string) => {
@@ -212,13 +202,14 @@ export function ImportRunnerProvider({ children }: Readonly<{ children: ReactNod
           // No storage: a reload waits for the run to go quiet instead.
         }
       },
-      lifetime: () => (life.current ??= new AbortController()).signal,
+      lifetime: () => control.lifetime(),
+      newCancel: () => control.newCancel(),
       changed: () => {
         // Not awaited: Next drops the answer of an action the person navigates away from.
         void importChangedAction().catch(() => undefined);
       },
     }),
-    [],
+    [control],
   );
 
   async function readLink(url: string): Promise<void> {

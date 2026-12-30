@@ -49,6 +49,9 @@ export interface RecentRun {
   fileSize: number | null;
 }
 
+/** The newest runs of each source. */
+export type RecentRuns = Record<RunSource, RecentRun[]>;
+
 /**
  * What this screen knows about a run that the server cannot: a run this tab
  * started, and is no longer running, stopped when the page was reloaded.

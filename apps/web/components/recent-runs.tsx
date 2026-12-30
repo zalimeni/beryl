@@ -2,15 +2,18 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect } from 'react';
+import { Suspense, use, useEffect, type ReactNode } from 'react';
 import {
   asSeenHere,
   countsText,
   logHref,
+  runToCarryOn,
   stateText,
-  WATCH_INTERVAL_MS,
   type RecentRun,
+  type RecentRuns,
 } from '../lib/import-log/progress';
+import type { RunSource } from '../lib/import-log/format';
+import { watchRuns } from '../lib/import-log/run-control';
 import { useImportRunner, useTabRun } from './import-runner';
 
 /**
@@ -23,15 +26,14 @@ export function useShownRuns(runs: readonly RecentRun[]): RecentRun[] {
   return runs.filter((run) => run.id !== runningId).map((run) => asSeenHere(run, tabRun));
 }
 
-/** The newest runs of one source, under its section of the Import page. */
-export function RecentRunList({
-  runs,
-  title = 'Recent imports',
-}: {
-  runs: readonly RecentRun[];
-  title?: string;
-}) {
-  const shown = useShownRuns(runs);
+interface Listed {
+  /** Read after the page is drawn, so the importers never wait for it. */
+  runs: Promise<RecentRuns>;
+  source: RunSource;
+}
+
+function List({ runs, source, title }: Listed & { title: string }) {
+  const shown = useShownRuns(use(runs)[source]);
   if (shown.length === 0) return null;
   return (
     <div className="recent-runs">
@@ -53,19 +55,75 @@ export function RecentRunList({
   );
 }
 
+/** The newest runs of one source, under its section of the Import page. */
+export function RecentRunList({
+  title = 'Recent imports',
+  ...listed
+}: Listed & { title?: string }) {
+  return (
+    <Suspense fallback={null}>
+      <List {...listed} title={title} />
+    </Suspense>
+  );
+}
+
+function Shares({ runs }: Pick<Listed, 'runs'>) {
+  if (use(runs).shared.length === 0) return null;
+  return (
+    <section aria-labelledby="shared-heading">
+      <h2 id="shared-heading">From your phone</h2>
+      <List runs={runs} source="shared" title="Recent shares" />
+    </section>
+  );
+}
+
+/** Shares have no input on the page, so their section shows only when there are some. */
+export function SharedRuns({ runs }: Pick<Listed, 'runs'>) {
+  return (
+    <Suspense fallback={null}>
+      <Shares runs={runs} />
+    </Suspense>
+  );
+}
+
+function Stopped({ runs, source, children }: Listed & { children: (run: RecentRun) => ReactNode }) {
+  const stopped = runToCarryOn(useShownRuns(use(runs)[source]));
+  return stopped === null ? null : children(stopped);
+}
+
+/** What a section offers when its newest run stopped. */
+export function StoppedRun(props: Listed & { children: (run: RecentRun) => ReactNode }) {
+  return (
+    <Suspense fallback={null}>
+      <Stopped {...props} />
+    </Suspense>
+  );
+}
+
+function Watch({ runs }: Pick<Listed, 'runs'>) {
+  const router = useRouter();
+  const { paprika, instagram } = use(runs);
+  const elsewhere = useShownRuns([...paprika, ...instagram]).some((run) => run.state === 'running');
+  useEffect(() => {
+    return watchRuns(elsewhere, () => router.refresh(), {
+      visible: () => document.visibilityState === 'visible',
+      every: (ms, run) => {
+        const timer = setInterval(run, ms);
+        return () => clearInterval(timer);
+      },
+    });
+  }, [elsewhere, router]);
+  return null;
+}
+
 /**
  * Keep the page fresh while another screen is importing. An import this screen
  * makes needs no asking, and with nothing running there is none.
  */
-export function WatchRuns({ runs }: { runs: readonly RecentRun[] }) {
-  const router = useRouter();
-  const elsewhere = useShownRuns(runs).some((run) => run.state === 'running');
-  useEffect(() => {
-    if (!elsewhere) return;
-    const timer = setInterval(() => {
-      if (document.visibilityState === 'visible') router.refresh();
-    }, WATCH_INTERVAL_MS);
-    return () => clearInterval(timer);
-  }, [elsewhere, router]);
-  return null;
+export function WatchRuns({ runs }: Pick<Listed, 'runs'>) {
+  return (
+    <Suspense fallback={null}>
+      <Watch runs={runs} />
+    </Suspense>
+  );
 }
