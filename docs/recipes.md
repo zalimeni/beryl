@@ -724,6 +724,8 @@ Admins and editors can bring a whole Paprika collection into Beryl in one go. No
 7. A summary shows how many recipes are new, replaced, kept because you edited them, skipped, and failed, and how many pictures were added. It also says how many recipes had warnings, such as no readable time.
 8. If the file listed recipes you have edited, a review step follows. See [Re-importing replaces](#re-importing-replaces).
 
+The import runs in the background: you can use other pages while it does. Closing or reloading the app stops it, and Import then offers to carry it on. See [Background imports](import-log.md#background-imports).
+
 While an import runs, the page asks the device to keep the screen on (the Screen Wake Lock API). The lock is given up when the import finishes or fails, and asked for again if the page is hidden and then shown. Where the browser does not support it, nothing changes, and the page still says to run the import again if the screen sleeps.
 
 The file picker has no `accept` list. iOS often does not know the `.paprikarecipes` type, and a list of unknown extensions can grey the file out in the Files picker. The file is checked when it is read, so a wrong file gets a plain message instead.
@@ -830,7 +832,7 @@ If a time cannot be read, the recipe counts as edited (fail closed). A status ch
 A photo is stored on a recipe the run saved or replaced, when the recipe has no picture. A recipe that already has a picture keeps it.
 
 1. The server answers each batch with the recipes that may take a picture: new ones, and replaced ones with no picture.
-2. For each, the browser sends the photo it held for that entry, alone, in its own server action (`addPaprikaPhotoAction`). A server action body is about 1 MB, so a photo over 900,000 bytes is first made smaller in the browser (at most 1,600 pixels on the long edge, JPEG). If that cannot be done, the photo is counted as one that could not be added.
+2. For each, the browser sends the photo it held for that entry, alone, in its own request (`addPaprikaPhotoAction`). A request body is kept to about 1 MB, so a photo over 900,000 bytes is first made smaller in the browser (at most 1,600 pixels on the long edge, JPEG). If that cannot be done, the photo is counted as one that could not be added.
 3. The server checks the bytes by content (JPEG, PNG, or WebP, 5 MB at most), re-encodes them like any other picture, stores them, and links them only if `image_path` is still empty (`attachRecipeImageBytes`).
 4. The summary says how many pictures were added, and how many could not be.
 
@@ -842,7 +844,7 @@ A failed picture never fails the recipe.
 - One failure never stops the others.
 - Lines the parser is unsure about are flagged as usual. See [Flagged lines](#flagged-lines). The summary counts the recipes that have some, and links to "To fix".
 - The page refreshes the layout after each batch, so the count on the Recipes tab stays right.
-- The summary links to the recipes list filtered to the status you chose. The list is newest first, so the import is at the top. There is no filter for "this import". The list's **Review: Not reviewed yet** filter shows imported recipes that no one has reviewed, and [select mode](#change-many-at-once) sets the status of many at once (it does not mark them reviewed; opening and saving each recipe does).
+- The summary links to the recipes list filtered to the status you chose and the Paprika source, newest first, so the import is at the top. There is no filter for "this import". The list's **Review: Not reviewed yet** filter shows imported recipes that no one has reviewed, and [select mode](#change-many-at-once) sets the status of many at once (it does not mark them reviewed; opening and saving each recipe does).
 
 ### The privacy checkbox for a batch
 
@@ -900,7 +902,7 @@ The official Paprika pages for macOS and iOS show only headings for the export s
 
 Issues: #246, #251. The code is in `apps/web/app/(app)/import/` (`instagram-*`), `apps/web/lib/instagram/`, and `packages/core/src/recipe-import/instagram-*.ts`.
 
-Admins and editors can bring the recipes in one Instagram Saved collection into Beryl. A Saved collection is private to the account. It has no public link, and a server cannot sign in to Instagram (that breaks Instagram's terms and is blocked). So the import starts from the person's own data export. No AI is used.
+Admins and editors can bring the recipes in one Instagram Saved collection into Beryl. It runs in the background, and a stopped run can be carried on without the file (see [Background imports](import-log.md#background-imports)). A Saved collection is private to the account. It has no public link, and a server cannot sign in to Instagram (that breaks Instagram's terms and is blocked). So the import starts from the person's own data export. No AI is used.
 
 ### How to import
 
@@ -908,9 +910,9 @@ Admins and editors can bring the recipes in one Instagram Saved collection into 
 2. Choose Customise information and pick Saved only. Set the date range to All time and the format to JSON. Media quality does not matter: we never read photos.
 3. Instagram emails when the export is ready. Download the `.zip`. It stays available for a few days.
 4. Open the Import tab and find "From Instagram". Choose the `.zip`, or the `saved_collections.json` file from inside it. Type the collection name as it shows in Instagram. Case does not matter. When no collection has that name, the page says "No saved collection named ..." and lists the names found in the file.
-5. Press "Import posts". The page reads the posts one at a time, in short calls of about 45 seconds each, and carries on by itself until the collection is done. It shows "Read N of M". Keep the page open. A long collection takes a few minutes.
+5. Press "Import posts". The page reads the posts one at a time, in short calls of about 45 seconds each, and carries on by itself until the collection is done. It shows "Read N of M". A long collection takes a few minutes. You can use other pages meanwhile. Keep the app open.
 6. The report counts the recipes: "New", "Replaced from Instagram", "Kept, because you edited them", and "Already up to date". Under the counts are lists: new (each links to its recipe), no recipe found, saved but not read again, and failed (with a reason). If the collection listed edited recipes, a review step comes first. See [Saved posts are replaced](#saved-posts-are-replaced).
-7. If the collection has more posts, the report says where it stopped, and "Start from post" is filled in. Choose the file again and press "Import posts" to carry on.
+7. If the collection has more posts, the report says where it stopped, and "Start from post" is filled in. Press "Carry on": the stored post addresses are used, so the file is not needed.
 
 If no collection has that name, the page lists the collection names in the file. Without JavaScript the section only says that it needs JavaScript.
 
@@ -1007,7 +1009,7 @@ A caption with no mention of a recipe does not follow its links, even when it ha
 
 ### Safety rules
 
-- The export is read in the browser. Only the post links of the chosen collection go to the server, so the request is small and no server action body limit needs raising. The file itself never leaves the device.
+- The export is read in the browser. Only the post links of the chosen collection go to the server, so the request is small and no server action body limit needs raising. The file itself never leaves the device. The links are kept on the run until it finishes (see [Background imports](import-log.md#background-imports)).
 - The zip reader is the one Paprika import uses. It has no dependency. It refuses a damaged, encrypted, or zip64 directory and overlapping entries, and it stops unpacking as soon as the output passes the size or ratio cap. Entry names are never used as file names.
 - The server does not trust the links. Each must be an `instagram.com` `/p/` or `/reel/` link, and it is rewritten to the fixed form before it is fetched. Any other link refuses the whole request.
 - The fetch is the URL import's, with its SSRF guard (see [Safety guards](#safety-guards)).

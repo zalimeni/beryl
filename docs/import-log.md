@@ -6,7 +6,7 @@ Issue: #378 (part 1). The code is in `apps/web/lib/import-log/`, `apps/web/app/(
 
 ## The log page
 
-The page is `/import/log`, linked from the bottom of Import. Admins and editors see it. It lists the newest 50 runs. Each run shows its source (Link, Paprika file, Instagram collection, Shared link), the date, who ran it, and the counts: recipes added, and recipes replaced. "Undo this import" opens a confirm step on the same page. It says what pressing the button deletes (recipes, planned meals, cooked meals, catalog ingredients). The recipes that changed since the import are listed with a tick box each.
+The page is `/import/log`, linked from Import. Admins and editors see it. It lists the newest 50 runs, and the run a link asks for with `?show=`. A background import that has not finished says so, and cannot be undone while it runs. Each run shows its source (Link, Paprika file, Instagram collection, Shared link), the date, who ran it, and the counts: recipes added, and recipes replaced. "Undo this import" opens a confirm step on the same page. It says what pressing the button deletes (recipes, planned meals, cooked meals, catalog ingredients). The recipes that changed since the import are listed with a tick box each.
 
 ## What a run is
 
@@ -22,6 +22,27 @@ The browser makes the run id (Paprika, Instagram) or the server does (link), so 
 A replace is logged only for a recipe that an earlier logged run created. A recipe from before the log has no creating run, so replacing it is not listed.
 
 Undoing a run while it is still importing is not safe to rely on: undo stamps the run, and a later batch of that run is then refused by `record_import_batch` (the run is undone), so its recipes stay unlogged. Wait for an import to finish before undoing it.
+
+## Background imports
+
+Issue: #522. A Paprika or Instagram import runs in the browser and can take minutes.
+
+- **It does not hold the page.** The running import, its progress, and its result live in `components/import-runner.tsx`, a provider in the signed-in layout. The person can use other pages while it runs, and comes back to the same bar and summary. Elsewhere a small "Importing: 40 of 120" link leads back to Import. A link read is held the same way, so its result waits for the person.
+- **One at a time.** A second Paprika or Instagram import is refused with a plain message. This is per open app, not per household.
+- **Plain requests, not server actions.** Each step is a `POST /import/step`. Next runs server actions one at a time and drops the answer of one the person navigates away from. The route takes admins and editors, from this site only, and calls the same importer functions. When an import ends, one server action clears the browser's page cache.
+- **The browser drives it.** The Paprika file and the Instagram export live only in the browser, so nothing on the server could read them later. `after()` and a cron job would not help, so neither is used.
+- **Closing or reloading stops it.** The run row says how far it got. The next visit says that the import stopped and offers "Carry on". The tab that reloaded knows at once. Another screen treats a run with no news for 3 minutes as stopped, and until then shows its progress, asking every 5 seconds. With no run going, nothing asks.
+- **Carry on, Paprika:** choose the same file again. A file with another recipe count or size is refused. No file name is kept. Places already read are skipped, except the last 15, which are sent again so that their pictures are not lost.
+- **Carry on, Instagram:** no file is needed. The post addresses of an unfinished run are stored in `import_runs.pending_links`. They are small (under 250 KB at the 5,000 limit, usually a few KB), and are only public post addresses in one fixed form: no captions, no names, no file. They do show what is in a private collection, and admins and editors can read the row, as they can read the recipes made from it. They are cleared when the run finishes, and when the same member starts another Instagram run.
+- **Only the member who started a run can carry it on.**
+- The review pass for edited recipes is a run of its own with no progress. If it stops, choose Replace again.
+- A summary after "Carry on" counts only the part read that time. The run's own counts cover the whole run.
+
+### Recent runs on Import
+
+Under each section (link, Paprika, Instagram) the page lists that source's 5 newest runs: date, state, saved, to fix, and failed, with a link to the run in the log, then "See all in the import log". Shares have no input on the page, so their runs show under "From your phone", only when there are some. That section is where the share list of [Add recipes: async shares](add-recipes-async.md) will go.
+
+"To fix" and "failed" show only for runs that counted them (Paprika and Instagram, from #522 on). "To fix" is the number of saved recipes that had lines to check at import, not what is open now.
 
 ## Re-read titles (Instagram)
 
@@ -59,7 +80,7 @@ A recipe's source data (`recipe_sources`, see [Recipes](recipes.md#source-data))
 
 | Table                    | Holds                                                                                                                                   |
 | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `import_runs`            | One row per run: source, a host label, who, when, and the undo stamps (`undone_at`, counts).                                            |
+| `import_runs`            | One row per run: source, a host label, who, when, the undo stamps (`undone_at`, counts), and the progress of a background run.          |
 | `import_run_recipes`     | A recipe the run `created` or `replaced`, with `last_run_id`. `recipe_id` becomes null when the recipe is deleted, so counts stay true. |
 | `import_run_ingredients` | The catalog entries the run recorded.                                                                                                   |
 
@@ -70,6 +91,9 @@ All three have row-level security. Admins and editors read them. Nobody writes t
 | Function                                               | Mode    | Who                             | Does                                                                                                                                                                                                                                                              |
 | ------------------------------------------------------ | ------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `record_import_batch`                                  | definer | `authenticated` (admin, editor) | Logs one batch, into the caller's own open run. A created recipe must be under ten minutes old with no creating row; a replaced one must have a creating row and have been written in the last ten minutes. Called by the importers' server actions, best effort. |
+| `start_import_run`                                     | definer | `authenticated` (admin, editor) | Starts a tracked Paprika or Instagram run, or carries on the caller's own unfinished one.                                                                                                                                                                         |
+| `report_import_progress`                               | definer | `authenticated` (admin, editor) | Moves the caller's own run forward after a batch and adds its counts, once.                                                                                                                                                                                       |
+| `stop_import_run`                                      | definer | `authenticated` (admin, editor) | Marks the caller's own running run as stopped.                                                                                                                                                                                                                    |
 | `import_run_preview`                                   | definer | `authenticated` (admin, editor) | The confirm step's numbers.                                                                                                                                                                                                                                       |
 | `undo_import_run`                                      | definer | `authenticated` (admin, editor) | Undoes a run in one transaction. Returns the removed recipe ids.                                                                                                                                                                                                  |
 | `recipes_record_import`                                | definer | `service_role` only             | For the Add recipes Edge Function: checks the device, logs a recipe made in the last ten minutes.                                                                                                                                                                 |
@@ -79,4 +103,4 @@ Undo is a definer function because it writes the undo fields, which no API role 
 
 ## Tests
 
-`packages/db/src/import-runs.test.ts` covers access, recording, each undo rule (including an older run undone after a newer one), the catalog rules, and `recipes_record_import`. The pure helpers have tests beside them in `apps/web/lib/import-log/`.
+`packages/db/src/import-runs.test.ts` covers access, recording, each undo rule (including an older run undone after a newer one), the catalog rules, and `recipes_record_import`. `import-run-progress.test.ts` covers the progress functions. The pure helpers have tests beside them in `apps/web/lib/import-log/`.
