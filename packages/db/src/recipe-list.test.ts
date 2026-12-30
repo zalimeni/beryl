@@ -352,7 +352,7 @@ describe('set_recipes_status()', () => {
     ]);
   });
 
-  it.each(['to_try', 'keep', 'retired'])(
+  it.each(['to_try', 'keep'])(
     'never sets or clears reviewed_at when the status becomes %s',
     async (status) => {
       await db.query(`update public.recipes set reviewed_at = $2 where id = $1`, [
@@ -390,7 +390,7 @@ describe('set_recipes_status()', () => {
     await queryAs(
       db,
       actors.editor,
-      `update public.recipes set status = 'retired' where id = any ($1::uuid[])`,
+      `update public.recipes set status = 'keep' where id = any ($1::uuid[])`,
       [[ids.flagged, ids.clean]],
     );
     const { rows } = await db.query<{ id: string; status: string; reviewed: boolean }>(
@@ -399,8 +399,8 @@ describe('set_recipes_status()', () => {
       [ids.flagged, ids.clean],
     );
     expect(rows).toEqual([
-      { id: ids.flagged, status: 'retired', reviewed: false },
-      { id: ids.clean, status: 'retired', reviewed: true },
+      { id: ids.flagged, status: 'keep', reviewed: false },
+      { id: ids.clean, status: 'keep', reviewed: true },
     ]);
   });
 
@@ -419,7 +419,7 @@ describe('set_recipes_status()', () => {
   });
 
   it('skips ids that do not exist and counts a repeated id once', async () => {
-    const changed = await setStatus(actors.editor, [ids.clean, ids.clean, ids.missing], 'retired');
+    const changed = await setStatus(actors.editor, [ids.clean, ids.clean, ids.missing], 'keep');
     expect(changed).toBe(1);
   });
 
@@ -476,7 +476,7 @@ describe('recipe_list paging', () => {
         `insert into public.recipes (title, status, role, active_minutes, reviewed_at, updated_at)
          select
            (array['Soup', 'Stew', 'Bake', 'Salad', 'Curry'])[1 + n % 5] || ' ' || n,
-           (array['to_try', 'keep', 'retired'])[1 + n % 3]::public.recipe_status,
+           (array['to_try', 'keep', 'keep'])[1 + n % 3]::public.recipe_status,
            (array['quick', 'prep', 'either'])[1 + (n / 3) % 3]::public.recipe_role,
            case when n % 4 = 0 then null else n % 90 + 5 end,
            case when n % 2 = 0 then null else timestamptz '2026-10-01' end,
@@ -498,7 +498,7 @@ describe('recipe_list paging', () => {
   }
 
   it.each([
-    ['no filters', `status in ('to_try', 'keep')`, [], 300],
+    ['one status', `status = 'keep'`, [], 300],
     ['all statuses', 'true', [], 450],
     ['a search', `title ilike $1`, ['%soup%'], 90],
     [

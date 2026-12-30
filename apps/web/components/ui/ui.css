@@ -370,11 +370,6 @@ label.stretched {
   color: var(--to-try-text);
 }
 
-.pill-retired {
-  background: var(--retired-bg);
-  color: var(--retired-text);
-}
-
 .pill-plain {
   border: var(--outline-width) solid var(--hairline);
   background: var(--surface);

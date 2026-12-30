@@ -15,6 +15,7 @@ export async function createRecipesClient(): Promise<SupabaseClient<Database>> {
 /** The Postgres error codes the recipe code reacts to. */
 export const PG_INSUFFICIENT_PRIVILEGE = '42501';
 export const PG_NO_DATA_FOUND = 'P0002';
+export const PG_CHECK_VIOLATION = '23514';
 
 export type DbError = { code?: string; message: string };
 

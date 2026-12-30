@@ -18,7 +18,6 @@ export function DeleteRecipeForm({ recipeId, title }: { recipeId: string; title:
       <div className="disclosure-body">
         <p>
           This deletes &ldquo;{title}&rdquo; and its ingredient lines for good. You cannot undo it.
-          To hide a recipe you no longer cook, set its status to Retired instead.
         </p>
         <form action={action}>
           <input type="hidden" name="id" value={recipeId} />

@@ -4,7 +4,13 @@ import type { Enums, Tables } from '../supabase/database.types';
 // `pnpm db:types`; do not write row types by hand.
 
 export type RecipeRole = Enums<'recipe_role'>;
-export type RecipeStatus = Enums<'recipe_status'>;
+/**
+ * A status as a row types it. The database enum still holds `retired`, but a
+ * check constraint refuses it (#524). Read one with `recipeStatus`.
+ */
+export type StoredStatus = Enums<'recipe_status'>;
+/** The statuses a recipe can have. */
+export type RecipeStatus = Exclude<StoredStatus, 'retired'>;
 export type RecipeCourse = Enums<'recipe_course'>;
 
 export type RecipeRow = Tables<'recipes'>;

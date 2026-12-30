@@ -13,7 +13,7 @@ export interface Suggestion {
 }
 
 /**
- * The ranked options for the picker: recipes that are not retired, those not
+ * The ranked options for the picker: all recipes, those not
  * cooked within the household's recency window first. The option count and
  * window come from `household_settings`; the cook dates from
  * `recipe_cook_stats`. Both read as the signed-in user. Recipes in `exclude`

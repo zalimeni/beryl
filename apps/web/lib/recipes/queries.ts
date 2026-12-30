@@ -175,3 +175,27 @@ export async function loadCatalog(): Promise<CatalogEntry[]> {
     if (data.length < CATALOG_PAGE) return entries;
   }
 }
+
+// PostgREST returns at most 1000 rows per request by default.
+const TAG_PAGE = 1000;
+
+/**
+ * Every tag on any recipe, once each, in alphabetical order. The select bar
+ * offers them. Read as the signed-in user.
+ */
+export async function loadTagsInUse(): Promise<string[]> {
+  const supabase = await createRecipesClient();
+  const found = new Set<string>();
+  for (let from = 0; ; from += TAG_PAGE) {
+    const { data, error } = await supabase
+      .from('recipes')
+      .select('tags')
+      .not('tags', 'eq', '{}')
+      .order('id')
+      .range(from, from + TAG_PAGE - 1);
+    if (error) throw new Error('load tags', { cause: error });
+    for (const row of data) for (const tag of row.tags) found.add(tag);
+    if (data.length < TAG_PAGE) break;
+  }
+  return [...found].sort((a, b) => a.localeCompare(b));
+}

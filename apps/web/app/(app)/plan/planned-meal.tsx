@@ -68,9 +68,7 @@ export function PlannedMeal({
           <Pill>{SLOT_LABELS[main.slot]}</Pill>
           {main.batch !== 1 && !canHaveBatch(main) ? <Pill>{batchTimes(main.batch)}</Pill> : null}
           {main.cookedId ? <Pill tone="keep">Cooked</Pill> : null}
-          {!main.cookedId && when === 'past' && canBeCooked(main) ? (
-            <Pill tone="retired">Not cooked</Pill>
-          ) : null}
+          {!main.cookedId && when === 'past' && canBeCooked(main) ? <Pill>Not cooked</Pill> : null}
         </div>
         <MealMenu title={main.recipeTitle}>
           {main.cookedId ? (
