@@ -64,6 +64,28 @@ create trigger import_runs_drop_links
   before insert or update on public.import_runs
   for each row execute function public.import_runs_drop_links();
 
+-- Removing a member in the app deletes only their members row, so
+-- created_by stays. Their stored links go here.
+create function public.members_drop_import_links()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  update public.import_runs as r
+  set pending_links = null
+  where r.created_by = old.user_id and r.pending_links is not null;
+  return null;
+end;
+$$;
+revoke execute on function public.members_drop_import_links()
+  from public, anon, authenticated, service_role;
+
+create trigger members_drop_import_links
+  after delete on public.members
+  for each row execute function public.members_drop_import_links();
+
 -- ---------------------------------------------------------------------
 -- start_import_run: start a tracked run, or carry one on
 -- ---------------------------------------------------------------------
@@ -234,9 +256,10 @@ comment on function public.stop_import_run(uuid) is
 -- One step of a run at a time
 -- ---------------------------------------------------------------------
 
--- A step goes on at the server after its browser has gone, so a retry or
--- "Carry on" must wait for it. The stamp lapses, for a step that was cut off.
-create function public.claim_import_step(p_run_id uuid, p_token uuid)
+-- A step goes on at the server after its browser has gone, so a retry,
+-- "Carry on", or a fresh run of the same file must wait for it. The stamp
+-- lapses, for a step that was cut off.
+create function public.claim_import_step(p_run_id uuid, p_token uuid, p_source text)
 returns boolean
 language plpgsql
 volatile
@@ -248,24 +271,40 @@ begin
      or (select public.current_member_role()) not in ('admin', 'editor') then
     raise exception 'not allowed' using errcode = '42501';
   end if;
+  if exists (
+    select 1 from public.import_runs as r
+    where r.id = p_run_id and r.created_by is distinct from (select auth.uid())
+  ) then
+    raise exception 'import run not found' using errcode = 'P0002';
+  end if;
+  -- Two claims of one member and source are taken one after the other.
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended((select auth.uid())::text || coalesce(p_source, ''), 0)
+  );
+  -- Another run of the same source may be saving the same recipes.
+  if exists (
+    select 1 from public.import_runs as r
+    where r.id <> p_run_id
+      and r.created_by = (select auth.uid())
+      and r.source = p_source
+      and r.step_at >= pg_catalog.now() - interval '70 seconds'
+  ) then
+    return false;
+  end if;
   update public.import_runs as r
   set step_token = p_token, step_at = pg_catalog.now()
   where r.id = p_run_id
-    and r.created_by = (select auth.uid())
     and (r.step_at is null or r.step_at < pg_catalog.now() - interval '70 seconds');
   if found then
     return true;
   end if;
-  -- A run with no row yet (the first step of a review pass) has nothing to
-  -- wait for.
-  return not exists (
-    select 1 from public.import_runs as r
-    where r.id = p_run_id and r.created_by = (select auth.uid())
-  );
+  -- A run with no row yet (the first step of a review pass) has no step of
+  -- its own to wait for.
+  return not exists (select 1 from public.import_runs as r where r.id = p_run_id);
 end;
 $$;
-comment on function public.claim_import_step(uuid, uuid) is
-  'Admin or editor only (42501). Stamps the caller''s run for one step. False while another step holds it, for at most 70 seconds.';
+comment on function public.claim_import_step(uuid, uuid, text) is
+  'Admin or editor only (42501). Stamps the caller''s run for one step (P0002 for another member''s run). False while a step of it, or of another run of the caller''s from the same source, holds a stamp, for at most 70 seconds.';
 
 create function public.release_import_step(p_run_id uuid, p_token uuid)
 returns void
@@ -290,8 +329,8 @@ $$;
 comment on function public.release_import_step(uuid, uuid) is
   'Admin or editor only (42501). Ends the step that claimed the caller''s run with this token.';
 
-revoke execute on function public.claim_import_step(uuid, uuid) from public, anon, service_role;
-grant execute on function public.claim_import_step(uuid, uuid) to authenticated;
+revoke execute on function public.claim_import_step(uuid, uuid, text) from public, anon, service_role;
+grant execute on function public.claim_import_step(uuid, uuid, text) to authenticated;
 revoke execute on function public.release_import_step(uuid, uuid) from public, anon, service_role;
 grant execute on function public.release_import_step(uuid, uuid) to authenticated;
 

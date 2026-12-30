@@ -19,8 +19,14 @@ export interface StartRun {
   links: string[] | null;
 }
 
-/** Start a tracked run, or carry one on. False when the database refused. */
-export async function startRun(run: StartRun): Promise<boolean> {
+/** `gone`: there is no such run to carry on, and asking again will not help. */
+export interface Started {
+  ok: boolean;
+  gone?: true;
+}
+
+/** Start a tracked run, or carry one on. */
+export async function startRun(run: StartRun): Promise<Started> {
   const supabase = await createRecipesClient();
   const { error } = await supabase.rpc('start_import_run', {
     p_run_id: run.runId,
@@ -31,8 +37,9 @@ export async function startRun(run: StartRun): Promise<boolean> {
     p_file_size: run.fileSize as number,
     p_links: run.links as string[],
   });
-  if (error) console.error('start import run failed', { code: error.code });
-  return !error;
+  if (!error) return { ok: true };
+  console.error('start import run failed', { code: error.code });
+  return error.code === 'P0002' ? { ok: false, gone: true } : { ok: false };
 }
 
 export interface Progress {
@@ -68,10 +75,14 @@ export async function stopRun(runId: string): Promise<void> {
 }
 
 /**
- * Claim a run for one step. False while an earlier step of it may still be
- * running. A failure to ask lets the step go ahead. Gives the way to end it.
+ * Claim a run for one step. `busy` while an earlier step of it, or of another
+ * run of the same source, may still be going. `refused` when the run is
+ * another member's. A failure to ask lets the step go ahead.
  */
-export async function claimStep(runId: string): Promise<{ free: boolean; end(): Promise<void> }> {
+export async function claimStep(
+  runId: string,
+  source: 'paprika' | 'instagram',
+): Promise<{ state: 'free' | 'busy' | 'refused'; end(): Promise<void> }> {
   const token = crypto.randomUUID();
   const none = async () => undefined;
   try {
@@ -79,14 +90,16 @@ export async function claimStep(runId: string): Promise<{ free: boolean; end(): 
     const { data, error } = await supabase.rpc('claim_import_step', {
       p_run_id: runId,
       p_token: token,
+      p_source: source,
     });
+    if (error?.code === 'P0002') return { state: 'refused', end: none };
     if (error) {
       console.error('claim import step failed', { code: error.code });
-      return { free: true, end: none };
+      return { state: 'free', end: none };
     }
-    if (data === false) return { free: false, end: none };
+    if (data === false) return { state: 'busy', end: none };
     return {
-      free: true,
+      state: 'free',
       end: async () => {
         const released = await supabase.rpc('release_import_step', {
           p_run_id: runId,
@@ -99,7 +112,7 @@ export async function claimStep(runId: string): Promise<{ free: boolean; end(): 
     };
   } catch {
     console.error('claim import step threw');
-    return { free: true, end: none };
+    return { state: 'free', end: none };
   }
 }
 

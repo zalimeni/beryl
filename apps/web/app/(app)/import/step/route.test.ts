@@ -4,7 +4,7 @@ import { POST } from './route';
 
 vi.mock('../../../../lib/auth/session', () => ({ getViewer: vi.fn() }));
 vi.mock('../../../../lib/import-log/progress-db', () => ({
-  startRun: vi.fn(async () => true),
+  startRun: vi.fn(async () => ({ ok: true })),
   stopRun: vi.fn(),
   pendingLinks: vi.fn(async () => null),
 }));

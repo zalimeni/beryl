@@ -10,6 +10,7 @@ import { postStep } from '../../../lib/import-log/step-client';
 import { CookPicture } from '../../../components/ui/logo';
 import { Notice } from '../../../components/ui/notice';
 import { carryOnText, describeFailReason } from '../../../lib/instagram/messages';
+import { LOST_MESSAGE, planCarryOn, withoutCarryOn } from '../../../lib/instagram/carry-on';
 import { mergeRuns, runCollection } from '../../../lib/instagram/loop';
 import { describeExportFailure, readInstagramExportFile } from '../../../lib/instagram/read-export';
 import {
@@ -369,6 +370,7 @@ export function InstagramImport({ runs }: { runs: Promise<RecentRuns> }) {
     const name = String(form.get('collection') ?? '').trim();
     const from = Number(form.get('start') ?? '1');
     setCollection(name);
+    setNote(null);
     if (!file) return refuse('Choose a file first.');
     if (name === '') return refuse('Enter a collection name.');
     if (!runner.claim()) return refuse(BUSY_MESSAGE);
@@ -422,36 +424,41 @@ export function InstagramImport({ runs }: { runs: Promise<RecentRuns> }) {
     const carried = view.kind === 'finished' ? view.carried : before === null;
     // A failure here leaves the summary and its review list on screen.
     const shown = view.kind === 'finished' ? view : null;
-    const fail = (message: string) => {
+    const fail = (message: string, lost = false) => {
       if (shown === null) return refuse(message);
       setNote(message);
-      setView(shown);
+      setView(lost ? withoutCarryOn(shown) : shown);
     };
     if (!runner.claim()) return fail(BUSY_MESSAGE);
     setNote(null);
-    const lost =
-      'We cannot carry that import on. Choose the file again and set Start from post to where it stopped.';
     try {
       setView({
         kind: 'running',
         reached: before?.nextStart ?? stopped?.done ?? 0,
         total: before?.total ?? stopped?.total ?? 0,
       });
-      const { links } = await postStep<{ links: string[] | null }>({ op: 'links', runId });
-      if (links === null) return fail(lost);
       // The stored run knows how far it got. A report on this screen may be behind it.
-      const first = Math.max(before?.nextStart ?? 0, stopped?.done ?? 0);
-      if (first >= links.length) return fail(lost);
-      const { ok } = await postStep<{ ok: boolean }>({
-        op: 'start',
-        runId,
-        source: 'instagram',
-        total: links.length,
-        done: first,
-        fileSize: null,
-        links: null,
-      });
-      if (!ok) return fail(lost);
+      const plan = await planCarryOn(
+        {
+          links: async () =>
+            (await postStep<{ links: string[] | null }>({ op: 'links', runId })).links,
+          start: (total, done) =>
+            postStep({
+              op: 'start',
+              runId,
+              source: 'instagram',
+              total,
+              done,
+              fileSize: null,
+              links: null,
+            }),
+        },
+        Math.max(before?.nextStart ?? 0, stopped?.done ?? 0),
+      );
+      if (plan.kind === 'failed') {
+        return fail(plan.lost ? LOST_MESSAGE : STOPPED_MESSAGE, plan.lost);
+      }
+      const { links, first } = plan;
       setView({ kind: 'running', reached: first, total: links.length });
       runner.track(runId);
       await drive({ runId, links, first, before, carried });
@@ -507,7 +514,9 @@ export function InstagramImport({ runs }: { runs: Promise<RecentRuns> }) {
       <div className="paprika-progress">
         <p role="status" aria-live="polite">
           {`Read ${view.reached} of ${view.total}`}
-          {view.waiting ? '. The last step is still finishing, so we are waiting for it.' : ''}
+          {view.waiting
+            ? '. An earlier import step is still finishing, so we are waiting for it.'
+            : ''}
         </p>
         <progress
           className="import-bar"

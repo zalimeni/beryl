@@ -83,6 +83,7 @@ export async function runCollection(input: LoopInput): Promise<LoopResult> {
     let response = await attempt(input, start);
     if (!response.ok) {
       await input.wait(input.retryWaitMs ?? 2000);
+      if (input.signal?.aborted) return { report: merged, stoppedAt: start, message: null };
       response = await attempt(input, start);
     }
     if (!response.ok) {

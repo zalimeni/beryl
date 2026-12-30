@@ -64,7 +64,7 @@ describe('access', () => {
     ['start', START, [run1, 'paprika', 3, 0, null, null]],
     ['report', REPORT, [run1, 0, 1, 1, 0, 0]],
     ['stop', 'select public.stop_import_run($1)', [run1]],
-    ['claim', 'select public.claim_import_step($1, $2)', [run1, run2]],
+    ['claim', 'select public.claim_import_step($1, $2, $3)', [run1, run2, 'paprika']],
     ['release', 'select public.release_import_step($1, $2)', [run1, run2]],
   ];
   it.each(calls)('refuses %s from anon, service_role, and a non-member', async (_n, sql, args) => {
@@ -184,13 +184,9 @@ describe('one step at a time', () => {
     '70000000-0000-4000-8000-000000000001',
     '70000000-0000-4000-8000-000000000002',
   ] as const;
-  const claim = async (actor: Actor, token: string, run = run1) =>
-    (
-      await queryAs<{ v: boolean }>(db, actor, 'select public.claim_import_step($1, $2) as v', [
-        run,
-        token,
-      ])
-    ).rows[0]!.v;
+  const CLAIM = 'select public.claim_import_step($1, $2, $3) as v';
+  const claim = async (actor: Actor, token: string, run = run1, source = 'paprika') =>
+    (await queryAs<{ v: boolean }>(db, actor, CLAIM, [run, token, source])).rows[0]!.v;
   const release = (token: string) =>
     code(actors.editor, 'select public.release_import_step($1, $2)', [run1, token]);
 
@@ -213,6 +209,25 @@ describe('one step at a time', () => {
 
   it('has nothing to wait for before the run has a row', async () => {
     expect(await claim(actors.editor, tokens[0])).toBe(true);
+  });
+
+  it('holds a fresh run while another of the same member and source steps', async () => {
+    await start(actors.editor, run1);
+    await claim(actors.editor, tokens[0]);
+    await start(actors.editor, run2);
+    expect(await claim(actors.editor, tokens[1], run2)).toBe(false);
+    // A first step with no row yet waits too.
+    const unrowed = '90000000-0000-4000-8000-000000000003';
+    expect(await claim(actors.editor, tokens[1], unrowed)).toBe(false);
+    expect(await claim(actors.editor, tokens[1], unrowed, 'instagram')).toBe(true);
+    expect(await claim(actors.admin, tokens[1], unrowed)).toBe(true);
+    await release(tokens[0]);
+    expect(await claim(actors.editor, tokens[1], run2)).toBe(true);
+  });
+
+  it('refuses a claim on another member’s run', async () => {
+    await start(actors.editor, run1);
+    expect(await code(actors.admin, CLAIM, [run1, tokens[0], 'paprika'])).toBe('P0002');
   });
 });
 
@@ -243,6 +258,22 @@ describe('dropping the stored links', () => {
     );
     await start(actors.admin, run2);
     expect((await stored()) === null).toBe(dropped);
+  });
+
+  it('drops them when an admin removes the member', async () => {
+    await start(actors.editor, run1, 3, links);
+    expect(
+      await code(actors.admin, 'delete from public.members where user_id = $1', [ids.editor]),
+    ).toBe('ok');
+    expect(await stored()).toBeNull();
+  });
+
+  it('still refuses to remove the last admin', async () => {
+    await start(actors.admin, run1, 3, links);
+    expect(
+      await code(actors.admin, 'delete from public.members where user_id = $1', [ids.admin]),
+    ).not.toBe('ok');
+    expect(await stored()).toEqual(links);
   });
 
   it('does not stop an undone run', async () => {

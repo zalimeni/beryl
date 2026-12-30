@@ -202,3 +202,21 @@ describe('a busy run', () => {
     expect(starts).toEqual([0, 0, 0]);
   });
 });
+
+describe('leaving the app', () => {
+  it.each<[string, CallResponse]>([
+    ['while waiting on a busy run', { ok: false, message: 'busy', busy: true }],
+    ['before the retry', { ok: false, message: 'no' }],
+  ])('sends nothing more %s', async (_name, answer) => {
+    const controller = new AbortController();
+    const call = vi.fn(async () => answer);
+    await runCollection({
+      first: 0,
+      total: 120,
+      call,
+      wait: async () => controller.abort(),
+      signal: controller.signal,
+    });
+    expect(call).toHaveBeenCalledTimes(1);
+  });
+});

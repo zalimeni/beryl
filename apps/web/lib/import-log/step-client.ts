@@ -18,7 +18,13 @@ export type Step =
 export const STEP_BUSY = {
   ok: false,
   busy: true,
-  message: 'The last step of this import is still finishing.',
+  message: 'An earlier import step is still finishing.',
+} as const;
+
+/** The answer of a step on a run that is another member's. */
+export const STEP_REFUSED = {
+  ok: false,
+  message: 'That import was started by someone else, so it cannot be carried on here.',
 } as const;
 
 /** How long to wait before asking again, and how often: past the 70 seconds a claim lasts. */
@@ -40,6 +46,7 @@ export async function sendWhenFree<T extends object>(options: {
     if (options.signal?.aborted) break;
     options.onWait?.();
     await options.wait(BUSY_WAIT_MS);
+    if (options.signal?.aborted) break;
     answer = await options.send();
   }
   return answer;

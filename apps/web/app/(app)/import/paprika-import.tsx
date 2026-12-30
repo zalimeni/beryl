@@ -212,7 +212,7 @@ export function PaprikaImport({ runs }: { runs: Promise<RecentRuns> }) {
         <p role="status" aria-live="polite">
           {view.stopping ? 'Stopping after this batch' : text}
           {!view.stopping && progress.phase === 'importing' && progress.waiting
-            ? '. The last step is still finishing, so we are waiting for it.'
+            ? '. An earlier import step is still finishing, so we are waiting for it.'
             : ''}
         </p>
         {progress.phase === 'importing' ? (

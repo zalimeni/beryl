@@ -9,7 +9,7 @@ import {
 import { collectSaves } from '../../../lib/import-log/collect';
 import { recordImport } from '../../../lib/import-log/record';
 import { claimStep, reportProgress } from '../../../lib/import-log/progress-db';
-import { STEP_BUSY } from '../../../lib/import-log/step-client';
+import { STEP_BUSY, STEP_REFUSED } from '../../../lib/import-log/step-client';
 import { saveRecipeSource } from '../../../lib/recipe-sources/save';
 import { requireRole } from '../../../lib/auth/session';
 import { parseRunRequest, runInstagramImport, type RunReport } from '../../../lib/instagram/run';
@@ -44,8 +44,9 @@ export async function importInstagramPostsAction(input: unknown): Promise<Instag
   }
 
   // A step goes on after its browser has gone, so a retry or "Carry on" waits.
-  const step = request.runId === undefined ? null : await claimStep(request.runId);
-  if (step !== null && !step.free) return STEP_BUSY;
+  const step = request.runId === undefined ? null : await claimStep(request.runId, 'instagram');
+  if (step?.state === 'busy') return STEP_BUSY;
+  if (step?.state === 'refused') return STEP_REFUSED;
 
   const saves = collectSaves(
     (recipe: Parameters<typeof saveRecipe>[1], rows: Parameters<typeof saveRecipe>[2]) =>

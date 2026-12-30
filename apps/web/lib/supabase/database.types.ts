@@ -1754,6 +1754,7 @@ export type Database = {
       claim_import_step: {
         Args: {
           p_run_id: string;
+          p_source: string;
           p_token: string;
         };
         Returns: boolean;

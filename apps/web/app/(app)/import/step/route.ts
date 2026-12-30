@@ -58,7 +58,7 @@ function fromThisSite(request: Request): boolean {
 async function runStep(step: Step, userId: string): Promise<unknown> {
   switch (step.op) {
     case 'start':
-      return isRunId(step.runId) ? { ok: await startRun(step) } : { ok: false };
+      return isRunId(step.runId) ? startRun(step) : { ok: false };
     case 'stop':
       if (isRunId(step.runId)) await stopRun(step.runId);
       return { ok: true };
