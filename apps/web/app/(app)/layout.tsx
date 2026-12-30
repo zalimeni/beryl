@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { AppShell } from '../../components/app-shell';
 import { FillTimeZone } from '../../components/fill-time-zone';
+import { KeepScroll } from '../../components/keep-scroll';
 import { RefreshOnReturn } from '../../components/refresh-on-return';
 
 /**
@@ -8,7 +9,8 @@ import { RefreshOnReturn } from '../../components/refresh-on-return';
  * once, so they persist across navigation. Pages draw only their own heading
  * and body. Sign-in, confirm, callback, and no-access sit outside this group,
  * because they have no tabs. It also refreshes the data when the person comes
- * back to the app (see `RefreshOnReturn`).
+ * back to the app (see `RefreshOnReturn`), and keeps each tab page's scroll
+ * position (see `KeepScroll`).
  *
  * `title` and `action` are the parallel routes in `@title` and `@action`.
  * They fill the app bar with the current page's title and its one primary
@@ -24,6 +26,7 @@ export default function AppLayout({
       <AppShell title={title} action={action} />
       <RefreshOnReturn />
       <FillTimeZone />
+      <KeepScroll />
       {children}
     </>
   );

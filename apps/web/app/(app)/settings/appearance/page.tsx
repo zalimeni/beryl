@@ -3,6 +3,7 @@ import { Page } from '../../../../components/ui/page';
 import { getAppearance } from '../../../../lib/appearance/server';
 import { requireSignedIn } from '../../../../lib/auth/session';
 import { AppearanceForm } from './appearance-form';
+export const unstable_dynamicStaleTime = 0;
 
 export const metadata: Metadata = { title: 'Appearance · Beryl' };
 

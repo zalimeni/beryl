@@ -1,3 +1,4 @@
+import { dropParentheses } from './normalize';
 import { singularizePhrase } from './singular';
 import { normalizeUnit } from './units';
 
@@ -170,7 +171,7 @@ export function findComponent(
   const marked = TRAILING_MARKER.test(text);
   const above = marked && ABOVE.test(text);
   text = text.replace(TRAILING_MARKER, '');
-  text = text.replace(/\([^)]*\)/g, ' ').split(',')[0] as string;
+  text = dropParentheses(text).split(',')[0] as string;
   const all = text.split(/\s+/).filter(Boolean);
   const suffix = TRAILING_PARTS.exec(text)?.[1] ?? null;
   const stripped =

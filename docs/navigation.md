@@ -2,7 +2,7 @@
 
 This page sets the rules for how pages load and how the app moves between them. The goal is that a tap on a tab shows the new page frame at once, and never feels like a full refresh. For what the tabs look like, see [Design](design.md).
 
-Issues: #82, #94, #98, #99.
+Issues: #82, #94, #98, #99, #533.
 
 ## The rules
 
@@ -12,6 +12,18 @@ Issues: #82, #94, #98, #99.
 4. **Fetch in parallel.** Start independent queries together with `Promise.all`. The role check is a convenience, and it does not have to finish before the queries start. A redirect drops their results. Row-level security still guards every query.
 5. **Secondary data streams.** Anything slow that is not the point of the page goes behind `Suspense` with a quiet fallback. The count on the Recipes tab, the count on the To fix sub tab, and the "To fix" list, work this way. They never block the page frame.
 6. **The layout does not re-render on a tab change.** Only the page does. So data that lives in the layout, such as the Import count, goes stale after an action unless the action calls `revalidatePath('/', 'layout')`. Actions that change flagged lines or items (save or delete a recipe, a failed import, fixing a line) do this.
+
+## Coming back to a tab
+
+A page seen in the last three minutes is drawn again from the browser's client cache, with no request and no loading frame (#533). The time is `CLIENT_CACHE_SECONDS` in `lib/nav/cache.ts`, set as `experimental.staleTimes.dynamic` in `next.config.ts`. A first visit, and a visit after that time, shows the loading frame as before.
+
+- **A change in the app clears the whole cache.** Any `revalidatePath` or cookie change in a server action does this. So every server action that changes data a page shows must call `revalidatePath`, even when the changed data is on another page. Sign-in and sign-out change cookies, so they clear it too.
+- **A change made elsewhere** (another member, a phone, the connector) can stay unseen for up to three minutes while the app stays open. Coming back to the app clears the cache at once.
+- **Form pages are never reused.** A form page could reopen with old values, and a save would write them over a newer change. Each one exports `unstable_dynamicStaleTime = 0`: the recipe editor, Import, To fix, the grocery review, and every page under Settings except the list. Add it to a new form page, and add the page to `lib/nav/form-pages.test.ts`. The export is not in the Next docs. It is a per-page setting in the installed Next that wins over `staleTimes.dynamic`, so check it when you upgrade Next. The test reads only the source, so also open a form page twice in a production build and see the loading frame both times.
+- **There is no refresh in the background on a tab change.** In this Next version `router.refresh()` empties the cache for every page, so a refresh each time a tab is shown would bring the loading frame back on the next tab.
+- **Scroll position.** The Recipes list, Groceries, Pantry, and More come back where they were left (`components/keep-scroll.tsx`, rules in `lib/nav/scroll.ts`). Plan scrolls to today itself.
+- **Pictures.** A signed picture address is handed out again for half an hour, so a page read again does not download the picture again (`lib/recipes/images/signed-url-cache.ts`). The memory belongs to one server instance, so this is best effort.
+- **Intro line.** It holds for an hour (`lib/voice/intros.ts`), so a refresh does not change it.
 
 ## The app bar
 
@@ -84,7 +96,8 @@ A recipe can be added in Safari, through the share-sheet Shortcut, while the Hom
 
 - `components/refresh-on-return.tsx` is in the group layout. It calls `router.refresh()` when the page becomes visible again (`visibilitychange`), and when a page is restored from the back-forward cache (`pageshow` with `persisted`).
 - It runs at most once every 30 seconds, counted from the last refresh or the page load.
-- It never runs on a page with an editor or settings form, so it cannot disturb unsaved input. Those pages are the recipe editor, Import, and every page under Settings except the list. The list is in `lib/nav/refresh.ts`. Add a new form page there.
+- A refresh also empties the client cache, so no tab shows data from before the person left.
+- It never runs on a page with an editor or settings form, so it cannot disturb unsaved input. It waits, and runs when the person goes to a page with no form. Those pages are the recipe editor, Import, and every page under Settings except the list. The list is in `lib/nav/refresh.ts`. Add a new form page there.
 - There is no polling and no realtime subscription. The rules are pure code with unit tests.
 
 ## The proxy

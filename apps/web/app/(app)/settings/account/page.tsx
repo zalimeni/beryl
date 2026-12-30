@@ -4,6 +4,7 @@ import { Page } from '../../../../components/ui/page';
 import { getSessionClaims, requireSignedIn } from '../../../../lib/auth/session';
 import { PASSWORD_MIN_LENGTH } from '../../../../lib/auth/validate';
 import { ChangePasswordForm } from './change-password-form';
+export const unstable_dynamicStaleTime = 0;
 
 export const metadata: Metadata = { title: 'Account · Beryl' };
 

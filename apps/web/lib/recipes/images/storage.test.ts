@@ -5,6 +5,8 @@ vi.mock('server-only', () => ({}));
 const { removeRecipeImages, signRecipeImages, uploadRecipeImage, SIGNED_URL_SECONDS } =
   await import('./storage');
 
+const { forgetSignedUrls } = await import('./signed-url-cache');
+
 const ID = '00000000-0000-4000-8000-0000000000c1';
 const OTHER = '00000000-0000-4000-8000-0000000000c2';
 const HASH = 'a'.repeat(64);
@@ -24,6 +26,7 @@ let fromBucket: ReturnType<typeof vi.fn>;
 const client = () => ({ storage: { from: fromBucket } }) as never;
 
 beforeEach(() => {
+  forgetSignedUrls();
   bucket = {
     upload: vi.fn(async () => ({ error: null })),
     remove: vi.fn(async () => ({ error: null })),
@@ -143,6 +146,24 @@ describe('signRecipeImages', () => {
     const urls = await signRecipeImages(client(), [{ id: ID, image_path: jpg }], 'thumb');
     expect(bucket.createSignedUrls).toHaveBeenCalledWith([jpg], SIGNED_URL_SECONDS);
     expect(urls.get(ID)).toContain(jpg);
+  });
+
+  it('gives the same address again, and signs only the new paths', async () => {
+    const otherMain = `${OTHER}/${HASH}.webp`;
+    const rows = [{ id: ID, image_path: MAIN }];
+    bucket.createSignedUrls.mockResolvedValueOnce({ data: [signed(MAIN)], error: null });
+    const first = await signRecipeImages(client(), rows, 'main');
+    bucket.createSignedUrls.mockResolvedValueOnce({ data: [signed(otherMain)], error: null });
+    const second = await signRecipeImages(
+      client(),
+      [...rows, { id: OTHER, image_path: otherMain }],
+      'main',
+    );
+    expect(bucket.createSignedUrls).toHaveBeenLastCalledWith([otherMain], SIGNED_URL_SECONDS);
+    expect(second.get(ID)).toBe(first.get(ID));
+    expect(second.size).toBe(2);
+    await signRecipeImages(client(), rows, 'main');
+    expect(bucket.createSignedUrls).toHaveBeenCalledTimes(2);
   });
 
   it('does not call storage when no recipe has a picture', async () => {

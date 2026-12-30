@@ -1,6 +1,9 @@
 // Supabase Edge Function: the Beryl connector, a remote MCP server for
-// Claude (Deno). Reads recipes, the plan, and the To fix list. One write tool,
-// fix_lines, saves line fixes through the SQL function fix_lines_batch.
+// Claude (Deno). Reads recipes, the plan, and the To fix list. Four write
+// tools, each one SQL function that runs as the caller: fix_lines
+// (fix_lines_batch), mark_not_ingredient (mark_lines_not_ingredient),
+// split_lines (split_ingredient_lines), and create_ingredients
+// (create_catalog_ingredients).
 //
 // All request handling is in core/, a copy of packages/core/src/connector
 // and the few files it needs (see each file's header). This file builds

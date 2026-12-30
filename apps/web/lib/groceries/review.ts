@@ -43,6 +43,8 @@ export async function loadReview(recipeIds: readonly string[]): Promise<ReviewDa
         'id, recipe_id, position, section, canonical_ingredient_id, item, original_text, quantity, quantity_max, unit, buy_as, needs_review, canonical_ingredients(name, buy_as)',
       )
       .in('recipe_id', [...recipeIds])
+      // A line marked "Not an ingredient" is text on the recipe, not a thing to buy.
+      .eq('kind', 'ingredient')
       .order('position'),
     supabase
       .from('grocery_queue')

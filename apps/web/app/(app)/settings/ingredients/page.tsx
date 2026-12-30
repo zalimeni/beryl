@@ -19,6 +19,7 @@ import { RECIPE_EDITOR_ROLES } from '../../../../lib/recipes/access';
 import '../settings.css';
 import './ingredients.css';
 import { deleteEntryAction } from './actions';
+export const unstable_dynamicStaleTime = 0;
 
 export const metadata: Metadata = { title: 'Ingredients · Beryl' };
 export const dynamic = 'force-dynamic';

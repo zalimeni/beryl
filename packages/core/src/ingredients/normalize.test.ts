@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanLine } from './normalize';
+import { cleanLine, dropParentheses } from './normalize';
 
 describe('cleanLine', () => {
   it.each([
@@ -38,5 +38,31 @@ describe('cleanLine', () => {
     ['"good" olive oil', '"good" olive oil'],
   ])('cleans %j', (raw, clean) => {
     expect(cleanLine(raw)).toBe(clean);
+  });
+});
+
+describe('dropParentheses', () => {
+  it.each([
+    'onion (large) diced',
+    'a (b (c) d) e',
+    '((x)',
+    'x) (y',
+    '()(())',
+    'no brackets',
+    '(',
+    '',
+  ])('matches the pattern it replaces on %j', (text) => {
+    expect(dropParentheses(text)).toBe(text.replace(/\([^)]*\)/g, ' '));
+  });
+
+  it('keeps the tail of a nested group, as before', () => {
+    expect(dropParentheses('a (b (c) d) e')).toBe('a   d) e');
+  });
+
+  it('takes one pass over a long run of "("', () => {
+    const run = '('.repeat(200_000);
+    const start = performance.now();
+    expect(dropParentheses(run)).toBe(run);
+    expect(performance.now() - start).toBeLessThan(1000);
   });
 });

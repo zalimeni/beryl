@@ -7,6 +7,7 @@ import { recipeToFormValues } from '../recipes/form-values';
 import { saveRecipe } from '../recipes/mutations';
 import { getRecipe, loadCatalog } from '../recipes/queries';
 import { parseRecipeForm } from '../recipes/validate';
+import { headingLine } from './heading';
 import { fixLine } from './mutations';
 import type { ParsedSheet } from './line-sheet';
 
@@ -53,6 +54,33 @@ export async function saveSheetLine(
  * together. Lines a person fixed keep their reading (see `docs/recipes.md`).
  */
 export async function splitLine(lineId: string, first: string, second: string): Promise<Outcome> {
+  return replaceLine(lineId, [first, second]);
+}
+
+/**
+ * Make a stored line a section heading. The line's text becomes a heading
+ * line (the parser's own section header handling), and the recipe is saved
+ * as a whole, so the lines after it fall under it until the next heading.
+ * The heading is not a row: it is the section name of the lines after it.
+ */
+export async function makeHeading(lineId: string): Promise<Outcome> {
+  const supabase = await createRecipesClient();
+  const { data, error } = await supabase
+    .from('recipe_ingredients')
+    .select('original_text')
+    .eq('id', lineId)
+    .maybeSingle();
+  if (error) return { ok: false, message: describe(error, 'load line to make a heading') };
+  if (!data) return { ok: false, message: NOT_FOUND };
+  const heading = headingLine(data.original_text);
+  if (heading === null) {
+    return { ok: false, message: 'That line cannot be a heading. Use “Not an ingredient”.' };
+  }
+  return replaceLine(lineId, [heading]);
+}
+
+/** Replace one stored line by these lines of text, through the editor's save. */
+async function replaceLine(lineId: string, texts: readonly string[]): Promise<Outcome> {
   const supabase = await createRecipesClient();
   const { data: line, error } = await supabase
     .from('recipe_ingredients')
@@ -71,10 +99,7 @@ export async function splitLine(lineId: string, first: string, second: string): 
   // The two parts take the place of the line, in the same section.
   const lines = ingredients.flatMap((row) =>
     row.id === lineId
-      ? [
-          { ...row, original_text: first, position: row.position },
-          { ...row, original_text: second, position: row.position + 0.5 },
-        ]
+      ? texts.map((text, i) => ({ ...row, original_text: text, position: row.position + i / 2 }))
       : [row],
   );
   const values = recipeToFormValues(recipe, ingredients, lines);

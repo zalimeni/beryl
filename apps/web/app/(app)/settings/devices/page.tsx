@@ -7,6 +7,7 @@ import '../settings.css';
 import './devices.css';
 import { IssueDeviceForm } from './device-forms';
 import { DeviceList } from './device-list';
+export const unstable_dynamicStaleTime = 0;
 
 export const metadata: Metadata = { title: 'Devices · Beryl' };
 

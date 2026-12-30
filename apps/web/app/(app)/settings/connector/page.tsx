@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { Page } from '../../../../components/ui/page';
 import { requireSignedIn } from '../../../../lib/auth/session';
 import { getServerEnv } from '../../../../lib/env/server';
+export const unstable_dynamicStaleTime = 0;
 
 export const metadata: Metadata = { title: 'Connect Claude · Beryl' };
 

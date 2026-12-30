@@ -12,6 +12,7 @@ import {
   PreferenceRow,
 } from './preferences-forms';
 import { VOICE } from '../../../../lib/voice/phrases';
+export const unstable_dynamicStaleTime = 0;
 
 export const metadata: Metadata = { title: 'Preferences · Beryl' };
 

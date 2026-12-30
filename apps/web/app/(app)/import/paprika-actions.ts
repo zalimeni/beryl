@@ -92,5 +92,7 @@ export async function addPaprikaPhotoAction(formData: FormData): Promise<{ added
     return { added: false };
   }
   const result = await attachRecipeImageBytes(id, new Uint8Array(await photo.arrayBuffer()));
+  // The recipe list shows the picture, and the browser may hold that page (#533).
+  if (result.ok) revalidatePath('/recipes');
   return { added: result.ok };
 }

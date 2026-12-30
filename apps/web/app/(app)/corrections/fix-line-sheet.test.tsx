@@ -25,6 +25,7 @@ function render(
     originalText?: string;
     showBuyAs?: boolean;
     sourceRecipeId?: string | null;
+    withKind?: boolean;
   } = {},
 ): string {
   return renderToStaticMarkup(
@@ -37,6 +38,7 @@ function render(
       showBuyAs={over.showBuyAs ?? false}
       save={async () => ({ status: 'success', message: 'ok' })}
       split={async () => ({ status: 'success', message: 'ok' })}
+      setKind={over.withKind ? async () => ({ status: 'success', message: 'ok' }) : undefined}
       onSaved={() => {}}
       sourceRecipeId={over.sourceRecipeId}
     />,
@@ -95,5 +97,26 @@ describe('FixLineSheet', () => {
 
   it('draws nothing inside while closed, so each opening starts fresh', () => {
     expect(render({ open: false })).not.toContain('From the recipe');
+  });
+
+  it('offers "This line is" for a stored line, with the three kinds', () => {
+    const markup = render({ withKind: true });
+    expect(markup).toContain('This line is');
+    for (const label of ['Ingredient', 'Section heading', 'Not an ingredient']) {
+      expect(markup).toContain(`<span>${label}</span>`);
+    }
+    expect(markup.match(/type="radio"/g)).toHaveLength(3);
+    expect(markup).toContain('checked');
+  });
+
+  it('does not offer it in the recipe editor, where the line is not stored', () => {
+    expect(render()).not.toContain('This line is');
+  });
+
+  it('labels the name box and says what typing a new name does', () => {
+    const markup = render();
+    expect(markup).toContain('>Ingredient name</label>');
+    expect(markup).toContain('A new name is added to your ingredients.');
+    expect(markup).not.toContain('Other…');
   });
 });
