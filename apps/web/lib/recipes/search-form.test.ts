@@ -11,9 +11,10 @@ import {
 
 const defaults: RecipeFilters = {
   q: '',
-  status: 'active',
-  role: null,
-  maxActive: null,
+  status: 'all',
+  time: null,
+  source: null,
+  sort: 'title',
   reviewed: null,
   tag: null,
   course: null,
@@ -38,7 +39,15 @@ describe('searchFormValues', () => {
     [
       'the defaults',
       defaults,
-      { q: '', status: 'active', role: '', maxActive: '', reviewed: '', course: '' },
+      {
+        q: '',
+        status: 'all',
+        time: '',
+        source: '',
+        sort: 'title',
+        reviewed: '',
+        course: '',
+      },
     ],
     [
       'every filter',
@@ -46,24 +55,21 @@ describe('searchFormValues', () => {
         ...defaults,
         q: 'soup',
         status: 'keep',
-        role: 'quick',
-        maxActive: 30,
+        time: '30',
+        source: 'hand',
+        sort: 'newest',
         reviewed: 'no',
         course: 'side',
       } as const,
       {
         q: 'soup',
         status: 'keep',
-        role: 'quick',
-        maxActive: '30',
+        time: '30',
+        source: 'hand',
+        sort: 'newest',
         reviewed: 'no',
         course: 'side',
       },
-    ],
-    [
-      'a zero maximum',
-      { ...defaults, maxActive: 0 },
-      { q: '', status: 'active', role: '', maxActive: '0', reviewed: '', course: '' },
     ],
   ])('for %s gives %j', (_label, filters, expected) => {
     expect(searchFormValues(filters)).toEqual(expected);
@@ -74,8 +80,9 @@ describe('syncFields', () => {
   const fields = () => ({
     q: { value: 'old' },
     status: { value: 'all' },
-    role: { value: '' },
-    maxActive: { value: '15' },
+    time: { value: '30' },
+    source: { value: '' },
+    sort: { value: 'newest' },
     reviewed: { value: 'no' },
     course: { value: 'main' },
   });
@@ -83,19 +90,21 @@ describe('syncFields', () => {
   it('sets only the fields that differ', () => {
     const form = fields();
     const same = vi.fn();
-    Object.defineProperty(form.role, 'value', { get: () => '', set: same });
+    Object.defineProperty(form.source, 'value', { get: () => '', set: same });
     syncFields((name) => form[name], {
       q: '',
-      status: 'active',
-      role: '',
-      maxActive: '',
+      status: 'all',
+      time: '',
+      source: '',
+      sort: 'title',
       reviewed: '',
       course: '',
     });
     expect(form.q.value).toBe('');
     expect(form.reviewed.value).toBe('');
-    expect(form.status.value).toBe('active');
-    expect(form.maxActive.value).toBe('');
+    expect(form.status.value).toBe('all');
+    expect(form.time.value).toBe('');
+    expect(form.sort.value).toBe('title');
     expect(form.course.value).toBe('');
     expect(same).not.toHaveBeenCalled();
   });
@@ -106,8 +115,9 @@ describe('syncFields', () => {
       syncFields((name) => (name === 'q' ? null : form[name]), {
         q: 'x',
         status: 'all',
-        role: '',
-        maxActive: '15',
+        time: '30',
+        source: '',
+        sort: 'newest',
         reviewed: 'no',
         course: 'main',
       }),
@@ -131,7 +141,7 @@ describe('liveSearchHref', () => {
       'fields kept, empties dropped',
       [
         ['q', 'leek'],
-        ['role', ''],
+        ['source', ''],
         ['status', 'all'],
       ],
       {},

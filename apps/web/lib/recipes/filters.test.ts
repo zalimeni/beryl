@@ -9,8 +9,10 @@ import {
   MAX_QUERY_LENGTH,
   PAGE_SIZE,
   parseFilters,
-  ROLE_FILTER_LABELS,
-  rolesFor,
+  SORT_LABELS,
+  SOURCE_FILTER_LABELS,
+  TIME_FILTER_LABELS,
+  timeLimit,
   searchKey,
   searchPatterns,
   statusesFor,
@@ -24,9 +26,10 @@ import {
 
 const defaults: RecipeFilters = {
   q: '',
-  status: 'active',
-  role: null,
-  maxActive: null,
+  status: 'all',
+  time: null,
+  source: null,
+  sort: 'title',
   reviewed: null,
   tag: null,
   course: null,
@@ -43,9 +46,10 @@ describe('parseFilters', () => {
     expect(
       parseFilters({
         q: '  tomato   soup ',
-        status: 'retired',
-        role: 'quick',
-        maxActive: '30',
+        status: 'keep',
+        time: '30',
+        source: 'instagram',
+        sort: 'newest',
         reviewed: 'no',
         tag: ' Main  Dish ',
         course: 'side',
@@ -54,9 +58,10 @@ describe('parseFilters', () => {
       }),
     ).toEqual({
       q: 'tomato soup',
-      status: 'retired',
-      role: 'quick',
-      maxActive: 30,
+      status: 'keep',
+      time: '30',
+      source: 'instagram',
+      sort: 'newest',
       reviewed: 'no',
       tag: 'main dish',
       course: 'side',
@@ -66,18 +71,30 @@ describe('parseFilters', () => {
   });
 
   it('uses the first value when a key repeats', () => {
-    expect(parseFilters({ role: ['prep', 'quick'] }).role).toBe('prep');
+    expect(parseFilters({ time: ['60', '30'] }).time).toBe('60');
+  });
+
+  it('ignores the old role and maxActive parameters', () => {
+    expect(parseFilters({ role: 'quick', maxActive: '30' })).toEqual(defaults);
   });
 
   it.each([
-    [{ status: 'deleted' }, { status: 'active' }],
-    [{ status: '' }, { status: 'active' }],
-    [{ role: 'sometimes' }, { role: null }],
-    [{ maxActive: '-5' }, { maxActive: null }],
-    [{ maxActive: 'abc' }, { maxActive: null }],
-    [{ maxActive: '1.5' }, { maxActive: null }],
-    [{ maxActive: '99999' }, { maxActive: null }],
-    [{ maxActive: '0' }, { maxActive: 0 }],
+    [{ status: 'deleted' }, { status: 'all' }],
+    [{ status: '' }, { status: 'all' }],
+    [{ status: 'active' }, { status: 'all' }],
+    [{ status: 'retired' }, { status: 'all' }],
+    [{ status: 'keep' }, { status: 'keep' }],
+    [{ status: 'to_try' }, { status: 'to_try' }],
+    [{ time: '45' }, { time: null }],
+    [{ time: 'abc' }, { time: null }],
+    [{ time: '30' }, { time: '30' }],
+    [{ time: '60' }, { time: '60' }],
+    [{ source: 'email' }, { source: null }],
+    [{ source: 'hand' }, { source: 'hand' }],
+    [{ source: 'shared' }, { source: 'shared' }],
+    [{ sort: 'random' }, { sort: 'title' }],
+    [{ sort: 'title' }, { sort: 'title' }],
+    [{ sort: 'oldest' }, { sort: 'oldest' }],
     [{ limit: '5' }, { limit: PAGE_SIZE }],
     [{ limit: '220' }, { limit: 220 }],
     [{ limit: '5000' }, { limit: MAX_LIMIT }],
@@ -115,29 +132,36 @@ describe('parseFilters', () => {
 
 describe('statusesFor', () => {
   it.each([
-    ['active', ['to_try', 'keep']],
+    ['all', null],
     ['to_try', ['to_try']],
     ['keep', ['keep']],
-    ['retired', ['retired']],
-    ['all', null],
   ] as const)('maps %s', (filter, expected) => {
     expect(statusesFor(filter)).toEqual(expected);
   });
 });
 
-describe('rolesFor', () => {
+describe('time, source, and sort choices', () => {
   it.each([
-    ['quick', ['quick', 'either']],
-    ['prep', ['prep', 'either']],
-    ['either', ['either']],
-  ] as const)('maps %s', (role, expected) => {
-    expect(rolesFor(role)).toEqual(expected);
+    ['30', 30],
+    ['60', 60],
+  ] as const)('time %s is a limit of %i minutes', (time, limit) => {
+    expect(timeLimit(time)).toBe(limit);
   });
 
-  it('has a label that names what each choice includes', () => {
-    expect(ROLE_FILTER_LABELS.quick).toBe('Quick, or either');
-    expect(ROLE_FILTER_LABELS.prep).toBe('Prep, or either');
-    expect(ROLE_FILTER_LABELS.either).toBe('Either only');
+  it('has plain labels', () => {
+    expect(TIME_FILTER_LABELS).toEqual({ '30': 'Under 30 min', '60': 'Under 1 h' });
+    expect(SOURCE_FILTER_LABELS).toEqual({
+      instagram: 'Instagram',
+      paprika: 'Paprika',
+      link: 'Web link',
+      shared: 'Shared from phone',
+      hand: 'Added by hand',
+    });
+    expect(SORT_LABELS).toEqual({
+      title: 'Title',
+      newest: 'Newest added',
+      oldest: 'Oldest added',
+    });
   });
 });
 
@@ -150,9 +174,10 @@ describe('filtersToQuery', () => {
     expect(
       filtersToQuery({
         q: 'soup & stew',
-        status: 'all',
-        role: 'prep',
-        maxActive: 20,
+        status: 'to_try',
+        time: '60',
+        source: 'hand',
+        sort: 'oldest',
         reviewed: 'no',
         tag: 'main & side',
         course: 'baking',
@@ -160,7 +185,7 @@ describe('filtersToQuery', () => {
         limit: 40,
       }),
     ).toBe(
-      '?q=soup+%26+stew&status=all&role=prep&maxActive=20&reviewed=no&tag=main+%26+side&course=baking&select=1&limit=40',
+      '?q=soup+%26+stew&status=to_try&time=60&source=hand&sort=oldest&reviewed=no&tag=main+%26+side&course=baking&select=1&limit=40',
     );
   });
 
@@ -172,8 +197,9 @@ describe('filtersToQuery', () => {
     const filters: RecipeFilters = {
       q: 'a b',
       status: 'keep',
-      role: 'either',
-      maxActive: 15,
+      time: '30',
+      source: 'paprika',
+      sort: 'newest',
       reviewed: 'yes',
       tag: 'say "when" & more',
       course: 'drink',
@@ -194,9 +220,10 @@ describe('hasActiveFilters', () => {
 
   it.each([
     { q: 'x' },
-    { status: 'all' as const },
-    { role: 'quick' as const },
-    { maxActive: 0 },
+    { status: 'keep' as const },
+    { time: '30' as const },
+    { source: 'link' as const },
+    { sort: 'newest' as const },
     { reviewed: 'no' as const },
     { tag: 'soup' },
     { course: 'main' as const },
@@ -264,8 +291,8 @@ describe('searchKey', () => {
     ['a search', { q: 'soup' }, '?q=soup'],
     [
       'every filter',
-      { q: 'soup', status: 'keep', role: 'quick', maxActive: 30 },
-      '?q=soup&status=keep&role=quick&maxActive=30',
+      { q: 'soup', status: 'keep', time: '30', source: 'shared', sort: 'oldest' },
+      '?q=soup&status=keep&time=30&source=shared&sort=oldest',
     ],
   ] as const)('for %s is %j', (_label, overrides, expected) => {
     expect(searchKey({ ...defaults, ...overrides })).toBe(expected);
@@ -287,9 +314,10 @@ describe('searchKey', () => {
     const base = searchKey(defaults);
     for (const change of [
       { q: 'a' },
-      { status: 'all' },
-      { role: 'prep' },
-      { maxActive: 0 },
+      { status: 'keep' },
+      { time: '60' },
+      { source: 'hand' },
+      { sort: 'newest' },
       { reviewed: 'no' },
       { tag: 'soup' },
     ] as const) {

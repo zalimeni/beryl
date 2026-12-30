@@ -6,28 +6,37 @@ import { useEffect, useRef } from 'react';
 import {
   REVIEW_FILTER_LABELS,
   REVIEW_FILTERS,
-  ROLE_FILTER_LABELS,
+  SORT_CHOICES,
+  SORT_LABELS,
+  SOURCE_FILTER_LABELS,
+  SOURCE_FILTERS,
   STATUS_FILTER_LABELS,
   STATUS_FILTERS,
+  TIME_FILTER_LABELS,
+  TIME_FILTERS,
   type ReviewFilter,
+  type SortChoice,
+  type SourceFilter,
   type StatusFilter,
+  type TimeFilter,
 } from '../lib/recipes/filters';
-import { COURSE_LABELS, RECIPE_COURSES, RECIPE_ROLES } from '../lib/recipes/options';
+import { COURSE_LABELS, RECIPE_COURSES } from '../lib/recipes/options';
 import {
   searchFormValues,
   submitsOnChange,
   syncFields,
   type SearchFormValues,
 } from '../lib/recipes/search-form';
-import type { RecipeCourse, RecipeRole } from '../lib/recipes/types';
+import type { RecipeCourse } from '../lib/recipes/types';
 import { RecipeSearchBox } from './recipe-search-box';
 
 interface RecipeSearchFormProps {
   /** What the address holds now, from the server. The fields show it. */
   q: string;
   status: StatusFilter;
-  role: RecipeRole | null;
-  maxActive: number | null;
+  time: TimeFilter | null;
+  source: SourceFilter | null;
+  sort: SortChoice;
   reviewed: ReviewFilter | null;
   course: RecipeCourse | null;
   /** The tag the list is filtered by, or null. A new search keeps it. */
@@ -56,8 +65,9 @@ interface RecipeSearchFormProps {
 export function RecipeSearchForm({
   q,
   status,
-  role,
-  maxActive,
+  time,
+  source,
+  sort,
   reviewed,
   course,
   tag,
@@ -69,8 +79,9 @@ export function RecipeSearchForm({
   const values: SearchFormValues = searchFormValues({
     q,
     status,
-    role,
-    maxActive,
+    time,
+    source,
+    sort,
     reviewed,
     course,
   });
@@ -89,9 +100,9 @@ export function RecipeSearchForm({
         ? control
         : null;
     }, values);
-    // `values` is built from the six props below.
+    // `values` is built from the seven props below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q, status, role, maxActive, reviewed, course]);
+  }, [q, status, time, source, sort, reviewed, course]);
 
   return (
     <Form
@@ -130,12 +141,23 @@ export function RecipeSearchForm({
           </select>
         </div>
         <div className="field">
-          <label htmlFor="role">Role</label>
-          <select id="role" name="role" defaultValue={values.role}>
-            <option value="">Any</option>
-            {RECIPE_ROLES.map((choice) => (
+          <label htmlFor="time">Time</label>
+          <select id="time" name="time" defaultValue={values.time}>
+            <option value="">Any time</option>
+            {TIME_FILTERS.map((choice) => (
               <option key={choice} value={choice}>
-                {ROLE_FILTER_LABELS[choice]}
+                {TIME_FILTER_LABELS[choice]}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="field">
+          <label htmlFor="source">Source</label>
+          <select id="source" name="source" defaultValue={values.source}>
+            <option value="">Any</option>
+            {SOURCE_FILTERS.map((choice) => (
+              <option key={choice} value={choice}>
+                {SOURCE_FILTER_LABELS[choice]}
               </option>
             ))}
           </select>
@@ -163,19 +185,14 @@ export function RecipeSearchForm({
           </select>
         </div>
         <div className="field">
-          <label htmlFor="maxActive">Max active minutes</label>
-          <input
-            id="maxActive"
-            name="maxActive"
-            type="text"
-            inputMode="numeric"
-            defaultValue={values.maxActive}
-            autoComplete="off"
-            aria-describedby="maxActive-hint"
-          />
-          <p id="maxActive-hint" className="hint">
-            Recipes with no active time are left out.
-          </p>
+          <label htmlFor="sort">Sort</label>
+          <select id="sort" name="sort" defaultValue={values.sort}>
+            {SORT_CHOICES.map((choice) => (
+              <option key={choice} value={choice}>
+                {SORT_LABELS[choice]}
+              </option>
+            ))}
+          </select>
         </div>
       </div>
       <div className="form-actions">
