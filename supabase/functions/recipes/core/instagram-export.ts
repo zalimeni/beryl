@@ -71,10 +71,20 @@ const HOSTS = new Set(['instagram.com', 'www.instagram.com', 'm.instagram.com'])
 const CODE = /^[A-Za-z0-9_-]{5,64}$/;
 const USER = /^[A-Za-z0-9._]{1,30}$/;
 
+/** The path words for a post, each with the form it is kept as. */
+const POST_KINDS: Readonly<Record<string, InstagramPostLink['kind']>> = {
+  p: 'p',
+  reel: 'reel',
+  reels: 'reel',
+  tv: 'p',
+};
+
 /**
  * The fixed form of an Instagram post or reel link, or null for any other
- * link. Accepts `/p/<code>/` and `/reel/<code>/`, also after a user name
- * (`/<user>/p/<code>/`). The query and fragment are dropped.
+ * link. Accepts `/p/<code>/`, `/reel/<code>/`, `/reels/<code>/`, and
+ * `/tv/<code>/`, also after a user name (`/<user>/p/<code>/`). The query and
+ * fragment are dropped. A `/share/...` link is not one: its code is not the
+ * post's, so it has to be followed first.
  */
 export function parseInstagramPostUrl(raw: string): InstagramPostLink | null {
   if (raw.length > INSTAGRAM_EXPORT_LIMITS.href) return null;
@@ -88,11 +98,110 @@ export function parseInstagramPostUrl(raw: string): InstagramPostLink | null {
   if (url.username !== '' || url.password !== '' || url.port !== '') return null;
   if (!HOSTS.has(url.hostname.toLowerCase())) return null;
   const parts = url.pathname.split('/').filter((part) => part !== '');
-  if (parts.length === 3 && USER.test(parts[0] ?? '')) parts.shift();
+  if (parts.length === 3 && parts[0] !== 'share' && USER.test(parts[0] ?? '')) parts.shift();
   if (parts.length !== 2) return null;
-  const [kind, code] = parts;
-  if ((kind !== 'p' && kind !== 'reel') || code === undefined || !CODE.test(code)) return null;
+  const [word = '', code] = parts;
+  const kind = Object.hasOwn(POST_KINDS, word) ? POST_KINDS[word] : undefined;
+  if (kind === undefined || code === undefined || !CODE.test(code)) return null;
   return { url: `https://www.instagram.com/${kind}/${code}/`, kind, code };
+}
+
+/**
+ * The post a typed or shared link points to, or null. The query and fragment
+ * ("?img_index=3", "?igsh=...") do not name the post, so they are dropped
+ * before the length limit: a long one must not turn a post into a web page.
+ */
+export function instagramPostOf(address: string): InstagramPostLink | null {
+  let url: URL;
+  try {
+    url = new URL(address.trim());
+  } catch {
+    return null;
+  }
+  url.search = '';
+  url.hash = '';
+  return parseInstagramPostUrl(url.href);
+}
+
+/** True for an Instagram `/share/...` link, which redirects to the post. */
+export function isInstagramShareLink(address: string): boolean {
+  try {
+    const url = new URL(address.trim());
+    return HOSTS.has(url.hostname.toLowerCase()) && url.pathname.startsWith('/share/');
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Where a followed `/share/...` link ended. Instagram may send it to its
+ * sign-in page, which names the post in `next`.
+ */
+export type ShareLanding =
+  | { kind: 'post'; post: InstagramPostLink; url: string }
+  | { kind: 'login-wall' }
+  | { kind: 'other' };
+
+export function shareLanding(finalUrl: string): ShareLanding {
+  const post = instagramPostOf(finalUrl);
+  if (post !== null) return { kind: 'post', post, url: finalUrl };
+  let url: URL;
+  let next: URL;
+  try {
+    url = new URL(finalUrl);
+    if (!HOSTS.has(url.hostname.toLowerCase()) || !url.pathname.startsWith('/accounts/login')) {
+      return { kind: 'other' };
+    }
+    next = new URL(url.searchParams.get('next') ?? '', url);
+  } catch {
+    return { kind: 'other' };
+  }
+  const named = instagramPostOf(next.href);
+  return named === null ? { kind: 'login-wall' } : { kind: 'post', post: named, url: next.href };
+}
+
+/**
+ * Many posts with several pictures put the recipe in them, and Beryl cannot
+ * read pictures. Instagram adds `img_index` to the link of such a post. True
+ * when that explains a reading with no recipe. Never for an offer by message,
+ * or for a post that was not read.
+ */
+export function recipeMayBeInImages(reason: string, sharedUrl: string): boolean {
+  if (reason !== 'no-recipe' && reason !== 'recipe-not-parsed') return false;
+  try {
+    return new URL(sharedUrl.trim()).searchParams.has('img_index');
+  } catch {
+    return false;
+  }
+}
+
+/** What an open To fix item for a post already says. */
+export interface KeptReason {
+  reason: string;
+  hasCaption: boolean;
+  /** False for an item from a web import made before posts were read. */
+  hasSource: boolean;
+}
+
+const NONE_FOUND = new Set(['no-recipe', 'recipe-not-parsed']);
+
+/**
+ * Whether a new reading of a post should replace the reason and summary on its
+ * open item. `recipes_record_failure` has the same rules in SQL. Keep the two
+ * the same. An offer by message is never replaced, and always replaces.
+ * "In the pictures" beats "none found", never the other way round. Otherwise
+ * an item with no caption takes the new reason when this reading has a
+ * caption, or when the item has no source.
+ */
+export function isBetterPostReason(
+  kept: KeptReason,
+  next: { reason: string; hasCaption: boolean },
+): boolean {
+  if (kept.reason === 'recipe-by-message') return false;
+  if (next.reason === 'recipe-by-message') return true;
+  if (next.reason === 'recipe-in-images' && NONE_FOUND.has(kept.reason)) return true;
+  if (kept.reason === 'recipe-in-images' && NONE_FOUND.has(next.reason)) return false;
+  return !kept.hasCaption && (next.hasCaption || !kept.hasSource);
 }
 
 /** Both link forms for a post, since Instagram serves a reel at `/p/` too. */

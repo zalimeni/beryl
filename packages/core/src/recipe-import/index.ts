@@ -1,3 +1,4 @@
+export { CAPTION_DETAIL_MAX, captionForDetail } from './caption-detail';
 export { activeMinutesFrom, MAX_MINUTES, parseIsoDuration, type ActiveMinutes } from './duration';
 export { detectPartialRecipe, type PartialReading, type PartialSignal } from './detect-partial';
 export { extractRecipeFromHtml } from './extract';
@@ -33,7 +34,13 @@ export {
 } from './instagram-caption';
 export {
   INSTAGRAM_EXPORT_LIMITS,
+  instagramPostOf,
   instagramPostUrlVariants,
+  isBetterPostReason,
+  isInstagramShareLink,
+  recipeMayBeInImages,
+  shareLanding,
+  type ShareLanding,
   isSavedCollectionsEntry,
   parseInstagramPostUrl,
   pickCollection,

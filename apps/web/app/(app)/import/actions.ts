@@ -2,16 +2,11 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { hasOpenImportFailure, recordAttentionItem } from '../../../lib/attention';
 import { requireRole } from '../../../lib/auth/session';
 import { hostLabel, recordImport } from '../../../lib/import-log/record';
 import { saveRecipeSource } from '../../../lib/recipe-sources/save';
 import { RECIPE_EDITOR_ROLES } from '../../../lib/recipes/access';
-import {
-  importFailedItem,
-  safeAddress,
-  shouldRecordImportFailure,
-} from '../../../lib/recipes/import/attention';
+import { recordFailedImport } from '../../../lib/recipes/import/record-failure';
 import {
   findExistingBySourceUrl,
   findRecipesBySourceUrl,
@@ -45,20 +40,12 @@ export async function importRecipeAction(
 
   const outcome = await importRecipe(url);
   if (!outcome.ok) {
-    // Only a failure the person may come back to is kept: a page with no
-    // recipe, or a site error. A repeat of an open one adds nothing.
     // Best effort: a failure to record must not change what the person sees.
-    // The item holds the address and a reason code, never page text.
-    if (shouldRecordImportFailure(outcome.reason, outcome.noRecipe)) {
-      try {
-        if (!(await hasOpenImportFailure(safeAddress(url)))) {
-          await recordAttentionItem(importFailedItem(url, outcome.reason, outcome.noRecipe));
-          // The new item changes the count on the Import tab, which sits in the layout.
-          revalidatePath('/', 'layout');
-        }
-      } catch {
-        console.error('record import failure failed');
-      }
+    try {
+      // A new item changes the count on the Import tab, which sits in the layout.
+      if (await recordFailedImport(url, outcome)) revalidatePath('/', 'layout');
+    } catch {
+      console.error('record import failure failed');
     }
     return { status: 'error', url, message: outcome.message, noRecipe: outcome.noRecipe };
   }
