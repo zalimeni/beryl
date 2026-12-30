@@ -10,6 +10,7 @@ import '../recipes/recipes.css';
 import { ImportForm } from './import-form';
 import { InstagramSection } from './instagram-section';
 import { PaprikaSection } from './paprika-section';
+export const unstable_dynamicStaleTime = 0;
 
 export const metadata: Metadata = { title: 'Import · Beryl' };
 

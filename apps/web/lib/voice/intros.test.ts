@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pickIntro } from './intros';
+import { INTRO_WINDOW_MS, pickIntro, steadyRandom } from './intros';
 import { INTRO_POOLS, SHARE_LINES, type IntroPage } from './phrases';
 import { introProblems } from './rules';
 
@@ -52,7 +52,27 @@ describe('pickIntro', () => {
     }
   });
 
-  it('uses Math.random when no source is given', () => {
+  it('uses the steady source when none is given', () => {
     expect(INTRO_POOLS.plan).toContain(pickIntro('plan'));
+  });
+});
+
+describe('steadyRandom', () => {
+  const start = 500_000 * INTRO_WINDOW_MS;
+
+  it.each(pages)('%s holds one value for an hour, then moves', (page) => {
+    const first = steadyRandom(page, start);
+    expect(steadyRandom(page, start + INTRO_WINDOW_MS - 1)).toBe(first);
+    expect(steadyRandom(page, start + INTRO_WINDOW_MS)).not.toBe(first);
+  });
+
+  it.each(pages)('%s reaches every line in a few days', (page) => {
+    const pool = INTRO_POOLS[page];
+    const seen = new Set(
+      Array.from({ length: 72 }, (_, hour) =>
+        pickIntro(page, () => steadyRandom(page, start + hour * INTRO_WINDOW_MS)),
+      ),
+    );
+    expect(seen.size).toBe(pool.length);
   });
 });

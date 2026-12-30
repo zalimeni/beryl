@@ -8,6 +8,7 @@ import '../settings.css';
 import { FeedbackFilter } from './feedback-filter';
 import { FeedbackList } from './feedback-list';
 import './feedback.css';
+export const unstable_dynamicStaleTime = 0;
 
 export const metadata: Metadata = { title: 'Feedback · Beryl' };
 
