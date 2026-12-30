@@ -272,7 +272,7 @@ describe('recipe_list search_text', () => {
     expect(acl[0]!.acl.filter((entry) => entry.startsWith('='))).toEqual([]);
   });
 
-  it('keeps the earlier columns in order, then search_text, tags, courses, image_path, unmatched_only, and the missing parts', async () => {
+  it('keeps the earlier columns in order, then search_text, tags, courses, image_path, unmatched_only, the missing parts, created_at, and source_kind', async () => {
     const { rows } = await db.query<{ column_name: string }>(
       `select column_name from information_schema.columns
        where table_schema = 'public' and table_name = 'recipe_list' order by ordinal_position`,
@@ -294,6 +294,8 @@ describe('recipe_list search_text', () => {
       'unmatched_only',
       'missing_ingredients',
       'missing_steps',
+      'created_at',
+      'source_kind',
     ]);
   });
 

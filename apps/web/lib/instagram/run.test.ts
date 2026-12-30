@@ -132,6 +132,7 @@ describe('runInstagramImport', () => {
     expect(report).toEqual({
       imported: [{ url: RECIPE, id: 'recipe-1', title: 'Weeknight dal', from: 'caption' }],
       noRecipe: [PHOTO],
+      noRecipeByMessage: [],
       failed: [{ url: BROKEN, reason: 'http-404' }],
       replaced: 0,
       unchanged: 0,
@@ -185,10 +186,97 @@ describe('runInstagramImport', () => {
     expect(report.failed).toEqual([{ url: PHOTO, reason }]);
   });
 
+  it('counts a post that offers the recipe by message with no recipe, not as a failure', async () => {
+    const DM = url('MESSAGE001');
+    const { deps, recorded } = makeDeps({
+      fetchPage: async () => ({
+        ok: true,
+        finalUrl: DM,
+        html: postPage('Creamy pasta recipe! Comment RECIPE and I will send it to you in a DM'),
+      }),
+    });
+    const report = await runInstagramImport(request([DM]), deps);
+    expect(report.noRecipe).toEqual([DM]);
+    expect(report.noRecipeByMessage).toEqual([DM]);
+    expect(report.failed).toEqual([]);
+    expect(recorded).toEqual([]);
+  });
+
   it('records a failure once per link', async () => {
     const { deps } = makeDeps({ hasOpenFailure: async () => true });
     await runInstagramImport(request([BROKEN]), deps);
     expect(deps.recordFailure).not.toHaveBeenCalled();
+  });
+
+  describe('the caption on a failed post', () => {
+    const HINT = url('HINT000001');
+    const hintPage = (caption: string): FetchResult => ({
+      ok: true,
+      finalUrl: HINT,
+      html: postPage(caption),
+    });
+    const CAPTION =
+      'Cozy soup recipe, see the pot\nCook it slowly & enjoy [x](javascript:alert(1))';
+
+    it('is stored in detail.caption as plain text', async () => {
+      const { deps, recorded } = makeDeps({ fetchPage: async () => hintPage(CAPTION) });
+      await runInstagramImport(request([HINT]), deps);
+      expect(recorded).toHaveLength(1);
+      expect(recorded[0]?.detail).toEqual({
+        url: HINT,
+        reason: 'recipe-not-parsed',
+        source: 'instagram',
+        caption: CAPTION,
+      });
+    });
+
+    it('is cut to 5000 characters and loses hidden characters', async () => {
+      const long = `recipe ${'a'.repeat(6000)}`;
+      const { deps, recorded } = makeDeps({
+        fetchPage: async () => hintPage(`recipe\u200b with\u202e marks\n${long}`),
+      });
+      await runInstagramImport(request([HINT]), deps);
+      const caption = (recorded[0]?.detail as { caption: string }).caption;
+      expect(caption.length).toBeLessThanOrEqual(5000);
+      expect(caption).not.toMatch(/[\u200b\u202e]/);
+      expect(caption.startsWith('recipe with marks')).toBe(true);
+    });
+
+    it.each([
+      ['a fetch failure', BROKEN],
+      ['a post with no caption', url('NOCAPTION1')],
+    ])('is not stored for %s', async (_name, link) => {
+      const { deps, recorded } = makeDeps({
+        fetchPage: async (target) =>
+          target === BROKEN
+            ? PAGES[BROKEN]!
+            : { ok: true, finalUrl: target, html: '<html></html>' },
+      });
+      await runInstagramImport(request([link]), deps);
+      expect(recorded[0]?.detail).not.toHaveProperty('caption');
+    });
+
+    it('is stored when the linked page fails', async () => {
+      const caption = 'Soup recipe on the blog https://example.test/soup';
+      const { deps, recorded } = makeDeps({
+        fetchPage: async () => hintPage(caption),
+        importLinked: async () => ({ ok: false, message: 'no', noRecipe: true }) as ImportOutcome,
+      });
+      await runInstagramImport(request([HINT]), deps);
+      expect(recorded[0]?.detail).toMatchObject({ reason: 'linked-page-no-recipe', caption });
+    });
+
+    it('is added to an open item that has none', async () => {
+      const addCaptionToOpenFailure = vi.fn(async () => undefined);
+      const { deps } = makeDeps({
+        fetchPage: async () => hintPage(CAPTION),
+        hasOpenFailure: async () => true,
+        addCaptionToOpenFailure,
+      });
+      await runInstagramImport(request([HINT]), deps);
+      expect(deps.recordFailure).not.toHaveBeenCalled();
+      expect(addCaptionToOpenFailure).toHaveBeenCalledWith(HINT, CAPTION);
+    });
   });
 
   it('keeps going when recording a failure throws', async () => {
@@ -216,7 +304,7 @@ describe('runInstagramImport', () => {
     const { deps } = makeDeps({
       now: () => clock,
       fetchPage: async (link) => {
-        clock += 100_000;
+        clock += 20_000;
         return { ok: true, finalUrl: link, html: postPage('A photo') };
       },
     });

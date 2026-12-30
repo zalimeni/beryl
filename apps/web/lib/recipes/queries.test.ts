@@ -27,6 +27,8 @@ interface FakeRow {
   search_text: string;
   tags: string[];
   courses: RecipeCourse[];
+  created_at: string;
+  source_kind: string | null;
 }
 
 // The server's row cap per request, as on PostgREST by default.
@@ -82,8 +84,12 @@ class FakeQuery {
     this.tests.push((row) => values.includes(row[column]));
     return this;
   }
-  lte(column: keyof FakeRow, value: number) {
-    this.tests.push((row) => row[column] !== null && (row[column] as number) <= value);
+  lt(column: keyof FakeRow, value: number) {
+    this.tests.push((row) => row[column] !== null && (row[column] as number) < value);
+    return this;
+  }
+  eq(column: keyof FakeRow, value: unknown) {
+    this.tests.push((row) => row[column] === value);
     return this;
   }
   is(column: keyof FakeRow, value: null) {
@@ -165,6 +171,7 @@ const ROLES: RecipeRole[] = ['quick', 'prep', 'either'];
 const WORDS = ['Soup', 'Stew', 'Bake', 'Salad', 'Curry'];
 const MAINS = ['chicken', 'beef', 'tofu'];
 const SIDES = ['rice', 'noodles'];
+const SOURCES = ['instagram', 'paprika', 'link', 'shared', null];
 
 /**
  * Made-up recipes. Many share an `updated_at`, as after an import, so the
@@ -192,6 +199,9 @@ function makeRecipes(count: number): FakeRow[] {
       ...(n % 4 === 0 ? ['null'] : []),
       ...(n % 6 === 0 ? ['say "when"'] : []),
     ],
+    // Many share a day, as after an import, so the order rests on the id as well.
+    created_at: `2026-10-${String(1 + (n % 20)).padStart(2, '0')}T00:00:00Z`,
+    source_kind: SOURCES[n % SOURCES.length]!,
     courses: [
       ...(n % 2 === 0 ? (['main'] as const) : []),
       ...(n % 5 === 0 ? (['side'] as const) : []),
@@ -244,32 +254,120 @@ describe('listRecipes hides recipes with no ingredients and no method', () => {
   });
 });
 
+describe('listRecipes time, source, and sort', () => {
+  const ids = (items: { id: string }[]) => items.map((item) => item.id);
+
+  it.each([
+    ['30', 30],
+    ['60', 60],
+  ])(
+    'time %s keeps recipes under %i active minutes and drops those with none',
+    async (time, max) => {
+      table = makeRecipes(200);
+      const { items } = await listRecipes({ ...parseFilters({ status: 'all', time }), limit: 200 });
+      const expected = table.filter(
+        (row) => row.active_minutes !== null && row.active_minutes < max,
+      );
+      expect(items.length).toBe(expected.length);
+      expect(items.every((item) => item.active_minutes !== null && item.active_minutes < max)).toBe(
+        true,
+      );
+    },
+  );
+
+  it.each([
+    ['instagram', 'instagram'],
+    ['paprika', 'paprika'],
+    ['link', 'link'],
+    ['shared', 'shared'],
+    ['hand', null],
+  ])('source %s keeps recipes with source_kind %s', async (source, kind) => {
+    table = makeRecipes(100);
+    const { items } = await listRecipes({ ...parseFilters({ status: 'all', source }), limit: 100 });
+    expect(ids(items).sort()).toEqual(
+      table
+        .filter((row) => row.source_kind === kind)
+        .map((row) => row.id)
+        .sort(),
+    );
+  });
+
+  it.each([
+    ['newest', (a: FakeRow, b: FakeRow) => (a.created_at < b.created_at ? 1 : -1)],
+    ['oldest', (a: FakeRow, b: FakeRow) => (a.created_at < b.created_at ? -1 : 1)],
+  ])('sort %s orders by created_at and ends ties by id', async (sort, compare) => {
+    table = makeRecipes(60);
+    const { items } = await listRecipes({ ...parseFilters({ status: 'all', sort }), limit: 60 });
+    const dates = items.map((item) => table.find((row) => row.id === item.id)!.created_at);
+    const sorted = [...dates].sort((a, b) =>
+      compare({ created_at: a } as FakeRow, { created_at: b } as FakeRow),
+    );
+    expect(dates).toEqual(sorted);
+    for (let n = 1; n < dates.length; n += 1) {
+      if (dates[n] === dates[n - 1]) expect(items[n]!.id > items[n - 1]!.id).toBe(true);
+    }
+  });
+
+  it.each([
+    ['all', ['keep', 'retired', 'to_try']],
+    ['keep', ['keep']],
+    ['to_try', ['to_try']],
+    ['retired', ['keep', 'retired', 'to_try']],
+  ])('status %s lists %j', async (status, shown) => {
+    table = makeRecipes(60);
+    const { items } = await listRecipes({ ...parseFilters({ status }), limit: 60 });
+    const found = new Set(items.map((item) => table.find((r) => r.id === item.id)!.status));
+    expect([...found].sort()).toEqual([...shown].sort());
+  });
+
+  it('works together with search text, status, and course', async () => {
+    table = makeRecipes(300);
+    const { items } = await listRecipes({
+      ...parseFilters({
+        q: 'rice',
+        status: 'all',
+        course: 'main',
+        time: '60',
+        source: 'paprika',
+        sort: 'newest',
+      }),
+      limit: 300,
+    });
+    expect(items.length).toBeGreaterThan(0);
+    for (const item of items) {
+      const row = table.find((r) => r.id === item.id)!;
+      expect(row.search_text).toContain('rice');
+      expect(row.courses).toContain('main');
+      expect(row.source_kind).toBe('paprika');
+      expect(row.active_minutes).toBeLessThan(60);
+    }
+  });
+});
+
 describe('listRecipes paging', () => {
   it.each([
     ['no filters', 450, {}],
     ['all statuses', 450, { status: 'all' }],
     ['a search', 450, { q: 'soup', status: 'all' }],
-    ['role and active time', 450, { role: 'quick', maxActive: '60' }],
+    ['active time and source', 900, { time: '60', source: 'link', status: 'all' }],
+    ['newest added first', 450, { sort: 'newest', status: 'all' }],
+    ['oldest added first', 450, { sort: 'oldest', status: 'all' }],
     ['not reviewed', 450, { reviewed: 'no', status: 'all' }],
-    [
-      'search and every filter',
-      450,
-      { q: 'a', status: 'all', role: 'quick', maxActive: '90', reviewed: 'yes' },
-    ],
+    ['search and every filter', 450, { q: 'a', status: 'all', time: '60', reviewed: 'yes' }],
     ['250 recipes', 250, { status: 'all' }],
     ['an ingredient search', 450, { q: 'chicken rice', status: 'all' }],
     ['an ingredient search past 200', 1500, { q: 'chicken rice', status: 'all' }],
     [
       'an ingredient search and every filter',
       3000,
-      { q: 'Chicken RICE', status: 'all', role: 'quick', maxActive: '90', reviewed: 'yes' },
+      { q: 'Chicken RICE', status: 'all', time: '60', reviewed: 'yes' },
     ],
     ['a tag', 450, { tag: 'soup', status: 'all' }],
     ['a tag and a search', 1500, { tag: 'Soup', q: 'chicken', status: 'all' }],
     [
       'a tag, a search, and every filter',
       8000,
-      { tag: 'soup', q: 'rice', status: 'all', role: 'quick', maxActive: '90', reviewed: 'yes' },
+      { tag: 'soup', q: 'rice', status: 'all', time: '60', reviewed: 'yes' },
     ],
   ])('with %s over %i recipes, reaches every match once in order', async (_, count, params) => {
     table = makeRecipes(count);

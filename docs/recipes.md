@@ -12,7 +12,7 @@ Admins and editors can see and change recipes. Nobody else can. The database enf
 
 | Page                 | What it does                                                                                                                                                                                                                                                                                                                                    |
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/recipes`           | The list. Search by title or ingredient and filter by status, role, course, review, active time, and tag. Change the status of many recipes at once. Each card shows the recipe's picture, or its letter when it has none.                                                                                                                      |
+| `/recipes`           | The list. Search by title or ingredient and filter by status, course, time, source, review, and tag, and sort by title or date added. Change the status of many recipes at once. Each card shows the recipe's picture, or its letter when it has none.                                                                                          |
 | `/recipes/new`       | Add a recipe.                                                                                                                                                                                                                                                                                                                                   |
 | `/import`            | Add a recipe from a web address or a Paprika file, and fix flagged items. See [Import from a URL](#import-from-a-url) and [Import from Paprika](#import-from-paprika).                                                                                                                                                                          |
 | `/recipes/[id]`      | Read a recipe. Ingredients first (see [The recipe page layout](#the-recipe-page-layout)). Change its status with one tap, below the steps. Tick off steps and start timers (see [Ticking steps and timers](#ticking-steps-and-timers)). Each course and each tag links to the list filtered by it. The picture, if there is one, is at the top. |
@@ -302,32 +302,37 @@ Deleting a recipe is separate. It is only on the edit page. It needs a second pr
 | `quick`  | Suits a quick cook.         |
 | `either` | Suits both.                 |
 
-A recipe marked `either` suits both uses, so the role filter on the list includes it:
-
-| Filter choice    | Shows recipes marked |
-| ---------------- | -------------------- |
-| Quick, or either | `quick` and `either` |
-| Prep, or either  | `prep` and `either`  |
-| Either only      | `either`             |
-| Any (no filter)  | Every role           |
+The list does not filter by role. Nearly every import has the default `either`, so the filter told you nothing (#514). The role stays on the recipe and in the editor, and the connector's `search_recipes` still takes `role`. An old `role=` address is ignored.
 
 ## Search and filters
 
-The list is sorted by last change, newest first. The filters live in the web address, so you can bookmark a search.
+The list is sorted by title by default. The filters and the sort live in the web address, so you can bookmark a search.
 
-| Filter             | Query string | Notes                                                                                              |
-| ------------------ | ------------ | -------------------------------------------------------------------------------------------------- |
-| Search             | `q`          | Matches words in the title, source, notes, or ingredient lines. Case does not matter. See below.   |
-| Status             | `status`     | `to_try`, `keep`, `retired`, or `all`. The default shows to try and keep.                          |
-| Role               | `role`       | `prep`, `quick`, or `either`. `prep` and `quick` also show `either`. See [Roles](#roles).          |
-| Max active minutes | `maxActive`  | Shows recipes with at most this many active minutes. Recipes with no active time set are left out. |
-| Review             | `reviewed`   | `no` shows recipes not reviewed yet (`reviewed_at` is empty). `yes` shows the rest.                |
-| Tag                | `tag`        | Shows recipes with this tag. It is cleaned with the tag rules, so `Soup` finds `soup`. See below.  |
-| Course             | `course`     | Shows recipes with this course: one of the eight in [Courses](#courses). Anything else is ignored. |
-| Select mode        | `select`     | `1` turns on select mode. See [Change many at once](#change-many-at-once). It is not a filter.     |
-| Page size          | `limit`      | Starts at 20. "Load more" adds 20, up to 1000. A larger value is cut to 1000.                      |
+| Filter      | Query string | Notes                                                                                                                                                                                                                    |
+| ----------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Search      | `q`          | Matches words in the title, source, notes, or ingredient lines. Case does not matter. See below.                                                                                                                         |
+| Status      | `status`     | `all`, `keep`, or `to_try`. `all` is the default, is left out of the address, and shows every recipe. An old `status=active`, `retired`, or other value falls back to `all`. The recipe's own status field is unchanged. |
+| Time        | `time`       | `30` is "Under 30 min" and `60` is "Under 1 h". It uses active time and is strict: 30 active minutes is not under 30. A recipe with no active time shows only under "Any time". Old `maxActive` addresses are ignored.   |
+| Source      | `source`     | `instagram`, `paprika`, `link` ("Web link"), `shared` ("Shared from phone"), or `hand` ("Added by hand"). See [Source rule](#source-rule).                                                                               |
+| Sort        | `sort`       | `title` (the default, left out of the address), `newest`, or `oldest`. The dates are when the recipe was added, `recipes.created_at`, which for an import is the import date. Ties end by id.                            |
+| Review      | `reviewed`   | `no` shows recipes not reviewed yet (`reviewed_at` is empty). `yes` shows the rest.                                                                                                                                      |
+| Tag         | `tag`        | Shows recipes with this tag. It is cleaned with the tag rules, so `Soup` finds `soup`. See below.                                                                                                                        |
+| Course      | `course`     | Shows recipes with this course: one of the eight in [Courses](#courses). Anything else is ignored.                                                                                                                       |
+| Select mode | `select`     | `1` turns on select mode. See [Change many at once](#change-many-at-once). It is not a filter.                                                                                                                           |
+| Page size   | `limit`      | Starts at 20. "Load more" adds 20, up to 1000. A larger value is cut to 1000.                                                                                                                                            |
 
-The search form is a `next/form` GET form to `/recipes`. Without JavaScript it is a plain form that reloads the page. With JavaScript, pressing Enter or **Search**, or choosing a status or role, is a client navigation: the app bar and tab bar stay, and the list shows a loading skeleton (marked `aria-busy`, with a "Loading recipes" status) until the new results arrive. Typing searches live: see [Live search and suggestions](#live-search-and-suggestions). The parameter names above are the same either way. A new search is a new `Suspense` boundary keyed by the filters without `limit` (`searchKey`), so "Load more" keeps the list on screen. The key leaves out `select` too, so entering select mode keeps the list on screen.
+The search form is a `next/form` GET form to `/recipes`. Without JavaScript it is a plain form that reloads the page. With JavaScript, pressing Enter or **Search**, or choosing from a menu, is a client navigation: the app bar and tab bar stay, and the list shows a loading skeleton (marked `aria-busy`, with a "Loading recipes" status) until the new results arrive. Typing searches live: see [Live search and suggestions](#live-search-and-suggestions). The parameter names above are the same either way. A new search is a new `Suspense` boundary keyed by the filters without `limit` (`searchKey`), so "Load more" keeps the list on screen. The key leaves out `select` too, so entering select mode keeps the list on screen.
+
+### Source rule
+
+The database works out where a recipe came from, in the `recipe_list` view column `source_kind` (migration `20261130021500_recipe_list_source.sql`). The first match wins:
+
+1. The recipe's `recipe_sources` row: `link`, `paprika`, `instagram`, or `shared`.
+2. The import run that created the recipe (`import_run_recipes` with `kind = 'created'`, then `import_runs.source`), with the same four values. This covers recipes with no source row.
+3. `recipes.source_url` is set and not blank: `link`.
+4. None of these: no source, shown as "Added by hand" (`source=hand`).
+
+The view also carries `created_at`, for the sort.
 
 ### Live search and suggestions
 
@@ -642,7 +647,7 @@ Issue: #336. The edit page has a Picture section under the form. Each button is 
 
 ### A picture asked for by a share
 
-Issue: #432. When a share replaces an untouched recipe that has no picture, the page may have one. The recipes Edge Function has no storage rights, so `recipes_replace_recipe()` only sets `recipes.picture_wanted_at` (when the replace wrote something, and the flag is not set already). An unchanged recipe writes nothing, so it asks for nothing.
+Issue: #432, #500. When a share replaces an untouched recipe that has no picture, or saves a new recipe, the page may have a picture. The recipes Edge Function has no storage rights, so `recipes_replace_recipe()` only sets `recipes.picture_wanted_at` (when the replace wrote something, and the flag is not set already). An unchanged recipe writes nothing, so it asks for nothing. `recipes_save_recipe()` sets the same flag on a recipe it saves for the first time, so a new share gets its picture too (a link already saved is returned as it is and is not flagged).
 
 The recipe page does the rest. When an admin or editor opens a recipe with the flag set, it calls `fulfilPictureWanted()` (`lib/recipes/images/wanted.ts`) after the response is sent (`after()`), so the page never waits on the source site. The picture shows from the next view. The call clears the flag first, in one update that must still match a flagged row, then fetches the picture from the recipe's link with the same path as "Fetch picture from the link" and only if there is still no picture (`onlyIfNone`). Clearing first means one attempt per flag: a failure never retries on its own, and two views do not both fetch. A later share of a changed page can set the flag again. Editors clear and set nothing else: the flag is an ordinary column under the recipes update policy.
 
@@ -888,7 +893,7 @@ Admins and editors can bring the recipes in one Instagram Saved collection into 
 2. Choose Customise information and pick Saved only. Set the date range to All time and the format to JSON. Media quality does not matter: we never read photos.
 3. Instagram emails when the export is ready. Download the `.zip`. It stays available for a few days.
 4. Open the Import tab and find "From Instagram". Choose the `.zip`, or the `saved_collections.json` file from inside it. Type the collection name as it shows in Instagram. Case does not matter. When no collection has that name, the page says "No saved collection named ..." and lists the names found in the file.
-5. Press "Import posts". The page reads up to 50 posts, one at a time, so it takes a minute or two.
+5. Press "Import posts". The page reads the posts one at a time, in short calls of about 45 seconds each, and carries on by itself until the collection is done. It shows "Read N of M". Keep the page open. A long collection takes a few minutes.
 6. The report counts the recipes: "New", "Replaced from Instagram", "Kept, because you edited them", and "Already up to date". Under the counts are lists: new (each links to its recipe), no recipe found, saved but not read again, and failed (with a reason). If the collection listed edited recipes, a review step comes first. See [Saved posts are replaced](#saved-posts-are-replaced).
 7. If the collection has more posts, the report says where it stopped, and "Start from post" is filled in. Choose the file again and press "Import posts" to carry on.
 
@@ -919,7 +924,7 @@ Checked on 2026-11-18 against open-source readers of the export (see [Sources](#
 
 ### Reading a post
 
-Each post page is fetched through the [URL import's guarded fetch](#safety-guards): https only, public addresses only, 8 seconds, 2 MB, at most 3 redirects, no cookies, and the plain Beryl user agent. Posts are fetched one at a time with a one second pause, at most 50 in a run. A run also stops starting new fetches after 240 seconds. The Import page sets `maxDuration = 300` so the server action has time.
+Each post page is fetched through the [URL import's guarded fetch](#safety-guards): https only, public addresses only, 8 seconds, 2 MB, at most 3 redirects, no cookies, and the plain Beryl user agent. Posts are fetched one at a time with a one second pause, at most 50 in one call. A call also stops starting new fetches after 45 seconds and says where to carry on (`nextStart`). The browser calls again from there with the same run id until every post is reached, and merges the reports. A call that fails (a dropped connection) is tried once more after two seconds. If it fails again, the page keeps what came across and fills in the start field with the post to carry on from. The Import page sets `maxDuration = 300`, which is more than a call needs.
 
 The caption comes from the page's meta tags: `og:description`, else `description`, else `og:title`. Instagram writes them as `<n> likes, <n> comments - <user> on <date>: "<caption>".` and `<name> on Instagram: "<caption>"`. We take the text inside the quotes, and the user name for the source name ("@user on Instagram"). The rest of the page is dropped.
 
@@ -936,24 +941,25 @@ We do not send a browser user agent, sign in, or use any scraping service.
 
 The rule is in `packages/core/src/recipe-import/instagram-caption.ts`.
 
-1. The caption is made plain text: tags stripped, hidden characters removed, lines cleaned. Bullets and emoji at the start of a line are removed. Lines that are only hashtags, mentions, or links are dropped.
+1. The caption is made plain text: tags stripped, hidden characters removed, lines cleaned. Bullets and emoji at the start of a line are removed (`✅`, `💚`, `-`, `\-`, `*`, `•`, `–`), as are markdown escapes (`\1.`) and bold marks. Unicode bold and italic letters become plain letters. A bracket in front of a line (`[save/share!] ...`) is dropped when it reads as a prompt. Lines that are only hashtags, mentions, or links are dropped.
 2. A line reads as an ingredient when the ingredient parser finds an amount and an item, the item has no stray number or leftover words, and the line is at most 150 characters. "2 cups flour" reads as one. "Salt and pepper" and "Bake for 20 minutes" do not.
-3. With an "Ingredients" heading, the list is the lines under it, up to a "Method", "Directions", "Instructions", "Steps", or "How to make" heading, or a numbered step. It is a recipe when two or more of those lines read as ingredients. Lines such as "Salt and pepper" inside the list are kept.
-4. With no heading, it is a recipe when three or more lines in a row read as ingredients. A section line such as "For the sauce:" may sit inside the run.
+3. With an ingredients heading ("Ingredients", "What you'll need", "Here's everything you need", "Grab the list of ingredients", "Shopping list", "Zutaten", "Das brauchst du", "Ingrédients", "Ingredientes"), the list is the lines under it, up to a "Method", "Directions", "Instructions", "Steps", or "How to make" heading, or a numbered step. It is a recipe when two or more of those lines read as ingredients, or one does and at least two short lines with no amount ("Salt", "Smoked paprika") sit beside it. Lines with no amount inside the list are kept.
+4. With no heading, it is a recipe when three or more lines in a row read as ingredients. A section line such as "For the sauce:" or a short line with no amount ("Salt") may sit inside the run.
 5. The steps are the lines after the list. A leading step number is removed, as in the editor.
-6. The title is the post's own title when the source has one. An export has none, so it is the first line before the list, without hashtags or mentions, cut at its first sentence when it is long. With no such line it is "Recipe from Instagram".
+6. The title is the post's own title when the source has one. An export has none, so a small scored picker reads the lines before the list (the first eight, and the line just before the list). It removes hashtags, mentions, emoji, arrows, brackets, "recipe below" phrases, and a nutrition tail ("402 Calories 40g Protein"). It skips a series label ("Episode 7"), a hook, a question, and a call to action ("Comment recipe", "be sure to follow"). A question such as "Would you try these lasagna potato boats?" gives "Lasagna potato boats". The text after `|` wins, and so does the text after a dash or `~` when the part before is a series label or hook. A short ALL-CAPS line just before the list wins, in title case. Earlier lines score higher. When no line is usable, the first line is used, cut at its first sentence when it is long. With no line at all it is "Recipe from Instagram". At most 80 characters.
+7. A caption with no list that offers the recipe by comment, reply, or DM ("Comment recipe and I will DM it") reads as failed with the reason `recipe-by-message`. The other captions that mention a recipe keep `recipe-not-parsed`.
 
 A caption with a recipe is saved with `save_recipe`, the same save path as URL import and Paprika: status To try, not yet reviewed, source address the post link. Ingredient lines are parsed and matched to the catalog as usual, so a doubtful line shows in To fix.
 
 ### The report
 
-| List            | When                                                                                                                                                                               | To fix |
-| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
-| Imported        | The caption has a recipe and it saved, or its one linked page had a recipe and it saved (shown as "imported from a linked page").                                                  | No     |
-| No recipe found | The caption has no ingredient list and does not mention a recipe. Not a failure.                                                                                                   | No     |
-| Failed          | The page could not be read (an error, a timeout, a sign-in page, no caption), or the caption mentions a recipe ("recipe", "ingredients", "method", "link in bio") but has no list. | Yes    |
+| List            | When                                                                                                                                                                                 | To fix |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------ |
+| Imported        | The caption has a recipe and it saved, or its one linked page had a recipe and it saved (shown as "imported from a linked page").                                                    | No     |
+| No recipe found | The caption has no ingredient list and does not mention a recipe, or it offers the recipe by comment or message only ("The post offers the recipe by message only."). Not a failure. | No     |
+| Failed          | The page could not be read (an error, a timeout, a sign-in page, no caption), or the caption mentions a recipe ("recipe", "ingredients", "method", "link in bio") but has no list.   | Yes    |
 
-A failure records one `import_failed` item with the post link, a reason code, and `source: "instagram"`. It never holds caption text. As in URL import (#137), a link that already has an open item gets no second one.
+A failure records one `import_failed` item with the post link, a reason code, and `source: "instagram"`. It also holds the post's caption in `detail.caption`, when the page gave one: cut to 5,000 characters, hidden characters removed, and shown only as plain text under "Caption from the post" on the To fix card, so a person can see why the post failed. A post that failed in an earlier run gets its caption added to its open item the next time it is read. As in URL import (#137), a link that already has an open item gets no second one.
 
 A post whose link matches a saved recipe's source address, in either the `/p/` or `/reel/` form, is skipped and counted as "already in the book".
 
@@ -972,17 +978,17 @@ A caption with no mention of a recipe does not follow its links, even when it ha
 
 ### Limits
 
-| What                              | Limit                                                                   |
-| --------------------------------- | ----------------------------------------------------------------------- |
-| Export file                       | Just under 4 GB. Read in slices; only the collections file is unpacked  |
-| Entries in the zip directory      | 65,534 (a directory over 16 MB is refused). Zip64 is refused            |
-| Collections file                  | 20 MB packed and 20 MB unpacked                                         |
-| Unpacked size against packed size | At most 200 times, checked once the output is over 1 MB                 |
-| JSON nesting                      | 50 levels                                                               |
-| Rows read from the file           | 50,000. Collections kept: 500. Name: 100 characters                     |
-| Links sent to the server          | 5,000 in one request                                                    |
-| Posts fetched in one run          | 50, one at a time, one second apart, and none started after 240 seconds |
-| Caption                           | 5,000 characters. Ingredient and step limits as for URL import          |
+| What                              | Limit                                                                  |
+| --------------------------------- | ---------------------------------------------------------------------- |
+| Export file                       | Just under 4 GB. Read in slices; only the collections file is unpacked |
+| Entries in the zip directory      | 65,534 (a directory over 16 MB is refused). Zip64 is refused           |
+| Collections file                  | 20 MB packed and 20 MB unpacked                                        |
+| Unpacked size against packed size | At most 200 times, checked once the output is over 1 MB                |
+| JSON nesting                      | 50 levels                                                              |
+| Rows read from the file           | 50,000. Collections kept: 500. Name: 100 characters                    |
+| Links sent to the server          | 5,000 in one request                                                   |
+| Posts fetched in one call         | 50, one at a time, one second apart, and none started after 45 seconds |
+| Caption                           | 5,000 characters. Ingredient and step limits as for URL import         |
 
 ### Safety rules
 

@@ -1,4 +1,5 @@
 import { InstagramImport } from './instagram-import';
+import { RereadTitles } from './reread-titles';
 
 /**
  * The "From Instagram" section of the Import page. It explains the export,
@@ -34,6 +35,7 @@ export function InstagramSection() {
         <p className="error">This import needs JavaScript. Turn it on to use it.</p>
       </noscript>
       <InstagramImport />
+      <RereadTitles />
     </section>
   );
 }

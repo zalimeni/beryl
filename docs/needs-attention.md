@@ -85,6 +85,8 @@ These are problems that are not flagged lines. For example:
 
 Each item shows its summary, its source details, and the date it was added. Dates are in the household time zone, set under Settings, then Household. With no zone set, they are in UTC. The details come from the `detail` column. They are shown as a small list. A value is a link only if it is a web address that starts with `http://` or `https://`. Everything else is shown as plain text.
 
+A failed Instagram post (#509) also keeps its caption in `detail.caption`, cut to 5000 characters with hidden characters removed. The card shows it apart from the list, under "Caption from the post", in a collapsed block. It is untrusted text from a stranger: it is shown as plain text only, never as a link or markup, and nothing in it is followed. A post that failed in an earlier run gets its caption added to the open item the next time the import reads that post. A post that offers the recipe by message only (`recipe-by-message`) is not a failure in the Instagram import: it is counted with "No recipe found" and makes no item. In the share path it makes the usual no-recipe item, with the summary "The post offers the recipe by message only."
+
 Open items show newest first, up to 50. "Recently resolved" is a closed list of the last 20 resolved items. It is for reference.
 
 When nothing needs attention, the section says "Nothing needs attention."

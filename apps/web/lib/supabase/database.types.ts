@@ -1635,6 +1635,7 @@ export type Database = {
         Row: {
           active_minutes: number | null;
           courses: Database['public']['Enums']['recipe_course'][] | null;
+          created_at: string | null;
           id: string | null;
           image_path: string | null;
           missing_ingredients: boolean | null;
@@ -1643,6 +1644,7 @@ export type Database = {
           reviewed_at: string | null;
           role: Database['public']['Enums']['recipe_role'] | null;
           search_text: string | null;
+          source_kind: string | null;
           status: Database['public']['Enums']['recipe_status'] | null;
           tags: string[] | null;
           title: string | null;
@@ -1653,6 +1655,7 @@ export type Database = {
         Insert: {
           active_minutes?: number | null;
           courses?: Database['public']['Enums']['recipe_course'][] | null;
+          created_at?: string | null;
           id?: string | null;
           image_path?: string | null;
           missing_ingredients?: never;
@@ -1661,6 +1664,7 @@ export type Database = {
           reviewed_at?: string | null;
           role?: Database['public']['Enums']['recipe_role'] | null;
           search_text?: never;
+          source_kind?: never;
           status?: Database['public']['Enums']['recipe_status'] | null;
           tags?: string[] | null;
           title?: string | null;
@@ -1671,6 +1675,7 @@ export type Database = {
         Update: {
           active_minutes?: number | null;
           courses?: Database['public']['Enums']['recipe_course'][] | null;
+          created_at?: string | null;
           id?: string | null;
           image_path?: string | null;
           missing_ingredients?: never;
@@ -1679,6 +1684,7 @@ export type Database = {
           reviewed_at?: string | null;
           role?: Database['public']['Enums']['recipe_role'] | null;
           search_text?: never;
+          source_kind?: never;
           status?: Database['public']['Enums']['recipe_status'] | null;
           tags?: string[] | null;
           title?: string | null;

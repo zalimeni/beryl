@@ -60,3 +60,31 @@ export async function hasOpenImportFailure(url: string): Promise<boolean> {
   if (error) throw new Error('look up open import failure', { cause: error });
   return data.length > 0;
 }
+
+/**
+ * Add a caption to the open "import did not finish" item for this address,
+ * when the item has none. For an item made before captions were kept. The
+ * caption is untrusted text and stays plain text. Throws when the database
+ * refuses, so the caller can log it.
+ */
+export async function addCaptionToOpenFailure(url: string, caption: string): Promise<void> {
+  const supabase = await createRecipesClient();
+  const { data, error } = await supabase
+    .from('attention_items')
+    .select('id, detail')
+    .eq('kind', 'import_failed')
+    .is('resolved_at', null)
+    .eq('detail->>url', url)
+    .limit(5);
+  if (error) throw new Error('look up open import failure', { cause: error });
+  for (const row of data) {
+    const detail = row.detail;
+    if (typeof detail !== 'object' || detail === null || Array.isArray(detail)) continue;
+    if ('caption' in detail) continue;
+    const { error: updateError } = await supabase
+      .from('attention_items')
+      .update({ detail: { ...detail, caption } })
+      .eq('id', row.id);
+    if (updateError) throw new Error('add caption to import failure', { cause: updateError });
+  }
+}
