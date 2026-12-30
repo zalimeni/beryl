@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   instagramPostUrlVariants,
+  isBetterPostReason,
   isSavedCollectionsEntry,
   parseInstagramPostUrl,
   pickCollection,
@@ -298,5 +299,28 @@ describe('readInstagramExport, new shape', () => {
       ok: true,
       posts: [{ url: P1 }],
     });
+  });
+});
+
+describe('isBetterPostReason', () => {
+  it.each([
+    // kept reason, kept caption, kept source, new reason, new caption, replaces
+    ['no-recipe', false, false, 'recipe-by-message', true, true],
+    ['login-wall', false, true, 'recipe-by-message', false, true],
+    ['recipe-by-message', false, true, 'no-recipe', true, false],
+    ['recipe-by-message', false, false, 'recipe-in-images', true, false],
+    ['no-recipe', true, true, 'recipe-in-images', true, true],
+    ['recipe-in-images', false, true, 'no-recipe', true, false],
+    ['login-wall', false, true, 'no-recipe', true, true],
+    ['no-recipe', false, false, 'login-wall', false, true],
+    ['no-recipe', false, true, 'login-wall', false, false],
+    ['several-links', true, true, 'recipe-not-parsed', true, false],
+  ])('%s (%s, %s) then %s (%s): %s', (reason, caption, source, next, nextCaption, better) => {
+    expect(
+      isBetterPostReason(
+        { reason, hasCaption: caption, hasSource: source },
+        { reason: next, hasCaption: nextCaption },
+      ),
+    ).toBe(better);
   });
 });

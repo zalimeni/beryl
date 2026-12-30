@@ -148,6 +148,35 @@ export function recipeMayBeInImages(reason: string, sharedUrl: string): boolean 
   }
 }
 
+/** What an open To fix item for a post already says. */
+export interface KeptReason {
+  reason: string;
+  hasCaption: boolean;
+  /** False for an item from a web import made before posts were read. */
+  hasSource: boolean;
+}
+
+const NONE_FOUND = new Set(['no-recipe', 'recipe-not-parsed']);
+
+/**
+ * Whether a new reading of a post should replace the reason and summary on its
+ * open item. `recipes_record_failure` has the same rules in SQL. Keep the two
+ * the same. An offer by message is never replaced, and always replaces.
+ * "In the pictures" beats "none found", never the other way round. Otherwise
+ * an item with no caption takes the new reason when this reading has a
+ * caption, or when the item has no source.
+ */
+export function isBetterPostReason(
+  kept: KeptReason,
+  next: { reason: string; hasCaption: boolean },
+): boolean {
+  if (kept.reason === 'recipe-by-message') return false;
+  if (next.reason === 'recipe-by-message') return true;
+  if (next.reason === 'recipe-in-images' && NONE_FOUND.has(kept.reason)) return true;
+  if (kept.reason === 'recipe-in-images' && NONE_FOUND.has(next.reason)) return false;
+  return !kept.hasCaption && (next.hasCaption || !kept.hasSource);
+}
+
 /** Both link forms for a post, since Instagram serves a reel at `/p/` too. */
 export function instagramPostUrlVariants(link: InstagramPostLink): string[] {
   return [

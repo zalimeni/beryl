@@ -36,6 +36,7 @@ export {
   INSTAGRAM_EXPORT_LIMITS,
   instagramPostOf,
   instagramPostUrlVariants,
+  isBetterPostReason,
   isInstagramShareLink,
   recipeMayBeInImages,
   isSavedCollectionsEntry,

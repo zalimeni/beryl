@@ -3,20 +3,22 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
 
 const attention = {
-  addCaptionToOpenFailure: vi.fn(async () => undefined),
   hasOpenImportFailure: vi.fn(async () => false),
   recordAttentionItem: vi.fn(async () => ({ ok: true, id: 'item' })),
 };
 vi.mock('../../attention', () => attention);
 
-/** The open items the lookup finds. */
-let open: { detail: { url: string } }[] = [];
+/** The open items the lookup finds, and what was written to them. */
+let open: { id: string; detail: Record<string, unknown> }[] = [];
+const update = vi.fn((_values: unknown) => ({ eq: async () => ({ error: null }) }));
 const query = {
   select: () => query,
   eq: () => query,
   is: () => query,
   like: () => query,
+  order: () => query,
   limit: async () => ({ data: open, error: null }),
+  update: (values: unknown) => update(values),
 };
 vi.mock('../db', () => ({ createRecipesClient: async () => ({ from: () => query }) }));
 
@@ -52,18 +54,42 @@ describe('recordFailedImport for an Instagram post', () => {
   });
 
   it.each([
-    [`${POST}?img_index=3&igsh=abc`],
-    ['https://www.instagram.com/reel/AbCdE12345/'],
-    ['https://instagram.com/reels/AbCdE12345'],
-  ])('reuses the open item stored as %s', async (url) => {
-    open = [{ detail: { url } }];
-    expect(await recordFailedImport(POST, outcome)).toBe(false);
+    [`${POST}?img_index=3&igsh=abc`, POST],
+    ['https://www.instagram.com/reel/AbCdE12345/', 'https://www.instagram.com/reel/AbCdE12345/'],
+    ['https://instagram.com/reels/AbCdE12345', 'https://www.instagram.com/reel/AbCdE12345/'],
+  ])('reuses the open item stored as %s', async (url, stored) => {
+    open = [{ id: 'old', detail: { url, reason: 'no-recipe' } }];
+    expect(await recordFailedImport(POST, outcome)).toBe(true);
     expect(attention.recordAttentionItem).not.toHaveBeenCalled();
-    expect(attention.addCaptionToOpenFailure).toHaveBeenCalledWith(url, 'Comment for it.');
+    expect(update).toHaveBeenCalledWith({
+      summary: outcome.message,
+      detail: { url: stored, reason: 'recipe-by-message', caption: 'Comment for it.' },
+    });
+  });
+
+  it('gives an item behind a sign-in wall the new reason and summary', async () => {
+    open = [{ id: 'old', detail: { url: POST, reason: 'login-wall', source: 'instagram' } }];
+    await recordFailedImport(POST, outcome);
+    expect(update).toHaveBeenCalledWith({
+      summary: outcome.message,
+      detail: {
+        url: POST,
+        reason: 'recipe-by-message',
+        source: 'instagram',
+        caption: 'Comment for it.',
+      },
+    });
+  });
+
+  it('leaves an offer by message as it is', async () => {
+    const detail = { url: POST, reason: 'recipe-by-message', source: 'share', caption: 'Kept.' };
+    open = [{ id: 'old', detail }];
+    expect(await recordFailedImport(POST, { ...outcome, reason: 'no-recipe' })).toBe(false);
+    expect(update).not.toHaveBeenCalled();
   });
 
   it('does not take another post with a similar code for this one', async () => {
-    open = [{ detail: { url: 'https://www.instagram.com/p/AbCdE12345xyz/' } }];
+    open = [{ id: 'other', detail: { url: 'https://www.instagram.com/p/AbCdE12345xyz/' } }];
     expect(await recordFailedImport(POST, outcome)).toBe(true);
   });
 
