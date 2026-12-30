@@ -28,6 +28,7 @@ export function mergeReview(first: RunReport, pass: RunReport): RunReport {
     ...first,
     imported: [...first.imported, ...pass.imported],
     noRecipe: [...first.noRecipe, ...pass.noRecipe],
+    noRecipeByMessage: [...first.noRecipeByMessage, ...pass.noRecipeByMessage],
     failed: [...first.failed, ...pass.failed],
     unread: [...first.unread, ...pass.unread],
     replaced: first.replaced + pass.replaced,
