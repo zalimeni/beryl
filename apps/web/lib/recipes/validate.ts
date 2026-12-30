@@ -257,7 +257,7 @@ const schema = z.object({
   activeMinutes: optionalWholeNumber('Active minutes', 0, LIMITS.minutes),
   unattendedMinutes: optionalWholeNumber('Unattended minutes', 0, LIMITS.minutes),
   role: z.enum(RECIPE_ROLES, 'Choose prep, quick, or either.'),
-  status: z.enum(RECIPE_STATUSES, 'Choose to try, keep, or retired.'),
+  status: z.enum(RECIPE_STATUSES, 'Choose to try or keep.'),
   notes: optionalText('The notes', LIMITS.notes),
   ingredients: z
     .string()

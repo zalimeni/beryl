@@ -10,7 +10,7 @@ describe('parseActionInput', () => {
     expect(parseActionInput('recipeId', {})).toEqual({ ok: false });
   });
 
-  it.each(['to_try', 'keep', 'retired'])('accepts status %s', (status) => {
+  it.each(['to_try', 'keep'])('accepts status %s', (status) => {
     expect(parseActionInput('status', { id, status })).toEqual({ ok: true, data: { id, status } });
   });
 

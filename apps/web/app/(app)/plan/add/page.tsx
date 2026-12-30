@@ -93,7 +93,7 @@ export default async function AddMealPage({
     );
   }
 
-  // The picker lists recipes that are not retired, with the wanted course
+  // The picker lists recipes, with the wanted course
   // first, then recipes with no course, then the rest. A meal wants a main.
   const course = courseForKind(addingExtra ? kind : 'main');
   const filters = { ...parseFilters({ q: params.q }), limit: MAX_LIMIT };

@@ -15,12 +15,19 @@ import { isIncompleteImport, INCOMPLETE_FIELD } from '../../../lib/recipes/impor
 import { RECIPE_EDITOR_ROLES } from '../../../lib/recipes/access';
 import { parseActionInput } from '../../../lib/recipes/action-input';
 import { DELETED_PARAM, SAVED_PARAM, savedFlag } from '../../../lib/recipes/draft';
-import { bulkStatusMessage, parseBulkStatusInput } from '../../../lib/recipes/bulk-status';
+import {
+  bulkStatusMessage,
+  bulkTagMessage,
+  parseBulkStatusInput,
+  parseBulkTagInput,
+  type BulkState,
+} from '../../../lib/recipes/bulk-status';
 import { buildIndex, buildIngredientRows } from '../../../lib/recipes/build-rows';
 import {
   deleteRecipe,
   saveRecipe,
   setRecipesStatus,
+  setRecipesTag,
   setRecipeStatus,
 } from '../../../lib/recipes/mutations';
 import { createShareLink, stopSharing } from '../../../lib/sharing/mutations';
@@ -139,7 +146,7 @@ export async function setStatusAction(
 ): Promise<FormState> {
   await requireRole(RECIPE_EDITOR_ROLES);
   const input = parseActionInput('status', formData);
-  if (!input.ok) return failure('Choose to try, keep, or retired.');
+  if (!input.ok) return failure('Choose to try or keep.');
 
   const result = await setRecipeStatus(input.data.id, input.data.status);
   if (!result.ok) return failure(result.message);
@@ -149,14 +156,16 @@ export async function setStatusAction(
 }
 
 /**
- * Set the status of the recipes ticked in the list's select mode, in one
- * database call. The list refreshes in place and the ticks clear.
+ * The select bar's one action: set the status of the ticked recipes, or add
+ * or remove a tag on them. One action, so the bar also works without
+ * JavaScript. The list refreshes in place and the ticks clear.
  */
-export async function setStatusesAction(
-  _previous: FormState,
+export async function changeSelectedAction(
+  _previous: BulkState,
   formData: FormData,
-): Promise<FormState> {
+): Promise<BulkState> {
   await requireRole(RECIPE_EDITOR_ROLES);
+  if (formData.has('tagAction')) return changeTags(formData);
   const input = parseBulkStatusInput(formData);
   if (!input.ok) return failure(input.message);
 
@@ -166,9 +175,20 @@ export async function setStatusesAction(
   return success(bulkStatusMessage(result.value, input.ids.length, input.status));
 }
 
+/** The tag half of `changeSelectedAction`, which has checked the role. */
+async function changeTags(formData: FormData): Promise<BulkState> {
+  const input = parseBulkTagInput(formData);
+  if (!input.ok) return failure(input.message);
+
+  const result = await setRecipesTag(input.ids, input.tag, input.present);
+  if (!result.ok) return failure(result.message);
+  revalidatePath('/recipes');
+  const message = bulkTagMessage(result.value, input.ids.length, input.tag, input.present);
+  return { status: 'success', message, tag: input.tag };
+}
+
 /**
  * Delete a recipe for good. The edit page asks for a second press first.
- * Retiring is a status change and does not come through here.
  */
 export async function deleteRecipeAction(
   _previous: FormState,

@@ -4,6 +4,7 @@
 // text without that line. The review step builds that text here and saves it
 // through `saveRecipe`, like any other save.
 
+import { recipeStatus } from './options';
 import { lineOverrides, type BuyAsKind, type LineOverride } from './buy-as-overrides';
 import { ingredientsToText, type StoredLine } from './ingredients-text';
 import type { RecipeRow } from './types';
@@ -95,7 +96,7 @@ export function recipeToInput(row: RecipeRow, ingredients: string): RecipeInput 
     activeMinutes: row.active_minutes,
     unattendedMinutes: row.unattended_minutes,
     role: row.role,
-    status: row.status,
+    status: recipeStatus(row.status),
     notes: row.notes,
     ingredients,
     steps: joinSteps(row.steps),

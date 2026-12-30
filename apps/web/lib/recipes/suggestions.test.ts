@@ -51,11 +51,11 @@ beforeEach(() => {
 });
 
 describe('loadVocabulary', () => {
-  it('reads only recipes the list shows, with the same hiding rule and statuses', async () => {
+  it('reads only recipes the list shows, with the same hiding rule', async () => {
     await loadVocabulary();
     const list = calls.find((call) => call.table === 'recipe_list')!;
     expect(list.or).toEqual([VISIBLE_RECIPES_OR]);
-    expect(list.in).toEqual([['status', ['to_try', 'keep']]]);
+    expect(list.in).toEqual([]);
   });
 
   it('suggests words, tags, and courses, and nothing from a recipe that is not listed', async () => {

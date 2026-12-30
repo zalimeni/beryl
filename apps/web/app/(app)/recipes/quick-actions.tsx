@@ -40,7 +40,7 @@ export function QuickActions({ recipeId, status }: QuickActionsProps) {
                 aria-pressed={choice === status}
                 className="btn choice-btn"
               >
-                {choice === 'retired' && status !== 'retired' ? 'Retire' : STATUS_LABELS[choice]}
+                {STATUS_LABELS[choice]}
               </button>
             ))}
           </div>

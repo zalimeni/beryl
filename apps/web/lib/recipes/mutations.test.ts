@@ -5,8 +5,10 @@ vi.mock('server-only', () => ({}));
 const updates: unknown[] = [];
 const rpcs: { fn: string; args: { recipe_ids: string[]; new_status: string } }[] = [];
 let failOnCall = 0;
+let failCode: string | undefined;
 
 vi.mock('./db', () => ({
+  PG_CHECK_VIOLATION: '23514',
   describeDbError: (error: { message: string }) => error.message,
   createRecipesClient: async () => ({
     from: () => ({
@@ -17,22 +19,24 @@ vi.mock('./db', () => ({
     }),
     rpc: async (fn: string, args: { recipe_ids: string[]; new_status: string }) => {
       rpcs.push({ fn, args });
-      if (rpcs.length === failOnCall) return { data: null, error: { message: 'db down' } };
+      if (rpcs.length === failOnCall)
+        return { data: null, error: { message: 'db down', code: failCode } };
       return { data: args.recipe_ids.length, error: null };
     },
   }),
 }));
 
-const { setRecipeStatus, setRecipesStatus } = await import('./mutations');
+const { setRecipeStatus, setRecipesStatus, setRecipesTag } = await import('./mutations');
 
 beforeEach(() => {
   updates.length = 0;
   rpcs.length = 0;
   failOnCall = 0;
+  failCode = undefined;
 });
 
 describe('status changes are not reviews', () => {
-  it.each(['to_try', 'keep', 'retired'] as const)(
+  it.each(['to_try', 'keep'] as const)(
     'setRecipeStatus(%s) writes the status column only',
     async (status) => {
       expect(await setRecipeStatus('r1', status)).toEqual({ ok: true, value: undefined });
@@ -76,5 +80,29 @@ describe('setRecipesStatus batches', () => {
   it('gives the plain message when the first batch fails', async () => {
     failOnCall = 1;
     expect(await setRecipesStatus(idsOf(450), 'keep')).toEqual({ ok: false, message: 'db down' });
+  });
+});
+
+describe('setRecipesTag', () => {
+  const full = 'A selected recipe already has 20 tags, the most allowed.';
+
+  it('passes the ids, the tag, and the direction', async () => {
+    expect(await setRecipesTag(['a', 'b'], 'bad title', false)).toEqual({ ok: true, value: 2 });
+    expect(rpcs).toEqual([
+      {
+        fn: 'set_recipes_tag',
+        args: { recipe_ids: ['a', 'b'], tag: 'bad title', present: false },
+      },
+    ]);
+  });
+
+  it.each([
+    [1, full],
+    [2, `${full} 200 of 201 recipes were changed before that.`],
+  ])('explains a full recipe in batch %i', async (call, message) => {
+    failOnCall = call;
+    failCode = '23514';
+    const ids = Array.from({ length: 201 }, (_, n) => `id${n}`);
+    expect(await setRecipesTag(ids, 'x', true)).toEqual({ ok: false, message });
   });
 });

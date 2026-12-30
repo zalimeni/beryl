@@ -102,7 +102,7 @@ const imported = (over: Partial<RecipeInput> = {}): RecipeInput => ({
 describe('mergeForReplace', () => {
   it('takes the import fields and keeps status, role, and the privacy switch', () => {
     const merged = mergeForReplace(
-      existing({ status: 'retired', role: 'quick', excludeFromFixtures: true }),
+      existing({ status: 'keep', role: 'quick', excludeFromFixtures: true }),
       imported(),
     );
     expect(merged).toMatchObject({
@@ -113,7 +113,7 @@ describe('mergeForReplace', () => {
       activeMinutes: 20,
       ingredients: '1 egg',
       steps: 'Cook.',
-      status: 'retired',
+      status: 'keep',
       role: 'quick',
       excludeFromFixtures: true,
     });
