@@ -499,6 +499,21 @@ describe('create_catalog_ingredients', () => {
   });
 });
 
+describe('recipe_list and text lines', () => {
+  it('counts a recipe with only text lines as missing ingredients', async () => {
+    const missing = async () =>
+      (
+        await db.query<{ missing_ingredients: boolean }>(
+          'select missing_ingredients from public.recipe_list where id = $1',
+          [ids.other],
+        )
+      ).rows[0]!.missing_ingredients;
+    expect(await missing()).toBe(false);
+    await mark(user(ids.editor), [ids.otherLine]);
+    expect(await missing()).toBe(true);
+  });
+});
+
 describe('save_recipe and text lines', () => {
   it('keeps a text line a text line when the recipe is saved again', async () => {
     await mark(user(ids.editor), [ids.step]);

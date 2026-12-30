@@ -23,10 +23,12 @@
 --    line stays text. The body is that of 20261126100000_drop_recipe_rating.sql
 --    plus that one rule; same signature, return value, owner, security
 --    invoker, search_path, and grants.
+-- 6. recipe_list.missing_ingredients leaves text lines out.
 --
 -- Every function runs as the caller (security invoker), so row-level
--- security applies to each read and write, and none reaches anything but
--- recipe_ingredients, canonical_ingredients, and ingredient_aliases. Each
+-- security applies to each read and write, and none writes anything but
+-- recipe_ingredients, canonical_ingredients, ingredient_aliases, and
+-- parse_corrections. Each
 -- revokes execute from public, anon, and service_role and grants it to
 -- authenticated.
 --
@@ -812,3 +814,116 @@ comment on function public.save_recipe(jsonb, jsonb) is
 revoke execute on function public.save_recipe(jsonb, jsonb)
   from public, anon, service_role;
 grant execute on function public.save_recipe(jsonb, jsonb) to authenticated;
+
+-- ---------------------------------------------------------------------
+-- View: recipe_list
+-- ---------------------------------------------------------------------
+
+-- The view of 20261130021500_recipe_list_source.sql with one change:
+-- missing_ingredients ignores text lines, so a recipe made only of text
+-- lines is missing ingredients. needs_review is unchanged.
+
+create or replace view public.recipe_list
+with (security_invoker = true) as
+  select
+    rec.id,
+    rec.title,
+    rec.status,
+    rec.role,
+    rec.active_minutes,
+    rec.unattended_minutes,
+    rec.reviewed_at,
+    rec.updated_at,
+    (
+      exists (
+        select 1
+        from public.recipe_ingredients as fl
+        where fl.recipe_id = rec.id
+          and fl.needs_review
+      )
+      or not exists (
+        select 1
+        from public.recipe_ingredients as il
+        where il.recipe_id = rec.id
+          and pg_catalog.btrim(il.original_text) <> ''
+      )
+      or not exists (
+        select 1
+        from pg_catalog.unnest(rec.steps) as st(step)
+        where pg_catalog.btrim(st.step) <> ''
+      )
+    ) as needs_review,
+    pg_catalog.lower(
+      pg_catalog.concat_ws(
+        ' ',
+        rec.title,
+        coalesce(rec.source_name, ''),
+        coalesce(rec.notes, ''),
+        coalesce(
+          (
+            select pg_catalog.string_agg(ri.original_text, ' ' order by ri."position")
+            from public.recipe_ingredients as ri
+            where ri.recipe_id = rec.id
+          ),
+          ''
+        )
+      )
+    ) as search_text,
+    rec.tags,
+    rec.courses,
+    rec.image_path,
+    (
+      exists (
+        select 1
+        from public.recipe_ingredients as fl
+        where fl.recipe_id = rec.id
+          and fl.needs_review
+      )
+      and not exists (
+        select 1
+        from public.lines_to_fix as l
+        where l.recipe_id = rec.id
+      )
+    ) as unmatched_only,
+    not exists (
+      select 1
+      from public.recipe_ingredients as il
+      where il.recipe_id = rec.id
+        and il.kind <> 'text'
+        and pg_catalog.btrim(il.original_text) <> ''
+    ) as missing_ingredients,
+    not exists (
+      select 1
+      from pg_catalog.unnest(rec.steps) as st(step)
+      where pg_catalog.btrim(st.step) <> ''
+    ) as missing_steps,
+    rec.created_at,
+    coalesce(
+      (
+        select rs.source_kind
+        from public.recipe_sources as rs
+        where rs.recipe_id = rec.id
+      ),
+      (
+        select ir.source
+        from public.import_run_recipes as irr
+        join public.import_runs as ir on ir.id = irr.run_id
+        where irr.recipe_id = rec.id
+          and irr.kind = 'created'
+      ),
+      case
+        when pg_catalog.btrim(coalesce(rec.source_url, '')) <> '' then 'link'
+      end
+    ) as source_kind
+  from public.recipes as rec;
+
+revoke all on table public.recipe_list
+  from public, anon, authenticated, service_role;
+grant select on table public.recipe_list to authenticated;
+
+comment on view public.recipe_list is
+  'One row per recipe with the columns the recipe list shows. Subject to the same row-level security as the tables it reads.';
+comment on column public.recipe_list.created_at is
+  'When the recipe was added. For an import this is the import date. The list sorts by it.';
+comment on column public.recipe_list.source_kind is
+  'Where the recipe came from: link, paprika, instagram, or shared, or null for a recipe added by hand. From its recipe_sources row, else the import run that created it, else link when source_url is set. The list filters on it.';

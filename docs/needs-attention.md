@@ -213,7 +213,7 @@ Issues #515 and #519. Some lines of an imported recipe are not ingredients: step
 - **Where to mark it.** "Not an ingredient" on a To fix item; "This line is" in the Fix line sheet (any stored ingredient line, not only a flagged one: `mark_lines_not_ingredient(line_ids, corrections, only_to_fix => false)`); and the connector's `mark_not_ingredient`, which accepts To fix lines only. Each mark records a `reported_wrong` [correction](corrections.md) with the line's text. So after the undo, "Match again" and an editor save keep the line flagged, as for any reported line.
 - **On the recipe page.** A text line shows as plain text, with no amount scaling, no buy-as marker, and no fix control, and a **Make it an ingredient** button (44 px). That calls `make_line_ingredient(line_id, line_item)`: the line becomes an ingredient again, is flagged, and goes back to To fix (not New ingredients), with its item set from the parser. It keeps the amount, unit, and note it had.
 - **Editor saves.** `save_recipe` keeps a text line a text line: a new line with the same text and occurrence as an old text line stays text, whatever the editor sent. If the line's text is edited, it is a new line and an ingredient again.
-- **Not covered.** `recipe_list.missing_ingredients` still counts a text line as a line of text, so a recipe made only of text lines is not marked as missing ingredients.
+- **Missing ingredients.** `recipe_list.missing_ingredients` leaves text lines out, so a recipe made only of text lines is missing ingredients. `needs_review` does not: such a recipe, with steps and no flag, is listed in "Recipes with no ingredients or method" but is not in the badge count and has no list marker.
 
 ### What an editor save does to To fix
 
