@@ -5,6 +5,8 @@ export {
   tagArrayElement,
   VISIBLE_RECIPES_OR,
 } from './search';
+export { RECIPE_LIMITS } from './limits';
+export { sourceUrlVariants } from './source-url';
 export {
   applyCourseRule,
   COURSE_SYNONYMS,

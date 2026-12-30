@@ -10,7 +10,7 @@ import type { RecipeCourse, RecipeRole, StoredStatus } from '../types';
 const QUERY_CHARS = 3000;
 
 export const EXISTING_COLUMNS =
-  'id, title, source_name, source_url, image_path, created_at, reviewed_at, notes, status, role, unattended_minutes, exclude_from_fixtures, tags, courses';
+  'id, title, source_name, source_url, image_path, created_at, reviewed_at, notes, status, role, unattended_minutes, exclude_from_fixtures, tags, courses, edited_at';
 
 export interface ExistingRow {
   id: string;
@@ -27,6 +27,7 @@ export interface ExistingRow {
   exclude_from_fixtures: boolean;
   tags: string[];
   courses: RecipeCourse[];
+  edited_at: string | null;
 }
 
 /** The ids, among `ids`, with a correction or a fixed line: work a person did in To fix. */
@@ -73,6 +74,7 @@ export async function toExisting(rows: readonly ExistingRow[]): Promise<Existing
     excludeFromFixtures: row.exclude_from_fixtures,
     tags: row.tags,
     courses: row.courses,
+    editedAt: row.edited_at,
     hasLineWork: worked.has(row.id),
   }));
 }

@@ -3,10 +3,10 @@
 // Everything stays plain text. The editor shows it in form fields, and React
 // escapes it wherever it is displayed. Nothing here builds markup.
 
-import type { ExtractedRecipe } from '@beryl/core';
+import { sourceUrlVariants, type ExtractedRecipe } from '@beryl/core';
 import { DEFAULT_ROLE } from '../options';
 import { joinSteps } from '../steps';
-import { emptyValues, LIMITS, type RecipeFormValues } from '../validate';
+import { emptyValues, type RecipeFormValues } from '../validate';
 
 /** Imported recipes start as "to try", never as "keep". */
 export const IMPORT_STATUS = 'to_try' as const;
@@ -32,35 +32,5 @@ export function prefillValues(recipe: ExtractedRecipe): RecipeFormValues {
   };
 }
 
-const MAX_VARIANTS = 8;
-
-/**
- * Addresses that count as "the same page" when looking for a recipe that was
- * saved before: each address as given, without a fragment, and with and
- * without a trailing slash. Only http and https addresses within the length
- * limit are kept. The list is short and has no repeats.
- */
-export function sourceUrlVariants(addresses: readonly (string | null | undefined)[]): string[] {
-  const found = new Set<string>();
-  for (const address of addresses) {
-    if (typeof address !== 'string') continue;
-    let url: URL;
-    try {
-      url = new URL(address.trim());
-    } catch {
-      continue;
-    }
-    if (url.protocol !== 'http:' && url.protocol !== 'https:') continue;
-    const withHash = url.href;
-    url.hash = '';
-    const bare = url.href;
-    const toggled = new URL(bare);
-    toggled.pathname = toggled.pathname.endsWith('/')
-      ? toggled.pathname.replace(/\/+$/, '') || '/'
-      : `${toggled.pathname}/`;
-    for (const candidate of [withHash, bare, toggled.href]) {
-      if (candidate.length <= LIMITS.sourceUrl) found.add(candidate);
-    }
-  }
-  return [...found].slice(0, MAX_VARIANTS);
-}
+// The "same page" rule lives in @beryl/core, so the connector shares it.
+export { sourceUrlVariants };

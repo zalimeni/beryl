@@ -1302,6 +1302,7 @@ export type Database = {
           active_minutes: number | null;
           courses: Database['public']['Enums']['recipe_course'][];
           created_at: string;
+          edited_at: string | null;
           exclude_from_fixtures: boolean;
           id: string;
           image_path: string | null;
@@ -1323,6 +1324,7 @@ export type Database = {
           active_minutes?: number | null;
           courses?: Database['public']['Enums']['recipe_course'][];
           created_at?: string;
+          edited_at?: string | null;
           exclude_from_fixtures?: boolean;
           id?: string;
           image_path?: string | null;
@@ -1344,6 +1346,7 @@ export type Database = {
           active_minutes?: number | null;
           courses?: Database['public']['Enums']['recipe_course'][];
           created_at?: string;
+          edited_at?: string | null;
           exclude_from_fixtures?: boolean;
           id?: string;
           image_path?: string | null;
@@ -1718,8 +1721,21 @@ export type Database = {
       };
       can_claim_first_admin: { Args: never; Returns: boolean };
       claim_first_admin: { Args: never; Returns: undefined };
+      connector_create_recipe: {
+        Args: {
+          ingredients: Json;
+          recipe: Json;
+        };
+        Returns: string;
+      };
       connector_status: { Args: never; Returns: string };
       connector_touch: { Args: never; Returns: undefined };
+      connector_update_recipes: {
+        Args: {
+          changes: Json;
+        };
+        Returns: Json;
+      };
       correction_context_reasons: {
         Args: {
           correction: Json;
