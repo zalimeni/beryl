@@ -76,7 +76,6 @@ describe('searchParams', () => {
   it.each([
     [{}, ['status=in.(to_try,keep)', 'limit=11', 'offset=0', 'order=updated_at.desc,id.asc']],
     [{ status: 'all' }, ['limit=11']],
-    [{ status: 'retired' }, ['status=eq.retired']],
     [{ role: 'quick' }, ['role=in.(quick,either)']],
     [{ role: 'either' }, ['role=eq.either']],
     [{ max_active_minutes: 30 }, ['active_minutes=lte.30']],
@@ -131,7 +130,7 @@ describe('courses in the output', () => {
 });
 
 describe('TOOL_DEFINITIONS', () => {
-  it('has the tools in a fixed order, and only the four fix tools write', () => {
+  it('has the tools in a fixed order, and only the write tools write', () => {
     expect(TOOL_DEFINITIONS.map((tool) => tool.name)).toEqual([
       'search_recipes',
       'get_recipe',
@@ -141,8 +140,15 @@ describe('TOOL_DEFINITIONS', () => {
       'mark_not_ingredient',
       'split_lines',
       'create_ingredients',
+      'create_recipe',
     ]);
-    const writes = ['fix_lines', 'mark_not_ingredient', 'split_lines', 'create_ingredients'];
+    const writes = [
+      'fix_lines',
+      'mark_not_ingredient',
+      'split_lines',
+      'create_ingredients',
+      'create_recipe',
+    ];
     for (const tool of TOOL_DEFINITIONS) {
       expect(tool.annotations.readOnlyHint).toBe(!writes.includes(tool.name));
     }
@@ -270,6 +276,16 @@ describe('hostile stored text', () => {
           'search_recipes',
           {},
           { recipe_list: [recipe(text)], recipe_ingredients: [{ recipe_id: ID, item: text }] },
+        ],
+        [
+          'create_recipe',
+          {
+            title: 'x',
+            ingredients: ['salt'],
+            steps: [],
+            source_url: 'https://recipes.example/x',
+          },
+          { recipes: [recipe(text)] },
         ],
         [
           'get_recipe',

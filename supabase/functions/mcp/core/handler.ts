@@ -41,6 +41,8 @@ export interface ConnectorConfig {
   readonly issuer: string;
   /** Browser origins allowed to call. A request with any other `Origin` gets 403. */
   readonly allowedOrigins: readonly string[];
+  /** The web app's base address, with no trailing slash, for links. Null or absent when not set. */
+  readonly appUrl?: string | null;
 }
 
 export interface ConnectorDeps {
@@ -212,7 +214,9 @@ export function createConnectorHandler(
     const name = params['name'];
     if (!isToolName(name)) return rpcError(id, -32602, 'Unknown tool');
     try {
-      const result = await runTool(deps.dbFor(token), name, params['arguments']);
+      const result = await runTool(deps.dbFor(token), name, params['arguments'], {
+        appUrl: config.appUrl ?? null,
+      });
       return rpcResult(id, { content: [{ type: 'text', text: JSON.stringify(result) }] });
     } catch (error) {
       if (error instanceof ToolInputError) return rpcResult(id, toolError(error.message));

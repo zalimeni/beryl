@@ -219,6 +219,7 @@ describe('methods', () => {
       'mark_not_ingredient',
       'split_lines',
       'create_ingredients',
+      'create_recipe',
     ]);
   });
 

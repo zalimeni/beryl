@@ -4,7 +4,13 @@
 // when the form in the page looks safe. Errors are short sentences meant to
 // be shown next to the field.
 
-import { applyCourseRule, normalizeTag, splitTagText, TAG_LIMITS } from '@beryl/core';
+import {
+  applyCourseRule,
+  normalizeTag,
+  RECIPE_LIMITS,
+  splitTagText,
+  TAG_LIMITS,
+} from '@beryl/core';
 import { z } from 'zod';
 import { MAX_OVERRIDES, parseOverrides, type LineOverride } from './buy-as-overrides';
 import type { RecipeCourse, RecipeRole, RecipeStatus } from './types';
@@ -16,20 +22,8 @@ import {
   RECIPE_STATUSES,
 } from './options';
 
-export const LIMITS = {
-  title: 200,
-  sourceName: 200,
-  sourceUrl: 2000,
-  notes: 10_000,
-  ingredientsText: 20_000,
-  ingredientLines: 300,
-  stepsText: 20_000,
-  servings: 1000,
-  minutes: 10_080,
-  tagsText: 1000,
-  coursesText: 200,
-  buyAsText: 40_000,
-} as const;
+/** The connector checks the same limits, so they are in @beryl/core. */
+export const LIMITS = RECIPE_LIMITS;
 
 /** Names of the form fields, as used in `name` attributes and error maps. */
 export const FIELD_NAMES = [
