@@ -35,6 +35,7 @@ export function mergeReview(first: RunReport, pass: RunReport): RunReport {
     unchanged: first.unchanged + pass.unchanged,
     kept: Math.max(0, first.kept - pass.replaced - pass.unchanged),
     skipped: first.skipped + pass.skipped,
+    needCheck: first.needCheck + pass.needCheck,
     asked: [],
   };
 }

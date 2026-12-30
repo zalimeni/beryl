@@ -35,7 +35,10 @@ function parseUndone(value: string | undefined): [number, number, number] | null
 
 export default async function ImportLogPage({ searchParams }: { searchParams: Promise<Params> }) {
   const [viewer, params] = await Promise.all([requireRole(RECIPE_EDITOR_ROLES), searchParams]);
-  const [runs, timeZone] = await Promise.all([listRuns(viewer.userId), loadHouseholdTimeZone()]);
+  const [runs, timeZone] = await Promise.all([
+    listRuns(viewer.userId, first(params.show)),
+    loadHouseholdTimeZone(),
+  ]);
   const runParam = first(params.run);
   const confirmId = isRunId(runParam) ? runParam : null;
   const undone = parseUndone(first(params.undone));
@@ -89,7 +92,7 @@ function RunItem({
 }) {
   const undoneText = undoneLine(run);
   return (
-    <li className="card">
+    <li className="card" id={`run-${run.id}`}>
       <h3>{runTitle(run)}</h3>
       <p className="hint">
         <time dateTime={run.createdAt}>{formatDate(run.createdAt, timeZone)}</time>
@@ -100,8 +103,14 @@ function RunItem({
           <li key={line}>{line}</li>
         ))}
       </ul>
+      {run.unfinished ? (
+        <p>
+          {run.unfinished.state === 'running' ? 'Still importing' : 'Stopped'}, after{' '}
+          {run.unfinished.done} of {run.unfinished.total}. <Link href="/import">Go to Import</Link>
+        </p>
+      ) : null}
       {undoneText !== null ? <p>{undoneText}</p> : null}
-      {canUndo(run) && !confirming ? (
+      {canUndo(run) && run.unfinished?.state !== 'running' && !confirming ? (
         <Link href={`/import/log?run=${run.id}`}>Undo this import</Link>
       ) : null}
       {children}

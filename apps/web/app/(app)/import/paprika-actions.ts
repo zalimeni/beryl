@@ -10,6 +10,8 @@ import { attachRecipeImageBytes } from '../../../lib/recipes/images/attach';
 import { isUuid, loadCatalog } from '../../../lib/recipes/queries';
 import { collectSaves } from '../../../lib/import-log/collect';
 import { recordImport } from '../../../lib/import-log/record';
+import { claimStep, reportProgress } from '../../../lib/import-log/progress-db';
+import { STEP_BUSY, STEP_REFUSED } from '../../../lib/import-log/step-client';
 import { importPaprikaBatch } from '../../../lib/paprika/import-batch';
 import { parsePaprikaBatch } from '../../../lib/paprika/schema';
 import { findSavedRecipes } from '../../../lib/paprika/saved';
@@ -29,6 +31,11 @@ export async function importPaprikaBatchAction(input: unknown): Promise<BatchRes
   const batch = parsePaprikaBatch(input);
   if (batch === null)
     return { ok: false, message: 'That batch was not valid, so it was not imported.' };
+
+  // A batch goes on after its browser has gone, so "Carry on" waits for it.
+  const step = batch.runId === undefined ? null : await claimStep(batch.runId, 'paprika');
+  if (step?.state === 'busy') return STEP_BUSY;
+  if (step?.state === 'refused') return STEP_REFUSED;
 
   // Collect what is saved, to log it even if the batch stops part way.
   const saves = collectSaves(
@@ -58,6 +65,19 @@ export async function importPaprikaBatchAction(input: unknown): Promise<BatchRes
     // Saved recipes and failed items change the count on the Import tab,
     // which sits in the shared layout.
     await log();
+    // A batch is a run of places in the file. The review pass has its own run,
+    // with no progress, so this changes nothing for it.
+    const first = batch.items[0];
+    const last = batch.items.at(-1);
+    if (batch.runId !== undefined && first && last) {
+      await reportProgress(batch.runId, {
+        from: first.position - 1,
+        to: last.position,
+        saved: result.imported + result.replaced,
+        toFix: result.needCheck,
+        failed: result.failed,
+      });
+    }
     if (result.imported > 0 || result.replaced > 0 || result.failed > 0) {
       revalidatePath('/', 'layout');
     }
@@ -72,6 +92,8 @@ export async function importPaprikaBatchAction(input: unknown): Promise<BatchRes
       ok: false,
       message: 'Something went wrong on our side. Run the import again to carry on.',
     };
+  } finally {
+    await step?.end();
   }
 }
 

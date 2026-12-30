@@ -701,38 +701,71 @@ export type Database = {
       };
       import_runs: {
         Row: {
+          check_count: number | null;
           created_at: string;
           created_by: string | null;
+          done_count: number | null;
+          failed_count: number | null;
+          file_size: number | null;
           id: string;
           kept_count: number | null;
           label: string | null;
+          pending_links: string[] | null;
+          progress_at: string | null;
           removed_count: number | null;
           removed_ingredients: number | null;
+          saved_count: number | null;
           source: string;
+          state: string | null;
+          step_at: string | null;
+          step_token: string | null;
+          total_count: number | null;
           undone_at: string | null;
           undone_by: string | null;
         };
         Insert: {
+          check_count?: number | null;
           created_at?: string;
           created_by?: string | null;
+          done_count?: number | null;
+          failed_count?: number | null;
+          file_size?: number | null;
           id?: string;
           kept_count?: number | null;
           label?: string | null;
+          pending_links?: string[] | null;
+          progress_at?: string | null;
           removed_count?: number | null;
           removed_ingredients?: number | null;
+          saved_count?: number | null;
           source: string;
+          state?: string | null;
+          step_at?: string | null;
+          step_token?: string | null;
+          total_count?: number | null;
           undone_at?: string | null;
           undone_by?: string | null;
         };
         Update: {
+          check_count?: number | null;
           created_at?: string;
           created_by?: string | null;
+          done_count?: number | null;
+          failed_count?: number | null;
+          file_size?: number | null;
           id?: string;
           kept_count?: number | null;
           label?: string | null;
+          pending_links?: string[] | null;
+          progress_at?: string | null;
           removed_count?: number | null;
           removed_ingredients?: number | null;
+          saved_count?: number | null;
           source?: string;
+          state?: string | null;
+          step_at?: string | null;
+          step_token?: string | null;
+          total_count?: number | null;
           undone_at?: string | null;
           undone_by?: string | null;
         };
@@ -1721,6 +1754,14 @@ export type Database = {
       };
       can_claim_first_admin: { Args: never; Returns: boolean };
       claim_first_admin: { Args: never; Returns: undefined };
+      claim_import_step: {
+        Args: {
+          p_run_id: string;
+          p_source: string;
+          p_token: string;
+        };
+        Returns: boolean;
+      };
       connector_create_recipe: {
         Args: {
           ingredients: Json;
@@ -2003,6 +2044,24 @@ export type Database = {
         };
         Returns: undefined;
       };
+      release_import_step: {
+        Args: {
+          p_run_id: string;
+          p_token: string;
+        };
+        Returns: undefined;
+      };
+      report_import_progress: {
+        Args: {
+          p_check: number;
+          p_failed: number;
+          p_from: number;
+          p_run_id: string;
+          p_saved: number;
+          p_to: number;
+        };
+        Returns: undefined;
+      };
       reset_household_data: {
         Args: {
           p_reset_catalog?: boolean;
@@ -2074,6 +2133,23 @@ export type Database = {
           splits: Json;
         };
         Returns: number;
+      };
+      start_import_run: {
+        Args: {
+          p_done: number;
+          p_file_size: number;
+          p_links: string[];
+          p_run_id: string;
+          p_source: string;
+          p_total: number;
+        };
+        Returns: undefined;
+      };
+      stop_import_run: {
+        Args: {
+          p_run_id: string;
+        };
+        Returns: undefined;
       };
       undo_import_run: {
         Args: {

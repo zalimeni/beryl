@@ -8,6 +8,8 @@ import {
 } from '../../../lib/attention';
 import { collectSaves } from '../../../lib/import-log/collect';
 import { recordImport } from '../../../lib/import-log/record';
+import { claimStep, reportProgress } from '../../../lib/import-log/progress-db';
+import { STEP_BUSY, STEP_REFUSED } from '../../../lib/import-log/step-client';
 import { saveRecipeSource } from '../../../lib/recipe-sources/save';
 import { requireRole } from '../../../lib/auth/session';
 import { parseRunRequest, runInstagramImport, type RunReport } from '../../../lib/instagram/run';
@@ -29,7 +31,8 @@ import { loadCatalog } from '../../../lib/recipes/queries';
 // the URL import's guarded fetch, and saves recipes as not yet reviewed.
 // Row-level security still decides who may write.
 
-export type InstagramRunResponse = { ok: true; report: RunReport } | { ok: false; message: string };
+export type InstagramRunResponse =
+  { ok: true; report: RunReport } | { ok: false; message: string; busy?: true };
 
 /** Import the posts of one collection, from `start`. Never throws for a bad request. */
 export async function importInstagramPostsAction(input: unknown): Promise<InstagramRunResponse> {
@@ -39,6 +42,11 @@ export async function importInstagramPostsAction(input: unknown): Promise<Instag
   if (request === null) {
     return { ok: false, message: 'Those post links were not valid, so nothing was read.' };
   }
+
+  // A step goes on after its browser has gone, so a retry or "Carry on" waits.
+  const step = request.runId === undefined ? null : await claimStep(request.runId, 'instagram');
+  if (step?.state === 'busy') return STEP_BUSY;
+  if (step?.state === 'refused') return STEP_REFUSED;
 
   const saves = collectSaves(
     (recipe: Parameters<typeof saveRecipe>[1], rows: Parameters<typeof saveRecipe>[2]) =>
@@ -69,6 +77,16 @@ export async function importInstagramPostsAction(input: unknown): Promise<Instag
       now: () => Date.now(),
     });
     await log();
+    const reached = report.nextStart ?? report.total;
+    if (request.runId !== undefined && reached > request.start) {
+      await reportProgress(request.runId, {
+        from: request.start,
+        to: reached,
+        saved: report.imported.length + report.replaced,
+        toFix: report.needCheck,
+        failed: report.failed.length,
+      });
+    }
     // Saved recipes, replaced recipes, and failed items change the To fix count.
     if (report.imported.length > 0 || report.replaced > 0 || report.failed.length > 0)
       revalidatePath('/', 'layout');
@@ -81,6 +99,8 @@ export async function importInstagramPostsAction(input: unknown): Promise<Instag
       ok: false,
       message: 'Something went wrong on our side. Run the import again to carry on.',
     };
+  } finally {
+    await step?.end();
   }
 }
 

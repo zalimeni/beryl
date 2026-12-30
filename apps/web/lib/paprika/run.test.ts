@@ -377,3 +377,48 @@ describe('the review step', () => {
     expect(second).toMatchObject({ outcome: 'done', totals: { replaced: 2, kept: 4, total: 6 } });
   });
 });
+
+describe('carrying on', () => {
+  it('sends only what an earlier try did not read, under its run id', async () => {
+    const sent: BatchRequest[] = [];
+    const progress: Progress[] = [];
+    const result = await runPaprikaImport({
+      file: archive(20),
+      status: 'keep',
+      excludeFromFixtures: false,
+      signal: new AbortController().signal,
+      onProgress: (p) => progress.push(p),
+      begin: async ({ total }) => {
+        expect(total).toBe(20);
+        return { runId: 'run', done: 18 };
+      },
+      sendBatch: async (request) => {
+        sent.push(request);
+        return okResponse(request);
+      },
+    });
+    expect(sent.map((r) => [r.runId, r.items.map((item) => item.position)])).toEqual([
+      ['run', [19, 20]],
+    ]);
+    expect(progress.at(-1)).toEqual({ phase: 'importing', done: 20, total: 20 });
+    expect(result).toMatchObject({ totals: { total: 20, processed: 20, imported: 2 } });
+  });
+
+  it('sends nothing when the file is refused', async () => {
+    let sent = 0;
+    const result = await runPaprikaImport({
+      file: archive(2),
+      status: 'keep',
+      excludeFromFixtures: false,
+      signal: new AbortController().signal,
+      onProgress: () => undefined,
+      begin: async () => ({ refused: 'Not that file.' }),
+      sendBatch: async (request) => {
+        sent += 1;
+        return okResponse(request);
+      },
+    });
+    expect(result).toEqual({ kind: 'refused', message: 'Not that file.' });
+    expect(sent).toBe(0);
+  });
+});

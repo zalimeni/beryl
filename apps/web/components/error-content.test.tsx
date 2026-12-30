@@ -13,6 +13,8 @@ vi.mock('./app-shell', () => ({
 }));
 vi.mock('./refresh-on-return', () => ({ RefreshOnReturn: () => null }));
 vi.mock('./fill-time-zone', () => ({ FillTimeZone: () => null }));
+// The provider's server action reads the session.
+vi.mock('../app/(app)/import/run-actions', () => ({ importChangedAction: async () => undefined }));
 
 const { default: AppError } = await import('../app/(app)/error');
 const { default: AppLayout } = await import('../app/(app)/layout');

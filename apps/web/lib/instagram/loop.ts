@@ -7,9 +7,13 @@
 // once more after a short wait. If it fails again the loop stops and gives
 // back what it has, with the post to start from.
 
+import { sendWhenFree } from '../import-log/step-client';
 import type { RunReport } from './run';
 
-export type CallResponse = { ok: true; report: RunReport } | { ok: false; message: string };
+export type CallResponse =
+  | { ok: true; report: RunReport }
+  /** `busy`: an earlier call of this run is still going on the server. */
+  | { ok: false; message: string; busy?: true };
 
 export interface LoopInput {
   /** Index of the first post to read. */
@@ -22,6 +26,10 @@ export interface LoopInput {
   /** Called after each call that worked, with the posts reached so far. */
   onProgress?(reached: number, total: number): void;
   retryWaitMs?: number;
+  /** Called while waiting for an earlier call to end. */
+  onWait?(): void;
+  /** Aborted when the app is left: no further call is made. */
+  signal?: AbortSignal;
 }
 
 export interface LoopResult {
@@ -46,14 +54,21 @@ export function mergeRuns(merged: RunReport, next: RunReport): RunReport {
     asked: [...merged.asked, ...next.asked],
     unread: [...merged.unread, ...next.unread],
     skipped: merged.skipped + next.skipped,
+    needCheck: merged.needCheck + next.needCheck,
     nextStart: next.nextStart,
     total: merged.total,
   };
 }
 
+/** One call, waiting for as long as the server is still on an earlier one. */
 async function attempt(input: LoopInput, start: number): Promise<CallResponse> {
   try {
-    return await input.call(start);
+    return await sendWhenFree({
+      send: () => input.call(start),
+      wait: (ms) => input.wait(ms),
+      onWait: () => input.onWait?.(),
+      signal: input.signal,
+    });
   } catch {
     return { ok: false, message: '' };
   }
@@ -64,9 +79,11 @@ export async function runCollection(input: LoopInput): Promise<LoopResult> {
   let merged: RunReport | null = null;
   let start = input.first;
   for (;;) {
+    if (input.signal?.aborted) return { report: merged, stoppedAt: start, message: null };
     let response = await attempt(input, start);
     if (!response.ok) {
       await input.wait(input.retryWaitMs ?? 2000);
+      if (input.signal?.aborted) return { report: merged, stoppedAt: start, message: null };
       response = await attempt(input, start);
     }
     if (!response.ok) {

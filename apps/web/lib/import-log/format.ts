@@ -28,6 +28,8 @@ export interface RunSummary {
   removedCount: number | null;
   keptCount: number | null;
   removedIngredients: number | null;
+  /** Set for a background import that has not finished. */
+  unfinished?: { state: 'running' | 'stopped'; done: number; total: number } | null;
 }
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;

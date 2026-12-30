@@ -38,7 +38,7 @@ import { isRunId } from '../import-log/ids';
 import { captionForDetail } from './caption-detail';
 import type { SourceInput } from '../recipe-sources/kinds';
 import type { AttentionInput } from '../attention/validate';
-import { buildIngredientRows, type RecipeIngredientRow } from '../recipes/build-rows';
+import { buildIngredientRows, countFlagged, type RecipeIngredientRow } from '../recipes/build-rows';
 import type { FetchResult } from '@beryl/core';
 import type { ImportOutcome } from '../recipes/import/import-recipe';
 import {
@@ -163,6 +163,8 @@ export interface RunReport {
   unread: FailedPost[];
   /** Posts that match more than one saved recipe, so none was changed. */
   skipped: number;
+  /** Saved or replaced recipes with at least one ingredient line to check. */
+  needCheck: number;
   /** Where the next run starts, or null when every post was reached. */
   nextStart: number | null;
   total: number;
@@ -372,6 +374,7 @@ export async function runInstagramImport(request: RunRequest, deps: RunDeps): Pr
     asked: [],
     unread: [],
     skipped: 0,
+    needCheck: 0,
     nextStart: null,
     total: links.length,
   };
@@ -478,6 +481,32 @@ export async function runInstagramImport(request: RunRequest, deps: RunDeps): Pr
     }
     index ??= await deps.loadIndex();
     const rows = buildIngredientRows(parsed.data.ingredients, index);
+    // The saved posts were looked up for the whole window, which may be most
+    // of a minute ago. Look once more just before a new recipe is saved, so a
+    // call that overlaps this one does not save the post twice.
+    if (saved === null) {
+      const urls = [
+        ...instagramPostUrlVariants(link),
+        ...(outcome.kind === 'linked' ? outcome.outcome.lookupUrls : []),
+      ];
+      try {
+        saved = onlyRecipe(await deps.findExisting(urls));
+      } catch {
+        await fail(link.url, 'save-failed', outcome.caption);
+        continue;
+      }
+      if (saved === 'many') {
+        report.skipped += 1;
+        continue;
+      }
+      if (saved !== null) {
+        if (needsAsk(saved) && !request.replaceEdited) {
+          report.kept += 1;
+          report.asked.push({ url: link.url, recipeId: saved.id, title: saved.title });
+          continue;
+        }
+      }
+    }
     let result: Awaited<ReturnType<RunDeps['save']>> & { unchanged?: boolean };
     try {
       result =
@@ -492,6 +521,7 @@ export async function runInstagramImport(request: RunRequest, deps: RunDeps): Pr
       else await fail(link.url, 'replace-failed', outcome.caption);
       continue;
     }
+    if (!result.unchanged && countFlagged(rows) > 0) report.needCheck += 1;
     await keepSource(deps, result.value, link.url, outcome.caption);
     // A picture is wanted for a new recipe, and for a saved one that has none.
     if (imageUrl !== null && deps.attachImage && (saved === null || wantsPicture(saved))) {

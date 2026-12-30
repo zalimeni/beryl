@@ -13,6 +13,7 @@ const report = (over: Partial<RunReport> = {}): RunReport => ({
   asked: [],
   unread: [],
   skipped: 0,
+  needCheck: 0,
   nextStart: null,
   total: 120,
   ...over,
@@ -156,5 +157,66 @@ describe('runCollection', () => {
     const result = await runCollection({ first: 0, total: 120, call, wait });
     expect(call).toHaveBeenCalledTimes(1);
     expect(result.stoppedAt).toBe(0);
+  });
+});
+
+describe('a busy run', () => {
+  it('waits for the earlier call, and does not count it as a failure', async () => {
+    const answers: CallResponse[] = [
+      { ok: false, message: 'busy', busy: true },
+      { ok: false, message: 'busy', busy: true },
+      { ok: false, message: 'busy', busy: true },
+      ok({}),
+    ];
+    const onWait = vi.fn();
+    const result = await runCollection({
+      first: 0,
+      total: 120,
+      call: async () => answers.shift()!,
+      wait: async () => undefined,
+      onWait,
+    });
+    expect(result.stoppedAt).toBeNull();
+    expect(onWait).toHaveBeenCalledTimes(3);
+  });
+
+  it('obeys the same rule on the retry after a failure', async () => {
+    const answers: (CallResponse | Error)[] = [
+      new Error('connection lost'),
+      { ok: false, message: 'busy', busy: true },
+      ok({}),
+    ];
+    const starts: number[] = [];
+    const result = await runCollection({
+      first: 0,
+      total: 120,
+      call: async (start) => {
+        starts.push(start);
+        const next = answers.shift()!;
+        if (next instanceof Error) throw next;
+        return next;
+      },
+      wait: async () => undefined,
+    });
+    expect(result.stoppedAt).toBeNull();
+    expect(starts).toEqual([0, 0, 0]);
+  });
+});
+
+describe('leaving the app', () => {
+  it.each<[string, CallResponse]>([
+    ['while waiting on a busy run', { ok: false, message: 'busy', busy: true }],
+    ['before the retry', { ok: false, message: 'no' }],
+  ])('sends nothing more %s', async (_name, answer) => {
+    const controller = new AbortController();
+    const call = vi.fn(async () => answer);
+    await runCollection({
+      first: 0,
+      total: 120,
+      call,
+      wait: async () => controller.abort(),
+      signal: controller.signal,
+    });
+    expect(call).toHaveBeenCalledTimes(1);
   });
 });

@@ -1,0 +1,69 @@
+/* The sign that an import is running, on every page but Import. */
+
+.import-sign {
+  display: flex;
+  justify-content: center;
+  margin: var(--space-2) var(--space-4) 0;
+}
+
+.import-sign a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap-min);
+  padding: 0 var(--space-4);
+  border: var(--outline-width) solid var(--outline);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  font-size: var(--text-small);
+  font-weight: 800;
+}
+
+body.cook-focus .import-sign {
+  display: none;
+}
+
+.import-bar {
+  width: 100%;
+  height: 0.75rem;
+  accent-color: var(--accent);
+}
+
+.recent-runs h3 {
+  margin: var(--space-5) 0 var(--space-2);
+  font-size: var(--text-card-title);
+  font-weight: 800;
+}
+
+.recent-runs ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recent-runs li + li {
+  border-top: 1px solid var(--hairline);
+}
+
+.recent-runs a {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: var(--row-min);
+  padding: var(--space-2) 0;
+}
+
+.recent-runs li a {
+  text-decoration: none;
+}
+
+.recent-runs span {
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+
+.recent-runs > p a {
+  flex-direction: row;
+  justify-content: flex-start;
+  align-items: center;
+  min-height: var(--tap-min);
+}

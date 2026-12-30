@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { AppShell } from '../../components/app-shell';
 import { FillTimeZone } from '../../components/fill-time-zone';
+import { ImportRunnerProvider } from '../../components/import-runner';
 import { KeepScroll } from '../../components/keep-scroll';
 import { RefreshOnReturn } from '../../components/refresh-on-return';
 
@@ -27,7 +28,8 @@ export default function AppLayout({
       <RefreshOnReturn />
       <FillTimeZone />
       <KeepScroll />
-      {children}
+      {/* Holds a running import, so it carries on when the page changes. */}
+      <ImportRunnerProvider>{children}</ImportRunnerProvider>
     </>
   );
 }
