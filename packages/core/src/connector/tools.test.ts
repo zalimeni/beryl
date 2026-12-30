@@ -21,7 +21,7 @@ function fakeDb(tables: Record<string, unknown[]>, today = '2026-11-18') {
       queries.push({ table, params: decodeURIComponent(params.toString()) });
       return tables[table] ?? [];
     },
-    rpc: async () => today,
+    rpc: async (fn) => tables[fn] ?? today,
   };
   return { db, queries };
 }
@@ -141,6 +141,8 @@ describe('TOOL_DEFINITIONS', () => {
       'split_lines',
       'create_ingredients',
       'create_recipe',
+      'update_recipe',
+      'retitle_recipes',
     ]);
     const writes = [
       'fix_lines',
@@ -148,6 +150,8 @@ describe('TOOL_DEFINITIONS', () => {
       'split_lines',
       'create_ingredients',
       'create_recipe',
+      'update_recipe',
+      'retitle_recipes',
     ];
     for (const tool of TOOL_DEFINITIONS) {
       expect(tool.annotations.readOnlyHint).toBe(!writes.includes(tool.name));
@@ -286,6 +290,20 @@ describe('hostile stored text', () => {
             source_url: 'https://recipes.example/x',
           },
           { recipes: [recipe(text)] },
+        ],
+        [
+          'update_recipe',
+          { id: ID, title: 'x' },
+          {
+            connector_update_recipes: [
+              {
+                id: ID,
+                title: text,
+                old: { title: text, notes: text, tags: [text.slice(0, 40)] },
+                new: { title: 'x' },
+              },
+            ],
+          },
         ],
         [
           'get_recipe',

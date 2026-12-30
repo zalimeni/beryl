@@ -220,6 +220,8 @@ describe('methods', () => {
       'split_lines',
       'create_ingredients',
       'create_recipe',
+      'update_recipe',
+      'retitle_recipes',
     ]);
   });
 

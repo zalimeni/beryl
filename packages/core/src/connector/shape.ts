@@ -30,7 +30,8 @@ export const CONNECTOR_LIMITS = {
   detailTitleChars: 200,
   sourceChars: 200,
   urlChars: 300,
-  notesChars: 2000,
+  // The editor's limit, so update_recipe can rewrite notes without losing any.
+  notesChars: 10_000,
   lines: 80,
   lineChars: 200,
   steps: 40,

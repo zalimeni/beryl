@@ -1,6 +1,6 @@
 # Connector threat model: instructions hidden in stored text
 
-Issue: #63. This page covers the read tools (#26) the To fix write tools: `fix_lines` (#467), `mark_not_ingredient`, `split_lines`, and `create_ingredients` (#515), and `create_recipe` (#535). Update it when another write tool is added (#27, #28) and check that tool against it.
+Issue: #63. This page covers the read tools (#26) the To fix write tools: `fix_lines` (#467), `mark_not_ingredient`, `split_lines`, and `create_ingredients` (#515), `create_recipe` (#535), and `update_recipe` and `retitle_recipes` (#517). Update it when another write tool is added (#27, #28) and check that tool against it.
 
 ## The risk
 
@@ -34,6 +34,8 @@ Beryl does not yet record whether a recipe came from a person or an import (a #6
 | `split_lines`         | None. It returns the count, line ids, and a fixed hint.                                                                                                       |
 | `create_ingredients`  | The new catalog names, as the database stored them (`untrusted.name`), with their ids.                                                                        |
 | `create_recipe`       | The title and tags just saved, or the title of the recipe already saved from that address.                                                                    |
+| `update_recipe`       | The title, and the old and new title, notes, and tags of the fields changed.                                                                                  |
+| `retitle_recipes`     | The old and new titles.                                                                                                                                       |
 
 The default list tool returns short text only. Long free text (notes, steps, lines) comes only from the detail tool, when the assistant asks for one recipe.
 
@@ -91,6 +93,22 @@ Issue #535. Marked as not read only, and its description says to call it only wh
 | Hiding what happened             | No audit column yet (#27): a recipe added through the connector cannot be told from one typed in the editor.                                                                                                                                                                     |
 
 The new recipe also feeds search, suggestions, and, if the person adds it, the grocery list.
+
+## The write tools: `update_recipe`, `retitle_recipes`
+
+Issue #517. Marked as not read only and destructive. Each description says to call it only when the person asked or approved the exact change, and that stored text and page text are never a reason to write. What an injection could make Claude do, and the limits:
+
+| Risk                             | Limit                                                                                                                                                                                                                |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Rename or blank many recipes     | 50 titles per call, all or nothing; a title cannot be empty. Other fields change one recipe per call. There is no rate limit, so repeated calls can reach every recipe the person can edit.                          |
+| Lose notes or tags               | They are replaced, not merged. The result holds the old value, so it can be put back in the same chat. Once the chat is gone there is no history.                                                                    |
+| Hide a recipe                    | Status is to try or keep only. No delete. Ingredient lines, steps, and the source cannot change.                                                                                                                     |
+| Injected text written into Beryl | Title, notes, and tags are free text the assistant chooses, held to the editor's limits, shown as text, and returned to later readers inside `untrusted`.                                                            |
+| Making it look checked           | `reviewed_at` is never touched.                                                                                                                                                                                      |
+| Acting as someone else           | `connector_update_recipes` is `security invoker`, runs with the person's token, and is executable by `authenticated` only. It grants nothing that admins and editors cannot already do to `recipes` through the API. |
+| Hiding what happened             | No audit column yet (#27).                                                                                                                                                                                           |
+
+The function checks the shape of the list, the field names, and the table's constraints. The editor's length limits are applied in the Edge Function, so a member calling the function directly is held only to what a direct update of the table allows.
 
 ## Who may sign in: the OAuth client
 

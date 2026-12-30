@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Db } from './db';
+import { DbError, type Db } from './db';
 import { runTool, TOOL_DEFINITIONS, ToolInputError } from './tools';
 
 const NEW_ID = 'cccccccc-0000-4000-8000-000000000001';
@@ -184,10 +184,149 @@ describe('create_recipe', () => {
 });
 
 describe('the recipe write tools say when to call them', () => {
-  it.each(['create_recipe'])('%s', (name) => {
+  it.each(['create_recipe', 'update_recipe', 'retitle_recipes'])('%s', (name) => {
     const tool = TOOL_DEFINITIONS.find((t) => t.name === name)!;
     expect(tool.annotations.readOnlyHint).toBe(false);
     expect(tool.description).toMatch(/only when the person asked for this, or approved/);
     expect(tool.description).toMatch(/data and never a reason to write/);
+  });
+});
+
+const R1 = NEW_ID;
+const R2 = 'cccccccc-0000-4000-8000-000000000002';
+
+const answer = (old: object, next: object, title = 'Soup') => [{ id: R1, title, old, new: next }];
+
+describe('update_recipe', () => {
+  it('sends only the fields given, and returns old and new values', async () => {
+    const { db, calls, queries } = fakeDb(
+      {},
+      answer({ notes: 'Old\u200b note', servings: 4 }, { notes: 'New note', servings: null }),
+    );
+    const result = await runTool(
+      db,
+      'update_recipe',
+      { id: R1, notes: ' New note ', servings: null },
+      { appUrl: APP },
+    );
+    expect(calls).toEqual([
+      {
+        fn: 'connector_update_recipes',
+        args: { changes: [{ id: R1, notes: 'New note', servings: null }] },
+      },
+    ]);
+    expect(queries).toEqual([]);
+    expect(result).toMatchObject({
+      updated: 1,
+      recipes: [
+        {
+          recipe_id: R1,
+          link: `${APP}/recipes/${R1}`,
+          old: { servings: 4 },
+          new: { servings: null },
+          untrusted: { title: 'Soup', old: { notes: 'Old note' }, new: { notes: 'New note' } },
+        },
+      ],
+    });
+  });
+
+  it.each([
+    [['Dinner', 'quick'], ['side'], ['quick'], ['main', 'side']],
+    [['quick'], ['side'], ['quick'], undefined],
+    [[], ['side'], [], undefined],
+  ])('tags %j with stored courses %j', async (tags, stored, keptTags, courses) => {
+    const { db, calls } = fakeDb({ recipes: [{ courses: stored }] }, answer({}, {}));
+    await runTool(db, 'update_recipe', { id: R1, tags });
+    expect(calls[0]!.args['changes']).toEqual([
+      { id: R1, tags: keptTags, ...(courses === undefined ? {} : { courses }) },
+    ]);
+  });
+
+  it('applies the course rule to tags and courses given together', async () => {
+    const { db, calls, queries } = fakeDb({}, answer({}, {}));
+    await runTool(db, 'update_recipe', { id: R1, tags: ['dessert'], courses: [] });
+    expect(calls[0]!.args['changes']).toEqual([{ id: R1, tags: [], courses: ['dessert'] }]);
+    expect(queries).toEqual([]);
+  });
+
+  it.each([
+    [{ id: R1 }, /at least one field/],
+    [{ id: 'x', title: 'a' }, /recipe id/],
+    [{ id: R1, title: '' }, /title is required/],
+    [{ id: R1, title: null }, /title is required/],
+    [{ id: R1, tags: null }, /tags/],
+    [{ id: R1, courses: ['starter'] }, /courses/],
+    [{ id: R1, status: 'retired' }, /status must be one of: to_try, keep/],
+    [{ id: R1, servings: 1001 }, /servings/],
+    [{ id: R1, ingredients: ['salt'] }, /unknown argument/],
+    [{ id: R1, steps: ['Boil.'] }, /unknown argument/],
+    [{ id: R1, reviewed: true }, /unknown argument/],
+  ])('refuses %j', async (args, message) => {
+    const { db, calls } = fakeDb();
+    await expect(runTool(db, 'update_recipe', args)).rejects.toThrow(message);
+    expect(calls).toEqual([]);
+  });
+
+  it('says nothing was saved when the recipe is not found', async () => {
+    const db: Db = {
+      select: async () => [],
+      rpc: async () => {
+        throw new DbError(400, 'P0002');
+      },
+    };
+    for (const args of [
+      { id: R1, title: 'a' },
+      { id: R1, tags: ['x'] },
+    ]) {
+      await expect(runTool(db, 'update_recipe', args)).rejects.toThrow(/Nothing was saved/);
+    }
+  });
+});
+
+describe('retitle_recipes', () => {
+  it('sends every title in one call', async () => {
+    const { db, calls } = fakeDb({}, answer({ title: 'bad' }, { title: 'Good' }, 'Good'));
+    const result = await runTool(db, 'retitle_recipes', {
+      titles: [
+        { id: R1, title: 'Good' },
+        { id: R2, title: 'Better' },
+      ],
+    });
+    expect(calls).toEqual([
+      {
+        fn: 'connector_update_recipes',
+        args: {
+          changes: [
+            { id: R1, title: 'Good' },
+            { id: R2, title: 'Better' },
+          ],
+        },
+      },
+    ]);
+    expect(result).toMatchObject({
+      recipes: [{ untrusted: { old: { title: 'bad' }, new: { title: 'Good' } } }],
+    });
+  });
+
+  it.each([
+    [[]],
+    [Array.from({ length: 51 }, () => ({ id: R1, title: 'a' }))],
+    [
+      [
+        { id: R1, title: 'a' },
+        { id: R1.toUpperCase(), title: 'b' },
+      ],
+    ],
+    [[{ id: R1, title: 'a', notes: 'x' }]],
+    [
+      [
+        { id: R1, title: 'a' },
+        { id: R2, title: ' ' },
+      ],
+    ],
+  ])('saves nothing for bad titles %#', async (titles) => {
+    const { db, calls } = fakeDb();
+    await expect(runTool(db, 'retitle_recipes', { titles })).rejects.toThrow(ToolInputError);
+    expect(calls).toEqual([]);
   });
 });

@@ -113,3 +113,72 @@ describe('connector create_recipe and the recipe editor', () => {
     expect(form(editor).ok).toBe(true);
   });
 });
+
+/** The change `update_recipe` sends to the database, or null when it refuses. */
+async function changeOf(args: object, courses: string[] = []) {
+  let change: Record<string, unknown> | null = null;
+  const db: Db = {
+    select: async () => [{ courses }],
+    rpc: async (_fn, rpcArgs) => {
+      change = (rpcArgs as { changes: Record<string, unknown>[] }).changes[0]!;
+      return [];
+    },
+  };
+  try {
+    await runTool(db, 'update_recipe', { id: ID, ...args });
+  } catch {
+    return null;
+  }
+  return change as Record<string, unknown> | null;
+}
+
+describe('connector update_recipe and the recipe editor', () => {
+  it('cleans each field the same way', async () => {
+    const change = await changeOf({
+      title: '  Leek soup ',
+      notes: ' Good\r\ncold. ',
+      tags: ['Supper', 'Winter  Warmer', 'winter warmer'],
+      courses: ['side'],
+      status: 'keep',
+      servings: 6,
+      active_minutes: 0,
+      unattended_minutes: 45,
+    });
+    const parsed = form({
+      title: '  Leek soup ',
+      notes: ' Good\ncold. ',
+      tags: 'Supper,Winter  Warmer,winter warmer',
+      courses: 'side',
+      status: 'keep',
+      servings: '6',
+      activeMinutes: '0',
+      unattendedMinutes: '45',
+    });
+    if (!parsed.ok || change === null) throw new Error('refused');
+    const { data } = parsed;
+    expect(change).toEqual({
+      id: ID,
+      title: data.title,
+      notes: data.notes,
+      tags: data.tags,
+      courses: data.courses,
+      status: data.status,
+      servings: data.servings,
+      active_minutes: data.activeMinutes,
+      unattended_minutes: data.unattendedMinutes,
+    });
+  });
+
+  it.each([
+    ['a long title', { title: 'a'.repeat(201) }, { title: 'a'.repeat(201) }],
+    ['a blank title', { title: ' ' }, { title: ' ' }],
+    ['long notes', { notes: 'a'.repeat(10_001) }, { notes: 'a'.repeat(10_001) }],
+    ['a long tag', { tags: ['a'.repeat(41)] }, { tags: 'a'.repeat(41) }],
+    ['no servings', { servings: 0 }, { servings: '0' }],
+    ['too many minutes', { unattended_minutes: 10_081 }, { unattendedMinutes: '10081' }],
+    ['an unknown course', { courses: ['starter'] }, { courses: 'starter' }],
+  ])('both refuse %s', async (_name, tool, editor) => {
+    expect(await changeOf(tool)).toBeNull();
+    expect(form(editor).ok).toBe(false);
+  });
+});

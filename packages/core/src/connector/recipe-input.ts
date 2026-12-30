@@ -236,3 +236,95 @@ export function parseNewRecipe(args: Args): NewRecipe {
     courses,
   };
 }
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** The statuses the connector may set. */
+export const SETTABLE_STATUSES = ['to_try', 'keep'] as const;
+
+/** The most recipes one `retitle_recipes` call may change. */
+export const RETITLE_MAX = 50;
+
+export const UPDATE_FIELDS = [
+  'title',
+  'notes',
+  'tags',
+  'courses',
+  'status',
+  'servings',
+  'active_minutes',
+  'unattended_minutes',
+] as const;
+
+/** One change for `connector_update_recipes`: a key that is present is written. */
+export interface RecipeChange {
+  id: string;
+  title?: string;
+  notes?: string | null;
+  tags?: string[];
+  courses?: RecipeCourse[];
+  status?: (typeof SETTABLE_STATUSES)[number];
+  servings?: number | null;
+  active_minutes?: number | null;
+  unattended_minutes?: number | null;
+}
+
+function recipeIdOf(value: unknown): string {
+  if (typeof value !== 'string' || !UUID.test(value)) {
+    throw new RecipeInputError('id must be a recipe id');
+  }
+  return value.toLowerCase();
+}
+
+/**
+ * Check the arguments of `update_recipe`: one recipe and at least one field.
+ * A null clears notes, servings, or a time. The course rule is not applied
+ * yet: it needs the recipe's stored tags and courses.
+ */
+export function parseRecipeUpdate(args: Args): RecipeChange {
+  checkKeys(args, ['id', ...UPDATE_FIELDS]);
+  const change: RecipeChange = { id: recipeIdOf(args['id']) };
+  const given = (key: string) => args[key] !== undefined;
+  if (given('title')) change.title = titleOf(args['title']);
+  if (given('notes')) change.notes = notesOf(args['notes']);
+  if (given('tags')) change.tags = tagsOf(args['tags']);
+  if (given('courses')) change.courses = coursesOf(args['courses']);
+  if (given('status')) {
+    const status = SETTABLE_STATUSES.find((value) => value === args['status']);
+    if (status === undefined) {
+      throw new RecipeInputError(`status must be one of: ${SETTABLE_STATUSES.join(', ')}`);
+    }
+    change.status = status;
+  }
+  if (given('servings')) {
+    change.servings = wholeNumber(args['servings'], 'servings', 1, RECIPE_LIMITS.servings);
+  }
+  for (const key of ['active_minutes', 'unattended_minutes'] as const) {
+    if (given(key)) change[key] = wholeNumber(args[key], key, 0, RECIPE_LIMITS.minutes);
+  }
+  if (Object.keys(change).length === 1) {
+    throw new RecipeInputError('give at least one field to change');
+  }
+  return change;
+}
+
+/** Check the arguments of `retitle_recipes`: up to fifty titles, each recipe once. */
+export function parseRetitles(args: Args): RecipeChange[] {
+  checkKeys(args, ['titles']);
+  const list = args['titles'];
+  if (!Array.isArray(list) || list.length === 0 || list.length > RETITLE_MAX) {
+    throw new RecipeInputError(`titles must be a list of 1 to ${RETITLE_MAX}`);
+  }
+  const changes = list.map((raw: unknown) => {
+    if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+      throw new RecipeInputError('each title must be an object with id and title');
+    }
+    const one = raw as Args;
+    checkKeys(one, ['id', 'title']);
+    return { id: recipeIdOf(one['id']), title: titleOf(one['title']) };
+  });
+  if (new Set(changes.map((change) => change.id)).size !== changes.length) {
+    throw new RecipeInputError('each recipe may appear once');
+  }
+  return changes;
+}

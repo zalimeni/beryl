@@ -2,9 +2,9 @@
 // Run `pnpm --filter @beryl/core vendor:functions` after changing the source.
 
 // The connector's tools: their definitions for `tools/list`, their
-// argument checks, and their queries. Four tools read; five write
+// argument checks, and their queries. Four tools read; seven write
 // (`fix_lines`, `mark_not_ingredient`, `split_lines`, `create_ingredients`,
-// `create_recipe`), each through one SQL function that runs as the caller. The database is passed in
+// `create_recipe`, `update_recipe`, `retitle_recipes`), each through one SQL function that runs as the caller. The database is passed in
 // as a Db that runs as the caller, so row-level security decides what each
 // tool sees. Every result carries UNTRUSTED_NOTE.
 
@@ -13,11 +13,11 @@ import { buildCatalogIndex, type CatalogEntry } from './match.ts';
 import { normalizeTag } from './tags.ts';
 import { isPlanDate, planWeek, weekStartsOnFor } from './week.ts';
 import { instagramPostUrlVariants, parseInstagramPostUrl } from './instagram-export.ts';
-import { RECIPE_COURSES } from './courses.ts';
+import { isRecipeCourse, RECIPE_COURSES, type RecipeCourse } from './courses.ts';
 import { RECIPE_LIMITS } from './recipe-limits.ts';
 import { searchPatterns, tagArrayElement, VISIBLE_RECIPES_OR } from './search.ts';
 import { sourceUrlVariants } from './source-url.ts';
-import type { Db } from './db.ts';
+import { DbError, type Db } from './db.ts';
 import {
   BUY_AS_VALUES,
   buildFixContext,
@@ -39,7 +39,16 @@ import {
   type StoredLine,
 } from './fix.ts';
 import { QUEUE_LIMITS, readCatalog, shapeQueueLine } from './fix-queue.ts';
-import { parseNewRecipe, RecipeInputError } from './recipe-input.ts';
+import {
+  courseRule,
+  parseNewRecipe,
+  parseRecipeUpdate,
+  parseRetitles,
+  RecipeInputError,
+  RETITLE_MAX,
+  SETTABLE_STATUSES,
+  type RecipeChange,
+} from './recipe-input.ts';
 import { CONNECTOR_LIMITS, shapeRecipe, shapeSearchRows, shapeWeek } from './shape.ts';
 import { cleanUntrusted, UNTRUSTED_NOTE } from './untrusted.ts';
 
@@ -381,6 +390,77 @@ export const TOOL_DEFINITIONS = [
       additionalProperties: false,
     },
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+  },
+  {
+    name: 'update_recipe',
+    title: 'Change a recipe',
+    description:
+      'Change the details of one recipe. ' +
+      ASKED_ONLY +
+      ' Only the fields you give change; ingredient lines and steps never do. notes, tags, and ' +
+      'courses replace what is there, so read the recipe with get_recipe first and send the ' +
+      'whole new value. A tag that names a course (such as "dinner") becomes that course. ' +
+      'null clears notes, servings, or a time. The result shows the old and new values; to ' +
+      'undo, send the old ones. It never marks a recipe reviewed.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: 'Recipe id from search_recipes.' },
+        title: { type: 'string', maxLength: RECIPE_LIMITS.title },
+        notes: { type: ['string', 'null'], maxLength: RECIPE_LIMITS.notes },
+        tags: { type: 'array', items: { type: 'string', maxLength: 40 } },
+        courses: { type: 'array', items: { type: 'string', enum: [...RECIPE_COURSES] } },
+        status: { type: 'string', enum: [...SETTABLE_STATUSES] },
+        servings: { type: ['integer', 'null'], minimum: 1, maximum: RECIPE_LIMITS.servings },
+        active_minutes: {
+          type: ['integer', 'null'],
+          minimum: 0,
+          maximum: RECIPE_LIMITS.minutes,
+        },
+        unattended_minutes: {
+          type: ['integer', 'null'],
+          minimum: 0,
+          maximum: RECIPE_LIMITS.minutes,
+        },
+      },
+      required: ['id'],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
+  },
+  {
+    name: 'retitle_recipes',
+    title: 'Retitle recipes',
+    description:
+      `Change the titles of up to ${RETITLE_MAX} recipes, saved together or not at all. Show ` +
+      'the person each old and new title first. ' +
+      ASKED_ONLY +
+      ' For recipes the person tagged (such as "bad title"), find them with search_recipes and ' +
+      'its tag filter, following next_cursor, and read one with get_recipe when its title and ' +
+      'ingredients are not enough. Only titles change; tags stay. The result shows the old and ' +
+      'new titles; to undo, send the old ones. It never marks a recipe reviewed.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        titles: {
+          type: 'array',
+          minItems: 1,
+          maxItems: RETITLE_MAX,
+          items: {
+            type: 'object',
+            properties: {
+              id: { type: 'string', description: 'Recipe id from search_recipes.' },
+              title: { type: 'string', maxLength: RECIPE_LIMITS.title },
+            },
+            required: ['id', 'title'],
+            additionalProperties: false,
+          },
+        },
+      },
+      required: ['titles'],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
   },
 ] as const;
 
@@ -1157,6 +1237,107 @@ async function createRecipe(db: Db, args: Args, context: ToolContext): Promise<o
   };
 }
 
+/** Free-text fields, which go inside `untrusted`, and how long each may be. */
+const TEXT_CAPS = { title: RECIPE_LIMITS.title, notes: RECIPE_LIMITS.notes } as const;
+
+/**
+ * One side (old or new) of a change, split into plain values and stored text.
+ * The text is cleaned but cut only at the editor's limits, so an old value
+ * can be sent back to undo the change.
+ */
+function splitValues(values: unknown): { plain: object; untrusted: object } {
+  const plain: Record<string, unknown> = {};
+  const untrusted: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries((values ?? {}) as Record<string, unknown>)) {
+    if (key === 'title' || key === 'notes') {
+      untrusted[key] = typeof value === 'string' ? cleanUntrusted(value, TEXT_CAPS[key]) : null;
+    } else if (key === 'tags') {
+      untrusted[key] = (Array.isArray(value) ? value : []).flatMap((tag) => {
+        const cleaned = typeof tag === 'string' ? cleanUntrusted(tag, 40) : null;
+        return cleaned === null ? [] : [cleaned];
+      });
+    } else {
+      // An enum, a number, or null, from the database's typed columns.
+      plain[key] = value;
+    }
+  }
+  return { plain, untrusted };
+}
+
+/** Save the changes in one SQL call, and show each recipe's old and new values. */
+async function saveChanges(
+  db: Db,
+  changes: readonly RecipeChange[],
+  context: ToolContext,
+): Promise<object> {
+  let saved: unknown;
+  try {
+    saved = await db.rpc('connector_update_recipes', { changes });
+  } catch (error) {
+    // Not found, or hidden by row-level security.
+    if (error instanceof DbError && error.code === 'P0002') {
+      throw new ToolInputError('Nothing was saved. No recipe with that id.');
+    }
+    throw error;
+  }
+  if (!Array.isArray(saved)) throw new Error('connector_update_recipes returned no list');
+  return {
+    updated: saved.length,
+    recipes: (saved as { id: string; title: string; old: unknown; new: unknown }[]).map((row) => {
+      const before = splitValues(row.old);
+      const after = splitValues(row.new);
+      return {
+        recipe_id: row.id,
+        ...recipeLink(context, row.id),
+        old: before.plain,
+        new: after.plain,
+        untrusted: {
+          title: cleanUntrusted(row.title, RECIPE_LIMITS.title),
+          old: before.untrusted,
+          new: after.untrusted,
+        },
+      };
+    }),
+  };
+}
+
+/**
+ * The course rule for an update that gives tags or courses, as the editor
+ * applies it to both fields. When only tags are given, the recipe keeps its
+ * courses and gains those the tags name.
+ */
+async function withCourseRule(db: Db, change: RecipeChange): Promise<RecipeChange> {
+  const { tags, courses } = change;
+  if (tags === undefined) return change;
+  if (courses !== undefined) return { ...change, ...checked(() => courseRule(tags, courses)) };
+  const rows = await db.select(
+    'recipes',
+    new URLSearchParams({ select: 'courses', id: `eq.${change.id}`, limit: '1' }),
+  );
+  const stored = (rows[0] as { courses?: unknown } | undefined)?.courses;
+  if (!Array.isArray(stored))
+    throw new ToolInputError('Nothing was saved. No recipe with that id.');
+  const current = stored.filter(
+    (course): course is RecipeCourse => typeof course === 'string' && isRecipeCourse(course),
+  );
+  const split = checked(() => courseRule(tags, current));
+  const gained = split.courses.some((course) => !current.includes(course));
+  return { ...change, tags: split.tags, ...(gained ? { courses: split.courses } : {}) };
+}
+
+async function updateRecipe(db: Db, args: Args, context: ToolContext): Promise<object> {
+  const change = checked(() => parseRecipeUpdate(args));
+  return saveChanges(db, [await withCourseRule(db, change)], context);
+}
+
+async function retitleRecipes(db: Db, args: Args, context: ToolContext): Promise<object> {
+  return saveChanges(
+    db,
+    checked(() => parseRetitles(args)),
+    context,
+  );
+}
+
 type Runner = (db: Db, args: Args, context: ToolContext) => Promise<object>;
 
 const RUNNERS: Record<ToolName, Runner> = {
@@ -1169,6 +1350,8 @@ const RUNNERS: Record<ToolName, Runner> = {
   split_lines: splitLines,
   create_ingredients: createIngredients,
   create_recipe: createRecipe,
+  update_recipe: updateRecipe,
+  retitle_recipes: retitleRecipes,
 };
 
 /** Run one tool. Returns the result object, with UNTRUSTED_NOTE first. */

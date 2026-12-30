@@ -1720,6 +1720,12 @@ export type Database = {
       claim_first_admin: { Args: never; Returns: undefined };
       connector_status: { Args: never; Returns: string };
       connector_touch: { Args: never; Returns: undefined };
+      connector_update_recipes: {
+        Args: {
+          changes: Json;
+        };
+        Returns: Json;
+      };
       correction_context_reasons: {
         Args: {
           correction: Json;
