@@ -10,6 +10,7 @@ import { RECIPE_LIMITS } from '../recipes/limits';
 import { instagramPostOf } from '../recipe-import/instagram-export';
 import { splitSteps } from '../recipe-import/split-steps';
 import { EDIT_LIMITS } from './fix';
+import { stripHidden } from './untrusted';
 
 /** A recipe tool's input is wrong. The message is shown to the assistant. */
 export class RecipeInputError extends Error {
@@ -35,24 +36,6 @@ function checkKeys(args: Args, allowed: readonly string[]): void {
   }
 }
 
-// Characters that change the direction of text or take no width, so what a
-// person sees differs from what is stored.
-const HIDDEN =
-  /[\u00AD\u061C\u180E\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF\u{E0000}-\u{E007F}]/gu;
-// The sequences that need such a character: a zero-width joiner between two
-// emoji, and the tag characters of a subdivision flag. These are kept.
-const EMOJI =
-  /((?<=\p{Extended_Pictographic}[\uFE0F\p{Emoji_Modifier}]*)\u200D(?=\p{Extended_Pictographic})|\u{1F3F4}[\u{E0020}-\u{E007E}]+\u{E007F})/u;
-
-/** The text without hidden characters. */
-export function stripHidden(text: string): string {
-  // Splitting on a capture group puts the kept sequences at the odd places.
-  return text
-    .split(new RegExp(EMOJI, 'gu'))
-    .map((part, i) => (i % 2 === 1 ? part : part.replace(HIDDEN, '')))
-    .join('');
-}
-
 /** One line of text, trimmed, or null when not given or blank. */
 function oneLine(value: unknown, what: string, max: number): string | null {
   if (value === undefined || value === null) return null;
@@ -65,9 +48,16 @@ function oneLine(value: unknown, what: string, max: number): string | null {
   return text === '' ? null : text;
 }
 
+// A character a person can see: not a space, a mark on its own, or a filler
+// that shows as nothing (U+3164, U+115F, U+2800, a variation selector).
+const VISIBLE = /[^\s\p{Cc}\p{Cf}\p{M}\p{Default_Ignorable_Code_Point}\u2800]/u;
+
 function titleOf(value: unknown): string {
   const title = oneLine(value, 'title', RECIPE_LIMITS.title);
   if (title === null) throw new RecipeInputError('title is required');
+  if (!VISIBLE.test(title)) {
+    throw new RecipeInputError('title needs at least one visible character');
+  }
   return title;
 }
 

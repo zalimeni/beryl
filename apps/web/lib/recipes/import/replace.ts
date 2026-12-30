@@ -32,8 +32,8 @@ export interface ExistingRecipe {
   imagePath: string | null;
   createdAt: string;
   reviewedAt: string | null;
-  /** When the connector last added or changed it. Absent or null: never. */
-  editedAt?: string | null;
+  /** When the connector last added or changed it. Null: never. */
+  editedAt: string | null;
   notes: string | null;
   status: RecipeStatus;
   role: RecipeRole;
@@ -49,7 +49,7 @@ export interface ExistingRecipe {
 export function isEdited(
   recipe: Pick<ExistingRecipe, 'createdAt' | 'reviewedAt' | 'editedAt' | 'hasLineWork'>,
 ): boolean {
-  if (recipe.hasLineWork || (recipe.editedAt ?? null) !== null) return true;
+  if (recipe.hasLineWork || recipe.editedAt !== null) return true;
   if (recipe.reviewedAt === null) return false;
   const reviewed = Date.parse(recipe.reviewedAt);
   const created = Date.parse(recipe.createdAt);

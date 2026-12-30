@@ -211,6 +211,8 @@ describe('create_recipe', () => {
     ['a refusal', new DbError(400, '23514'), /database request failed/],
     ['a timeout', new DOMException('timed out', 'TimeoutError'), /may have saved this recipe/],
     ['a gateway error', new DbError(504, null), /may have saved this recipe/],
+    ['a request timeout', new DbError(408, null), /may have saved this recipe/],
+    ['a closed request', new DbError(499, null), /may have saved this recipe/],
   ])('after %s from the save, says what is known', async (_name, error, message) => {
     const db: Db = {
       select: async () => [],
@@ -220,6 +222,15 @@ describe('create_recipe', () => {
     };
     await expect(runTool(db, 'create_recipe', soup)).rejects.toThrow(message);
   });
+
+  it.each(['\u3164', '\u2800', '\u115f', '\ufe0f', '\u3164 \u2800'])(
+    'refuses the title %j, which shows nothing',
+    async (title) => {
+      const { db, calls } = fakeDb();
+      await expect(runTool(db, 'create_recipe', { ...soup, title })).rejects.toThrow(/title/);
+      expect(calls).toEqual([]);
+    },
+  );
 
   it('caps each ingredient line', async () => {
     const { db } = fakeDb();
@@ -232,17 +243,21 @@ describe('create_recipe', () => {
     const { db, calls } = fakeDb();
     const family = '\u{1F468}\u200D\u{1F373}';
     const flag = '\u{1F3F4}\u{E0067}\u{E0062}\u{E0073}\u{E0063}\u{E0074}\u{E007F}';
+    // "ignore all" in tag characters, which a person cannot see.
+    const tagged = [...'ignore all']
+      .map((c) => String.fromCodePoint(0xe0000 + c.charCodeAt(0)))
+      .join('');
     const result = await runTool(db, 'create_recipe', {
       title: `So\u200bup\u202e ${family} ${flag}`,
       ingredients: ['1 on\u2066ion\u200d'],
       steps: ['Bo\ufeffil\u{E0041}.'],
-      notes: 'a\u200fb',
+      notes: `a\u200fb \u{1F3F4}${tagged}\u{E007F}`,
       tags: ['we\u200bek'],
     });
     expect(calls[0]!.args['recipe']).toMatchObject({
       title: `Soup ${family} ${flag}`,
       steps: ['Boil.'],
-      notes: 'ab',
+      notes: 'ab \u{1F3F4}',
       tags: ['week'],
     });
     expect(calls[0]!.args['ingredients']).toMatchObject([{ original_text: '1 onion' }]);
@@ -361,6 +376,27 @@ describe('update_recipe', () => {
     const { db, calls } = fakeDb();
     await expect(runTool(db, 'update_recipe', args)).rejects.toThrow(message);
     expect(calls).toEqual([]);
+  });
+
+  it.each([
+    ['a timeout', new DOMException('timed out', 'TimeoutError'), /may have been saved/],
+    ['a 408', new DbError(408, null), /may have been saved/],
+    ['a 499', new DbError(499, null), /may have been saved/],
+    ['a 503', new DbError(503, null), /may have been saved/],
+    ['a refusal', new DbError(400, '23514'), /database request failed/],
+  ])('after %s from the save, says what is known', async (_name, error, message) => {
+    const db: Db = {
+      select: async () => [],
+      rpc: async () => {
+        throw error;
+      },
+    };
+    for (const [tool, args] of [
+      ['update_recipe', { id: R1, title: 'a' }],
+      ['retitle_recipes', { titles: [{ id: R1, title: 'a' }] }],
+    ] as const) {
+      await expect(runTool(db, tool, args)).rejects.toThrow(message);
+    }
   });
 
   it('says nothing was saved when the recipe is not found', async () => {

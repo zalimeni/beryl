@@ -54,14 +54,25 @@ import { cleanUntrusted, UNTRUSTED_NOTE } from './untrusted.ts';
 
 /** A save whose answer never arrived, so it may have happened. */
 export class SaveUnknownError extends Error {
-  constructor(cause: unknown) {
-    super(
-      'Beryl may have saved this recipe. Look for its title with search_recipes before you ' +
-        'try again.',
-      { cause },
-    );
+  constructor(message: string, cause: unknown) {
+    super(message, { cause });
     this.name = 'SaveUnknownError';
   }
+}
+
+const CREATE_UNKNOWN =
+  'Beryl may have saved this recipe. Look for its title with search_recipes before you try ' +
+  'again.';
+const CHANGE_UNKNOWN =
+  'The change may have been saved. Check with get_recipe before you try again.';
+
+/**
+ * True when the database answered that it refused the call, so nothing was
+ * saved. A timeout status (408, 499) says nothing about that.
+ */
+function wasRefused(error: unknown): boolean {
+  if (!(error instanceof DbError)) return false;
+  return error.status >= 400 && error.status < 500 && ![408, 499].includes(error.status);
 }
 
 /** A tool argument is missing or wrong. The message is shown to the assistant. */
@@ -1251,11 +1262,10 @@ async function createRecipe(db: Db, args: Args, context: ToolContext): Promise<o
       ingredients: rows,
     });
   } catch (error) {
-    // The database refused it, so nothing was saved.
-    if (error instanceof DbError && error.status >= 400 && error.status < 500) throw error;
-    throw new SaveUnknownError(error);
+    if (wasRefused(error)) throw error;
+    throw new SaveUnknownError(CREATE_UNKNOWN, error);
   }
-  if (typeof id !== 'string') throw new SaveUnknownError('no id');
+  if (typeof id !== 'string') throw new SaveUnknownError(CREATE_UNKNOWN, 'no id');
   // Worked out here, not queried: once the recipe is saved, nothing may fail,
   // or a retry would add it twice. A line flagged only because its wording is
   // new goes to "New ingredients to match", not To fix.
@@ -1329,9 +1339,10 @@ async function saveChanges(
     if (error instanceof DbError && error.code === 'P0002') {
       throw new ToolInputError('Nothing was saved. No recipe with that id.');
     }
-    throw error;
+    if (wasRefused(error)) throw error;
+    throw new SaveUnknownError(CHANGE_UNKNOWN, error);
   }
-  if (!Array.isArray(saved)) throw new Error('connector_update_recipes returned no list');
+  if (!Array.isArray(saved)) throw new SaveUnknownError(CHANGE_UNKNOWN, 'no list');
   const removing = changes.some((change) => change.remove_tag !== undefined);
   return {
     updated: saved.length,

@@ -52,6 +52,7 @@ const saved = (over: Partial<Row> = {}): Row => ({
   excludeFromFixtures: false,
   tags: [],
   courses: [],
+  editedAt: null,
   hasLineWork: false,
   steps: 'Old method.',
   ingredients: '1 pint milk',
@@ -128,7 +129,7 @@ describe('source data of a recipe that is already saved', () => {
 
   it('is not touched for an edited recipe that is left alone', async () => {
     const saveSource = vi.fn(async () => undefined);
-    const { deps } = server([saved({ hasLineWork: true })]);
+    const { deps } = server([saved({ editedAt: null, hasLineWork: true })]);
     const result = await importPaprikaBatch(batch([{ fields: fields() }]), { ...deps, saveSource });
     expect(result.kept).toBe(1);
     expect(saveSource).not.toHaveBeenCalled();
@@ -183,10 +184,10 @@ describe('importing a recipe that is already saved', () => {
     ],
     ['a time that cannot be read', { reviewedAt: 'not a time' }, true],
     ['an editor save after the first', { reviewedAt: '2026-11-03T09:00:00Z' }, true],
-    ['a line fixed or reported in To fix', { hasLineWork: true }, true],
+    ['a line fixed or reported in To fix', { editedAt: null, hasLineWork: true }, true],
     [
       'an editor save and a fixed line',
-      { reviewedAt: '2026-11-03T09:00:00Z', hasLineWork: true },
+      { reviewedAt: '2026-11-03T09:00:00Z', editedAt: null, hasLineWork: true },
       true,
     ],
   ])('decides edited for %s', async (_name, over, edited) => {
@@ -229,7 +230,7 @@ describe('importing a recipe that is already saved', () => {
   });
 
   it('replaces an edited recipe when the person chose Replace', async () => {
-    const { store, deps } = server([saved({ hasLineWork: true, notes: 'Mine' })]);
+    const { store, deps } = server([saved({ editedAt: null, hasLineWork: true, notes: 'Mine' })]);
     const result = await importPaprikaBatch(
       batch([{ fields: fields(), replaceEdited: true }]),
       deps,
@@ -239,7 +240,7 @@ describe('importing a recipe that is already saved', () => {
   });
 
   it('keeps an edited recipe without chosen replace, even beside others', async () => {
-    const { deps, replaceCalls } = server([saved({ hasLineWork: true })]);
+    const { deps, replaceCalls } = server([saved({ editedAt: null, hasLineWork: true })]);
     await importPaprikaBatch(
       batch([{ fields: fields() }, { fields: fields({ name: 'Toast', source_url: null }) }]),
       deps,
