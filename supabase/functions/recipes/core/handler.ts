@@ -39,6 +39,7 @@ import {
   isInstagramShareLink,
   parseInstagramPostUrl,
   recipeMayBeInImages,
+  shareLanding,
   type InstagramPostLink,
 } from './instagram-export.ts';
 import { bearerToken, hashDeviceToken } from './token.ts';
@@ -714,16 +715,19 @@ function sourceAddress(address: string): string | null {
 /**
  * The post behind an Instagram `/share/...` link, found by the guarded fetch,
  * which follows its redirect. No post when the link is of another kind, or
- * does not lead to one.
+ * does not lead to one. `loginWall` when it ends on a sign-in page that names
+ * no post.
  */
 async function followShareLink(
   url: string,
   deps: RecipesDeps,
-): Promise<{ link: InstagramPostLink | null; url: string }> {
+): Promise<{ link: InstagramPostLink | null; url: string; loginWall?: boolean }> {
   if (!isInstagramShareLink(url)) return { link: null, url };
   const fetched = await deps.fetchPage(url);
-  const link = fetched.ok ? instagramPostOf(fetched.finalUrl) : null;
-  return fetched.ok && link !== null ? { link, url: fetched.finalUrl } : { link: null, url };
+  if (!fetched.ok) return { link: null, url };
+  const landing = shareLanding(fetched.finalUrl);
+  if (landing.kind === 'post') return { link: landing.post, url: landing.url };
+  return { link: null, url, loginWall: landing.kind === 'login-wall' };
 }
 
 async function saveShared(
@@ -750,8 +754,12 @@ async function saveShared(
     return shareOfSaved(hash, request, shared, variants, existing, deps);
   }
 
-  const { link, url } =
+  const followed =
     shared === null ? await followShareLink(request.url, deps) : { link: shared, url: request.url };
+  const { link, url } = followed;
+  if ('loginWall' in followed && followed.loginWall) {
+    return toFix(hash, request, { reason: 'login-wall', post: null }, deps);
+  }
   const reading =
     link === null
       ? await readPage(request.url, deps)

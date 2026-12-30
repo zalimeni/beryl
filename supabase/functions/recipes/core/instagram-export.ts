@@ -134,6 +134,33 @@ export function isInstagramShareLink(address: string): boolean {
 }
 
 /**
+ * Where a followed `/share/...` link ended. Instagram may send it to its
+ * sign-in page, which names the post in `next`.
+ */
+export type ShareLanding =
+  | { kind: 'post'; post: InstagramPostLink; url: string }
+  | { kind: 'login-wall' }
+  | { kind: 'other' };
+
+export function shareLanding(finalUrl: string): ShareLanding {
+  const post = instagramPostOf(finalUrl);
+  if (post !== null) return { kind: 'post', post, url: finalUrl };
+  let url: URL;
+  let next: URL;
+  try {
+    url = new URL(finalUrl);
+    if (!HOSTS.has(url.hostname.toLowerCase()) || !url.pathname.startsWith('/accounts/login')) {
+      return { kind: 'other' };
+    }
+    next = new URL(url.searchParams.get('next') ?? '', url);
+  } catch {
+    return { kind: 'other' };
+  }
+  const named = instagramPostOf(next.href);
+  return named === null ? { kind: 'login-wall' } : { kind: 'post', post: named, url: next.href };
+}
+
+/**
  * Many posts with several pictures put the recipe in them, and Beryl cannot
  * read pictures. Instagram adds `img_index` to the link of such a post. True
  * when that explains a reading with no recipe. Never for an offer by message,

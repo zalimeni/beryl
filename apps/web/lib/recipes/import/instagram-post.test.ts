@@ -128,6 +128,31 @@ describe('importRecipe with an Instagram post', () => {
     });
   });
 
+  it('reads the post a sign-in page names in next', async () => {
+    const typed = 'https://www.instagram.com/share/p/ZyXwV98765';
+    const login = 'https://www.instagram.com/accounts/login/?next=%2Fp%2FAbCdE12345%2F';
+    const { deps } = network({
+      [typed]: { to: login },
+      [login]: '<title>Log in</title>',
+      [POST]: postPage(RECIPE),
+    });
+    expect(await importRecipe(typed, deps)).toMatchObject({
+      ok: true,
+      values: { sourceUrl: POST },
+    });
+  });
+
+  it('gives a sign-in wall for a share link with no post to find', async () => {
+    const typed = 'https://www.instagram.com/share/p/ZyXwV98765?igsh=abc';
+    const login = 'https://www.instagram.com/accounts/login/';
+    const { deps } = network({ [typed]: { to: login }, [login]: '<title>Log in</title>' });
+    expect(await importRecipe(typed, deps)).toMatchObject({
+      ok: false,
+      reason: 'login-wall',
+      post: { url: 'https://www.instagram.com/share/p/ZyXwV98765' },
+    });
+  });
+
   it('leaves a share link that leads nowhere as a page', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const typed = 'https://www.instagram.com/share/p/ZyXwV98765';

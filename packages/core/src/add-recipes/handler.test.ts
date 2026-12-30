@@ -839,6 +839,38 @@ describe('an Instagram share link', () => {
     });
   });
 
+  const LOGIN = 'https://www.instagram.com/accounts/login/';
+
+  it('reads the post a sign-in page names in next', async () => {
+    const next = `${LOGIN}?next=%2Fp%2FAbCdE12345%2F`;
+    const { handler, calls, fetchedUrls } = setup((url) =>
+      url === SHARE ? page(LOGIN_PAGE, next) : page(LOGIN_PAGE, LOGIN),
+    );
+    await handler(post({ url: SHARE }));
+    expect(fetchedUrls).toEqual([SHARE, POST_URL]);
+    expect(argsOf(calls, 'recipes_record_failure')).toMatchObject({
+      url: POST_URL,
+      reason: 'login-wall',
+    });
+  });
+
+  it('gives a sign-in wall when the sign-in page names no post', async () => {
+    const { handler, calls } = setup(page(LOGIN_PAGE, LOGIN));
+    await handler(post({ url: SHARE }));
+    expect(argsOf(calls, 'recipes_record_failure')).toMatchObject({
+      url: SHARE,
+      reason: 'login-wall',
+      summary: 'Instagram asked for a sign-in, so the caption could not be read.',
+    });
+  });
+
+  it('answers already saved when the database keeps the saved post', async () => {
+    const { handler } = setup(page(instagramPage(CAPTION), POST_URL), {
+      recipes_save_recipe: { ok: true, data: { id: RECIPE_ID, title: 'Soup', already: true } },
+    });
+    expect((await read(await handler(post({ url: SHARE })))).result).toBe('already_saved');
+  });
+
   it('stays as it is when it leads to no post', async () => {
     const { handler, calls } = setup(page(PLAIN_PAGE, SHARE));
     await handler(post({ url: SHARE }));

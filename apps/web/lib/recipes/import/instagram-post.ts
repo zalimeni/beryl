@@ -48,6 +48,20 @@ function failure(
   };
 }
 
+/** A share link that ended on the sign-in page, which named no post. */
+export function shareBehindLogin(typedUrl: string): ImportOutcome {
+  const url = new URL(typedUrl);
+  url.search = '';
+  url.hash = '';
+  return {
+    ok: false,
+    message: describePostFailure('login-wall'),
+    reason: 'login-wall',
+    noRecipe: true,
+    post: { url: url.href },
+  };
+}
+
 /** Read one post. `sharedUrl` is the address as given, with its query. */
 export async function importInstagramPost(
   link: InstagramPostLink,

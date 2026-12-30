@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   instagramPostUrlVariants,
   isBetterPostReason,
+  shareLanding,
   isSavedCollectionsEntry,
   parseInstagramPostUrl,
   pickCollection,
@@ -322,5 +323,28 @@ describe('isBetterPostReason', () => {
         { reason: next, hasCaption: nextCaption },
       ),
     ).toBe(better);
+  });
+});
+
+describe('shareLanding', () => {
+  const LOGIN = 'https://www.instagram.com/accounts/login/';
+
+  it.each([
+    [P1, P1],
+    [`${LOGIN}?next=%2Fp%2FAAAAA11111%2F%3Fimg_index%3D2`, `${P1}?img_index=2`],
+    [`${LOGIN}?next=${encodeURIComponent(P2)}`, P2],
+  ])('reads the post from %s', (finalUrl, url) => {
+    expect(shareLanding(finalUrl)).toMatchObject({ kind: 'post', url });
+  });
+
+  it.each([
+    [LOGIN, 'login-wall'],
+    [`${LOGIN}?next=%2Fexample.cook%2F`, 'login-wall'],
+    [`${LOGIN}?next=${encodeURIComponent('https://evil.example/p/AAAAA11111/')}`, 'login-wall'],
+    [`${LOGIN}?next=%2F%2Fevil.example%2Fp%2FAAAAA11111%2F`, 'login-wall'],
+    ['https://evil.example/accounts/login/?next=/p/AAAAA11111/', 'other'],
+    ['https://www.instagram.com/share/p/AAAAA11111/', 'other'],
+  ])('reads %s as %s', (finalUrl, kind) => {
+    expect(shareLanding(finalUrl)).toEqual({ kind });
   });
 });

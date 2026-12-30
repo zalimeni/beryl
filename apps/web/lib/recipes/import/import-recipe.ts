@@ -11,6 +11,7 @@ import {
   findRecipeImageUrl,
   instagramPostOf,
   isInstagramShareLink,
+  shareLanding,
   type FetchDeps,
 } from '@beryl/core';
 import { defaultDeps } from './node-deps';
@@ -20,7 +21,7 @@ import {
   PAYWALLED_MESSAGE,
   PAYWALLED_REASON,
 } from './messages';
-import { importInstagramPost } from './instagram-post';
+import { importInstagramPost, shareBehindLogin } from './instagram-post';
 import { prefillValues, sourceUrlVariants } from './prefill';
 import type { RecipeFormValues } from '../validate';
 
@@ -53,7 +54,10 @@ export type ImportOutcome =
       readonly reason: string;
       /** True when the page loaded but had no recipe data, including a paywalled page. */
       readonly noRecipe: boolean;
-      /** Set for an Instagram post: its one address, and its caption when it was read. */
+      /**
+       * Set for an Instagram post: its one address, and its caption when it was
+       * read. A share link that named no post keeps its own address.
+       */
       readonly post?: { readonly url: string; readonly caption?: string };
     };
 
@@ -96,8 +100,13 @@ export async function importRecipe(
   }
 
   // A share link redirects to its post, which is then read as one.
-  const landed = isInstagramShareLink(typedUrl) ? instagramPostOf(fetched.finalUrl) : null;
-  if (landed !== null) return importInstagramPost(landed, fetched.finalUrl, deps, linked);
+  if (isInstagramShareLink(typedUrl)) {
+    const landing = shareLanding(fetched.finalUrl);
+    if (landing.kind === 'post') {
+      return importInstagramPost(landing.post, landing.url, deps, linked);
+    }
+    if (landing.kind === 'login-wall') return shareBehindLogin(typedUrl);
+  }
 
   // The page text stays here. Only the extracted fields go on.
   const recipe = extractRecipeFromHtml(fetched.html, fetched.finalUrl);

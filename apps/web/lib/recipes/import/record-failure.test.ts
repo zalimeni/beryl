@@ -10,7 +10,9 @@ vi.mock('../../attention', () => attention);
 
 /** The open items the lookup finds, and what was written to them. */
 let open: { id: string; detail: Record<string, unknown> }[] = [];
-const update = vi.fn((_values: unknown) => ({ eq: async () => ({ error: null }) }));
+const update = vi.fn<(values: unknown) => { eq: () => Promise<{ error: null }> }>(() => ({
+  eq: async () => ({ error: null }),
+}));
 const query = {
   select: () => query,
   eq: () => query,
@@ -91,6 +93,13 @@ describe('recordFailedImport for an Instagram post', () => {
   it('does not take another post with a similar code for this one', async () => {
     open = [{ id: 'other', detail: { url: 'https://www.instagram.com/p/AbCdE12345xyz/' } }];
     expect(await recordFailedImport(POST, outcome)).toBe(true);
+  });
+
+  it('matches a share link with no post on its exact address', async () => {
+    const url = 'https://www.instagram.com/share/p/ZyXwV98765';
+    const blocked = { ...outcome, reason: 'login-wall', post: { url } };
+    expect(await recordFailedImport(url, blocked)).toBe(true);
+    expect(attention.hasOpenImportFailure).toHaveBeenCalledWith(url);
   });
 
   it('records nothing for a fetch that failed', async () => {

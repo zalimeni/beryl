@@ -39,6 +39,8 @@ export {
   isBetterPostReason,
   isInstagramShareLink,
   recipeMayBeInImages,
+  shareLanding,
+  type ShareLanding,
   isSavedCollectionsEntry,
   parseInstagramPostUrl,
   pickCollection,

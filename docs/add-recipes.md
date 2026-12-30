@@ -51,7 +51,7 @@ The To fix item for an Instagram post keeps the caption (`detail.caption`, clean
 
 **Add from a link**, also reached by the [Safari Shortcut](install.md#send-a-recipe-link-from-safari), reads a post the same way and says the same reason on the Import page. A readable recipe opens in the editor, and a caption with no recipe and one other link imports that page (see [Import from Instagram](recipes.md#import-from-instagram)). Its To fix item has `source: "instagram"` and the caption; an open item for the post, in any form of its address, is not repeated.
 
-Both paths take `/p/`, `/reel/`, `/reels/`, and `/tv/` addresses. A `/share/...` link is first followed by the guarded page fetch to the post it redirects to; one that leads to no post is read as a web page. A post saved earlier with a query in its address is found by both. In the `recipes` function a share link names no post until it is followed, so `recipes_save_recipe` finds the saved post by its code and keeps it. When the caption of a saved post behind a share link cannot be read, a To fix item is still added.
+Both paths take `/p/`, `/reel/`, `/reels/`, and `/tv/` addresses. A `/share/...` link is first followed by the guarded page fetch to the post it redirects to; one that ends on Instagram's sign-in page uses the post named in its `next` value, or else gives `login-wall`; one that leads anywhere else is read as a web page. A post saved earlier with a query in its address is found by both. In the `recipes` function a share link names no post until it is followed, so `recipes_save_recipe` finds the saved post by its code and keeps it. When the caption of a saved post behind a share link cannot be read, a To fix item is still added.
 
 ## Sharing a saved link
 
