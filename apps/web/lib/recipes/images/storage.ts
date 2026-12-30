@@ -3,14 +3,14 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '../../supabase/database.types';
 import { IMAGE_BUCKET, imagePaths, thumbPathOf } from './paths';
 import type { PreparedImage } from './prepare';
+import { keepUrl, keptUrl, SIGNED_URL_SECONDS } from './signed-url-cache';
+
+export { SIGNED_URL_SECONDS };
 
 // Storage calls for recipe pictures. Each takes the signed-in user's client,
 // so the policies on storage.objects decide who may read, add, or delete.
 
 type Client = SupabaseClient<Database>;
-
-/** How long a signed address works, in seconds. Made again on every page load. */
-export const SIGNED_URL_SECONDS = 3600;
 
 // Files never change under their name, so the browser may keep them.
 const CACHE_SECONDS = '31536000';
@@ -142,7 +142,8 @@ export type ImageVariant = 'thumb' | 'main';
 /**
  * Short-lived signed addresses for recipe pictures, by recipe id. A recipe
  * with no picture, or one that cannot be signed, is left out, so the page
- * falls back to the letter or to nothing. Never throws.
+ * falls back to the letter or to nothing. Never throws. An address is signed
+ * once and handed out for a while (see `signed-url-cache.ts`).
  */
 export async function signRecipeImages(
   supabase: Client,
@@ -155,18 +156,28 @@ export async function signRecipeImages(
     byPath.set(variant === 'thumb' ? (thumbPathOf(image_path) ?? image_path) : image_path, id);
   }
   const urls = new Map<string, string>();
-  if (byPath.size === 0) return urls;
+  const now = Date.now();
+  const unsigned: string[] = [];
+  for (const [path, id] of byPath) {
+    const url = keptUrl(path, now);
+    if (url === null) unsigned.push(path);
+    else urls.set(id, url);
+  }
+  if (unsigned.length === 0) return urls;
   try {
     const { data, error } = await supabase.storage
       .from(IMAGE_BUCKET)
-      .createSignedUrls([...byPath.keys()], SIGNED_URL_SECONDS);
+      .createSignedUrls(unsigned, SIGNED_URL_SECONDS);
     if (error) {
       console.error('recipe image signing failed');
       return urls;
     }
     for (const entry of data) {
-      const id = entry.path === null ? undefined : byPath.get(entry.path);
-      if (id !== undefined && entry.signedUrl && !entry.error) urls.set(id, entry.signedUrl);
+      if (entry.path === null || !entry.signedUrl || entry.error) continue;
+      const id = byPath.get(entry.path);
+      if (id === undefined) continue;
+      urls.set(id, entry.signedUrl);
+      keepUrl(entry.path, entry.signedUrl, now);
     }
   } catch {
     console.error('recipe image signing threw');

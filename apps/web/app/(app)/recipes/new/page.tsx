@@ -7,6 +7,7 @@ import { pickIntro } from '../../../../lib/voice/intros';
 import { emptyValues } from '../../../../lib/recipes/validate';
 import { RecipeForm } from '../recipe-form';
 import { ImportHint } from './import-hint';
+export const unstable_dynamicStaleTime = 0;
 
 export const metadata: Metadata = { title: 'Add recipe · Beryl' };
 

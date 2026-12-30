@@ -5,6 +5,7 @@ import { requireMember } from '../../../../lib/auth/session';
 import { createClient } from '../../../../lib/supabase/server';
 import '../settings.css';
 import { AddMemberForm, MemberRow } from './member-forms';
+export const unstable_dynamicStaleTime = 0;
 
 export const metadata: Metadata = { title: 'Members · Beryl' };
 

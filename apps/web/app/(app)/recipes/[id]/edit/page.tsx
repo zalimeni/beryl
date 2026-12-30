@@ -11,6 +11,7 @@ import { DeleteRecipeForm } from '../../delete-recipe-form';
 import { RecipeForm } from '../../recipe-form';
 import { PictureSection } from './picture-section';
 import './picture-section.css';
+export const unstable_dynamicStaleTime = 0;
 
 export const metadata: Metadata = { title: 'Edit recipe · Beryl' };
 

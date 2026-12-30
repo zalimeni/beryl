@@ -11,6 +11,7 @@ import {
 } from '../../../../lib/household/reset-counts';
 import { ResetSection } from './reset-section';
 import { HouseholdForm, TIME_ZONE_LIST_ID, type HouseholdFormValues } from './household-form';
+export const unstable_dynamicStaleTime = 0;
 
 export const metadata: Metadata = { title: 'Household · Beryl' };
 
