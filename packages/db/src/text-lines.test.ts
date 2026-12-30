@@ -71,11 +71,27 @@ beforeEach(async () => {
   );
 });
 
+// A first reading, as the app or the connector would send it.
+const reading = { parsed: { item: 'x' }, parser_version: '1', flag_reasons: ['no-item'] };
+const readings = (count: number) => JSON.stringify(Array.from({ length: count }, () => reading));
+
+const records = async () =>
+  (
+    await db.query<{ kind: string; original_text: string; corrected: unknown }>(
+      `select kind, original_text, corrected from public.parse_corrections order by original_text`,
+    )
+  ).rows;
+
 const as = (actor: Parameters<typeof queryAs>[1], sql: string, ...params: unknown[]) =>
   queryAs(db, actor, sql, params);
 
 const mark = (actor: Parameters<typeof queryAs>[1], lines: string[]) =>
-  as(actor, 'select public.mark_lines_not_ingredient($1::uuid[]) as v', `{${lines.join(',')}}`);
+  as(
+    actor,
+    'select public.mark_lines_not_ingredient($1::uuid[], $2::jsonb) as v',
+    `{${lines.join(',')}}`,
+    readings(lines.length),
+  );
 
 interface Line {
   id: string;
@@ -188,12 +204,57 @@ describe('mark_lines_not_ingredient', () => {
   });
 });
 
+describe('the correction records', () => {
+  it('records each marked line as reported_wrong, with its text', async () => {
+    await mark(user(ids.editor), [ids.step, ids.salt]);
+    expect(await records()).toEqual([
+      { kind: 'reported_wrong', original_text: 'Make 2X', corrected: null },
+      { kind: 'reported_wrong', original_text: 'salt and pepper', corrected: null },
+    ]);
+  });
+
+  it('records the replaced line of a split as line_edited', async () => {
+    await as(
+      user(ids.editor),
+      'select public.split_ingredient_lines($1::jsonb)',
+      JSON.stringify([
+        { line_id: ids.salt, correction: reading, parts: [part('salt'), part('pepper')] },
+      ]),
+    );
+    expect(await records()).toEqual([
+      { kind: 'line_edited', original_text: 'salt and pepper', corrected: null },
+    ]);
+  });
+
+  it('records nothing when a call is refused', async () => {
+    await expect(mark(user(ids.editor), [ids.step, ids.clean])).rejects.toMatchObject({
+      code: NO_DATA_FOUND,
+    });
+    expect(await records()).toEqual([]);
+  });
+
+  it.each([
+    ['too few', readings(0)],
+    ['one without a parser version', JSON.stringify([{ parsed: {}, flag_reasons: [] }])],
+  ])('refuses %s', async (_name, corrections) => {
+    await expect(
+      as(
+        user(ids.editor),
+        'select public.mark_lines_not_ingredient($1::uuid[], $2::jsonb)',
+        `{${ids.step}}`,
+        corrections,
+      ),
+    ).rejects.toMatchObject({ code: INVALID_PARAMETER });
+  });
+});
+
 describe('mark_lines_not_ingredient with only_to_fix false', () => {
   const any = (actor: Parameters<typeof queryAs>[1], lines: string[]) =>
     as(
       actor,
-      'select public.mark_lines_not_ingredient($1::uuid[], false) as v',
+      'select public.mark_lines_not_ingredient($1::uuid[], $2::jsonb, false) as v',
       `{${lines.join(',')}}`,
+      readings(lines.length),
     );
 
   it('marks a line that is not flagged, and refuses a text line', async () => {
@@ -251,7 +312,13 @@ describe('make_line_ingredient', () => {
 
 describe('split_ingredient_lines', () => {
   const split = (actor: Parameters<typeof queryAs>[1], splits: unknown) =>
-    as(actor, 'select public.split_ingredient_lines($1::jsonb) as v', JSON.stringify(splits));
+    as(
+      actor,
+      'select public.split_ingredient_lines($1::jsonb) as v',
+      JSON.stringify(
+        Array.isArray(splits) ? splits.map((s) => ({ correction: reading, ...s })) : splits,
+      ),
+    );
 
   it('replaces a line by its parts, in place, and moves the lines after it', async () => {
     const result = await split(user(ids.editor), [

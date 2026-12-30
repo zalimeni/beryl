@@ -46,10 +46,29 @@ describe('tools that replace or hide a line', () => {
 
 describe('mark_not_ingredient', () => {
   it('marks lines that are in To fix, in one call', async () => {
-    const { db, calls } = fakeDb({ lines_to_fix: [{ id: L1 }, { id: L2 }] }, 2);
+    const { db, calls } = fakeDb(
+      {
+        lines_to_fix: [
+          { id: L1, original_text: 'Method', canonical_ingredient_id: null },
+          { id: L2, original_text: 'Serves 4', canonical_ingredient_id: null },
+        ],
+      },
+      2,
+    );
     const result = await runTool(db, 'mark_not_ingredient', { line_ids: [L1, L2.toUpperCase()] });
     expect(result).toMatchObject({ marked: 2, line_ids: [L1, L2] });
-    expect(calls).toEqual([{ fn: 'mark_lines_not_ingredient', args: { line_ids: [L1, L2] } }]);
+    expect(calls).toMatchObject([
+      {
+        fn: 'mark_lines_not_ingredient',
+        args: {
+          line_ids: [L1, L2],
+          corrections: [
+            { parsed: expect.any(Object), parser_version: expect.any(String) },
+            { parsed: expect.any(Object), parser_version: expect.any(String) },
+          ],
+        },
+      },
+    ]);
   });
 
   it('saves nothing when one line is not in To fix', async () => {
@@ -74,7 +93,9 @@ describe('mark_not_ingredient', () => {
 
 describe('split_lines', () => {
   const tables = {
-    lines_to_fix: [{ id: L1, recipe_id: R1 }],
+    lines_to_fix: [
+      { id: L1, recipe_id: R1, original_text: 'salt and pepper', canonical_ingredient_id: null },
+    ],
     recipe_ingredients: [{ id: L1, recipe_id: R1, section: 'sauce' }],
     canonical_ingredients: [{ id: SALT, name: 'salt', ingredient_aliases: [] }],
   };
@@ -87,6 +108,9 @@ describe('split_lines', () => {
     expect(result).toMatchObject({ split: 1, line_ids: [L1] });
     const call = calls[0]!;
     expect(call.fn).toBe('split_ingredient_lines');
+    expect(call.args).toMatchObject({
+      splits: [{ correction: { parser_version: expect.any(String) } }],
+    });
     const parts = (call.args as { splits: { parts: Record<string, unknown>[] }[] }).splits[0]!
       .parts;
     expect(parts[0]).toMatchObject({

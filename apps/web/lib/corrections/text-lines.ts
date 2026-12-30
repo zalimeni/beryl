@@ -2,21 +2,31 @@ import 'server-only';
 import { parseIngredientLine } from '@beryl/core';
 import { describe, type Outcome } from '../attention/mutations';
 import { createRecipesClient } from '../recipes/db';
+import { toJson } from '../supabase/args';
+import { buildCorrectionContext } from './context';
+import { loadLine } from './record';
 
 /**
  * "Not an ingredient": keep the line as plain text on the recipe, and leave
  * it out of groceries, To fix, and the catalog. One database call
  * (`mark_lines_not_ingredient`), which accepts only a line that is in To fix,
  * or, with `onlyToFix` false (the Fix line sheet), any ingredient line.
- * Nothing is deleted, and `makeLineIngredient` undoes it.
+ * Nothing is deleted, and `makeLineIngredient` undoes it. The same call
+ * records a `reported_wrong` correction, which keeps the line's text.
  */
 export async function markNotIngredient(
   lineId: string,
   options: { onlyToFix?: boolean } = {},
 ): Promise<Outcome> {
+  const loaded = await loadLine(lineId);
+  if (!loaded.ok) return { ok: false, message: describe(loaded.error, 'load line') };
+  if (!loaded.line) {
+    return { ok: false, message: 'That line was not found. It may have been changed or deleted.' };
+  }
   const supabase = await createRecipesClient();
   const { error } = await supabase.rpc('mark_lines_not_ingredient', {
     line_ids: [lineId],
+    corrections: toJson([buildCorrectionContext(loaded.line)]),
     only_to_fix: options.onlyToFix ?? true,
   });
   if (error) return { ok: false, message: describe(error, 'mark line as text') };

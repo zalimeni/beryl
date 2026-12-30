@@ -8,11 +8,13 @@
 --    review, and the catalog all leave it out. A check constraint holds
 --    that, so no write can break it by accident.
 -- 2. mark_lines_not_ingredient(): marks 1 to 50 To fix lines (or, from the
---    Fix line sheet, any ingredient lines) as text, in one transaction. make_line_ingredient(): the undo. The line goes back
---    to To fix for a person to read.
+--    Fix line sheet, any ingredient lines) as text, in one transaction, and
+--    records a reported_wrong correction for each. make_line_ingredient():
+--    the undo. The line goes back to To fix for a person to read.
 -- 3. split_ingredient_lines(): replaces 1 to 50 To fix lines by 2 to 4
 --    lines each, in the same place, in one transaction. The caller reads
---    each part with the same parser and catalog as the recipe editor.
+--    each part with the same parser and catalog as the recipe editor. It
+--    records a line_edited correction for each old line.
 -- 4. create_catalog_ingredients(): adds 1 to 50 catalog ingredients, with
 --    optional aliases, in one transaction. A name or alias that already
 --    exists is refused.
@@ -27,6 +29,11 @@
 -- recipe_ingredients, canonical_ingredients, and ingredient_aliases. Each
 -- revokes execute from public, anon, and service_role and grants it to
 -- authenticated.
+--
+-- Both corrections have no corrected reading, so the corrections export
+-- keeps the line text in its unlabelled file and scores neither one.
+-- The caller sends the first reading (parsed, parser_version,
+-- flag_reasons), as it does for fix_ingredient_line().
 
 -- ---------------------------------------------------------------------
 -- recipe_ingredients.kind
@@ -59,8 +66,14 @@ comment on column public.recipe_ingredients.kind is
 -- flagged. The view and the table apply row-level security, so a line the
 -- caller cannot see is refused like any other. The reading columns
 -- (quantity, unit, note) stay, so the undo can show what the line was.
+--
+-- `corrections` is an array with one first reading per line, in the order
+-- of line_ids: parsed, parser_version, and flag_reasons. Each line gets a
+-- reported_wrong correction (the parser read an ingredient where there is
+-- none), which keeps the original text.
 create function public.mark_lines_not_ingredient(
   line_ids uuid[],
+  corrections jsonb,
   only_to_fix boolean default true
 )
 returns integer
@@ -71,7 +84,9 @@ set search_path = ''
 as $$
 declare
   total integer;
-  marked integer;
+  line_id uuid;
+  one jsonb;
+  place integer := 0;
 begin
   if line_ids is null then
     raise exception 'line_ids must be an array' using errcode = '22023';
@@ -86,33 +101,68 @@ begin
   if (select pg_catalog.count(distinct x) from pg_catalog.unnest(line_ids) as x) <> total then
     raise exception 'each line may appear once' using errcode = '22023';
   end if;
-
-  update public.recipe_ingredients as ri
-  set kind = 'text',
-      needs_review = false,
-      flag_only_unmatched = false,
-      canonical_ingredient_id = null,
-      item = null
-  where ri.id = any (line_ids)
-    and ri.kind = 'ingredient'
-    and (
-      not coalesce(only_to_fix, true)
-      or exists (select 1 from public.lines_to_fix as l where l.id = ri.id)
-    );
-  get diagnostics marked = row_count;
-  if marked <> total then
-    raise exception 'line cannot be marked' using errcode = 'P0002';
+  if corrections is null
+     or pg_catalog.jsonb_typeof(corrections) <> 'array'
+     or pg_catalog.jsonb_array_length(corrections) <> total then
+    raise exception 'send one correction for each line' using errcode = '22023';
   end if;
-  return marked;
+
+  foreach line_id in array line_ids loop
+    one := corrections -> place;
+    place := place + 1;
+    if pg_catalog.jsonb_typeof(one -> 'parsed') is distinct from 'object'
+       or pg_catalog.jsonb_typeof(one -> 'parser_version') is distinct from 'string'
+       or pg_catalog.jsonb_typeof(one -> 'flag_reasons') is distinct from 'array' then
+      raise exception 'each correction needs parsed, parser_version, and flag_reasons'
+        using errcode = '22023';
+    end if;
+
+    -- Checked before the record: a report flags its line, which would put
+    -- a line that was not flagged into lines_to_fix.
+    if not exists (
+      select 1
+      from public.recipe_ingredients as ri
+      where ri.id = line_id
+        and ri.kind = 'ingredient'
+        and (
+          not coalesce(only_to_fix, true)
+          or exists (select 1 from public.lines_to_fix as l where l.id = ri.id)
+        )
+    ) then
+      raise exception 'line cannot be marked' using errcode = 'P0002';
+    end if;
+
+    -- Before the change, so the record is of the line as it was.
+    perform public.record_line_correction(
+      line_id,
+      'reported_wrong',
+      one -> 'parsed',
+      null,
+      one ->> 'parser_version',
+      array(select pg_catalog.jsonb_array_elements_text(one -> 'flag_reasons'))
+    );
+
+    update public.recipe_ingredients as ri
+    set kind = 'text',
+        needs_review = false,
+        flag_only_unmatched = false,
+        canonical_ingredient_id = null,
+        item = null
+    where ri.id = line_id;
+    if not found then
+      raise exception 'line cannot be marked' using errcode = 'P0002';
+    end if;
+  end loop;
+  return total;
 end;
 $$;
 
-comment on function public.mark_lines_not_ingredient(uuid[], boolean) is
-  'Marks 1 to 50 lines as text (not an ingredient) in one transaction: kind text, no flag, no ingredient, no item. Only a line that is in lines_to_fix is accepted, or with only_to_fix false any ingredient line; any other id, a text line, a line twice, or a line the caller cannot see raises P0002 or 22023 and nothing changes. Runs as the caller, so row-level security applies. Returns the number of lines marked.';
+comment on function public.mark_lines_not_ingredient(uuid[], jsonb, boolean) is
+  'Marks 1 to 50 lines as text (not an ingredient) in one transaction: kind text, no flag, no ingredient, no item. Each line also gets a reported_wrong correction, from the matching element of corrections (parsed, parser_version, flag_reasons), which keeps the original text. Only a line that is in lines_to_fix is accepted, or with only_to_fix false any ingredient line; any other id, a text line, a line twice, or a line the caller cannot see raises P0002 or 22023 and nothing changes. Runs as the caller, so row-level security applies. Returns the number of lines marked.';
 
-revoke execute on function public.mark_lines_not_ingredient(uuid[], boolean)
+revoke execute on function public.mark_lines_not_ingredient(uuid[], jsonb, boolean)
   from public, anon, service_role;
-grant execute on function public.mark_lines_not_ingredient(uuid[], boolean) to authenticated;
+grant execute on function public.mark_lines_not_ingredient(uuid[], jsonb, boolean) to authenticated;
 
 -- ---------------------------------------------------------------------
 -- make_line_ingredient
@@ -167,14 +217,16 @@ grant execute on function public.make_line_ingredient(uuid, text) to authenticat
 -- split_ingredient_lines
 -- ---------------------------------------------------------------------
 
--- `splits` is an array of 1 to 50 objects: line_id, and parts, an array of
+-- `splits` is an array of 1 to 50 objects: line_id, correction (the first
+-- reading: parsed, parser_version, flag_reasons), and parts, an array of
 -- 2 to 4 objects with the keys of a row that save_recipe takes
 -- (original_text, quantity, quantity_max, unit, canonical_ingredient_id,
 -- note, needs_review, item, flag_only_unmatched). Each part is a new
 -- line: no fixed_at, no buy-as override. It takes the old line's recipe
 -- and section, and the old line's place: the lines after it move down.
--- The old line is deleted. Its corrections stay, no longer linked to it,
--- as when the editor replaces a line.
+-- The old line is deleted. Before that, it gets a line_edited correction,
+-- which keeps its text. Its corrections stay, no longer linked to it, as
+-- when the editor replaces a line.
 --
 -- The function does not read the parts: the caller built them with the
 -- parser and the catalog, as the recipe editor does. Check constraints
@@ -205,8 +257,13 @@ begin
   for one in select s.value from pg_catalog.jsonb_array_elements(splits) as s loop
     if pg_catalog.jsonb_typeof(one) <> 'object'
        or pg_catalog.jsonb_typeof(one -> 'line_id') is distinct from 'string'
-       or pg_catalog.jsonb_typeof(one -> 'parts') is distinct from 'array' then
-      raise exception 'each split needs line_id and parts' using errcode = '22023';
+       or pg_catalog.jsonb_typeof(one -> 'parts') is distinct from 'array'
+       or pg_catalog.jsonb_typeof(one -> 'correction' -> 'parsed') is distinct from 'object'
+       or pg_catalog.jsonb_typeof(one -> 'correction' -> 'parser_version')
+         is distinct from 'string'
+       or pg_catalog.jsonb_typeof(one -> 'correction' -> 'flag_reasons')
+         is distinct from 'array' then
+      raise exception 'each split needs line_id, correction, and parts' using errcode = '22023';
     end if;
     part_count := pg_catalog.jsonb_array_length(one -> 'parts');
     if part_count < 2 or part_count > 4 then
@@ -233,6 +290,18 @@ begin
     if not found then
       raise exception 'line is not in To fix' using errcode = 'P0002';
     end if;
+
+    -- While the old line still exists, so the record copies its text.
+    perform public.record_line_correction(
+      target.id,
+      'line_edited',
+      one -> 'correction' -> 'parsed',
+      null,
+      one -> 'correction' ->> 'parser_version',
+      array(
+        select pg_catalog.jsonb_array_elements_text(one -> 'correction' -> 'flag_reasons')
+      )
+    );
 
     -- Make room, last line first, so the unique position never clashes.
     for later in
@@ -289,7 +358,7 @@ end;
 $$;
 
 comment on function public.split_ingredient_lines(jsonb) is
-  'Replaces 1 to 50 lines of To fix by 2 to 4 lines each, in one transaction. Each element has line_id and parts (2 to 4 objects with the row keys of save_recipe: original_text, quantity, quantity_max, unit, canonical_ingredient_id, note, needs_review, item, flag_only_unmatched). The parts take the old line''s recipe, section, and place; the lines after it move down; the old line is deleted. A line that is not in lines_to_fix (including one already split in this call) raises P0002; a bad shape raises 22023; nothing is saved then. Runs as the caller, so row-level security applies. Returns the number of lines split.';
+  'Replaces 1 to 50 lines of To fix by 2 to 4 lines each, in one transaction. Each element has line_id, correction (parsed, parser_version, flag_reasons), and parts (2 to 4 objects with the row keys of save_recipe: original_text, quantity, quantity_max, unit, canonical_ingredient_id, note, needs_review, item, flag_only_unmatched). The parts take the old line''s recipe, section, and place; the lines after it move down; the old line gets a line_edited correction, which keeps its text, and is deleted. A line that is not in lines_to_fix (including one already split in this call) raises P0002; a bad shape raises 22023; nothing is saved then. Runs as the caller, so row-level security applies. Returns the number of lines split.';
 
 revoke execute on function public.split_ingredient_lines(jsonb)
   from public, anon, service_role;

@@ -11,6 +11,7 @@ import { searchPatterns, tagArrayElement, VISIBLE_RECIPES_OR } from '../recipes/
 import type { Db } from './db';
 import {
   BUY_AS_VALUES,
+  buildFixContext,
   buildFixPayload,
   EDIT_LIMITS,
   FIX_LIMITS,
@@ -784,12 +785,12 @@ function checked<T>(parse: () => T): T {
   }
 }
 
-/** The ids of the given lines that are in To fix (the view applies row-level security). */
+/** The given lines that are in To fix, by id (the view applies row-level security). */
 async function idsInToFix(db: Db, ids: readonly string[]): Promise<Map<string, Row>> {
   const rows = await db.select(
     'lines_to_fix',
     new URLSearchParams({
-      select: 'id,recipe_id',
+      select: 'id,recipe_id,original_text,canonical_ingredient_id',
       id: idsParam(ids),
       limit: String(ids.length),
     }),
@@ -805,6 +806,18 @@ interface Row {
   id?: unknown;
   recipe_id?: unknown;
   section?: unknown;
+  original_text?: unknown;
+  canonical_ingredient_id?: unknown;
+}
+
+/** The first reading of a To fix line, for the record. Never from tool input. */
+function correctionOf(line: Row): FixPayload['correction'] {
+  if (typeof line.original_text !== 'string') throw new Error('lines_to_fix returned no text');
+  return buildFixContext({
+    original_text: line.original_text,
+    canonical_ingredient_id:
+      typeof line.canonical_ingredient_id === 'string' ? line.canonical_ingredient_id : null,
+  });
 }
 
 async function markNotIngredient(db: Db, args: Args): Promise<object> {
@@ -815,7 +828,10 @@ async function markNotIngredient(db: Db, args: Args): Promise<object> {
       .filter((id) => !found.has(id))
       .map((id) => `${id}: not in To fix (already fixed, not flagged, or not found)`),
   );
-  const marked = await db.rpc('mark_lines_not_ingredient', { line_ids: ids });
+  const marked = await db.rpc('mark_lines_not_ingredient', {
+    line_ids: ids,
+    corrections: ids.map((id) => correctionOf(found.get(id)!)),
+  });
   if (typeof marked !== 'number') throw new Error('mark_lines_not_ingredient returned no count');
   return { marked, line_ids: ids };
 }
@@ -880,7 +896,7 @@ async function splitLines(db: Db, args: Args): Promise<object> {
     aliases: entry.aliases ?? [],
   }));
 
-  const payload: { line_id: string; parts: object[] }[] = [];
+  const payload: { line_id: string; correction: object; parts: object[] }[] = [];
   const problems: string[] = [];
   for (const split of splits) {
     const line = found.get(split.lineId);
@@ -893,7 +909,7 @@ async function splitLines(db: Db, args: Args): Promise<object> {
         catalog,
         sectionNames: [...(namesOf.get(String(line.recipe_id)) ?? [])],
       });
-      payload.push({ line_id: split.lineId, parts });
+      payload.push({ line_id: split.lineId, correction: correctionOf(line), parts });
     } catch (error) {
       if (!(error instanceof FixInputError)) throw error;
       problems.push(`${split.lineId}: ${error.message}`);

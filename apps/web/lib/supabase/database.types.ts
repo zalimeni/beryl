@@ -1851,6 +1851,7 @@ export type Database = {
       };
       mark_lines_not_ingredient: {
         Args: {
+          corrections: Json;
           line_ids: string[];
           only_to_fix?: boolean;
         };
