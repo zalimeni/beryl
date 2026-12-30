@@ -88,7 +88,7 @@ Issue #467. The Claude prompt behind the "Fix with Claude" button ([Needs attent
 The same chat can clear what `fix_lines` cannot. Each tool is one SQL function that is `security invoker` (it runs as the person, so row-level security applies) and executable by `authenticated` only (`public`, `anon`, and `service_role` are revoked). Each takes at most 50 items, saves all or nothing, refuses unknown fields, and accepts only lines that are in `lines_to_fix`, except `create_ingredients`. The tool description tells Claude to show the person what it will save and call the tool only after they say OK. Each is compared with the app's action in `connector-parity.test.ts`.
 
 - **`mark_not_ingredient`** (`mark_lines_not_ingredient`). The line is not an ingredient: a step, a heading, a "1X 2X 3X" button, a calorie line, a credit. It is **marked, not deleted**: `recipe_ingredients.kind` becomes `text`, the flag, the ingredient, and the item are cleared, and the line keeps its text and place. The same call records a `reported_wrong` correction for each line. See [Text lines](needs-attention.md#not-an-ingredient-text-lines).
-- **`split_lines`** (`split_ingredient_lines`). A line that holds two to four ingredients ("salt and pepper", "1 tsp each thyme and parsley") is replaced, in the same place and section, by one line per part. Each part is a whole ingredient line (1 to 300 characters, one line). The Edge Function reads each part as the recipe editor does (`parseIngredientLine`, the catalog, and `toRecipeIngredientRows`, with the recipe's section names for "all of the sauce" lines), so a part it is unsure of is flagged and shows up in `get_fix_queue` again. A part that reads as a section heading is refused. The lines after it move down, and the old line is deleted. Before that, the same call records a `line_edited` correction with its text (its corrections stay, unlinked). Neither correction has a corrected reading, so the [corrections export](corrections-export.md) scores neither line. The app's split does the same for two parts through `save_recipe`.
+- **`split_lines`** (`split_ingredient_lines`). A line that holds two to four ingredients ("salt and pepper", "1 tsp each thyme and parsley") is replaced, in the same place and section, by one line per part. Each part is a whole ingredient line (1 to 300 characters, one line). The Edge Function reads each part as the recipe editor does (`parseIngredientLine`, the catalog, and `toRecipeIngredientRows`, with the recipe's section names for "all of the sauce" lines), so a part it is unsure of is flagged and shows up in `get_fix_queue` again. Parts are matched against at most 2,000 catalog entries, taken in name order, so in a larger catalog a part that names a later entry is flagged as unknown. A part that reads as a section heading is refused. The lines after it move down, and the old line is deleted. Before that, the same call records a `line_edited` correction with its text (its corrections stay, unlinked). Neither correction has a corrected reading, so the [corrections export](corrections-export.md) scores neither line. The app's split does the same for two parts through `save_recipe`.
 - **`create_ingredients`** (`create_catalog_ingredients`). Adds catalog entries with the rules of "New ingredient" (`createIngredientAction`): a lowercase name of 1 to 100 characters with no control character, a food group, and how long it keeps (both default to `other` and `long_life`). It also takes the buy-as kind (`pantry`, `whole`, `measured`, or none) and up to 10 aliases. A name or alias that is already a name or alias, in the catalog or twice in the call, is refused, with the word, and nothing is saved. It does not match a line: Claude then saves the line with `fix_lines`. Row-level security lets admins and editors insert.
 
 ### Connector status (last use)
@@ -102,24 +102,24 @@ The "Fix with Claude" button shows whether Claude is connected: "✓ Connected t
 
 ### Limits
 
-| What                     | Limit                                                          |
-| ------------------------ | -------------------------------------------------------------- |
-| Request body             | 64 KB                                                          |
-| Search page              | 10 rows by default, 25 at most; paging stops after 500 recipes |
-| Search text              | 100 characters, 5 words                                        |
-| Title                    | 120 characters in lists, 200 in `get_recipe`                   |
-| Ingredient summary       | 8 names, 200 characters                                        |
-| Ingredient lines         | 80 per recipe, 200 characters each                             |
-| Steps                    | 40 per recipe, 1,200 characters each                           |
-| Notes                    | 2,000 characters                                               |
-| Source address           | 300 characters, `http` or `https` only                         |
-| One `get_recipe` result  | 40,000 characters; steps are dropped from the end to fit       |
-| Meals in `get_week_plan` | 60 planned and 60 unplanned                                    |
-| `get_fix_queue` page     | 50 lines, 5 candidates each, 2,000 catalog entries read        |
-| `fix_lines` call         | 50 fixes; note 300 characters, ingredient 100, line text 300   |
-| `mark_not_ingredient`    | 50 lines                                                       |
-| `split_lines` call       | 50 splits; 2 to 4 parts of 300 characters                      |
-| `create_ingredients`     | 50 ingredients; name and alias 100 characters, 10 aliases      |
+| What                     | Limit                                                                 |
+| ------------------------ | --------------------------------------------------------------------- |
+| Request body             | 64 KB                                                                 |
+| Search page              | 10 rows by default, 25 at most; paging stops after 500 recipes        |
+| Search text              | 100 characters, 5 words                                               |
+| Title                    | 120 characters in lists, 200 in `get_recipe`                          |
+| Ingredient summary       | 8 names, 200 characters                                               |
+| Ingredient lines         | 80 per recipe, 200 characters each                                    |
+| Steps                    | 40 per recipe, 1,200 characters each                                  |
+| Notes                    | 2,000 characters                                                      |
+| Source address           | 300 characters, `http` or `https` only                                |
+| One `get_recipe` result  | 40,000 characters; steps are dropped from the end to fit              |
+| Meals in `get_week_plan` | 60 planned and 60 unplanned                                           |
+| `get_fix_queue` page     | 50 lines, 5 candidates each, 2,000 catalog entries read               |
+| `fix_lines` call         | 50 fixes; note 300 characters, ingredient 100, line text 300          |
+| `mark_not_ingredient`    | 50 lines                                                              |
+| `split_lines` call       | 50 splits; 2 to 4 parts of 300 characters; 2,000 catalog entries read |
+| `create_ingredients`     | 50 ingredients; name and alias 100 characters, 10 aliases             |
 
 Text that is cut ends with `…`. The numbers are `CONNECTOR_LIMITS` in `packages/core/src/connector/shape.ts`. Claude accepts about 150,000 characters per tool result, so each result stays well inside it.
 
