@@ -1,3 +1,4 @@
+export { CAPTION_DETAIL_MAX, captionForDetail } from './caption-detail';
 export { activeMinutesFrom, MAX_MINUTES, parseIsoDuration, type ActiveMinutes } from './duration';
 export { detectPartialRecipe, type PartialReading, type PartialSignal } from './detect-partial';
 export { extractRecipeFromHtml } from './extract';

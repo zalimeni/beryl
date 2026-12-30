@@ -108,6 +108,7 @@ const ADD_RECIPES: VendorTarget = {
     { source: 'ingredients/types.ts', copy: 'ingredient-types.ts' },
     { source: 'ingredients/units.ts', copy: 'units.ts' },
     { source: 'ingredients/words.ts', copy: 'words.ts' },
+    { source: 'recipe-import/caption-detail.ts', copy: 'caption-detail.ts' },
     { source: 'recipe-import/detect-partial.ts', copy: 'detect-partial.ts' },
     { source: 'recipe-import/duration.ts', copy: 'duration.ts' },
     { source: 'recipe-import/extract.ts', copy: 'extract.ts' },
