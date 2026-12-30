@@ -10,7 +10,7 @@ import { normalizeTag, TAG_LIMITS } from './tags.ts';
 import { applyCourseRule, isRecipeCourse, RECIPE_COURSES, sortCourses } from './courses.ts';
 import type { RecipeCourse } from './courses.ts';
 import { RECIPE_LIMITS } from './recipe-limits.ts';
-import { parseInstagramPostUrl } from './instagram-export.ts';
+import { instagramPostOf } from './instagram-export.ts';
 import { splitSteps } from './split-steps.ts';
 import { EDIT_LIMITS } from './fix.ts';
 
@@ -203,14 +203,6 @@ function stepsOf(value: unknown): string[] {
   return splitSteps(text);
 }
 
-/** The post an address points to, whatever its query. */
-function instagramPost(address: string) {
-  const bare = new URL(address);
-  bare.search = '';
-  bare.hash = '';
-  return parseInstagramPostUrl(bare.href);
-}
-
 /**
  * The address to store: trimmed, http or https. An Instagram post is kept in
  * its one form, without the query ("?igsh=..."), so a later share or import
@@ -228,7 +220,7 @@ function sourceUrlOf(value: unknown): string | null {
   if (protocol !== 'http:' && protocol !== 'https:') {
     throw new RecipeInputError('source_url must be a full http:// or https:// address');
   }
-  return instagramPost(address)?.url ?? address;
+  return instagramPostOf(address)?.url ?? address;
 }
 
 export const CREATE_FIELDS = [

@@ -12,7 +12,7 @@ import { ingredientRows } from './draft.ts';
 import { buildCatalogIndex, type CatalogEntry } from './match.ts';
 import { normalizeTag } from './tags.ts';
 import { isPlanDate, planWeek, weekStartsOnFor } from './week.ts';
-import { instagramPostUrlVariants, parseInstagramPostUrl } from './instagram-export.ts';
+import { instagramPostOf } from './instagram-export.ts';
 import { isRecipeCourse, RECIPE_COURSES, type RecipeCourse } from './courses.ts';
 import { RECIPE_LIMITS } from './recipe-limits.ts';
 import { searchPatterns, tagArrayElement, VISIBLE_RECIPES_OR } from './search.ts';
@@ -1168,35 +1168,49 @@ async function wholeCatalog(db: Db): Promise<CatalogEntry[]> {
 
 const MAX_SAVED_MATCHES = 5;
 
-/** Saved recipes from the same page, by the app's rule for addresses. */
-async function savedFrom(
-  db: Db,
-  address: string,
-  given: string,
-): Promise<{ id: string; title: string }[]> {
-  const post = parseInstagramPostUrl(address);
-  const addresses = [
-    ...new Set([
-      address,
-      given,
-      ...sourceUrlVariants([address, given]),
-      ...(post === null ? [] : instagramPostUrlVariants(post)),
-    ]),
-  ];
-  const rows = await db.select(
-    'recipes',
-    new URLSearchParams({
-      select: 'id,title',
-      source_url: quotedIn(addresses),
-      order: 'updated_at.desc',
-      limit: String(MAX_SAVED_MATCHES),
-    }),
-  );
-  return (rows as { id?: unknown; title?: unknown }[]).flatMap((row) =>
-    typeof row.id === 'string' && typeof row.title === 'string'
-      ? [{ id: row.id, title: row.title }]
-      : [],
-  );
+/** Rows read when looking for a post by its code, before the exact check. */
+const POST_CANDIDATES = 20;
+
+interface Saved {
+  id: string;
+  title: string;
+}
+
+/**
+ * Saved recipes from the same page, by the app's rule for addresses (see
+ * `findExistingBySourceUrl`): the address and its variants, and, for an
+ * Instagram post, any address that names the same post, in any form and with
+ * or without a query.
+ */
+async function savedFrom(db: Db, address: string, given: string): Promise<Saved[]> {
+  const post = instagramPostOf(address);
+  const look = async (filter: string, limit: number) =>
+    (await db.select(
+      'recipes',
+      new URLSearchParams({
+        select: 'id,title,source_url',
+        source_url: filter,
+        order: 'updated_at.desc',
+        limit: String(limit),
+      }),
+    )) as { id?: unknown; title?: unknown; source_url?: unknown }[];
+  const exact = [...new Set([address, given, ...sourceUrlVariants([address, given])])];
+  const rows = await look(quotedIn(exact), MAX_SAVED_MATCHES);
+  if (post !== null) {
+    // `*` is PostgREST's wildcard. The code has no character that needs escaping.
+    const near = await look(`like.*instagram.com/*${post.code}*`, POST_CANDIDATES);
+    rows.push(
+      ...near.filter(
+        (row) =>
+          typeof row.source_url === 'string' && instagramPostOf(row.source_url)?.code === post.code,
+      ),
+    );
+  }
+  const found = new Map<string, Saved>();
+  for (const { id, title } of rows) {
+    if (typeof id === 'string' && typeof title === 'string') found.set(id, { id, title });
+  }
+  return [...found.values()].slice(0, MAX_SAVED_MATCHES);
 }
 
 async function createRecipe(db: Db, args: Args, context: ToolContext): Promise<object> {

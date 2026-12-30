@@ -117,22 +117,44 @@ describe('create_recipe', () => {
     expect(offsets).toEqual(['0', '1000']);
   });
 
+  /** A db that holds one recipe and applies the source address filter. */
+  function savedDb(saved: string) {
+    const calls: string[] = [];
+    const db: Db = {
+      select: async (table, params) => {
+        const filter = params.get('source_url');
+        if (table !== 'recipes' || filter === null) return [];
+        const like = filter.startsWith('like.') ? filter.slice(5) : null;
+        const matches =
+          like === null
+            ? filter.includes(`"${saved}"`)
+            : new RegExp(like.replace(/[.?]/g, '\\$&').replace(/\*/g, '.*')).test(saved);
+        return matches ? [{ id: NEW_ID, title: 'Saved before', source_url: saved }] : [];
+      },
+      rpc: async (fn) => {
+        calls.push(fn);
+        return NEW_ID;
+      },
+    };
+    return { db, calls };
+  }
+
   it.each([
     ['https://recipes.example/soup', 'https://recipes.example/soup/'],
     ['https://recipes.example/soup/#method', 'https://recipes.example/soup'],
     ['https://www.instagram.com/reel/AbC123/?igsh=x', 'https://www.instagram.com/p/AbC123/'],
     ['https://www.instagram.com/p/AbC123/?igsh=b', 'https://www.instagram.com/p/AbC123/'],
+    ['https://www.instagram.com/p/AbC123/', 'https://www.instagram.com/reel/AbC123/?igsh=a'],
+    ['https://instagram.com/reels/AbC123/', 'https://www.instagram.com/tv/AbC123/'],
+    ['https://www.instagram.com/tv/AbC123/?x=1', 'https://instagram.com/cook/reels/AbC123'],
   ])('refuses %s when %s is saved, and saves nothing', async (given, saved) => {
-    const { db, calls, queries } = fakeDb({
-      recipes: [{ id: NEW_ID, title: 'Saved before' }],
-    });
+    const { db, calls } = savedDb(saved);
     const result = await runTool(
       db,
       'create_recipe',
       { ...soup, source_url: given },
       { appUrl: APP },
     );
-    expect(queries[0]!.params.get('source_url')).toContain(`"${saved}"`);
     expect(calls).toEqual([]);
     expect(result).toMatchObject({
       created: false,
@@ -144,6 +166,15 @@ describe('create_recipe', () => {
         },
       ],
     });
+  });
+
+  it('does not take another post with a longer code for the same one', async () => {
+    const { db, calls } = savedDb('https://www.instagram.com/p/AbC123xyz/');
+    await runTool(db, 'create_recipe', {
+      ...soup,
+      source_url: 'https://www.instagram.com/p/AbC123/',
+    });
+    expect(calls).toEqual(['connector_create_recipe']);
   });
 
   it('never fetches the address: the only I/O is the database', async () => {

@@ -7,7 +7,7 @@ import { normalizeTag, TAG_LIMITS } from '../paprika/tags';
 import { applyCourseRule, isRecipeCourse, RECIPE_COURSES, sortCourses } from '../recipes/courses';
 import type { RecipeCourse } from '../recipes/courses';
 import { RECIPE_LIMITS } from '../recipes/limits';
-import { parseInstagramPostUrl } from '../recipe-import/instagram-export';
+import { instagramPostOf } from '../recipe-import/instagram-export';
 import { splitSteps } from '../recipe-import/split-steps';
 import { EDIT_LIMITS } from './fix';
 
@@ -200,14 +200,6 @@ function stepsOf(value: unknown): string[] {
   return splitSteps(text);
 }
 
-/** The post an address points to, whatever its query. */
-function instagramPost(address: string) {
-  const bare = new URL(address);
-  bare.search = '';
-  bare.hash = '';
-  return parseInstagramPostUrl(bare.href);
-}
-
 /**
  * The address to store: trimmed, http or https. An Instagram post is kept in
  * its one form, without the query ("?igsh=..."), so a later share or import
@@ -225,7 +217,7 @@ function sourceUrlOf(value: unknown): string | null {
   if (protocol !== 'http:' && protocol !== 'https:') {
     throw new RecipeInputError('source_url must be a full http:// or https:// address');
   }
-  return instagramPost(address)?.url ?? address;
+  return instagramPostOf(address)?.url ?? address;
 }
 
 export const CREATE_FIELDS = [
