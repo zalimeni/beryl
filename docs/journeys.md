@@ -74,12 +74,12 @@ Done when: a real Paprika export, a real Instagram collection, and twenty real l
 
 Goal: say which recipes to keep or try.
 
-| Step | What the person does                             | Page                 | Taps | State                                  |
-| ---- | ------------------------------------------------ | -------------------- | ---- | -------------------------------------- |
-| 1    | Open a recipe from the list.                     | `/recipes`           | 1    | Exists. Not checked on a phone.        |
-| 2    | Set its status (`to_try` or `keep`), or rate it. | `/recipes/[id]`      | 1    | Exists. Not checked on a phone.        |
-| 3    | Set the status of many recipes at once.          | `/recipes`           | 4    | Exists. Not checked on a phone.        |
-| 4    | Add tags to group recipes.                       | `/recipes/[id]/edit` | 4    | Exists (#141). Not checked on a phone. |
+| Step | What the person does                                                                     | Page                             | Taps | State                                        |
+| ---- | ---------------------------------------------------------------------------------------- | -------------------------------- | ---- | -------------------------------------------- |
+| 1    | Open a recipe from the list.                                                             | `/recipes`                       | 1    | Exists. Not checked on a phone.              |
+| 2    | Set its status (`to_try` or `keep`), or rate it.                                         | `/recipes/[id]`                  | 1    | Exists. Not checked on a phone.              |
+| 3    | Set the status of many recipes at once.                                                  | `/recipes`                       | 4    | Exists. Not checked on a phone.              |
+| 4    | Add tags to group recipes, one in the editor or many in Select mode (Tag, then Add tag). | `/recipes/[id]/edit`, `/recipes` | 4    | Exists (#141, #534). Not checked on a phone. |
 
 Done when: a person marks fifty imported recipes in a few minutes, and the list filter shows the marks.
 
