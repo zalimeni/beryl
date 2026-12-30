@@ -42,6 +42,9 @@ describe('parseInstagramPostUrl', () => {
     ['http://m.instagram.com/p/AAAAA11111/?igsh=abc#x', P1],
     ['https://www.instagram.com/example.cook/reel/BBBBB22222/', P2],
     ['  https://www.instagram.com/p/AAAAA11111/  ', P1],
+    ['https://www.instagram.com/reels/BBBBB22222/', P2],
+    ['https://www.instagram.com/example.cook/reels/BBBBB22222/', P2],
+    ['https://www.instagram.com/tv/AAAAA11111/', P1],
   ])('reads %s', (raw, url) => {
     expect(parseInstagramPostUrl(raw)?.url).toBe(url);
   });
@@ -49,7 +52,9 @@ describe('parseInstagramPostUrl', () => {
   it.each([
     ['https://www.instagram.com/example.cook/'],
     ['https://www.instagram.com/stories/example.cook/123/'],
-    ['https://www.instagram.com/tv/AAAAA11111/'],
+    ['https://www.instagram.com/share/p/AAAAA11111/'],
+    ['https://www.instagram.com/share/AAAAA11111/'],
+    ['https://www.instagram.com/constructor/AAAAA11111/'],
     ['https://evil.example/p/AAAAA11111/'],
     ['https://www.instagram.com.evil.example/p/AAAAA11111/'],
     ['https://user:pw@www.instagram.com/p/AAAAA11111/'],

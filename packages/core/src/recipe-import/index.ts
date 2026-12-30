@@ -34,7 +34,10 @@ export {
 } from './instagram-caption';
 export {
   INSTAGRAM_EXPORT_LIMITS,
+  instagramPostOf,
   instagramPostUrlVariants,
+  isInstagramShareLink,
+  recipeMayBeInImages,
   isSavedCollectionsEntry,
   parseInstagramPostUrl,
   pickCollection,

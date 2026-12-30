@@ -29,7 +29,9 @@ beforeAll(async () => {
 }, 60_000);
 
 beforeEach(async () => {
-  await db.exec('truncate public.attention_items, public.recipes_rate_limits');
+  await db.exec(
+    'truncate public.attention_items, public.recipes_rate_limits, public.recipes cascade',
+  );
 });
 
 afterAll(async () => {
@@ -76,6 +78,8 @@ describe('recipes_record_failure for an Instagram post', () => {
     ['a query', `${POST}?img_index=3&igsh=abc`, POST],
     ['no www and no slash', 'http://instagram.com/p/AbCdE12345#x', POST],
     ['a user name', 'https://m.instagram.com/cook.example/reel/AbCdE12345/', REEL],
+    ['the reels form', 'https://www.instagram.com/reels/AbCdE12345/', REEL],
+    ['the tv form', 'https://www.instagram.com/tv/AbCdE12345/', POST],
   ])('stores one address for a link with %s', async (_name, url, stored) => {
     await share(url, 'no-recipe', 'A day out.');
     expect((await items()).map((item) => item.detail.url)).toEqual([stored]);
@@ -176,5 +180,42 @@ describe('recipes_record_failure for an Instagram post', () => {
     const args = [hash, POST, 'no-recipe', 'Summary', null, 'Caption'];
     expect(await run(actor, CALL, args)).toEqual({ status: 'error', code: INSUFFICIENT_PRIVILEGE });
     expect(await items()).toEqual([]);
+  });
+});
+
+describe('recipes_begin for an Instagram post', () => {
+  const VARIANTS = [
+    'https://www.instagram.com/p/AbCdE12345/',
+    'https://www.instagram.com/reel/AbCdE12345/',
+  ];
+  const BEGIN = 'select public.recipes_begin($1, $2) as v';
+
+  const found = async (saved: string, urls: string[] = VARIANTS) => {
+    await db.query(`insert into public.recipes (title, source_url) values ('Soup', $1)`, [saved]);
+    const outcome = await run(service, BEGIN, [hash, urls]);
+    return outcome.status === 'ok' && (outcome.value as { existing: unknown }).existing !== null;
+  };
+
+  it.each([
+    ['https://www.instagram.com/p/AbCdE12345/?img_index=3', true],
+    ['https://www.instagram.com/tv/AbCdE12345', true],
+    ['https://www.instagram.com/p/AbCdE12345xyz/', false],
+    ['https://evil.example/p/AbCdE12345/', false],
+  ])('a recipe saved as %s is found: %s', async (saved, expected) => {
+    expect(await found(saved)).toBe(expected);
+  });
+
+  it('still matches other links exactly', async () => {
+    expect(await found(`${URL_A}?page=2`, [URL_A])).toBe(false);
+  });
+
+  it.each([
+    ['anon', anon],
+    ['a member', user(ADMIN)],
+  ])('refuses %s', async (_name, actor) => {
+    expect(await run(actor, BEGIN, [hash, VARIANTS])).toEqual({
+      status: 'error',
+      code: INSUFFICIENT_PRIVILEGE,
+    });
   });
 });

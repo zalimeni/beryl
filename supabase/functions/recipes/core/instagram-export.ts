@@ -71,10 +71,20 @@ const HOSTS = new Set(['instagram.com', 'www.instagram.com', 'm.instagram.com'])
 const CODE = /^[A-Za-z0-9_-]{5,64}$/;
 const USER = /^[A-Za-z0-9._]{1,30}$/;
 
+/** The path words for a post, each with the form it is kept as. */
+const POST_KINDS: Readonly<Record<string, InstagramPostLink['kind']>> = {
+  p: 'p',
+  reel: 'reel',
+  reels: 'reel',
+  tv: 'p',
+};
+
 /**
  * The fixed form of an Instagram post or reel link, or null for any other
- * link. Accepts `/p/<code>/` and `/reel/<code>/`, also after a user name
- * (`/<user>/p/<code>/`). The query and fragment are dropped.
+ * link. Accepts `/p/<code>/`, `/reel/<code>/`, `/reels/<code>/`, and
+ * `/tv/<code>/`, also after a user name (`/<user>/p/<code>/`). The query and
+ * fragment are dropped. A `/share/...` link is not one: its code is not the
+ * post's, so it has to be followed first.
  */
 export function parseInstagramPostUrl(raw: string): InstagramPostLink | null {
   if (raw.length > INSTAGRAM_EXPORT_LIMITS.href) return null;
@@ -88,11 +98,54 @@ export function parseInstagramPostUrl(raw: string): InstagramPostLink | null {
   if (url.username !== '' || url.password !== '' || url.port !== '') return null;
   if (!HOSTS.has(url.hostname.toLowerCase())) return null;
   const parts = url.pathname.split('/').filter((part) => part !== '');
-  if (parts.length === 3 && USER.test(parts[0] ?? '')) parts.shift();
+  if (parts.length === 3 && parts[0] !== 'share' && USER.test(parts[0] ?? '')) parts.shift();
   if (parts.length !== 2) return null;
-  const [kind, code] = parts;
-  if ((kind !== 'p' && kind !== 'reel') || code === undefined || !CODE.test(code)) return null;
+  const [word = '', code] = parts;
+  const kind = Object.hasOwn(POST_KINDS, word) ? POST_KINDS[word] : undefined;
+  if (kind === undefined || code === undefined || !CODE.test(code)) return null;
   return { url: `https://www.instagram.com/${kind}/${code}/`, kind, code };
+}
+
+/**
+ * The post a typed or shared link points to, or null. The query and fragment
+ * ("?img_index=3", "?igsh=...") do not name the post, so they are dropped
+ * before the length limit: a long one must not turn a post into a web page.
+ */
+export function instagramPostOf(address: string): InstagramPostLink | null {
+  let url: URL;
+  try {
+    url = new URL(address.trim());
+  } catch {
+    return null;
+  }
+  url.search = '';
+  url.hash = '';
+  return parseInstagramPostUrl(url.href);
+}
+
+/** True for an Instagram `/share/...` link, which redirects to the post. */
+export function isInstagramShareLink(address: string): boolean {
+  try {
+    const url = new URL(address.trim());
+    return HOSTS.has(url.hostname.toLowerCase()) && url.pathname.startsWith('/share/');
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Many posts with several pictures put the recipe in them, and Beryl cannot
+ * read pictures. Instagram adds `img_index` to the link of such a post. True
+ * when that explains a reading with no recipe. Never for an offer by message,
+ * or for a post that was not read.
+ */
+export function recipeMayBeInImages(reason: string, sharedUrl: string): boolean {
+  if (reason !== 'no-recipe' && reason !== 'recipe-not-parsed') return false;
+  try {
+    return new URL(sharedUrl.trim()).searchParams.has('img_index');
+  } catch {
+    return false;
+  }
 }
 
 /** Both link forms for a post, since Instagram serves a reel at `/p/` too. */

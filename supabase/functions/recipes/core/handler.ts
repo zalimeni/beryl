@@ -34,8 +34,11 @@ import { detectPartialRecipe } from './detect-partial.ts';
 import { extractRecipeFromHtml } from './extract.ts';
 import { captionFromInstagramHtml, captionToRecipe } from './instagram-caption.ts';
 import {
+  instagramPostOf,
   instagramPostUrlVariants,
+  isInstagramShareLink,
   parseInstagramPostUrl,
+  recipeMayBeInImages,
   type InstagramPostLink,
 } from './instagram-export.ts';
 import { bearerToken, hashDeviceToken } from './token.ts';
@@ -394,18 +397,6 @@ function fromText(
   };
 }
 
-/**
- * The Instagram post a link points to, or null. The query and fragment
- * ("?img_index=3", "?igsh=...") do not name the post, so they are dropped
- * first: a long one must not turn a post into a plain web page.
- */
-function instagramPostOf(url: string): InstagramPostLink | null {
-  const bare = new URL(url);
-  bare.search = '';
-  bare.hash = '';
-  return parseInstagramPostUrl(bare.href);
-}
-
 /** What the post page gave: a recipe, or why not, with the caption when there is one. */
 async function readPost(link: InstagramPostLink, deps: RecipesDeps) {
   const fetched = await deps.fetchPage(link.url);
@@ -455,18 +446,8 @@ async function readInstagram(
     if (copied.kind === 'recipe') return copied;
     reason = postReason(post, copied.reason);
   }
-  return { ...post, reason: inImages(reason, request.url) };
-}
-
-/**
- * Many posts with several pictures put the recipe in them, and Beryl cannot
- * read pictures. Instagram adds `img_index` to the link of such a post. It
- * never replaces an offer by message, or a reason for a post that was not read.
- */
-function inImages(reason: RecipesFailReason, sharedUrl: string): RecipesFailReason {
-  const unread = reason !== 'no-recipe' && reason !== 'recipe-not-parsed';
-  if (unread || !new URL(sharedUrl).searchParams.has('img_index')) return reason;
-  return 'recipe-in-images';
+  if (recipeMayBeInImages(reason, request.url)) reason = 'recipe-in-images';
+  return { ...post, reason };
 }
 
 function instagramSource(author: string | null): string {
@@ -730,14 +711,29 @@ function sourceAddress(address: string): string | null {
   }
 }
 
+/**
+ * The post behind an Instagram `/share/...` link, found by the guarded fetch,
+ * which follows its redirect. No post when the link is of another kind, or
+ * does not lead to one.
+ */
+async function followShareLink(
+  url: string,
+  deps: RecipesDeps,
+): Promise<{ link: InstagramPostLink | null; url: string }> {
+  if (!isInstagramShareLink(url)) return { link: null, url };
+  const fetched = await deps.fetchPage(url);
+  const link = fetched.ok ? instagramPostOf(fetched.finalUrl) : null;
+  return fetched.ok && link !== null ? { link, url: fetched.finalUrl } : { link: null, url };
+}
+
 async function saveShared(
   hash: string,
   request: RecipesRequest,
   deps: RecipesDeps,
 ): Promise<Response> {
-  const link = instagramPostOf(request.url);
+  const shared = instagramPostOf(request.url);
   const variants =
-    link === null ? sourceUrlVariants([request.url]) : instagramPostUrlVariants(link);
+    shared === null ? sourceUrlVariants([request.url]) : instagramPostUrlVariants(shared);
 
   // Token, role, and rate limit, before any page is fetched.
   const begun = await call(
@@ -751,11 +747,15 @@ async function saveShared(
       deps.logError('recipes begin returned an unexpected shape', {});
       throw new RequestError('server_error');
     }
-    return shareOfSaved(hash, request, link, variants, existing, deps);
+    return shareOfSaved(hash, request, shared, variants, existing, deps);
   }
 
+  const { link, url } =
+    shared === null ? await followShareLink(request.url, deps) : { link: shared, url: request.url };
   const reading =
-    link === null ? await readPage(request.url, deps) : await readInstagram(link, request, deps);
+    link === null
+      ? await readPage(request.url, deps)
+      : await readInstagram(link, { ...request, url }, deps);
   if (reading.kind === 'none') {
     return toFix(hash, request, { ...reading, post: link }, deps);
   }

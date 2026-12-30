@@ -826,3 +826,25 @@ describe('an Instagram post that gives no recipe', () => {
     expect(fnsOf(calls).filter((fn) => fn === 'recipes_record_failure')).toHaveLength(attempts);
   });
 });
+
+describe('an Instagram share link', () => {
+  const SHARE = 'https://www.instagram.com/share/p/ZyXwV98765';
+
+  it('is followed to its post by the page fetch', async () => {
+    const { handler, calls, fetchedUrls } = setup(page(instagramPage(CAPTION), POST_URL));
+    await handler(post({ url: SHARE }));
+    expect(fetchedUrls).toEqual([SHARE, POST_URL]);
+    expect(argsOf(calls, 'recipes_save_recipe')).toMatchObject({
+      recipe: { source_url: POST_URL },
+    });
+  });
+
+  it('stays as it is when it leads to no post', async () => {
+    const { handler, calls } = setup(page(PLAIN_PAGE, SHARE));
+    await handler(post({ url: SHARE }));
+    expect(argsOf(calls, 'recipes_record_failure')).toMatchObject({
+      url: SHARE,
+      reason: 'no-recipe',
+    });
+  });
+});

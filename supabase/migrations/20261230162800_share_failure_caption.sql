@@ -8,9 +8,13 @@
 --
 -- For an Instagram post link the function stores one form of the address
 -- (no query or fragment) and finds an open item for the same post under any
--- form: /p/ or /reel/, with or without a query. It reuses that item, adds
--- what the item lacks, and gives it a better reason when this share has one.
--- Other links behave as before.
+-- form: /p/, /reel/, /reels/, or /tv/, with or without a query. It reuses that
+-- item, adds what the item lacks, and gives it a better reason when this share
+-- has one. Other links behave as before.
+--
+-- recipes_begin() also finds a saved post under any of those forms, so a
+-- recipe saved earlier with a query in its address is not saved twice. Its
+-- signature and answer do not change.
 
 drop function public.recipes_record_failure(text, text, text, text, text);
 
@@ -31,9 +35,10 @@ as $$
 declare
   -- An Instagram post or reel address. Captures the kind and the post code.
   post_pattern constant text :=
-    '^https?://(?:www\.|m\.)?instagram\.com/(?:[A-Za-z0-9._]{1,30}/)?(p|reel)/([A-Za-z0-9_-]{5,64})/?(?:[?#].*)?$';
+    '^https?://(?:www\.|m\.)?instagram\.com/(?:(?!share/)[A-Za-z0-9._]{1,30}/)?(p|reel|reels|tv)/([A-Za-z0-9_-]{5,64})/?(?:[?#].*)?$';
   device uuid := public.recipes_device(device_token_hash);
   post text[];
+  old_post text[];
   caption_text text;
   item_id uuid;
   old_detail jsonb;
@@ -66,7 +71,9 @@ begin
 
   post := pg_catalog.regexp_match(url, post_pattern);
   if post is not null then
-    url := 'https://www.instagram.com/' || post[1] || '/' || post[2] || '/';
+    url := 'https://www.instagram.com/'
+      || case post[1] when 'reels' then 'reel' when 'tv' then 'p' else post[1] end
+      || '/' || post[2] || '/';
   end if;
 
   update public.grocery_devices
@@ -107,12 +114,13 @@ begin
         'text', nullif(pg_catalog.btrim(shared_text), ''),
         'caption', caption_text
       )) || old_detail;
-      if old_detail ->> 'url' is not null then
+      old_post := pg_catalog.regexp_match(old_detail ->> 'url', post_pattern);
+      if old_post is not null then
         new_detail := new_detail || pg_catalog.jsonb_build_object(
           'url',
-          pg_catalog.regexp_replace(
-            old_detail ->> 'url', post_pattern, 'https://www.instagram.com/\1/\2/'
-          )
+          'https://www.instagram.com/'
+            || case old_post[1] when 'reels' then 'reel' when 'tv' then 'p' else old_post[1] end
+            || '/' || old_post[2] || '/'
         );
       end if;
       if better then
@@ -153,3 +161,79 @@ revoke execute on function public.recipes_record_failure(text, text, text, text,
   from public, anon, authenticated;
 grant execute on function public.recipes_record_failure(text, text, text, text, text, text)
   to service_role;
+
+-- ---------------------------------------------------------------------
+-- recipes_begin: the body of 20261129070000_share_replaces.sql, with one
+-- change: a saved Instagram post is found under any form of its address.
+-- ---------------------------------------------------------------------
+
+create or replace function public.recipes_begin(device_token_hash text, source_urls text[])
+returns jsonb
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
+declare
+  device uuid := public.recipes_device(device_token_hash);
+  used integer;
+  found jsonb;
+  -- An Instagram post or reel address, as in recipes_record_failure().
+  post_pattern constant text :=
+    '^https?://(?:www\.|m\.)?instagram\.com/(?:(?!share/)[A-Za-z0-9._]{1,30}/)?(p|reel|reels|tv)/([A-Za-z0-9_-]{5,64})/?(?:[?#].*)?$';
+  post_codes text[];
+begin
+  insert into public.recipes_rate_limits as r (device_id, window_start, request_count)
+  values (device, pg_catalog.now(), 1)
+  on conflict (device_id) do update
+  set window_start = case
+        when r.window_start <= pg_catalog.now() - interval '1 hour' then pg_catalog.now()
+        else r.window_start
+      end,
+      request_count = case
+        when r.window_start <= pg_catalog.now() - interval '1 hour' then 1
+        else r.request_count + 1
+      end
+  returning r.request_count into used;
+
+  if used > 30 then
+    raise exception 'too many requests from this device' using errcode = '53400';
+  end if;
+
+  update public.grocery_devices
+  set last_used_at = pg_catalog.now()
+  where id = device;
+
+  if source_urls is not null and pg_catalog.cardinality(source_urls) > 8 then
+    raise exception 'too many source links' using errcode = '22023';
+  end if;
+
+  select coalesce(pg_catalog.array_agg((pg_catalog.regexp_match(u, post_pattern))[2]), '{}')
+  into post_codes
+  from pg_catalog.unnest(source_urls) as u
+  where u ~ post_pattern;
+
+  select pg_catalog.jsonb_build_object(
+    'id', rec.id,
+    'title', rec.title,
+    'edited', coalesce(public.recipe_is_edited(rec.id), true)
+  )
+  into found
+  from public.recipes as rec
+  where rec.source_url = any (coalesce(source_urls, '{}'))
+     or (
+       post_codes <> '{}'
+       and (pg_catalog.regexp_match(rec.source_url, post_pattern))[2] = any (post_codes)
+     )
+  order by rec.updated_at desc, rec.id
+  limit 1;
+
+  return pg_catalog.jsonb_build_object('existing', found);
+end;
+$$;
+comment on function public.recipes_begin(text, text[]) is
+  'For the recipes Edge Function, before it fetches anything. Checks the device (see recipes_device), counts the request against the limit of 30 per device per hour, records last_used_at, and returns {existing: {id, title, edited} | null}: a saved recipe whose source_url is one of source_urls (at most 8) or names the same Instagram post, and whether it is edited (see recipe_is_edited). Raises SQLSTATE 28000, BR403, or 53400 (over the limit).';
+
+revoke execute on function public.recipes_begin(text, text[])
+  from public, anon, authenticated;
+grant execute on function public.recipes_begin(text, text[]) to service_role;
