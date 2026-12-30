@@ -737,3 +737,146 @@ describe('parseRecipesRequest', () => {
     expect(parseRecipesRequest(body)).toEqual(expected);
   });
 });
+
+describe('an Instagram post that gives no recipe', () => {
+  // The shape of the reported post: a hook, then "comment for the recipe".
+  const BY_MESSAGE = [
+    'The crispiest sheet pan gnocchi you will make this week',
+    'Comment GNOCCHI and I will send you the full recipe!',
+    '#dinner #easyrecipes',
+  ].join('\n');
+  const NOTHING = 'A sunny day at the market.';
+  const HINT = 'The full recipe is on the slides.';
+  const SHARED = `${POST_URL}?img_index=3&igsh=abc#top`;
+
+  const failureOf = async (caption: string, body: Record<string, unknown>) => {
+    const setupResult = setup(page(instagramPage(caption), POST_URL));
+    await setupResult.handler(post(body));
+    return { ...setupResult, args: argsOf(setupResult.calls, 'recipes_record_failure') };
+  };
+
+  it.each([
+    ['an offer by message', BY_MESSAGE, POST_URL, 'recipe-by-message'],
+    ['an offer by message, several pictures', BY_MESSAGE, SHARED, 'recipe-by-message'],
+    ['no recipe', NOTHING, POST_URL, 'no-recipe'],
+    ['no recipe, several pictures', NOTHING, SHARED, 'recipe-in-images'],
+    ['a recipe that cannot be read', HINT, POST_URL, 'recipe-not-parsed'],
+    ['a recipe that cannot be read, several pictures', HINT, SHARED, 'recipe-in-images'],
+  ])('%s gives its reason, caption, and one address', async (_name, caption, url, reason) => {
+    const { args, fetchedUrls } = await failureOf(caption, { url });
+    expect(fetchedUrls).toEqual([POST_URL]);
+    expect(args).toMatchObject({ url: POST_URL, reason, caption });
+  });
+
+  it('says why in the To fix summary', async () => {
+    const { args } = await failureOf(NOTHING, { url: SHARED });
+    expect(args?.summary).toBe('The recipe may be in the pictures. Open the post to copy it in.');
+  });
+
+  it.each([
+    ['copied text that mentions a recipe', BY_MESSAGE, HINT, 'recipe-by-message'],
+    ['copied text that offers it by message', NOTHING, BY_MESSAGE, 'recipe-by-message'],
+    ['copied text with the link only', HINT, '', 'recipe-in-images'],
+  ])('keeps the better reason with %s', async (_name, caption, text, reason) => {
+    const { args } = await failureOf(caption, { url: SHARED, text: `${text}\n${POST_URL}` });
+    expect(args?.reason).toBe(reason);
+  });
+
+  it('is read as a post when the link has a very long query', async () => {
+    const { args, fetchedUrls } = await failureOf(NOTHING, {
+      url: `${POST_URL}?utm=${'x'.repeat(600)}`,
+    });
+    expect(fetchedUrls).toEqual([POST_URL]);
+    expect(args?.url).toBe(POST_URL);
+  });
+
+  it('cleans and cuts the caption', async () => {
+    const { args } = await failureOf(`A\u202e day ${'x'.repeat(6000)}`, { url: POST_URL });
+    const caption = args?.caption as string;
+    expect(caption.startsWith('A day x')).toBe(true);
+    expect(caption.length).toBeLessThanOrEqual(5000);
+  });
+
+  it('keeps the reason for a sign-in wall, with no caption, on a post with pictures', async () => {
+    const { handler, calls } = setup(page(LOGIN_PAGE, 'https://www.instagram.com/accounts/login/'));
+    await handler(post({ url: SHARED }));
+    expect(argsOf(calls, 'recipes_record_failure')).toMatchObject({
+      url: POST_URL,
+      reason: 'login-wall',
+    });
+    expect(argsOf(calls, 'recipes_record_failure')).not.toHaveProperty('caption');
+  });
+
+  it.each([
+    ['the database takes no caption yet', 'PGRST202', 200, 2],
+    ['another database error', '42501', 500, 1],
+  ])('when %s', async (_name, code, status, attempts) => {
+    const { calls } = setup(page(LOGIN_PAGE));
+    const handler = createRecipesHandler({
+      rpc: async (fn, args) => {
+        calls.push({ fn, args });
+        if (fn === 'recipes_record_failure' && 'caption' in args) return { ok: false, code };
+        return DEFAULT_ANSWERS[fn];
+      },
+      fetchPage: async () => page(instagramPage(NOTHING), POST_URL),
+      logError: () => {},
+    });
+    const response = await handler(post({ url: POST_URL }));
+    expect(response.status).toBe(status);
+    expect(fnsOf(calls).filter((fn) => fn === 'recipes_record_failure')).toHaveLength(attempts);
+  });
+});
+
+describe('an Instagram share link', () => {
+  const SHARE = 'https://www.instagram.com/share/p/ZyXwV98765';
+
+  it('is followed to its post by the page fetch', async () => {
+    const { handler, calls, fetchedUrls } = setup(page(instagramPage(CAPTION), POST_URL));
+    await handler(post({ url: SHARE }));
+    expect(fetchedUrls).toEqual([SHARE, POST_URL]);
+    expect(argsOf(calls, 'recipes_save_recipe')).toMatchObject({
+      recipe: { source_url: POST_URL },
+    });
+  });
+
+  const LOGIN = 'https://www.instagram.com/accounts/login/';
+
+  it('reads the post a sign-in page names in next', async () => {
+    const next = `${LOGIN}?next=%2Fp%2FAbCdE12345%2F`;
+    const { handler, calls, fetchedUrls } = setup((url) =>
+      url === SHARE ? page(LOGIN_PAGE, next) : page(LOGIN_PAGE, LOGIN),
+    );
+    await handler(post({ url: SHARE }));
+    expect(fetchedUrls).toEqual([SHARE, POST_URL]);
+    expect(argsOf(calls, 'recipes_record_failure')).toMatchObject({
+      url: POST_URL,
+      reason: 'login-wall',
+    });
+  });
+
+  it('gives a sign-in wall when the sign-in page names no post', async () => {
+    const { handler, calls } = setup(page(LOGIN_PAGE, LOGIN));
+    await handler(post({ url: SHARE }));
+    expect(argsOf(calls, 'recipes_record_failure')).toMatchObject({
+      url: SHARE,
+      reason: 'login-wall',
+      summary: 'Instagram asked for a sign-in, so the caption could not be read.',
+    });
+  });
+
+  it('answers already saved when the database keeps the saved post', async () => {
+    const { handler } = setup(page(instagramPage(CAPTION), POST_URL), {
+      recipes_save_recipe: { ok: true, data: { id: RECIPE_ID, title: 'Soup', already: true } },
+    });
+    expect((await read(await handler(post({ url: SHARE })))).result).toBe('already_saved');
+  });
+
+  it('stays as it is when it leads to no post', async () => {
+    const { handler, calls } = setup(page(PLAIN_PAGE, SHARE));
+    await handler(post({ url: SHARE }));
+    expect(argsOf(calls, 'recipes_record_failure')).toMatchObject({
+      url: SHARE,
+      reason: 'no-recipe',
+    });
+  });
+});

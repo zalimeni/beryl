@@ -25,13 +25,18 @@
 // kept. It is never logged and never put in an error.
 
 import { buildCatalogIndex, type CatalogEntry } from '../ingredients/match';
+import { captionForDetail } from '../recipe-import/caption-detail';
 import type { FetchResult } from '../recipe-import/fetch-page';
 import { detectPartialRecipe } from '../recipe-import/detect-partial';
 import { extractRecipeFromHtml } from '../recipe-import/extract';
 import { captionFromInstagramHtml, captionToRecipe } from '../recipe-import/instagram-caption';
 import {
+  instagramPostOf,
   instagramPostUrlVariants,
+  isInstagramShareLink,
   parseInstagramPostUrl,
+  recipeMayBeInImages,
+  shareLanding,
   type InstagramPostLink,
 } from '../recipe-import/instagram-export';
 import { bearerToken, hashDeviceToken } from '../groceries/token';
@@ -134,6 +139,8 @@ const SQLSTATE = {
   rateLimited: '53400',
   /** A recipe or failure outside the SQL limits. */
   outsideLimits: '22023',
+  /** PostgREST: no function with these argument names. */
+  noSuchFunction: 'PGRST202',
 } as const;
 
 const JSON_HEADERS = {
@@ -343,11 +350,20 @@ type Reading =
        */
       readonly source: () => string;
     }
-  | { readonly kind: 'none'; readonly reason: RecipesFailReason };
+  | {
+      readonly kind: 'none';
+      readonly reason: RecipesFailReason;
+      /** The caption of an Instagram post that was read and gave no recipe. */
+      readonly caption?: string;
+    };
 
 function fetchReason(fetched: FetchResult & { ok: false }): RecipesFailReason {
   const { failure } = fetched;
   return failure.kind === 'http-error' ? `http-${failure.status}` : failure.kind;
+}
+
+function none(reason: RecipesFailReason): Reading & { kind: 'none' } {
+  return { kind: 'none', reason };
 }
 
 /** Read a recipe from clipboard text, with the shared link as its source. */
@@ -357,10 +373,10 @@ function fromText(
   sourceName: string | null,
   otherwise: RecipesFailReason,
 ): Reading {
-  if (text === '') return { kind: 'none', reason: otherwise };
+  if (text === '') return none(otherwise);
   const reading = captionToRecipe(text);
   if (reading.kind !== 'recipe') {
-    return { kind: 'none', reason: reading.kind === 'failed' ? reading.reason : otherwise };
+    return none(reading.kind === 'failed' ? reading.reason : otherwise);
   }
   const { recipe } = reading;
   return {
@@ -379,6 +395,34 @@ function fromText(
   };
 }
 
+/** What the post page gave: a recipe, or why not, with the caption when there is one. */
+async function readPost(link: InstagramPostLink, deps: RecipesDeps) {
+  const fetched = await deps.fetchPage(link.url);
+  if (!fetched.ok) return { reading: none(fetchReason(fetched)), author: null };
+  const caption = captionFromInstagramHtml(fetched.html);
+  if (caption === null) {
+    const login = new URL(fetched.finalUrl).pathname.startsWith('/accounts/login');
+    return { reading: none(login ? 'login-wall' : 'no-caption'), author: null };
+  }
+  const source = instagramSource(caption.author);
+  const reading = fromText(caption.text, link.url, source, 'no-recipe');
+  return {
+    reading: reading.kind === 'recipe' ? reading : { ...reading, caption: caption.text },
+    author: caption.author,
+  };
+}
+
+/**
+ * Why neither the caption nor the copied text gave a recipe. An offer by
+ * message wins. Then the post's own caption, when it was read. Then the text.
+ */
+function postReason(post: Reading & { kind: 'none' }, text: RecipesFailReason): RecipesFailReason {
+  if (post.reason === 'recipe-by-message' || text === 'recipe-by-message') {
+    return 'recipe-by-message';
+  }
+  return post.caption === undefined ? text : post.reason;
+}
+
 /**
  * The text is read only when it belongs to this post: the Shortcut sent it
  * as the shared input, or it has the post's own link. Clipboard text with
@@ -389,30 +433,19 @@ async function readInstagram(
   request: RecipesRequest,
   deps: RecipesDeps,
 ): Promise<Reading> {
+  const { reading: post, author } = await readPost(link, deps);
+  if (post.kind === 'recipe') return post;
   const { text } = request;
-  const fetched = await deps.fetchPage(link.url);
-  let reason: RecipesFailReason;
-  let author: string | null = null;
-  if (!fetched.ok) {
-    reason = fetchReason(fetched);
-  } else {
-    const caption = captionFromInstagramHtml(fetched.html);
-    if (caption === null) {
-      const login = new URL(fetched.finalUrl).pathname.startsWith('/accounts/login');
-      reason = login ? 'login-wall' : 'no-caption';
-    } else {
-      author = caption.author;
-      const reading = fromText(caption.text, link.url, instagramSource(author), 'no-recipe');
-      if (reading.kind === 'recipe') return reading;
-      reason = reading.reason;
-    }
-  }
+  let reason = post.reason;
   // The post could not be read, or held no recipe: try the text, but only
   // when it belongs to this post.
-  if (request.textSource !== 'share' && !textHasPostLink(text, link)) {
-    return { kind: 'none', reason };
+  if (request.textSource === 'share' || textHasPostLink(text, link)) {
+    const copied = fromText(text, link.url, instagramSource(author), post.reason);
+    if (copied.kind === 'recipe') return copied;
+    reason = postReason(post, copied.reason);
   }
-  return fromText(text, link.url, instagramSource(author), reason);
+  if (recipeMayBeInImages(reason, request.url)) reason = 'recipe-in-images';
+  return { ...post, reason };
 }
 
 function instagramSource(author: string | null): string {
@@ -451,25 +484,47 @@ function storedAddress(url: string): string {
   return parsed.href.slice(0, RECIPES_LIMITS.url);
 }
 
+/** What one To fix item is about. */
+interface Failure {
+  readonly reason: RecipesFailReason;
+  /** The Instagram post, when the link is one. */
+  readonly post: InstagramPostLink | null;
+  readonly caption?: string | undefined;
+}
+
 async function toFix(
   hash: string,
   request: RecipesRequest,
-  reason: RecipesFailReason,
-  instagram: boolean,
+  { reason, post, caption }: Failure,
   deps: RecipesDeps,
 ): Promise<Response> {
-  await call(
-    'recipes_record_failure',
-    {
-      device_token_hash: hash,
-      url: storedAddress(request.url),
-      reason,
-      summary: failureItemSummary(reason, instagram),
-      shared_text: request.text === '' ? null : request.text.slice(0, RECIPES_LIMITS.storedText),
-    },
-    deps,
-  );
+  const args = {
+    device_token_hash: hash,
+    url: post?.url ?? storedAddress(request.url),
+    reason,
+    summary: failureItemSummary(reason, post !== null),
+    shared_text: request.text === '' ? null : request.text.slice(0, RECIPES_LIMITS.storedText),
+  };
+  await recordFailure(args, caption === undefined ? '' : captionForDetail(caption), deps);
   return json(200, { ok: true, result: 'to_fix', summary: TO_FIX_SUMMARY });
+}
+
+/**
+ * The function and its migration do not go live at the same moment. A
+ * database that does not take a caption yet still gets the item, without it.
+ */
+async function recordFailure(
+  args: Record<string, unknown>,
+  caption: string,
+  deps: RecipesDeps,
+): Promise<void> {
+  const fn = 'recipes_record_failure';
+  if (caption !== '') {
+    const result = await deps.rpc(fn, { ...args, caption });
+    if (result.ok) return;
+    if (result.code !== SQLSTATE.noSuchFunction) rpcFailure(fn, result.code, deps);
+  }
+  await call(fn, args, deps);
 }
 
 /**
@@ -654,14 +709,32 @@ function sourceAddress(address: string): string | null {
   }
 }
 
+/**
+ * The post behind an Instagram `/share/...` link, found by the guarded fetch,
+ * which follows its redirect. No post when the link is of another kind, or
+ * does not lead to one. `loginWall` when it ends on a sign-in page that names
+ * no post.
+ */
+async function followShareLink(
+  url: string,
+  deps: RecipesDeps,
+): Promise<{ link: InstagramPostLink | null; url: string; loginWall?: boolean }> {
+  if (!isInstagramShareLink(url)) return { link: null, url };
+  const fetched = await deps.fetchPage(url);
+  if (!fetched.ok) return { link: null, url };
+  const landing = shareLanding(fetched.finalUrl);
+  if (landing.kind === 'post') return { link: landing.post, url: landing.url };
+  return { link: null, url, loginWall: landing.kind === 'login-wall' };
+}
+
 async function saveShared(
   hash: string,
   request: RecipesRequest,
   deps: RecipesDeps,
 ): Promise<Response> {
-  const link = parseInstagramPostUrl(request.url);
+  const shared = instagramPostOf(request.url);
   const variants =
-    link === null ? sourceUrlVariants([request.url]) : instagramPostUrlVariants(link);
+    shared === null ? sourceUrlVariants([request.url]) : instagramPostUrlVariants(shared);
 
   // Token, role, and rate limit, before any page is fetched.
   const begun = await call(
@@ -675,15 +748,26 @@ async function saveShared(
       deps.logError('recipes begin returned an unexpected shape', {});
       throw new RequestError('server_error');
     }
-    return shareOfSaved(hash, request, link, variants, existing, deps);
+    return shareOfSaved(hash, request, shared, variants, existing, deps);
   }
 
+  const followed =
+    shared === null ? await followShareLink(request.url, deps) : { link: shared, url: request.url };
+  const { link, url } = followed;
+  if ('loginWall' in followed && followed.loginWall) {
+    return toFix(hash, request, { reason: 'login-wall', post: null }, deps);
+  }
   const reading =
-    link === null ? await readPage(request.url, deps) : await readInstagram(link, request, deps);
-  if (reading.kind === 'none') return toFix(hash, request, reading.reason, link !== null, deps);
+    link === null
+      ? await readPage(request.url, deps)
+      : await readInstagram(link, { ...request, url }, deps);
+  if (reading.kind === 'none') {
+    return toFix(hash, request, { ...reading, post: link }, deps);
+  }
+  const invalid: Failure = { reason: 'invalid-recipe', post: link };
 
   const checked = checkDraft(reading.draft);
-  if (!checked.ok) return toFix(hash, request, 'invalid-recipe', link !== null, deps);
+  if (!checked.ok) return toFix(hash, request, invalid, deps);
 
   const catalog = await call('recipes_catalog', { device_token_hash: hash }, deps);
   if (!isCatalog(catalog)) {
@@ -692,7 +776,7 @@ async function saveShared(
   }
   const rows = ingredientRows(checked.ingredientsText, buildCatalogIndex(catalog));
   if (rows.length > DRAFT_LIMITS.ingredientLines) {
-    return toFix(hash, request, 'invalid-recipe', link !== null, deps);
+    return toFix(hash, request, invalid, deps);
   }
   const result = await deps.rpc('recipes_save_recipe', {
     device_token_hash: hash,
@@ -702,7 +786,7 @@ async function saveShared(
   });
   // The database refused the recipe as outside its limits. Keep the link.
   if (!result.ok && result.code === SQLSTATE.outsideLimits) {
-    return toFix(hash, request, 'invalid-recipe', link !== null, deps);
+    return toFix(hash, request, invalid, deps);
   }
   if (!result.ok) rpcFailure('recipes_save_recipe', result.code, deps);
   const saved = result.data;

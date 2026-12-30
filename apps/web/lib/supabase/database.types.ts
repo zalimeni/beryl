@@ -1920,6 +1920,7 @@ export type Database = {
       };
       recipes_record_failure: {
         Args: {
+          caption?: string;
           device_token_hash: string;
           reason: string;
           shared_text?: string;

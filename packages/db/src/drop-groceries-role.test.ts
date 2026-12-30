@@ -172,7 +172,7 @@ describe('after the migration', () => {
         'recipes_ask_replace(text,uuid,text[],text)',
         'recipes_begin(text,text[])',
         'recipes_catalog(text)',
-        'recipes_record_failure(text,text,text,text,text)',
+        'recipes_record_failure(text,text,text,text,text,text)',
         'recipes_record_import(text,uuid)',
         'recipes_replace_recipe(text,uuid,text[],jsonb,jsonb,text,text)',
         'recipes_save_recipe(text,jsonb,jsonb,boolean)',
