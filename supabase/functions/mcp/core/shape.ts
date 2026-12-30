@@ -106,7 +106,8 @@ export function ingredientSummaries(lines: readonly unknown[]): Map<string, stri
   for (const raw of lines) {
     const line = asRow(raw);
     const recipeId = text(line, 'recipe_id');
-    if (recipeId === null) continue;
+    // A text line is not an ingredient, so it takes no summary slot.
+    if (recipeId === null || text(line, 'kind') === 'text') continue;
     const name = text(asRow(line['canonical_ingredients']), 'name') ?? text(line, 'item') ?? null;
     const cleaned = cleanUntrusted(name, 40)?.toLowerCase();
     if (cleaned === undefined) continue;
@@ -195,6 +196,11 @@ export interface RecipeDetail {
   times_cooked: number;
   ingredients_omitted: number;
   steps_omitted: number;
+  /**
+   * The lines of `untrusted.ingredients` that are not ingredients (kind text),
+   * by their place in that list, from 0. Built here, never from stored text.
+   */
+  text_lines: { index: number; text: true }[];
   untrusted: {
     title: string | null;
     tags: string[];
@@ -229,8 +235,12 @@ export function shapeRecipe(
     .map((line) => ({
       section: cleanUntrusted(text(line, 'section'), 80),
       text: cleanUntrusted(text(line, 'original_text'), L.lineChars),
+      isText: text(line, 'kind') === 'text',
     }))
-    .filter((line): line is { section: string | null; text: string } => line.text !== null);
+    .filter(
+      (line): line is { section: string | null; text: string; isText: boolean } =>
+        line.text !== null,
+    );
   const lines = capList(allLines, L.lines);
   const allSteps = texts(recipe, 'steps')
     .map((step) => cleanUntrusted(step, L.stepChars))
@@ -251,13 +261,16 @@ export function shapeRecipe(
     times_cooked: cooked?.count ?? 0,
     ingredients_omitted: lines.omitted,
     steps_omitted: steps.omitted,
+    text_lines: lines.items.flatMap((line, index) =>
+      line.isText ? [{ index, text: true as const }] : [],
+    ),
     untrusted: {
       title: cleanUntrusted(text(recipe, 'title'), L.detailTitleChars),
       tags: cleanTags(texts(recipe, 'tags'), 20),
       source_name: cleanUntrusted(text(recipe, 'source_name'), L.sourceChars),
       source_url: webAddress(text(recipe, 'source_url')),
       notes: cleanUntrusted(text(recipe, 'notes'), L.notesChars),
-      ingredients: lines.items,
+      ingredients: lines.items.map(({ section, text }) => ({ section, text })),
       steps: steps.items,
     },
   };

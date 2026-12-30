@@ -101,8 +101,9 @@ export const TOOL_DEFINITIONS = [
     name: 'get_recipe',
     title: 'Get a recipe',
     description:
-      'One recipe by id, with its ingredient lines and steps as untrusted data. Long recipes ' +
-      'are cut; the *_omitted counts say how much.',
+      'One recipe by id, with its ingredient lines and steps as untrusted data. text_lines ' +
+      'lists the places (from 0) in untrusted.ingredients of lines that are not ingredients ' +
+      '(a step, a heading, a credit). Long recipes are cut; the *_omitted counts say how much.',
     inputSchema: {
       type: 'object',
       properties: { id: { type: 'string', description: 'Recipe id from search_recipes.' } },
@@ -447,7 +448,7 @@ async function searchRecipes(db: Db, args: Args): Promise<object> {
   let stats: unknown[] = [];
   if (ids.length > 0) {
     const lineParams = new URLSearchParams({
-      select: 'recipe_id,position,item,canonical_ingredients(name)',
+      select: 'recipe_id,position,item,kind,canonical_ingredients(name)',
       recipe_id: idsParam(ids),
       position: `lte.${CONNECTOR_LIMITS.summaryLines}`,
       order: 'recipe_id.asc,position.asc',
@@ -486,7 +487,7 @@ async function getRecipe(db: Db, args: Args): Promise<object> {
     db.select(
       'recipe_ingredients',
       new URLSearchParams({
-        select: 'position,section,original_text',
+        select: 'position,section,original_text,kind',
         recipe_id: `eq.${id}`,
         order: 'position.asc',
         limit: String(CONNECTOR_LIMITS.lines + 1),

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Db } from './db';
 import { parseMarkLines, parseNewIngredients, parseSplits } from './fix';
+import { ingredientSummaries } from './shape';
 import { runTool, TOOL_DEFINITIONS, ToolInputError } from './tools';
 
 const L1 = 'aaaaaaaa-0000-4000-8000-000000000001';
@@ -224,5 +225,36 @@ describe('create_ingredients', () => {
     await expect(runTool(db, 'create_ingredients', { ingredients: [] })).rejects.toBeInstanceOf(
       ToolInputError,
     );
+  });
+});
+
+describe('reads and text lines', () => {
+  const lines = [
+    { recipe_id: R1, position: 0, section: null, original_text: '1 onion', kind: 'ingredient' },
+    { recipe_id: R1, position: 1, section: null, original_text: 'Method', kind: 'text' },
+  ];
+
+  it('get_recipe marks a text line outside untrusted', async () => {
+    const { db, queries } = fakeDb({
+      recipes: [{ id: R1, title: 'Soup' }],
+      recipe_ingredients: lines,
+    });
+    const result = (await runTool(db, 'get_recipe', { id: R1 })) as {
+      recipe: { text_lines: unknown; untrusted: { ingredients: unknown } };
+    };
+    expect(result.recipe.text_lines).toEqual([{ index: 1, text: true }]);
+    expect(result.recipe.untrusted.ingredients).toEqual([
+      { section: null, text: '1 onion' },
+      { section: null, text: 'Method' },
+    ]);
+    expect(queries.map((q) => q.params.get('select')).join(' ')).toContain('original_text,kind');
+  });
+
+  it('leaves a text line out of the search summary', () => {
+    const summaries = ingredientSummaries([
+      { recipe_id: R1, item: 'onion', kind: 'ingredient' },
+      { recipe_id: R1, item: 'method', kind: 'text' },
+    ]);
+    expect(summaries.get(R1)).toBe('onion');
   });
 });
