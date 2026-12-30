@@ -67,6 +67,7 @@ describe('connector_update_recipes', () => {
       {
         id: ids.soup,
         title: 'Onion soup',
+        tag_removed: false,
         old: { title: 'Soup', servings: 4 },
         new: { title: 'Onion soup', servings: null },
       },

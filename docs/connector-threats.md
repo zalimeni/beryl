@@ -86,11 +86,12 @@ Issue #535. Marked as not read only, and its description says to call it only wh
 | Risk                             | Limit                                                                                                                                                                                                                                                                            |
 | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | A recipe nobody asked for        | One recipe per call. It is To try and not reviewed, so it does not look checked. The person can delete it in the app. There is no rate limit: repeated calls can add many.                                                                                                       |
+| Saved twice                      | If the save's answer is lost, the recipe may be saved. The tool says to search for the title before trying again. Nothing stops a second call, and the address check is not atomic.                                                                                              |
 | Injected text written into Beryl | The title, lines, steps, notes, source, and tags are free text the assistant chooses, and could hold a link or an instruction. The editor's limits apply. It is stored as text, shown as text, and returned to later readers inside `untrusted`, with hidden characters removed. |
 | A bad link                       | `source_url` must be `http` or `https`. Beryl never fetches it, so it cannot reach an internal address. The recipe page shows it as a link the person may open.                                                                                                                  |
 | Overwriting a recipe             | None: the call always creates. A saved `source_url` is refused.                                                                                                                                                                                                                  |
 | Acting as someone else           | `save_recipe` is `security invoker` and runs with the person's token, so only admins and editors can save.                                                                                                                                                                       |
-| Hiding what happened             | No audit column yet (#27): a recipe added through the connector cannot be told from one typed in the editor.                                                                                                                                                                     |
+| Hiding what happened             | `edited_at` marks a recipe the connector added or changed, but not what changed. No audit log yet (#27).                                                                                                                                                                         |
 
 The new recipe also feeds search, suggestions, and, if the person adds it, the grocery list.
 
@@ -106,9 +107,16 @@ Issue #517. Marked as not read only and destructive. Each description says to ca
 | Injected text written into Beryl | Title, notes, and tags are free text the assistant chooses, held to the editor's limits, shown as text, and returned to later readers inside `untrusted`.                                                            |
 | Making it look checked           | `reviewed_at` is never touched.                                                                                                                                                                                      |
 | Acting as someone else           | `connector_update_recipes` is `security invoker`, runs with the person's token, and is executable by `authenticated` only. It grants nothing that admins and editors cannot already do to `recipes` through the API. |
-| Hiding what happened             | No audit column yet (#27).                                                                                                                                                                                           |
+| Hiding what happened             | `edited_at` marks a recipe the connector changed, but not what changed. No audit log yet (#27).                                                                                                                      |
 
 The function checks the shape of the list, the field names, and the table's constraints. The editor's length limits are applied in the Edge Function, so a member calling the function directly is held only to what a direct update of the table allows.
+
+## Ways out through written text
+
+The write tools put text the assistant chose into Beryl, and some of it can leave.
+
+- **Share links.** A [shared recipe](sharing.md) is public to anyone with its link, and the page is live: it shows the title, servings, times, ingredients, steps, notes, tags, and the source name and address. So a tool that writes notes, a title, or tags of a shared recipe changes what outsiders see at once. No tool makes a share link, and a new recipe has none until a person shares it.
+- **Private chat text.** An injection could ask Claude to put text from the chat (the plan, other recipes, what the person said) into a note, a title, or `source_url`. It leaves when a person opens that address, or through a share link. Read what Claude says it will save, addresses included.
 
 ## Who may sign in: the OAuth client
 

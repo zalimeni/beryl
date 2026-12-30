@@ -41,6 +41,14 @@ const form = (values: Partial<RecipeFormValues>) =>
   parseRecipeForm({ ...emptyValues, title: 'Soup', ...values });
 
 describe('connector create_recipe and the recipe editor', () => {
+  it('orders courses as the editor does', async () => {
+    const courses = ['component', 'side', 'main'];
+    const saved = await sent({ title: 'Soup', ingredients: ['salt'], steps: [], courses });
+    const parsed = form({ courses: courses.join(',') });
+    if (!parsed.ok || saved === null) throw new Error('refused');
+    expect(saved.recipe['courses']).toEqual(parsed.data.courses);
+  });
+
   it('reads the lines, steps, tags, and courses the same way', async () => {
     const ingredients = [
       'Sauce:',

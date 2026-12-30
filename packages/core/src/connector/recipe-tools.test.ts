@@ -48,9 +48,8 @@ describe('create_recipe', () => {
       { appUrl: APP },
     );
     expect(calls).toHaveLength(1);
-    expect(calls[0]!.fn).toBe('save_recipe');
+    expect(calls[0]!.fn).toBe('connector_create_recipe');
     expect(calls[0]!.args['recipe']).toEqual({
-      id: null,
       title: 'Onion soup',
       source_name: null,
       source_url: null,
@@ -63,7 +62,6 @@ describe('create_recipe', () => {
       status: 'to_try',
       tags: ['french'],
       courses: ['main', 'side'],
-      reviewed: false,
       exclude_from_fixtures: false,
     });
     expect(calls[0]!.args['ingredients']).toMatchObject([
@@ -123,6 +121,7 @@ describe('create_recipe', () => {
     ['https://recipes.example/soup', 'https://recipes.example/soup/'],
     ['https://recipes.example/soup/#method', 'https://recipes.example/soup'],
     ['https://www.instagram.com/reel/AbC123/?igsh=x', 'https://www.instagram.com/p/AbC123/'],
+    ['https://www.instagram.com/p/AbC123/?igsh=b', 'https://www.instagram.com/p/AbC123/'],
   ])('refuses %s when %s is saved, and saves nothing', async (given, saved) => {
     const { db, calls, queries } = fakeDb({
       recipes: [{ id: NEW_ID, title: 'Saved before' }],
@@ -150,7 +149,65 @@ describe('create_recipe', () => {
   it('never fetches the address: the only I/O is the database', async () => {
     const { db, calls } = fakeDb({});
     await runTool(db, 'create_recipe', { ...soup, source_url: 'http://10.0.0.1/admin' });
-    expect(calls.map((c) => c.fn)).toEqual(['save_recipe']);
+    expect(calls.map((c) => c.fn)).toEqual(['connector_create_recipe']);
+  });
+
+  it('stores one form of an Instagram post, which another share of it finds', async () => {
+    const first = fakeDb();
+    await runTool(first.db, 'create_recipe', {
+      ...soup,
+      source_url: 'https://instagram.com/p/AbC123/?igsh=a',
+    });
+    const stored = (first.calls[0]!.args['recipe'] as { source_url: string }).source_url;
+    expect(stored).toBe('https://www.instagram.com/p/AbC123/');
+    const second = fakeDb();
+    await runTool(second.db, 'create_recipe', {
+      ...soup,
+      source_url: 'https://www.instagram.com/p/AbC123/?igsh=b',
+    });
+    expect(second.queries[0]!.params.get('source_url')).toContain(`"${stored}"`);
+  });
+
+  it.each([
+    ['a refusal', new DbError(400, '23514'), /database request failed/],
+    ['a timeout', new DOMException('timed out', 'TimeoutError'), /may have saved this recipe/],
+    ['a gateway error', new DbError(504, null), /may have saved this recipe/],
+  ])('after %s from the save, says what is known', async (_name, error, message) => {
+    const db: Db = {
+      select: async () => [],
+      rpc: async () => {
+        throw error;
+      },
+    };
+    await expect(runTool(db, 'create_recipe', soup)).rejects.toThrow(message);
+  });
+
+  it('caps each ingredient line', async () => {
+    const { db } = fakeDb();
+    await expect(
+      runTool(db, 'create_recipe', { ...soup, ingredients: ['a'.repeat(301)] }),
+    ).rejects.toThrow(/300 characters/);
+  });
+
+  it('strips hidden characters, and keeps emoji joiners and flags', async () => {
+    const { db, calls } = fakeDb();
+    const family = '\u{1F468}\u200D\u{1F373}';
+    const flag = '\u{1F3F4}\u{E0067}\u{E0062}\u{E0073}\u{E0063}\u{E0074}\u{E007F}';
+    const result = await runTool(db, 'create_recipe', {
+      title: `So\u200bup\u202e ${family} ${flag}`,
+      ingredients: ['1 on\u2066ion\u200d'],
+      steps: ['Bo\ufeffil\u{E0041}.'],
+      notes: 'a\u200fb',
+      tags: ['we\u200bek'],
+    });
+    expect(calls[0]!.args['recipe']).toMatchObject({
+      title: `Soup ${family} ${flag}`,
+      steps: ['Boil.'],
+      notes: 'ab',
+      tags: ['week'],
+    });
+    expect(calls[0]!.args['ingredients']).toMatchObject([{ original_text: '1 onion' }]);
+    expect(result).toMatchObject({ untrusted: { tags: ['week'] } });
   });
 
   it.each([
@@ -306,6 +363,49 @@ describe('retitle_recipes', () => {
     expect(result).toMatchObject({
       recipes: [{ untrusted: { old: { title: 'bad' }, new: { title: 'Good' } } }],
     });
+  });
+
+  it('takes one tag off each recipe in the same call, and says where it was', async () => {
+    const { db, calls } = fakeDb({}, [
+      {
+        id: R1,
+        title: 'Good',
+        tag_removed: true,
+        old: { title: 'bad', tags: ['bad title', 'soup'] },
+        new: { title: 'Good', tags: ['soup'] },
+      },
+      {
+        id: R2,
+        title: 'Better',
+        tag_removed: false,
+        old: { title: 'x' },
+        new: { title: 'Better' },
+      },
+    ]);
+    const result = await runTool(db, 'retitle_recipes', {
+      remove_tag: ' Bad  Title ',
+      titles: [
+        { id: R1, title: 'Good' },
+        { id: R2, title: 'Better' },
+      ],
+    });
+    expect(calls[0]!.args['changes']).toEqual([
+      { id: R1, title: 'Good', remove_tag: 'bad title' },
+      { id: R2, title: 'Better', remove_tag: 'bad title' },
+    ]);
+    expect(result).toMatchObject({
+      recipes: [
+        { tag_removed: true, untrusted: { old: { tags: ['bad title', 'soup'] } } },
+        { tag_removed: false },
+      ],
+    });
+  });
+
+  it('refuses a remove_tag that is not a tag', async () => {
+    const { db } = fakeDb();
+    await expect(
+      runTool(db, 'retitle_recipes', { remove_tag: 'a,b', titles: [{ id: R1, title: 'x' }] }),
+    ).rejects.toThrow(/remove_tag/);
   });
 
   it.each([

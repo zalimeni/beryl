@@ -4,10 +4,12 @@
 // same limits, tag rules, and course rule. A parity test compares the two.
 
 import { normalizeTag, TAG_LIMITS } from '../paprika/tags';
-import { applyCourseRule, isRecipeCourse, RECIPE_COURSES } from '../recipes/courses';
+import { applyCourseRule, isRecipeCourse, RECIPE_COURSES, sortCourses } from '../recipes/courses';
 import type { RecipeCourse } from '../recipes/courses';
 import { RECIPE_LIMITS } from '../recipes/limits';
+import { parseInstagramPostUrl } from '../recipe-import/instagram-export';
 import { splitSteps } from '../recipe-import/split-steps';
+import { EDIT_LIMITS } from './fix';
 
 /** A recipe tool's input is wrong. The message is shown to the assistant. */
 export class RecipeInputError extends Error {
@@ -33,11 +35,29 @@ function checkKeys(args: Args, allowed: readonly string[]): void {
   }
 }
 
+// Characters that change the direction of text or take no width, so what a
+// person sees differs from what is stored.
+const HIDDEN =
+  /[\u00AD\u061C\u180E\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF\u{E0000}-\u{E007F}]/gu;
+// The sequences that need such a character: a zero-width joiner between two
+// emoji, and the tag characters of a subdivision flag. These are kept.
+const EMOJI =
+  /((?<=\p{Extended_Pictographic}[\uFE0F\p{Emoji_Modifier}]*)\u200D(?=\p{Extended_Pictographic})|\u{1F3F4}[\u{E0020}-\u{E007E}]+\u{E007F})/u;
+
+/** The text without hidden characters. */
+export function stripHidden(text: string): string {
+  // Splitting on a capture group puts the kept sequences at the odd places.
+  return text
+    .split(new RegExp(EMOJI, 'gu'))
+    .map((part, i) => (i % 2 === 1 ? part : part.replace(HIDDEN, '')))
+    .join('');
+}
+
 /** One line of text, trimmed, or null when not given or blank. */
 function oneLine(value: unknown, what: string, max: number): string | null {
   if (value === undefined || value === null) return null;
   if (typeof value !== 'string') throw new RecipeInputError(`${what} must be text`);
-  const text = value.trim();
+  const text = stripHidden(value).trim();
   if (text.length > max) {
     throw new RecipeInputError(`${what} must be ${max} characters or fewer`);
   }
@@ -55,7 +75,7 @@ function titleOf(value: unknown): string {
 function notesOf(value: unknown): string | null {
   if (value === undefined || value === null) return null;
   if (typeof value !== 'string') throw new RecipeInputError('notes must be text');
-  const notes = value.replace(/\r\n?/g, '\n').trim();
+  const notes = stripHidden(value).replace(/\r\n?/g, '\n').trim();
   if (notes.length > RECIPE_LIMITS.notes) {
     throw new RecipeInputError(`notes must be ${RECIPE_LIMITS.notes} characters or fewer`);
   }
@@ -81,7 +101,8 @@ function textList(value: unknown, what: string): string[] {
 /** Cleaned tags, without repeats. A tag holds no comma, as in the editor. */
 function tagsOf(value: unknown): string[] {
   const tags: string[] = [];
-  for (const raw of textList(value, 'tags')) {
+  for (const item of textList(value, 'tags')) {
+    const raw = stripHidden(item);
     if (raw.trim() === '') continue;
     const tag = normalizeTag(raw);
     if (tag === null) {
@@ -107,7 +128,8 @@ function coursesOf(value: unknown): RecipeCourse[] {
     }
     if (!courses.includes(name)) courses.push(name);
   }
-  return courses;
+  // The editor's standard order.
+  return sortCourses(courses);
 }
 
 /** The course rule, then the tag limit, in the editor's order. */
@@ -141,8 +163,13 @@ export interface NewRecipe {
 function ingredientsTextOf(value: unknown): string {
   const lines: string[] = [];
   for (const raw of textList(value, 'ingredients')) {
-    const line = raw.trim();
+    const line = stripHidden(raw).trim();
     if (line === '') continue;
+    if ([...line].length > EDIT_LIMITS.partChars) {
+      throw new RecipeInputError(
+        `each ingredient line must be ${EDIT_LIMITS.partChars} characters or fewer`,
+      );
+    }
     if (CONTROL.test(line.replace(/\t/g, ' '))) {
       throw new RecipeInputError('each ingredient must be one line of plain text');
     }
@@ -163,7 +190,7 @@ function ingredientsTextOf(value: unknown): string {
 /** One step per item: a line break inside a step becomes a space. */
 function stepsOf(value: unknown): string[] {
   const text = textList(value, 'steps')
-    .map((step) => step.replace(/\s+/g, ' ').trim())
+    .map((step) => stripHidden(step).replace(/\s+/g, ' ').trim())
     .filter((step) => step !== '')
     .join('\n');
   if (text.length > RECIPE_LIMITS.stepsText) {
@@ -173,7 +200,19 @@ function stepsOf(value: unknown): string[] {
   return splitSteps(text);
 }
 
-/** The address as the editor stores it: trimmed, http or https. */
+/** The post an address points to, whatever its query. */
+function instagramPost(address: string) {
+  const bare = new URL(address);
+  bare.search = '';
+  bare.hash = '';
+  return parseInstagramPostUrl(bare.href);
+}
+
+/**
+ * The address to store: trimmed, http or https. An Instagram post is kept in
+ * its one form, without the query ("?igsh=..."), so a later share or import
+ * finds it.
+ */
 function sourceUrlOf(value: unknown): string | null {
   const address = oneLine(value, 'source_url', RECIPE_LIMITS.sourceUrl);
   if (address === null) return null;
@@ -186,7 +225,7 @@ function sourceUrlOf(value: unknown): string | null {
   if (protocol !== 'http:' && protocol !== 'https:') {
     throw new RecipeInputError('source_url must be a full http:// or https:// address');
   }
-  return address;
+  return instagramPost(address)?.url ?? address;
 }
 
 export const CREATE_FIELDS = [
@@ -267,6 +306,8 @@ export interface RecipeChange {
   servings?: number | null;
   active_minutes?: number | null;
   unattended_minutes?: number | null;
+  /** Drop this one tag, if the recipe has it. */
+  remove_tag?: string;
 }
 
 function recipeIdOf(value: unknown): string {
@@ -308,20 +349,33 @@ export function parseRecipeUpdate(args: Args): RecipeChange {
   return change;
 }
 
-/** Check the arguments of `retitle_recipes`: up to fifty titles, each recipe once. */
+/**
+ * Check the arguments of `retitle_recipes`: up to fifty titles, each recipe
+ * once, and optionally one tag to drop from all of them.
+ */
 export function parseRetitles(args: Args): RecipeChange[] {
-  checkKeys(args, ['titles']);
+  checkKeys(args, ['titles', 'remove_tag']);
+  const rawTag = args['remove_tag'];
+  let removeTag: string | null = null;
+  if (rawTag !== undefined && rawTag !== null && rawTag !== '') {
+    removeTag = typeof rawTag === 'string' ? normalizeTag(rawTag) : null;
+    if (removeTag === null) throw new RecipeInputError('remove_tag is not a valid tag');
+  }
   const list = args['titles'];
   if (!Array.isArray(list) || list.length === 0 || list.length > RETITLE_MAX) {
     throw new RecipeInputError(`titles must be a list of 1 to ${RETITLE_MAX}`);
   }
-  const changes = list.map((raw: unknown) => {
+  const changes = list.map((raw: unknown): RecipeChange => {
     if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
       throw new RecipeInputError('each title must be an object with id and title');
     }
     const one = raw as Args;
     checkKeys(one, ['id', 'title']);
-    return { id: recipeIdOf(one['id']), title: titleOf(one['title']) };
+    return {
+      id: recipeIdOf(one['id']),
+      title: titleOf(one['title']),
+      ...(removeTag === null ? {} : { remove_tag: removeTag }),
+    };
   });
   if (new Set(changes.map((change) => change.id)).size !== changes.length) {
     throw new RecipeInputError('each recipe may appear once');

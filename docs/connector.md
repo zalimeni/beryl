@@ -97,12 +97,14 @@ The same chat can clear what `fix_lines` cannot. Each tool is one SQL function t
 
 ### Add a recipe (`create_recipe`)
 
-Issue #535. One recipe per call, saved by `save_recipe` as the signed-in member, the same function the editor uses.
+Issue #535. One recipe per call, saved by `connector_create_recipe` as the signed-in member: it calls `save_recipe`, the same function the editor uses, and sets `edited_at`, in one transaction.
 
 - **Input.** `title` (required), `ingredients` (one line per item, and an item that ends with a colon starts a section, as in the editor), and `steps` (one per item; a line break inside one becomes a space). At least one ingredient line or step. Optional: `servings`, `active_minutes`, `unattended_minutes`, `source_name`, `source_url`, `notes`, `tags`, `courses`. Unknown fields are refused. There is no field for status, review, role, or a picture.
+- **Lines and hidden characters.** An ingredient line holds 300 characters at most. Characters that change the direction of text or take no width are removed from every field, except the joiner inside an emoji and the tags of a flag emoji. An Instagram post address is stored in its one form, without the query.
+- **No answer.** If the save times out or the answer is lost, the recipe may have been saved. The tool says so, and asks Claude to search for the title before it tries again. A second call without a `source_url` would add a second copy.
 - **Rules.** The limits are the editor's (`packages/core/src/recipes/limits.ts`, which the editor's form checks use too). Lines are read by the current parser and matched against the whole catalog. Tags are cleaned, and a tag that names a course becomes that course. `connector-recipe-parity.test.ts` compares the tool with the editor.
 - **Saved as** To try, not reviewed, role `either`.
-- **Same page.** With `source_url`, the tool first looks for a recipe saved from that page, with the web app's address rule (`packages/core/src/recipes/source-url.ts`: with and without a fragment and a trailing slash), and, for an Instagram post, its `/p/`, `/reel/`, and `/tv/` forms. If there is one, nothing is added and the result names it (title inside `untrusted`). The check is not atomic: two calls at once could both save.
+- **Same page.** With `source_url`, the tool first looks for a recipe saved from that page, with the web app's address rule (`packages/core/src/recipes/source-url.ts`: with and without a fragment and a trailing slash), and, for an Instagram post, its `/p/` and `/reel/` forms. If there is one, nothing is added and the result names it (title inside `untrusted`). The check is not atomic: two calls at once could both save.
 - **No fetching.** The tool never requests `source_url` or any other address. It is stored as text.
 - **Result.** The recipe's id, a `link` when `BERYL_APP_URL` is set (else its `path`), the count of ingredient lines, how many went to To fix, and how many only have a new wording to match.
 
@@ -113,9 +115,9 @@ Issue #517. Both save through one SQL function, `connector_update_recipes(change
 - **What can change.** Title, notes, tags, courses, status (to try or keep), servings, active minutes, and unattended minutes. Ingredient lines, steps, the source, the role, and the picture cannot. Only the fields given change.
 - **Replace, not append.** `notes`, `tags`, and `courses` replace the stored value. `get_recipe` returns notes up to the editor's limit, so Claude can add to a note without losing any of it. `null` or `""` clears notes; `null` clears servings or a time; `[]` clears tags or courses.
 - **Rules.** The editor's limits, tag rules, and course rule. A tag that names a course becomes that course; when only tags are given, the recipe keeps its courses and gains that one. A parity test compares the fields with the editor.
-- **Not a review.** `reviewed_at` is never set or cleared. A person marks a recipe reviewed by saving it in the editor. So a re-import or a re-share of the same page can still replace a title or times that the connector changed on a recipe that was never reviewed, without asking.
+- **Not a review.** `reviewed_at` is never set or cleared. A person marks a recipe reviewed by saving it in the editor. A recipe that the connector added, or changed in more than its status, has `edited_at` set and counts as edited: a re-share or re-import asks before it replaces it, undoing an import keeps it, and "Re-read titles" leaves it alone.
 - **Undo.** The result holds the old and new value of each field changed. To undo, ask Claude to set the old values. Old text is shown with hidden characters removed and runs of spaces joined, so an undo restores that form. There is no other history.
-- **The bad title round.** The person tags recipes (such as `bad title`) and asks Claude to fix them. Claude finds them with `search_recipes` and `tag` (25 a page), reads one with `get_recipe` when the row is not enough, shows old and new titles, and saves with `retitle_recipes`. Titles only: the tags stay until the person removes them or asks (`update_recipe`).
+- **The bad title round.** The person tags recipes (such as `bad title`) and asks Claude to fix them. Claude finds them with `search_recipes` and `tag` (25 a page), reads one with `get_recipe` when the row is not enough, shows old and new titles, and saves with `retitle_recipes`. With `remove_tag`, the same save takes that tag off each recipe (a recipe without it is not an error), and the result says `tag_removed` with the old and new tags.
 
 ### Connector status (last use)
 

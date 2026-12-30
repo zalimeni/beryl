@@ -52,6 +52,18 @@ import {
 import { CONNECTOR_LIMITS, shapeRecipe, shapeSearchRows, shapeWeek } from './shape.ts';
 import { cleanUntrusted, UNTRUSTED_NOTE } from './untrusted.ts';
 
+/** A save whose answer never arrived, so it may have happened. */
+export class SaveUnknownError extends Error {
+  constructor(cause: unknown) {
+    super(
+      'Beryl may have saved this recipe. Look for its title with search_recipes before you ' +
+        'try again.',
+      { cause },
+    );
+    this.name = 'SaveUnknownError';
+  }
+}
+
 /** A tool argument is missing or wrong. The message is shown to the assistant. */
 export class ToolInputError extends Error {
   constructor(message: string) {
@@ -437,7 +449,8 @@ export const TOOL_DEFINITIONS = [
       ASKED_ONLY +
       ' For recipes the person tagged (such as "bad title"), find them with search_recipes and ' +
       'its tag filter, following next_cursor, and read one with get_recipe when its title and ' +
-      'ingredients are not enough. Only titles change; tags stay. The result shows the old and ' +
+      'ingredients are not enough. Pass remove_tag to take that tag off each of them in the ' +
+      'same save; other tags stay. The result shows the old and ' +
       'new titles; to undo, send the old ones. It never marks a recipe reviewed.',
     inputSchema: {
       type: 'object',
@@ -455,6 +468,11 @@ export const TOOL_DEFINITIONS = [
             required: ['id', 'title'],
             additionalProperties: false,
           },
+        },
+        remove_tag: {
+          type: 'string',
+          maxLength: 40,
+          description: 'One tag to take off every recipe in titles, such as "bad title".',
         },
       },
       required: ['titles'],
@@ -1151,12 +1169,17 @@ async function wholeCatalog(db: Db): Promise<CatalogEntry[]> {
 const MAX_SAVED_MATCHES = 5;
 
 /** Saved recipes from the same page, by the app's rule for addresses. */
-async function savedFrom(db: Db, address: string): Promise<{ id: string; title: string }[]> {
+async function savedFrom(
+  db: Db,
+  address: string,
+  given: string,
+): Promise<{ id: string; title: string }[]> {
   const post = parseInstagramPostUrl(address);
   const addresses = [
     ...new Set([
       address,
-      ...sourceUrlVariants([address]),
+      given,
+      ...sourceUrlVariants([address, given]),
       ...(post === null ? [] : instagramPostUrlVariants(post)),
     ]),
   ];
@@ -1179,7 +1202,7 @@ async function savedFrom(db: Db, address: string): Promise<{ id: string; title: 
 async function createRecipe(db: Db, args: Args, context: ToolContext): Promise<object> {
   const input = checked(() => parseNewRecipe(args));
   if (input.sourceUrl !== null) {
-    const saved = await savedFrom(db, input.sourceUrl);
+    const saved = await savedFrom(db, input.sourceUrl, String(args['source_url']).trim());
     if (saved.length > 0) {
       return {
         created: false,
@@ -1193,27 +1216,32 @@ async function createRecipe(db: Db, args: Args, context: ToolContext): Promise<o
     }
   }
   const rows = ingredientRows(input.ingredientsText, buildCatalogIndex(await wholeCatalog(db)));
-  const id = await db.rpc('save_recipe', {
-    recipe: {
-      id: null,
-      title: input.title,
-      source_name: input.sourceName,
-      source_url: input.sourceUrl,
-      servings: input.servings,
-      steps: input.steps,
-      notes: input.notes,
-      active_minutes: input.activeMinutes,
-      unattended_minutes: input.unattendedMinutes,
-      role: 'either',
-      status: 'to_try',
-      tags: input.tags,
-      courses: input.courses,
-      reviewed: false,
-      exclude_from_fixtures: false,
-    },
-    ingredients: rows,
-  });
-  if (typeof id !== 'string') throw new Error('save_recipe returned no id');
+  let id: unknown;
+  try {
+    id = await db.rpc('connector_create_recipe', {
+      recipe: {
+        title: input.title,
+        source_name: input.sourceName,
+        source_url: input.sourceUrl,
+        servings: input.servings,
+        steps: input.steps,
+        notes: input.notes,
+        active_minutes: input.activeMinutes,
+        unattended_minutes: input.unattendedMinutes,
+        role: 'either',
+        status: 'to_try',
+        tags: input.tags,
+        courses: input.courses,
+        exclude_from_fixtures: false,
+      },
+      ingredients: rows,
+    });
+  } catch (error) {
+    // The database refused it, so nothing was saved.
+    if (error instanceof DbError && error.status >= 400 && error.status < 500) throw error;
+    throw new SaveUnknownError(error);
+  }
+  if (typeof id !== 'string') throw new SaveUnknownError('no id');
   // Worked out here, not queried: once the recipe is saved, nothing may fail,
   // or a retry would add it twice. A line flagged only because its wording is
   // new goes to "New ingredients to match", not To fix.
@@ -1232,7 +1260,7 @@ async function createRecipe(db: Db, args: Args, context: ToolContext): Promise<o
     courses: input.courses,
     untrusted: {
       title: cleanUntrusted(input.title, CONNECTOR_LIMITS.detailTitleChars),
-      tags: input.tags,
+      tags: input.tags.flatMap((tag) => cleanUntrusted(tag, 40) ?? []),
     },
   };
 }
@@ -1264,6 +1292,15 @@ function splitValues(values: unknown): { plain: object; untrusted: object } {
   return { plain, untrusted };
 }
 
+/** One row of `connector_update_recipes`. */
+interface SavedChange {
+  id: string;
+  title: string;
+  tag_removed?: boolean;
+  old: unknown;
+  new: unknown;
+}
+
 /** Save the changes in one SQL call, and show each recipe's old and new values. */
 async function saveChanges(
   db: Db,
@@ -1281,14 +1318,16 @@ async function saveChanges(
     throw error;
   }
   if (!Array.isArray(saved)) throw new Error('connector_update_recipes returned no list');
+  const removing = changes.some((change) => change.remove_tag !== undefined);
   return {
     updated: saved.length,
-    recipes: (saved as { id: string; title: string; old: unknown; new: unknown }[]).map((row) => {
+    recipes: (saved as SavedChange[]).map((row) => {
       const before = splitValues(row.old);
       const after = splitValues(row.new);
       return {
         recipe_id: row.id,
         ...recipeLink(context, row.id),
+        ...(removing ? { tag_removed: row.tag_removed === true } : {}),
         old: before.plain,
         new: after.plain,
         untrusted: {

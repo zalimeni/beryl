@@ -21,7 +21,8 @@ import type { Db } from './db.ts';
 import { DbError } from './db.ts';
 import { TokenError, type AccessClaims } from './jwt.ts';
 import { KeySourceError } from './keys.ts';
-import { isToolName, runTool, TOOL_DEFINITIONS, ToolInputError } from './tools.ts';
+import { isToolName, runTool, TOOL_DEFINITIONS } from './tools.ts';
+import { SaveUnknownError, ToolInputError } from './tools.ts';
 import { CONNECTOR_INSTRUCTIONS } from './untrusted.ts';
 
 /** Protocol versions this server speaks, newest first. */
@@ -220,11 +221,13 @@ export function createConnectorHandler(
       return rpcResult(id, { content: [{ type: 'text', text: JSON.stringify(result) }] });
     } catch (error) {
       if (error instanceof ToolInputError) return rpcResult(id, toolError(error.message));
+      const cause = error instanceof SaveUnknownError ? error.cause : error;
       deps.logError('tool_failed', {
         tool: name,
-        status: error instanceof DbError ? error.status : null,
-        code: error instanceof DbError ? error.code : null,
+        status: cause instanceof DbError ? cause.status : null,
+        code: cause instanceof DbError ? cause.code : null,
       });
+      if (error instanceof SaveUnknownError) return rpcResult(id, toolError(error.message));
       return rpcResult(id, toolError('Beryl could not load that just now. Try again.'));
     }
   }

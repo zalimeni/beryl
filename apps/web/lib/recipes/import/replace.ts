@@ -1,14 +1,16 @@
 // The rules for replacing a saved recipe with a fresh import. Pure.
 //
 // A recipe is "edited" when a person has worked on it in Beryl since it was
-// imported. That is read from stored data, so no extra column is needed:
+// imported. That is read from stored data:
 //   1. an editor save after the first one: `reviewed_at` is later than
 //      `created_at` (the first save sets both in one transaction, so a link
 //      import saved once in the editor is not edited, and a bulk import,
 //      which leaves `reviewed_at` empty, is not edited until someone saves);
 //   2. any row in `parse_corrections` for the recipe (a line fixed, confirmed,
 //      or reported in To fix);
-//   3. any line with `fixed_at` set.
+//   3. any line with `fixed_at` set;
+//   4. `edited_at` set: the connector added or changed it, which never marks
+//      it reviewed.
 // A status change or a cooked log is not an edit.
 //
 // A replace takes the title, source fields, servings, active time, method, and
@@ -30,6 +32,8 @@ export interface ExistingRecipe {
   imagePath: string | null;
   createdAt: string;
   reviewedAt: string | null;
+  /** When the connector last added or changed it. Absent or null: never. */
+  editedAt?: string | null;
   notes: string | null;
   status: RecipeStatus;
   role: RecipeRole;
@@ -43,9 +47,9 @@ export interface ExistingRecipe {
 
 /** True when a person has edited the recipe since it was imported. */
 export function isEdited(
-  recipe: Pick<ExistingRecipe, 'createdAt' | 'reviewedAt' | 'hasLineWork'>,
+  recipe: Pick<ExistingRecipe, 'createdAt' | 'reviewedAt' | 'editedAt' | 'hasLineWork'>,
 ): boolean {
-  if (recipe.hasLineWork) return true;
+  if (recipe.hasLineWork || (recipe.editedAt ?? null) !== null) return true;
   if (recipe.reviewedAt === null) return false;
   const reviewed = Date.parse(recipe.reviewedAt);
   const created = Date.parse(recipe.createdAt);
@@ -62,7 +66,7 @@ export function isEdited(
  * uses because its first save is itself an editor save.
  */
 export function needsAsk(
-  recipe: Pick<ExistingRecipe, 'createdAt' | 'reviewedAt' | 'hasLineWork'>,
+  recipe: Pick<ExistingRecipe, 'createdAt' | 'reviewedAt' | 'editedAt' | 'hasLineWork'>,
 ): boolean {
   return recipe.reviewedAt !== null || isEdited(recipe);
 }
