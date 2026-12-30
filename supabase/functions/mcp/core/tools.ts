@@ -233,7 +233,7 @@ export const TOOL_DEFINITIONS = [
       required: ['line_ids'],
       additionalProperties: false,
     },
-    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
   },
   {
     name: 'split_lines',

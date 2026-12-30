@@ -36,6 +36,13 @@ describe('the write tools say that the person must approve', () => {
   );
 });
 
+describe('tools that replace or hide a line', () => {
+  it.each(['mark_not_ingredient', 'split_lines'])('%s is marked destructive', (name) => {
+    const tool = TOOL_DEFINITIONS.find((t) => t.name === name)!;
+    expect(tool.annotations.destructiveHint).toBe(true);
+  });
+});
+
 describe('mark_not_ingredient', () => {
   it('marks lines that are in To fix, in one call', async () => {
     const { db, calls } = fakeDb({ lines_to_fix: [{ id: L1 }, { id: L2 }] }, 2);
