@@ -13,7 +13,12 @@ import {
 import { INGREDIENT_NAME_MAX } from '../../../../lib/attention/form-input';
 import type { FixFormValues } from '../../../../lib/corrections/fix-reading';
 import { LineFixer } from '../../corrections/line-fixer';
-import { createIngredientAction, keepLineAction, matchLineAction } from './actions';
+import {
+  createIngredientAction,
+  keepLineAction,
+  markNotIngredientAction,
+  matchLineAction,
+} from './actions';
 import { useSuccessNotice } from './notice';
 
 /**
@@ -45,7 +50,8 @@ interface LineActionsProps {
 }
 
 /**
- * The quiet actions for one flagged line: "Looks right", "Fix line" (the sheet
+ * The quiet actions for one flagged line: "Looks right", "Not an ingredient",
+ * "Fix line" (the sheet
  * with the original text and the preview), and the two matching forms, which sit
  * in `<details>`.
  */
@@ -58,6 +64,7 @@ export function LineActions({
   sourceRecipeId = null,
 }: LineActionsProps) {
   const [keepState, keepAction, keepPending] = useActionState(keepLineAction, idle);
+  const [textState, textAction, textPending] = useActionState(markNotIngredientAction, idle);
 
   return (
     <div className="line-actions">
@@ -68,6 +75,12 @@ export function LineActions({
             Looks right
           </button>
         </form>
+        <form action={textAction}>
+          <input type="hidden" name="line" value={lineId} />
+          <button type="submit" className="btn btn-secondary" disabled={textPending}>
+            Not an ingredient
+          </button>
+        </form>
         <LineFixer
           lineId={lineId}
           text={text}
@@ -76,6 +89,7 @@ export function LineActions({
         />
       </div>
       <Message state={keepState} />
+      <Message state={textState} />
       <MatchForm lineId={lineId} item={item} listId={listId} />
       <NewIngredientForm lineId={lineId} item={item} />
     </div>

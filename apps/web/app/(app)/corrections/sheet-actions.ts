@@ -4,6 +4,8 @@ import { parseIngredientLine } from '@beryl/core';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { requireRole } from '../../../lib/auth/session';
+import { parseForm } from '../../../lib/attention/form-input';
+import { FOOD_GROUPS, SHELF_LIFE_CLASSES } from '../../../lib/attention/ingredient-options';
 import { findIngredient, matchLine, type IngredientRef } from '../../../lib/attention/mutations';
 import {
   likelyMatches,
@@ -13,9 +15,13 @@ import {
 } from '../../../lib/corrections/line-sheet';
 import {
   loadLineExtras,
+  makeHeading,
   saveSheetLine,
   splitLine,
 } from '../../../lib/corrections/line-sheet-server';
+import { addCatalogIngredient } from '../../../lib/corrections/new-ingredient';
+import { markNotIngredient } from '../../../lib/corrections/text-lines';
+import { isBuyAsKind } from '../../../lib/recipes/buy-as-overrides';
 import { recipeOfFlaggedLine, shareOfferFor } from '../../../lib/feedback/share-offer';
 import { RECIPE_EDITOR_ROLES } from '../../../lib/recipes/access';
 import { createRecipesClient } from '../../../lib/recipes/db';
@@ -38,6 +44,8 @@ export type SheetResult =
       readonly status: 'error';
       readonly message: string;
       readonly fieldErrors: SheetFieldErrors;
+      /** The ingredient name that is not in the catalog, so the sheet can offer to add it. */
+      readonly newIngredient?: string;
     };
 
 const error = (message: string, fieldErrors: SheetFieldErrors = {}): SheetResult => ({
@@ -64,6 +72,17 @@ const saveSchema = z.object({
    * lines that use it, as "Match to ingredient" does.
    */
   rememberWording: z.boolean().optional(),
+  /**
+   * Add the typed name to the catalog first, as "New ingredient" does, with
+   * these choices. Sent after the person agreed to "Add “X” to your ingredients?".
+   */
+  newIngredient: z
+    .object({
+      foodGroup: z.enum(FOOD_GROUPS),
+      shelfLife: z.enum(SHELF_LIFE_CLASSES),
+      buyAs: z.string().max(20),
+    })
+    .optional(),
 });
 
 /** Refresh every page, so the header badge, the lists, and the recipe agree. */
@@ -90,9 +109,32 @@ export async function saveSheetAction(input: unknown): Promise<SheetResult> {
     if (!lookup.ok) return error(lookup.message);
     found = lookup.value;
     if (found === null) {
-      return error('Fix the highlighted fields and save again.', {
-        ingredient: 'Choose an ingredient from the list, or clear this field.',
+      const adding = request.data.newIngredient;
+      if (adding === undefined) {
+        return {
+          status: 'error',
+          message: `“${parsed.reading.ingredient}” is not in your ingredients yet.`,
+          fieldErrors: {},
+          newIngredient: parsed.reading.ingredient,
+        };
+      }
+      // The same rules as "New ingredient": the name, the group, how long it keeps.
+      const checked = parseForm('create', {
+        line: request.data.line,
+        name: parsed.reading.ingredient,
+        foodGroup: adding.foodGroup,
+        shelfLife: adding.shelfLife,
       });
+      if (!checked.ok) return error(checked.message, { ingredient: checked.message });
+      if (adding.buyAs !== '' && !isBuyAsKind(adding.buyAs)) return error(BAD_REQUEST);
+      const added = await addCatalogIngredient({
+        name: checked.data.name,
+        foodGroup: checked.data.foodGroup,
+        shelfLife: checked.data.shelfLife,
+        buyAs: isBuyAsKind(adding.buyAs) ? adding.buyAs : null,
+      });
+      if (!added.ok) return error(added.message);
+      found = added.value;
     }
     canonicalId = found.id;
   }
@@ -135,6 +177,36 @@ export async function splitSheetAction(input: unknown): Promise<SheetResult> {
   if (!result.ok) return error(result.message);
   refresh();
   const message = 'Split into two lines.';
+  const shareRecipeId = await shareOfferFor(flaggedIn);
+  return shareRecipeId
+    ? { status: 'success', message, shareRecipeId }
+    : { status: 'success', message };
+}
+
+const kindSchema = z.object({
+  line: z.uuid(),
+  kind: z.enum(['heading', 'text']),
+});
+
+/**
+ * Say a stored line is not an ingredient. "text" keeps it on the recipe as
+ * plain text, left out of groceries and To fix. "heading" makes it a section
+ * heading for the lines after it.
+ */
+export async function setKindSheetAction(input: unknown): Promise<SheetResult> {
+  await requireRole(RECIPE_EDITOR_ROLES);
+  const request = kindSchema.safeParse(input);
+  if (!request.success) return error(BAD_REQUEST);
+  const { line, kind } = request.data;
+  const flaggedIn = await recipeOfFlaggedLine(line);
+  const result =
+    kind === 'text' ? await markNotIngredient(line, { onlyToFix: false }) : await makeHeading(line);
+  if (!result.ok) return error(result.message);
+  refresh();
+  const message =
+    kind === 'text'
+      ? 'Marked as not an ingredient. It stays on the recipe as text.'
+      : 'Made a heading for the lines after it.';
   const shareRecipeId = await shareOfferFor(flaggedIn);
   return shareRecipeId
     ? { status: 'success', message, shareRecipeId }

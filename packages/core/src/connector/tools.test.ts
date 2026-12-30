@@ -131,16 +131,20 @@ describe('courses in the output', () => {
 });
 
 describe('TOOL_DEFINITIONS', () => {
-  it('has the tools in a fixed order, and only fix_lines writes', () => {
+  it('has the tools in a fixed order, and only the four fix tools write', () => {
     expect(TOOL_DEFINITIONS.map((tool) => tool.name)).toEqual([
       'search_recipes',
       'get_recipe',
       'get_week_plan',
       'get_fix_queue',
       'fix_lines',
+      'mark_not_ingredient',
+      'split_lines',
+      'create_ingredients',
     ]);
+    const writes = ['fix_lines', 'mark_not_ingredient', 'split_lines', 'create_ingredients'];
     for (const tool of TOOL_DEFINITIONS) {
-      expect(tool.annotations.readOnlyHint).toBe(tool.name !== 'fix_lines');
+      expect(tool.annotations.readOnlyHint).toBe(!writes.includes(tool.name));
     }
   });
 });

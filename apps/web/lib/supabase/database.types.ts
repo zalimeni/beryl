@@ -880,6 +880,7 @@ export type Database = {
           flag_reasons: string[];
           id: string;
           kind: Database['public']['Enums']['correction_kind'];
+          never_export: boolean;
           original_text: string;
           parsed: Json;
           parser_version: string;
@@ -895,6 +896,7 @@ export type Database = {
           flag_reasons?: string[];
           id?: string;
           kind: Database['public']['Enums']['correction_kind'];
+          never_export?: boolean;
           original_text: string;
           parsed: Json;
           parser_version: string;
@@ -910,6 +912,7 @@ export type Database = {
           flag_reasons?: string[];
           id?: string;
           kind?: Database['public']['Enums']['correction_kind'];
+          never_export?: boolean;
           original_text?: string;
           parsed?: Json;
           parser_version?: string;
@@ -1123,6 +1126,7 @@ export type Database = {
           flag_only_unmatched: boolean;
           id: string;
           item: string | null;
+          kind: string;
           needs_review: boolean;
           note: string | null;
           original_text: string;
@@ -1142,6 +1146,7 @@ export type Database = {
           flag_only_unmatched?: boolean;
           id?: string;
           item?: string | null;
+          kind?: string;
           needs_review?: boolean;
           note?: string | null;
           original_text: string;
@@ -1161,6 +1166,7 @@ export type Database = {
           flag_only_unmatched?: boolean;
           id?: string;
           item?: string | null;
+          kind?: string;
           needs_review?: boolean;
           note?: string | null;
           original_text?: string;
@@ -1720,6 +1726,12 @@ export type Database = {
         };
         Returns: string[];
       };
+      create_catalog_ingredients: {
+        Args: {
+          items: Json;
+        };
+        Returns: Json;
+      };
       create_ingredient_for_line: {
         Args: {
           add_alias: string;
@@ -1838,6 +1850,21 @@ export type Database = {
           days: number[];
         };
         Returns: boolean;
+      };
+      make_line_ingredient: {
+        Args: {
+          line_id: string;
+          line_item: string;
+        };
+        Returns: undefined;
+      };
+      mark_lines_not_ingredient: {
+        Args: {
+          corrections: Json;
+          line_ids: string[];
+          only_to_fix?: boolean;
+        };
+        Returns: number;
       };
       match_ingredient_line: {
         Args: {
@@ -2016,6 +2043,12 @@ export type Database = {
           token_hash: string;
         };
         Returns: Json;
+      };
+      split_ingredient_lines: {
+        Args: {
+          splits: Json;
+        };
+        Returns: number;
       };
       undo_import_run: {
         Args: {

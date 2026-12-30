@@ -32,14 +32,14 @@ A record stands alone. It keeps its text and readings after its line or recipe i
 
 A recipe save keeps the reading of a fixed line whose text is unchanged. See [The `save_recipe` function](recipes.md#the-save_recipe-function). But it still deletes every line and inserts new ones, so each line gets a new id. A record keeps its text, readings, and recipe, and its `recipe_ingredient_id` becomes empty.
 
-| Kind                 | When it is recorded                                                                          |
-| -------------------- | -------------------------------------------------------------------------------------------- |
-| `confirmed_right`    | You press "Looks right". The flag was a false alarm.                                         |
-| `matched_ingredient` | You use "Match to ingredient", or "New ingredient" with a name that already existed.         |
-| `new_ingredient`     | You use "New ingredient" and a new ingredient is made.                                       |
-| `fixed_reading`      | You save the Fix line sheet.                                                                 |
-| `reported_wrong`     | You use "Report wrong reading" on a line that had no flag.                                   |
-| `line_edited`        | You save the recipe editor after rewriting a line's text. See [Edited lines](#edited-lines). |
+| Kind                 | When it is recorded                                                                                                                      |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `confirmed_right`    | You press "Looks right". The flag was a false alarm.                                                                                     |
+| `matched_ingredient` | You use "Match to ingredient", or "New ingredient" with a name that already existed.                                                     |
+| `new_ingredient`     | You use "New ingredient" and a new ingredient is made.                                                                                   |
+| `fixed_reading`      | You save the Fix line sheet.                                                                                                             |
+| `reported_wrong`     | You use "Report wrong reading" on a line that had no flag, or you mark a line "Not an ingredient" (in the app or through the connector). |
+| `line_edited`        | You save the recipe editor after rewriting a line's text (see [Edited lines](#edited-lines)), or the connector splits a line.            |
 
 The append-only rule: the app and the API can add records and read them. They cannot change or delete a record. The secret key has no right on the table. No role can truncate it.
 
@@ -57,6 +57,8 @@ All of these are in the To fix sub tab of Recipes. "Fix line" and "Report wrong 
 - **Match to ingredient.** Calls `match_ingredient_line`. In one transaction it points the line at the ingredient, clears the flag, records `matched_ingredient`, and remembers the wording if asked. If any step fails, nothing changes. It returns `{"alias": ..., "also_matched": ...}`. `alias` says what happened to the wording: `none`, `added`, `kept` (already on this ingredient), or `taken` (already on another ingredient, so left alone). When it is `added` or `kept`, or when the wording is the ingredient's own name (`alias` is `none`), the same call also matches the other unmatched, unfixed lines with that item, and `also_matched` counts them. It matches none when the wording is the name of another ingredient. Those lines are matched by the system: they get no record and no `fixed_at`. See [Needs attention](needs-attention.md#other-lines-with-the-same-wording).
 - **New ingredient.** Calls `create_ingredient_for_line`. In one transaction it finds the ingredient by name or alias, or creates it, then does what `match_ingredient_line` does. It returns `ingredient_id`, `name`, `created`, `alias`, and `also_matched`. The record is `new_ingredient` when it was created and `matched_ingredient` when it existed. If any step fails, no ingredient is left behind.
 - **Fix line.** Calls `fix_ingredient_line`. In one transaction it updates the amount, upper amount, unit, note, and ingredient, clears the flag, and records `fixed_reading`. If the database rejects a value, nothing changes and nothing is recorded. The app then rewrites the line's text from the fields (see [Fix line](needs-attention.md#fix-line)). The record keeps the text the line had before.
+- **Not an ingredient.** Calls `mark_lines_not_ingredient`. In one transaction it records `reported_wrong` for the line and makes it a [text line](needs-attention.md#not-an-ingredient-text-lines).
+- **Split, through the connector.** `split_ingredient_lines` records `line_edited` for the old line, then replaces it by its parts.
 - **Report wrong reading.** Calls `record_line_correction` with `reported_wrong`. The same call sets the flag and clears `fixed_at`, so the line shows up in "To fix". The app then confirms and links to the fix. A later save reads the line again but keeps the flag, as long as its text is unchanged and the report is its latest correction.
 
 ### Fix line fields
@@ -98,6 +100,16 @@ The recipe editor has a checkbox: "Keep this recipe's lines out of shared test d
 - When it is turned off, the records become exportable again.
 - When a recipe is deleted, its records keep the `exportable` value they had. A record with no recipe cannot be checked, so the stored value decides.
 - Saving a recipe without the key leaves the stored value alone.
+
+## Marked lines are never exported
+
+A line marked "not an ingredient" can be a credit that names a person. So none of its corrections is exported, whatever the recipe's checkbox says.
+
+- `parse_corrections.never_export` marks such a record. Triggers set it, and keep `exportable` false while it is true. No API role can set or clear it.
+- It covers the record of the mark, earlier records of that line (also those a save unlinked, matched by recipe and text), and records made while the line is text.
+- It stays when the line becomes an ingredient again. Records made after that are exportable as usual.
+- [Shared import fixes](corrections-export.md#shared-import-fixes) with the same recipe and text are left out too.
+- A line that an export already took before it was marked stays in the repo. Remove it by hand in a pull request.
 
 ## The export view
 

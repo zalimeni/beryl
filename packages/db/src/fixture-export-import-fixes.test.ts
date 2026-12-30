@@ -123,6 +123,28 @@ describe('fixture_export_api.fixture_export_import_fixes', () => {
     expect(String(row?.created_on)).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
 
+  it('leaves out the text of a line marked not an ingredient, shared before the mark', async () => {
+    await share({
+      payload: { corrections: [correction('Recipe by A Cook'), correction('2 cups flour')] },
+    });
+    const line = '50000000-0000-4000-8000-000000000001';
+    await db.query(
+      `insert into public.recipe_ingredients (id, recipe_id, position, original_text)
+       values ($1, $2, 0, 'Recipe by A Cook')`,
+      [line, recipeOpen],
+    );
+    await db.query(
+      `insert into public.parse_corrections (recipe_ingredient_id, parser_version, parsed, kind)
+       values ($1, '1', '{}'::jsonb, 'reported_wrong')`,
+      [line],
+    );
+    await db.query(
+      `update public.recipe_ingredients set kind = 'text', needs_review = false where id = $1`,
+      [line],
+    );
+    expect((await viewRows()).map((r) => r.original_text)).toEqual(['2 cups flour']);
+  });
+
   it('gives nothing for feedback with no recipe', async () => {
     await share({ recipe: null });
     expect(await viewRows()).toHaveLength(0);

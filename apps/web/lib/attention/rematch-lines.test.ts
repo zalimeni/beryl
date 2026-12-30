@@ -155,3 +155,12 @@ describe('rematchBatch', () => {
     );
   });
 });
+
+describe('rematchBatch and text lines', () => {
+  it('reads only lines that are ingredients, so "Not an ingredient" lines stay text', async () => {
+    answers['recipe_ingredients'] = [() => ok([])];
+    await rematchBatch(fakeClient(), index, null);
+    const read = log.find((entry) => entry.table === 'recipe_ingredients');
+    expect(read?.calls).toContainEqual(['eq', 'kind', 'ingredient']);
+  });
+});
