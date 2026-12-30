@@ -170,8 +170,10 @@ export async function changeSelectedAction(
   if (!input.ok) return failure(input.message);
 
   const result = await setRecipesStatus(input.ids, input.status);
-  if (!result.ok) return failure(result.message);
+  // Before the check: a later batch can fail after earlier ones changed. It
+  // also empties the browser's cache of visited pages, the plan among them.
   revalidatePath('/recipes');
+  if (!result.ok) return failure(result.message);
   return success(bulkStatusMessage(result.value, input.ids.length, input.status));
 }
 
@@ -181,8 +183,9 @@ async function changeTags(formData: FormData): Promise<BulkState> {
   if (!input.ok) return failure(input.message);
 
   const result = await setRecipesTag(input.ids, input.tag, input.present);
-  if (!result.ok) return failure(result.message);
+  // Before the check, as for a status change.
   revalidatePath('/recipes');
+  if (!result.ok) return failure(result.message);
   const message = bulkTagMessage(result.value, input.ids.length, input.tag, input.present);
   return { status: 'success', message, tag: input.tag };
 }

@@ -7,10 +7,11 @@ import { RECIPE_EDITOR_ROLES } from '../../../lib/recipes/access';
 const requireRole = vi.fn();
 const setRecipesStatus = vi.fn();
 const setRecipesTag = vi.fn();
+const revalidatePath = vi.fn();
 
 vi.mock('server-only', () => ({}));
 vi.mock('next/navigation', () => ({ redirect: vi.fn() }));
-vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
+vi.mock('next/cache', () => ({ revalidatePath }));
 vi.mock('../../../lib/auth/session', () => ({ requireRole }));
 vi.mock('../../../lib/attention', () => ({ recordAttentionItem: vi.fn() }));
 vi.mock('../../../lib/cooked/mutations', () => ({ logCookedToday: vi.fn() }));
@@ -38,6 +39,7 @@ function form(fields: Record<string, string>): FormData {
 }
 
 beforeEach(() => {
+  revalidatePath.mockReset();
   requireRole.mockReset().mockResolvedValue(undefined);
   setRecipesStatus.mockReset().mockResolvedValue({ ok: true, value: 1 });
   setRecipesTag.mockReset().mockResolvedValue({ ok: true, value: 1 });
@@ -70,4 +72,22 @@ describe('changeSelectedAction', () => {
     expect(setRecipesStatus).not.toHaveBeenCalled();
     expect(setRecipesTag).not.toHaveBeenCalled();
   });
+
+  // The browser keeps visited pages (#533), so every change must revalidate,
+  // a failed one too: an earlier batch may have been saved.
+  it.each([
+    ['a status change', { status: 'keep' }, true],
+    ['a failed status change', { status: 'keep' }, false],
+    ['a tag change', { tagAction: 'remove', tag: 'x' }, true],
+    ['a failed tag change', { tagAction: 'add', tag: 'x' }, false],
+  ] as [string, Record<string, string>, boolean][])(
+    'revalidates the list after %s',
+    async (_name, fields, ok) => {
+      const result = ok ? { ok, value: 1 } : { ok, message: 'No.' };
+      setRecipesStatus.mockResolvedValue(result);
+      setRecipesTag.mockResolvedValue(result);
+      await changeSelectedAction(IDLE, form(fields));
+      expect(revalidatePath).toHaveBeenCalledExactlyOnceWith('/recipes');
+    },
+  );
 });
