@@ -8,15 +8,16 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { idle, type FormState } from '../../../lib/forms';
-import { selectionLabel } from '../../../lib/recipes/bulk-status';
+import Link from 'next/link';
+import { idle } from '../../../lib/forms';
+import { selectionLabel, type BulkState } from '../../../lib/recipes/bulk-status';
+import { tagHref } from '../../../lib/recipes/filters';
 import { STATUS_LABELS } from '../../../lib/recipes/options';
-import type { RecipeStatus } from '../../../lib/recipes/types';
-import { setStatusesAction } from './actions';
+import { changeSelectedAction } from './actions';
 
-// Status is not review: this form never marks a recipe reviewed.
-// Keep is what a reviewed import most often needs, so it is the primary action.
-const SECONDARY: readonly RecipeStatus[] = ['to_try', 'retired'];
+// Neither a status nor a tag is a review: this form never marks a recipe
+// reviewed. Keep is what a reviewed import most often needs, so it is the
+// primary action.
 
 function checkboxes(form: HTMLFormElement | null): HTMLInputElement[] {
   if (!form) return [];
@@ -25,8 +26,8 @@ function checkboxes(form: HTMLFormElement | null): HTMLInputElement[] {
 
 /**
  * The list's select mode: the rows (passed as children) hold checkboxes named
- * `id`, and a sticky bar at the bottom sets the status of every ticked recipe
- * in one call. The form wraps the list in both modes, so entering select mode
+ * `id`, and a sticky bar at the bottom sets the status of every ticked recipe,
+ * or adds or removes a tag on them, in one call. The form wraps the list in both modes, so entering select mode
  * keeps the rows and their pictures in place and only turns on the boxes and
  * adds the bar. Leaving it clears the ticks. Without JavaScript it is a plain form that posts to the
  * action. With it, the bar counts the ticks, offers "Select all shown", and
@@ -35,21 +36,24 @@ function checkboxes(form: HTMLFormElement | null): HTMLInputElement[] {
  */
 export function BulkStatusForm({
   selecting,
+  tags = [],
   children,
 }: {
   /** True in select mode. Off, the form is only the list's wrapper. */
   selecting: boolean;
+  /** The tags in use, offered in the tag box. */
+  tags?: readonly string[];
   children: ReactNode;
 }) {
   const formRef = useRef<HTMLFormElement>(null);
-  const [state, action, pending] = useActionState(setStatusesAction, idle);
+  const [state, action, pending] = useActionState<BulkState, FormData>(changeSelectedAction, idle);
   // Null until the page runs JavaScript: then the count is not known, so the
   // buttons stay enabled and nothing is counted.
   const [count, setCount] = useState<number | null>(null);
   const [total, setTotal] = useState(0);
   // The last result is shown until the next tick, then the count takes over.
   // A tick marks the current result as dismissed.
-  const [dismissed, setDismissed] = useState<FormState>(idle);
+  const [dismissed, setDismissed] = useState<BulkState>(idle);
   const showResult = state.status !== 'idle' && state !== dismissed;
 
   function recount() {
@@ -99,14 +103,14 @@ export function BulkStatusForm({
       ref={formRef}
       action={action}
       className="bulk-form"
-      aria-label={selecting ? 'Change status of selected recipes' : undefined}
+      aria-label={selecting ? 'Change selected recipes' : undefined}
       onChange={() => {
         recount();
         setDismissed(state);
       }}
       onSubmit={(event) => {
         // Send it ourselves, so React does not reset the form: after an error
-        // the ticks should stay. The pressed button gives the status.
+        // the ticks should stay. The pressed button says what to change.
         event.preventDefault();
         const submitter = (event.nativeEvent as SubmitEvent).submitter;
         const data = new FormData(event.currentTarget, submitter);
@@ -117,9 +121,27 @@ export function BulkStatusForm({
 
       {selecting ? (
         <div className="bulk-bar">
+          {/* The first submit button is what Enter presses. Without this one,
+              Enter in the tag box would press Keep. */}
+          <button
+            type="submit"
+            name="tagAction"
+            value="add"
+            hidden
+            tabIndex={-1}
+            disabled={pending || none}
+          />
           <div className="bulk-bar-top">
             <p className="bulk-count" role="status">
               {live}
+              {showResult && state.status === 'success' && state.tag !== undefined ? (
+                <>
+                  {' '}
+                  <Link href={tagHref(state.tag)} className="bulk-tag-link">
+                    Show recipes tagged &ldquo;{state.tag}&rdquo;
+                  </Link>
+                </>
+              ) : null}
             </p>
             {count !== null && total > 0 ? (
               <button type="button" className="btn btn-link" onClick={() => setAll(!allChecked)}>
@@ -142,18 +164,58 @@ export function BulkStatusForm({
             >
               {STATUS_LABELS.keep}
             </button>
-            {SECONDARY.map((status) => (
-              <button
-                key={status}
-                type="submit"
-                name="status"
-                value={status}
-                className="btn btn-secondary"
-                disabled={pending || none}
-              >
-                {status === 'retired' ? 'Retire' : STATUS_LABELS[status]}
-              </button>
-            ))}
+            <button
+              type="submit"
+              name="status"
+              value="to_try"
+              className="btn btn-secondary"
+              disabled={pending || none}
+            >
+              {STATUS_LABELS.to_try}
+            </button>
+            {/* A disclosure, so it opens without JavaScript too. */}
+            <details className="bulk-tag">
+              <summary className="btn btn-secondary">Tag</summary>
+              <div className="bulk-tag-panel">
+                <div className="field">
+                  <label htmlFor="bulk-tag">Tag name</label>
+                  <input
+                    id="bulk-tag"
+                    name="tag"
+                    type="text"
+                    list="bulk-tag-options"
+                    autoComplete="off"
+                    autoCapitalize="none"
+                    enterKeyHint="done"
+                  />
+                  <datalist id="bulk-tag-options">
+                    {tags.map((tag) => (
+                      <option key={tag} value={tag} />
+                    ))}
+                  </datalist>
+                </div>
+                <div className="bulk-tag-actions">
+                  <button
+                    type="submit"
+                    name="tagAction"
+                    value="add"
+                    className="btn btn-secondary"
+                    disabled={pending || none}
+                  >
+                    Add tag
+                  </button>
+                  <button
+                    type="submit"
+                    name="tagAction"
+                    value="remove"
+                    className="btn btn-secondary"
+                    disabled={pending || none}
+                  >
+                    Remove tag
+                  </button>
+                </div>
+              </div>
+            </details>
           </div>
         </div>
       ) : null}

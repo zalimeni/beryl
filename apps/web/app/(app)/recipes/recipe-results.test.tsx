@@ -8,13 +8,14 @@ const data = vi.hoisted(() => ({
   density: 'roomy' as 'roomy' | 'compact',
   items: [] as unknown[],
 }));
-vi.mock('./actions', () => ({ setStatusesAction: vi.fn() }));
+vi.mock('./actions', () => ({ changeSelectedAction: vi.fn() }));
 vi.mock('../../../lib/appearance/server', () => ({
   getAppearance: async () => ({ theme: 'system', density: data.density }),
 }));
 vi.mock('../../../lib/recipes/db', () => ({ createRecipesClient: async () => ({}) }));
 vi.mock('../../../lib/recipes/queries', () => ({
   listRecipes: async () => ({ items: data.items, hasMore: false }),
+  loadTagsInUse: async () => ['bad title'],
 }));
 vi.mock('../../../lib/recipes/images/storage', () => ({
   signRecipeImages: async (_client: unknown, recipes: ReadonlyArray<{ id: string }>) =>
@@ -58,7 +59,7 @@ function withoutControls(markup: string): string {
     .replace(/<script>.*$/s, '')
     .replace(/<p class="select-toggle">.*?<\/p>/, '')
     .replace(/<div class="bulk-bar">.*<\/form>/s, '</form>')
-    .replace(/ aria-label="Change status of selected recipes"/g, '')
+    .replace(/ aria-label="Change selected recipes"/g, '')
     .replace(/ data-select=""/g, '')
     .replace(/ disabled=""/g, '')
     .replace(/ tabindex="-1"/g, '')
@@ -122,7 +123,7 @@ describe('RecipeResults select mode', () => {
     }
     expect(markup).toContain('data-select=""');
     expect(markup).toContain('class="bulk-bar"');
-    expect(markup).toContain('aria-label="Change status of selected recipes"');
+    expect(markup).toContain('aria-label="Change selected recipes"');
   });
 });
 
@@ -177,5 +178,46 @@ describe('the empty list', () => {
     expect(markup).toContain(note);
     expect(markup).toContain('href="/recipes/new"');
     expect(markup).not.toContain('Select');
+  });
+});
+
+describe('the select bar', () => {
+  it('offers Keep, To try, and a tag panel with the tags in use', async () => {
+    const markup = await render('compact', true);
+    const bar = markup.slice(markup.indexOf('<div class="bulk-bar">'));
+    // Enter presses the first submit button, which must be "add the tag".
+    expect(bar.match(/<button type="submit"[^>]*>/)?.[0]).toContain('name="tagAction"');
+    expect(bar).toContain('<summary class="btn btn-secondary">Tag</summary>');
+    expect(bar).toContain('<label for="bulk-tag">Tag name</label>');
+    expect(bar).toContain('<option value="bad title">');
+    expect(bar).toContain('Add tag');
+    expect(bar).toContain('Remove tag');
+    expect(bar).not.toContain('Retire');
+  });
+});
+
+describe('an empty list', () => {
+  async function renderEmpty(select: boolean): Promise<string> {
+    data.items = [];
+    const filters = parseFilters({ tag: 'bad title', ...(select ? { select: '1' } : {}) });
+    const { prelude } = await prerender(await RecipeResults({ filters }));
+    return await new Response(prelude).text();
+  }
+
+  // Removing a tag from every recipe in a list filtered by it lands here. The
+  // form holds the result line, so it must not be replaced.
+  it('keeps the form, the bar, and Done in select mode', async () => {
+    const markup = await renderEmpty(true);
+    const form = markup.slice(markup.indexOf('<form'), markup.indexOf('</form>'));
+    expect(form).toContain('No recipes match these filters.');
+    expect(form).toContain('class="bulk-bar"');
+    expect(markup).toContain('>Done</a>');
+  });
+
+  it('is only the note outside select mode', async () => {
+    const markup = await renderEmpty(false);
+    expect(markup).toContain('No recipes match these filters.');
+    expect(markup).not.toContain('<form');
+    expect(markup).not.toContain('select-toggle');
   });
 });

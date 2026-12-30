@@ -1,11 +1,11 @@
 import 'server-only';
-import type { RecipeIngredientRow } from '@beryl/core';
+import { TAG_LIMITS, type RecipeIngredientRow } from '@beryl/core';
 import type { RecipeRowInput } from './build-rows';
 import type { RecipeStatus } from './types';
 import { buildLineEdits, type LineEdit } from '../corrections/line-edits';
 import { toJson } from '../supabase/args';
 import { batchIds } from './bulk-status';
-import { createRecipesClient, describeDbError } from './db';
+import { createRecipesClient, describeDbError, PG_CHECK_VIOLATION } from './db';
 import type { RecipeInput } from './validate';
 import { splitSteps } from './steps';
 import { removeRecipeImages } from './images/storage';
@@ -186,6 +186,40 @@ export async function setRecipesStatus(
 function failedAfter(message: string, changed: number, total: number): string {
   if (changed === 0) return message;
   return `${message} ${changed} of ${total} recipes were changed before that.`;
+}
+
+/**
+ * Add (`present`) or remove one tag on many recipes, keeping their other
+ * tags. `set_recipes_tag` takes the ids in the same batches as
+ * `setRecipesStatus`. `tag` is already cleaned. The function refuses a whole
+ * batch when one recipe in it has no room for the tag. The result is the
+ * number of recipes that changed. `reviewed_at` is never touched.
+ */
+export async function setRecipesTag(
+  ids: readonly string[],
+  tag: string,
+  present: boolean,
+): Promise<MutationResult<number>> {
+  const supabase = await createRecipesClient();
+  let changed = 0;
+  for (const batch of batchIds(ids)) {
+    const { data, error } = await supabase.rpc('set_recipes_tag', {
+      recipe_ids: batch,
+      tag,
+      present,
+    });
+    if (error || typeof data !== 'number') {
+      if (!error) console.error('set_recipes_tag returned no count');
+      const message = !error
+        ? 'Something went wrong. Try again.'
+        : error.code === PG_CHECK_VIOLATION
+          ? `A selected recipe already has ${TAG_LIMITS.tags} tags, the most allowed.`
+          : describeDbError(error, 'set_recipes_tag');
+      return { ok: false, message: failedAfter(message, changed, ids.length) };
+    }
+    changed += data;
+  }
+  return { ok: true, value: changed };
 }
 
 /**

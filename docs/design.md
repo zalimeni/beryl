@@ -39,29 +39,28 @@ Tokens are CSS custom properties on `:root`. The light theme is the default. A u
 
 ### Colour
 
-| Token                             | Light                                      | Dark                                       | Use                                           |
-| --------------------------------- | ------------------------------------------ | ------------------------------------------ | --------------------------------------------- |
-| `--ground`                        | `#fbf6ec`                                  | `#14201f`                                  | Page background                               |
-| `--surface`                       | `#fffdf8`                                  | `#1d2b2a`                                  | Cards, inputs, tab bar                        |
-| `--band`                          | `#cdede6`                                  | `#1b302d`                                  | App bar (the only use of the band)            |
-| `--text`                          | `#1f2a2e`                                  | `#f2ede2`                                  | Body text                                     |
-| `--muted`                         | `#4f5b5e`                                  | `#a9b8b4`                                  | Secondary text                                |
-| `--outline`                       | `#3a4649`                                  | `#5e7672`                                  | Outlines on cards, buttons, inputs, tab bar   |
-| `--hairline`                      | `#d9cfbd`                                  | `#2c3f3c`                                  | Dividers between rows                         |
-| `--accent`                        | `#0e6f67`                                  | `#5fd4c4`                                  | Links, primary buttons, current tab           |
-| `--on-accent`                     | `#ffffff`                                  | `#0b2622`                                  | Text on the accent                            |
-| `--accent-tint`                   | `#bfe8e0`                                  | `#1f4f49`                                  | Current tab pill, focus halo, selected choice |
-| `--accent-tint-text`              | `#0b4f49`                                  | `#bff0e8`                                  | Text on the accent tint, success messages     |
-| `--shadow-color`                  | `#cfc4af`                                  | `#0a1211`                                  | Colour of the flat shadow                     |
-| `--keep-bg` / `--keep-text`       | `#bfe8e0` / `#0b4f49`                      | `#1f4f49` / `#bff0e8`                      | Pill: Keep                                    |
-| `--to-try-bg` / `--to-try-text`   | `#f6e3c4` / `#7a4a0a`                      | `#4a3a17` / `#f6dfa8`                      | Pill: To try                                  |
-| `--retired-bg` / `--retired-text` | `#e9e4d8` / `#4f5b5e`                      | `#2a3533` / `#a9b8b4`                      | Pill: Retired                                 |
-| `--caution`                       | `#8a4b08`                                  | `#f6c46a`                                  | Quiet flags                                   |
-| `--caution-bg`                    | `#fbecd2`                                  | `#3a2d10`                                  | Tint of a flagged row (text is `--caution`)   |
-| `--danger` / `--on-danger`        | `#b42318` / `#ffffff`                      | `#ff8a7a` / `#2b0a05`                      | Danger button, error text                     |
-| `--badge-bg` / `--badge-text`     | `#b42318` / `#ffffff`                      | `#ff8a7a` / `#2b0a05`                      | The count on the tab                          |
-| `--swatch-1` to `--swatch-4`      | `#ebd9b8`, `#e8c9b0`, `#d5cba6`, `#d9c2a0` | `#5a4a33`, `#5c4435`, `#4f4a32`, `#55452f` | Recipe card tiles                             |
-| `--swatch-letter`                 | `#6a4a2a`                                  | `#f2e3c8`                                  | Letter on a swatch tile                       |
+| Token                           | Light                                      | Dark                                       | Use                                           |
+| ------------------------------- | ------------------------------------------ | ------------------------------------------ | --------------------------------------------- |
+| `--ground`                      | `#fbf6ec`                                  | `#14201f`                                  | Page background                               |
+| `--surface`                     | `#fffdf8`                                  | `#1d2b2a`                                  | Cards, inputs, tab bar                        |
+| `--band`                        | `#cdede6`                                  | `#1b302d`                                  | App bar (the only use of the band)            |
+| `--text`                        | `#1f2a2e`                                  | `#f2ede2`                                  | Body text                                     |
+| `--muted`                       | `#4f5b5e`                                  | `#a9b8b4`                                  | Secondary text                                |
+| `--outline`                     | `#3a4649`                                  | `#5e7672`                                  | Outlines on cards, buttons, inputs, tab bar   |
+| `--hairline`                    | `#d9cfbd`                                  | `#2c3f3c`                                  | Dividers between rows                         |
+| `--accent`                      | `#0e6f67`                                  | `#5fd4c4`                                  | Links, primary buttons, current tab           |
+| `--on-accent`                   | `#ffffff`                                  | `#0b2622`                                  | Text on the accent                            |
+| `--accent-tint`                 | `#bfe8e0`                                  | `#1f4f49`                                  | Current tab pill, focus halo, selected choice |
+| `--accent-tint-text`            | `#0b4f49`                                  | `#bff0e8`                                  | Text on the accent tint, success messages     |
+| `--shadow-color`                | `#cfc4af`                                  | `#0a1211`                                  | Colour of the flat shadow                     |
+| `--keep-bg` / `--keep-text`     | `#bfe8e0` / `#0b4f49`                      | `#1f4f49` / `#bff0e8`                      | Pill: Keep                                    |
+| `--to-try-bg` / `--to-try-text` | `#f6e3c4` / `#7a4a0a`                      | `#4a3a17` / `#f6dfa8`                      | Pill: To try                                  |
+| `--caution`                     | `#8a4b08`                                  | `#f6c46a`                                  | Quiet flags                                   |
+| `--caution-bg`                  | `#fbecd2`                                  | `#3a2d10`                                  | Tint of a flagged row (text is `--caution`)   |
+| `--danger` / `--on-danger`      | `#b42318` / `#ffffff`                      | `#ff8a7a` / `#2b0a05`                      | Danger button, error text                     |
+| `--badge-bg` / `--badge-text`   | `#b42318` / `#ffffff`                      | `#ff8a7a` / `#2b0a05`                      | The count on the tab                          |
+| `--swatch-1` to `--swatch-4`    | `#ebd9b8`, `#e8c9b0`, `#d5cba6`, `#d9c2a0` | `#5a4a33`, `#5c4435`, `#4f4a32`, `#55452f` | Recipe card tiles                             |
+| `--swatch-letter`               | `#6a4a2a`                                  | `#f2e3c8`                                  | Letter on a swatch tile                       |
 
 The shadow is `2px 2px 0` in `--shadow-color`. It is a flat offset with no blur.
 
@@ -152,7 +151,7 @@ Every page has exactly one `h1`. When a recipe is missing, the not-found page br
 
 All buttons are at least 44px tall, weight 800. Use a real `button` for an action and a real `a` for a link.
 
-**Pill.** `<Pill tone>`, `<StatusPill status>`, and `<RolePill role>`. Tones are `keep`, `to-try`, `retired`, and `plain`. A pill always carries text, so status is never shown by colour alone.
+**Pill.** `<Pill tone>`, `<StatusPill status>`, and `<RolePill role>`. Tones are `keep`, `to-try`, and `plain`. A pill always carries text, so status is never shown by colour alone.
 
 **Form field.** A `div.field` holds a `label` above its control. Inputs are 44px tall with 16px text, so phones do not zoom in. Every control is drawn from the tokens, so none shows a browser default. A `select` has its own arrow in the text colour. A checkbox and a radio are 24px, with the control outline, and an accent fill with a tick or a dot when checked. In forced-colours mode the system draws them. A file field shows the browser's button as a small outlined button. A `label.check` wraps a checkbox or radio with its text. A long label wraps beside the box. A text field in a `.inline` form shares the line with its button. Put help text in `p.hint` and errors in `p.error`, and link them with `aria-describedby`. Use `div.field-row` for fields side by side. Use `form.form` or `form.stack` for the vertical rhythm. `.stack` is narrow (28rem). `.form` is full width.
 

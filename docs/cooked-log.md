@@ -42,7 +42,7 @@ Past weeks are the history: Previous week shows what was planned and what was ea
 | `plan_entry_id` | The planned meal, or null for an unplanned meal. Removing the planned meal sets it to null, so the meal counts as unplanned. |
 
 - Only `cooked_on`, `recipe_id`, and `plan_entry_id` are writable, on insert. There is no update: undo deletes the row (for a main, with its extras' rows).
-- Why cascade on recipe delete: a cooked row must name a recipe to mean anything. Recipes are retired, not deleted, in normal use, and retiring keeps the history. Deleting is a deliberate purge.
+- Why cascade on recipe delete: a cooked row must name a recipe to mean anything. Deleting is a deliberate purge.
 - For a planned recipe, the server takes the recipe from the plan entry. The database does not check that the two match.
 
 `recipe_cook_stats` is a view with one row per cooked recipe: `recipe_id`, `cook_count`, and `last_cooked_on`. It is `security_invoker`, so it shows rows only to admins and editors. Ranking by recency (#25) reads it.

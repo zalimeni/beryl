@@ -166,7 +166,7 @@ vi.mock('./db', () => ({
 
 const { listRecipes } = await import('./queries');
 
-const STATUSES: RecipeStatus[] = ['to_try', 'keep', 'retired'];
+const STATUSES: RecipeStatus[] = ['to_try', 'keep'];
 const ROLES: RecipeRole[] = ['quick', 'prep', 'either'];
 const WORDS = ['Soup', 'Stew', 'Bake', 'Salad', 'Curry'];
 const MAINS = ['chicken', 'beef', 'tofu'];
@@ -309,10 +309,10 @@ describe('listRecipes time, source, and sort', () => {
   });
 
   it.each([
-    ['all', ['keep', 'retired', 'to_try']],
+    ['all', ['keep', 'to_try']],
     ['keep', ['keep']],
     ['to_try', ['to_try']],
-    ['retired', ['keep', 'retired', 'to_try']],
+    ['retired', ['keep', 'to_try']],
   ])('status %s lists %j', async (status, shown) => {
     table = makeRecipes(60);
     const { items } = await listRecipes({ ...parseFilters({ status }), limit: 60 });

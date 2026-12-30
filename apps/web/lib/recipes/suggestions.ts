@@ -12,7 +12,7 @@ const PAGE = 1000;
 
 /**
  * The words, tags, and courses that search can suggest, from the recipes the
- * list shows: not retired, and with ingredients or a method. It applies the
+ * list shows: those with ingredients or a method. It applies the
  * same `VISIBLE_RECIPES_OR` rule as the list, so a hidden recipe suggests
  * nothing. Ingredient words come from the canonical names of the recipe's
  * lines. It reads as the signed-in user, so row-level security applies. The
@@ -26,7 +26,6 @@ export async function loadVocabulary(): Promise<VocabularyEntry[]> {
       .from('recipe_list')
       .select('id, title, tags, courses')
       .or(VISIBLE_RECIPES_OR)
-      .in('status', ['to_try', 'keep'])
       .order('id')
       .range(from, from + PAGE - 1);
     if (error) throw new Error('load suggestion recipes', { cause: error });

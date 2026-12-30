@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 // Everything the page reads is mocked. The test is about which parts it draws.
 const data = vi.hoisted(() => ({ items: [] as unknown[] }));
 vi.mock('server-only', () => ({}));
-vi.mock('./actions', () => ({ setStatusesAction: vi.fn() }));
+vi.mock('./actions', () => ({ changeSelectedAction: vi.fn() }));
 vi.mock('../../../lib/appearance/server', () => ({ getAppearance: async () => ({}) }));
 vi.mock('../../../lib/recipes/db', () => ({ createRecipesClient: async () => ({}) }));
 vi.mock('next/navigation', () => ({ redirect: vi.fn() }));

@@ -6,7 +6,7 @@ import { isRecipeCourse } from './options';
 
 /**
  * Status choices for the list. `all` is the default and shows every recipe.
- * An old `active` or `retired` address falls back to `all`.
+ * An old address with another value falls back to `all`.
  */
 export const STATUS_FILTERS = ['all', 'keep', 'to_try'] as const;
 export type StatusFilter = (typeof STATUS_FILTERS)[number];

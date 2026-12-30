@@ -140,7 +140,7 @@ describe('offersInOrder', () => {
   ];
   it.each([
     ['keeps the order of the ids', ['b', 'a'], ['b', 'a']],
-    ['drops ids with no recipe, such as retired ones', ['z', 'a'], ['a']],
+    ['drops ids with no recipe, such as deleted ones', ['z', 'a'], ['a']],
     ['no ids', [], []],
   ])('%s', (_name, wanted, expected) => {
     expect(ids(offersInOrder(wanted, recipes))).toEqual(expected);

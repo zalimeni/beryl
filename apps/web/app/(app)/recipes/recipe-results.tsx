@@ -14,10 +14,10 @@ import {
 } from '../../../lib/recipes/filters';
 import { missingPartsLabel } from '../../../lib/attention/missing-parts';
 import { formatTimes } from '../../../lib/recipes/format';
-import { ROLE_LABELS } from '../../../lib/recipes/options';
+import { recipeStatus, ROLE_LABELS } from '../../../lib/recipes/options';
 import { signRecipeImages } from '../../../lib/recipes/images/storage';
 import { createRecipesClient } from '../../../lib/recipes/db';
-import { listRecipes, type RecipeListItem } from '../../../lib/recipes/queries';
+import { listRecipes, loadTagsInUse, type RecipeListItem } from '../../../lib/recipes/queries';
 import { BulkStatusForm } from './bulk-status-form';
 
 const REVIEW_NOTE = 'Some ingredients need a check';
@@ -63,7 +63,7 @@ function CompactRow({ recipe, selecting }: { recipe: RecipeListItem; selecting: 
         </p>
         {reviewNote(recipe) ? <p className="flag">{reviewNote(recipe)}</p> : null}
       </div>
-      <StatusPill status={recipe.status} />
+      <StatusPill status={recipeStatus(recipe.status)} />
     </li>
   );
 }
@@ -131,9 +131,10 @@ function ListPaging({ filters, hasMore }: { filters: RecipeFilters; hasMore: boo
  * page has already checked the role, and row-level security guards the query.
  */
 export async function RecipeResults({ filters }: { filters: RecipeFilters }) {
-  const [{ density }, { items, hasMore }] = await Promise.all([
+  const [{ density }, { items, hasMore }, tags] = await Promise.all([
     getAppearance(),
     listRecipes(filters),
+    filters.select ? loadTagsInUse() : [],
   ]);
   const filtered = hasActiveFilters(filters);
   // Only the roomy cards show a picture, in select mode too. Signing makes one call for the page.
@@ -144,12 +145,16 @@ export async function RecipeResults({ filters }: { filters: RecipeFilters }) {
 
   return (
     <>
-      {items.length > 0 ? <SelectToggle filters={filters} /> : null}
-      {items.length === 0 ? (
+      {items.length > 0 || filters.select ? <SelectToggle filters={filters} /> : null}
+      {/* In select mode the form stays when the list empties, as when a tag
+          comes off every recipe filtered by it, so the result line stays. */}
+      {items.length === 0 && !filters.select ? (
         <EmptyList filtered={filtered} />
       ) : (
-        <BulkStatusForm selecting={filters.select}>
-          {density === 'compact' ? (
+        <BulkStatusForm selecting={filters.select} tags={tags}>
+          {items.length === 0 ? (
+            <EmptyList filtered={filtered} />
+          ) : density === 'compact' ? (
             <Card flush>
               <ul className="row-list" data-select={filters.select ? '' : undefined}>
                 {items.map((recipe) => (
@@ -167,7 +172,7 @@ export async function RecipeResults({ filters }: { filters: RecipeFilters }) {
                   meta={detailParts(recipe).join(' · ') || undefined}
                   pills={
                     <>
-                      <StatusPill status={recipe.status} />
+                      <StatusPill status={recipeStatus(recipe.status)} />
                       <RolePill role={recipe.role} />
                     </>
                   }

@@ -69,7 +69,7 @@ describe('isUnchanged', () => {
     ['the notes', { notes: 'x' }],
     ['the tags', { tags: [] }],
     ['the courses', { courses: [] }],
-    ['the status', { status: 'retired' }],
+    ['the status', { status: 'to_try' }],
     ['a line', { lines: [row({ unit: 'tbsp' })] }],
     ['the line count', { lines: [] }],
     ['a flag', { lines: [row({ needs_review: true })] }],
