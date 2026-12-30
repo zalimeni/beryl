@@ -56,7 +56,7 @@ export interface PaprikaFile {
 
 export type InstagramView =
   | { kind: 'idle'; error: string | null; names: string[] }
-  | { kind: 'running'; reached: number; total: number }
+  | { kind: 'running'; reached: number; total: number; waiting?: true }
   /** `runId` is set when the stopped run can be carried on from its stored links. */
   | {
       kind: 'finished';

@@ -329,6 +329,10 @@ export function InstagramImport({ runs }: { runs: readonly RecentRun[] }) {
           }),
         wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
         onProgress: (reached, total) => setView({ kind: 'running', reached, total }),
+        onWait: () =>
+          setView((current) =>
+            current.kind === 'running' ? { ...current, waiting: true } : current,
+          ),
       });
       if (result.stoppedAt !== null) {
         setStart(result.stoppedAt + 1);
@@ -494,8 +498,14 @@ export function InstagramImport({ runs }: { runs: readonly RecentRun[] }) {
       <div className="paprika-progress">
         <p role="status" aria-live="polite">
           {`Read ${view.reached} of ${view.total}`}
+          {view.waiting ? '. The last step is still finishing, so we are waiting for it.' : ''}
         </p>
-        <progress className="import-bar" max={view.total} value={view.reached} aria-hidden="true" />
+        <progress
+          className="import-bar"
+          max={view.total}
+          value={view.reached}
+          aria-label="Import progress"
+        />
         <p className="hint">
           We read one post at a time, so this takes a few minutes for a long collection. You can use
           the rest of Beryl while it runs. Keep the app open: if it closes, the import stops and you

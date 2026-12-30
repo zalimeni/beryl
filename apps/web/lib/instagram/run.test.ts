@@ -9,6 +9,7 @@ import {
   INSTAGRAM_RUN_LIMITS,
   parseRunRequest,
   runInstagramImport,
+  type RunReport,
   type RunDeps,
   type RunRequest,
 } from './run';
@@ -699,5 +700,48 @@ describe('parseRunRequest replaceEdited', () => {
   ])('reads %j as %j', (value, expected) => {
     const parsed = parseRunRequest({ links: [RECIPE], start: 0, replaceEdited: value });
     expect(parsed === null ? null : parsed.replaceEdited).toBe(expected);
+  });
+});
+
+describe('calls that overlap', () => {
+  it('saves each post once', async () => {
+    const links = Array.from({ length: 20 }, (_, i) => url(`SAME${String(i).padStart(6, '0')}`));
+    const stored: ExistingRecipe[] = [];
+    const overlapping = () =>
+      makeDeps({
+        fetchPage: vi.fn(async (link: string): Promise<FetchResult> => ({
+          ok: true,
+          finalUrl: link,
+          html: postPage('Soup\n\nIngredients:\n1 cup lentils\n2 carrots'),
+        })),
+        findExisting: vi.fn(async (urls: readonly string[]) =>
+          stored.filter((recipe) => urls.includes(recipe.sourceUrl!)),
+        ),
+        save: vi.fn(async (input) => {
+          const id = `r${stored.length}`;
+          stored.push(existing({ id, sourceUrl: input.sourceUrl }));
+          return { ok: true as const, value: id };
+        }),
+        replace: vi.fn(async (id: string) => ({
+          ok: true as const,
+          value: id,
+          unchanged: true,
+        })),
+      }).deps;
+    // The second call has looked up its window of posts, and then the first,
+    // still going on the server, saves all of them.
+    const second = overlapping();
+    const lookUp = second.findExisting;
+    let first: RunReport | null = null;
+    second.findExisting = async (urls) => {
+      const found = await lookUp(urls);
+      first ??= await runInstagramImport(request(links), overlapping());
+      return found;
+    };
+    const report = await runInstagramImport(request(links), second);
+    expect(stored).toHaveLength(20);
+    expect(first!.imported).toHaveLength(20);
+    expect(report.imported).toEqual([]);
+    expect(report.unchanged).toBe(20);
   });
 });

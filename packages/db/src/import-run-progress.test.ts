@@ -64,6 +64,8 @@ describe('access', () => {
     ['start', START, [run1, 'paprika', 3, 0, null, null]],
     ['report', REPORT, [run1, 0, 1, 1, 0, 0]],
     ['stop', 'select public.stop_import_run($1)', [run1]],
+    ['claim', 'select public.claim_import_step($1, $2)', [run1, run2]],
+    ['release', 'select public.release_import_step($1, $2)', [run1, run2]],
   ];
   it.each(calls)('refuses %s from anon, service_role, and a non-member', async (_n, sql, args) => {
     expect(await code(anon, sql, args)).toBe('42501');
@@ -166,5 +168,87 @@ describe('stored post links', () => {
     ['a null', [null]],
   ])('refuses %s', async (_name, bad) => {
     expect(await code(actors.editor, START, [run1, 'instagram', 1, 0, null, bad])).toBe('22023');
+  });
+});
+
+describe('bounds', () => {
+  it('refuses a batch that reaches nothing, and a negative file size', async () => {
+    await start(actors.editor, run1);
+    expect(await report(actors.editor, run1, 1, 1)).toBe('22023');
+    expect(await code(actors.editor, START, [run2, 'paprika', 3, 0, -1, null])).toBe('22023');
+  });
+});
+
+describe('one step at a time', () => {
+  const tokens = [
+    '70000000-0000-4000-8000-000000000001',
+    '70000000-0000-4000-8000-000000000002',
+  ] as const;
+  const claim = async (actor: Actor, token: string, run = run1) =>
+    (
+      await queryAs<{ v: boolean }>(db, actor, 'select public.claim_import_step($1, $2) as v', [
+        run,
+        token,
+      ])
+    ).rows[0]!.v;
+  const release = (token: string) =>
+    code(actors.editor, 'select public.release_import_step($1, $2)', [run1, token]);
+
+  it('holds the run until that step ends', async () => {
+    await start(actors.editor, run1);
+    expect(await claim(actors.editor, tokens[0])).toBe(true);
+    expect(await claim(actors.editor, tokens[1])).toBe(false);
+    await release(tokens[1]);
+    expect(await claim(actors.editor, tokens[1])).toBe(false);
+    await release(tokens[0]);
+    expect(await claim(actors.editor, tokens[1])).toBe(true);
+  });
+
+  it('lets a step that was cut off lapse', async () => {
+    await start(actors.editor, run1);
+    await claim(actors.editor, tokens[0]);
+    await db.exec(`update public.import_runs set step_at = now() - interval '71 seconds'`);
+    expect(await claim(actors.editor, tokens[1])).toBe(true);
+  });
+
+  it('has nothing to wait for before the run has a row', async () => {
+    expect(await claim(actors.editor, tokens[0])).toBe(true);
+  });
+});
+
+describe('dropping the stored links', () => {
+  const links = [link(1), link(2), link(3)];
+  const stored = async () => (await row(run1))?.pending_links;
+
+  it('drops them when the run is undone', async () => {
+    await start(actors.editor, run1, 3, links);
+    await db.exec('update public.import_runs set undone_at = now()');
+    expect(await stored()).toBeNull();
+  });
+
+  it('drops them when the member is removed', async () => {
+    await start(actors.editor, run1, 3, links);
+    await db.exec('update public.import_runs set created_by = null');
+    expect(await stored()).toBeNull();
+  });
+
+  it.each<[number, boolean]>([
+    [31, true],
+    [29, false],
+  ])('after %i days, another member starting a run drops them: %s', async (days, dropped) => {
+    await start(actors.editor, run1, 3, links);
+    await db.query(
+      `update public.import_runs set progress_at = now() - make_interval(days => $1)`,
+      [days],
+    );
+    await start(actors.admin, run2);
+    expect((await stored()) === null).toBe(dropped);
+  });
+
+  it('does not stop an undone run', async () => {
+    await start(actors.editor, run1);
+    await db.exec('update public.import_runs set undone_at = now()');
+    await code(actors.editor, 'select public.stop_import_run($1)', [run1]);
+    expect((await row(run1))?.state).toBe('running');
   });
 });

@@ -20,6 +20,8 @@ alter table public.import_runs
   add column file_size bigint,
   add column progress_at timestamptz,
   add column pending_links text[],
+  add column step_token uuid,
+  add column step_at timestamptz,
   add constraint import_runs_state_check
     check (state is null or state in ('running', 'done', 'stopped')),
   add constraint import_runs_progress_check
@@ -34,7 +36,33 @@ comment on column public.import_runs.check_count is
 comment on column public.import_runs.file_size is
   'Bytes of the Paprika file, to tell that the same file was chosen again. No name is kept.';
 comment on column public.import_runs.pending_links is
-  'The public post addresses of an unfinished Instagram run, so it can be carried on without the export. Cleared when the run finishes and when the same member starts another.';
+  'The public post addresses of an unfinished Instagram run, so it can be carried on without the export. Cleared when the run finishes or is undone, when its member is removed, when the same member starts another, and after 30 days.';
+comment on column public.import_runs.step_at is
+  'When the step that is running now began. Null between steps. Older than 70 seconds, it has lapsed.';
+
+-- ---------------------------------------------------------------------
+-- The stored links go when the run is undone or loses its member
+-- ---------------------------------------------------------------------
+
+-- A trigger, so that undo_import_run() and the "set null" of the created_by
+-- foreign key clear them too.
+create function public.import_runs_drop_links()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if new.undone_at is not null or new.created_by is null then
+    new.pending_links := null;
+  end if;
+  return new;
+end;
+$$;
+revoke execute on function public.import_runs_drop_links() from public, anon, service_role;
+
+create trigger import_runs_drop_links
+  before insert or update on public.import_runs
+  for each row execute function public.import_runs_drop_links();
 
 -- ---------------------------------------------------------------------
 -- start_import_run: start a tracked run, or carry one on
@@ -62,7 +90,8 @@ begin
   if p_run_id is null
      or p_source is null or p_source not in ('paprika', 'instagram')
      or p_total is null or p_total not between 1 and 5000
-     or p_done is null or p_done not between 0 and p_total - 1 then
+     or p_done is null or p_done not between 0 and p_total - 1
+     or p_file_size < 0 then
     raise exception 'bad import run' using errcode = '22023';
   end if;
   if p_links is not null and (
@@ -76,6 +105,12 @@ begin
   ) then
     raise exception 'bad post links' using errcode = '22023';
   end if;
+
+  -- Nobody carries on a month-old run: its list goes, whoever's it is.
+  update public.import_runs as r
+  set pending_links = null
+  where r.pending_links is not null
+    and r.progress_at < pg_catalog.now() - interval '30 days';
 
   -- One stored list per member: a new run replaces the chance to carry on
   -- an older one.
@@ -143,7 +178,7 @@ begin
      or (select public.current_member_role()) not in ('admin', 'editor') then
     raise exception 'not allowed' using errcode = '42501';
   end if;
-  if p_from is null or p_to is null or p_from < 0 or p_to < p_from
+  if p_from is null or p_to is null or p_from < 0 or p_to <= p_from
      or p_saved is null or p_saved not between 0 and 5000
      or p_check is null or p_check not between 0 and 5000
      or p_failed is null or p_failed not between 0 and 5000 then
@@ -188,11 +223,77 @@ begin
   set state = 'stopped'
   where r.id = p_run_id
     and r.created_by = (select auth.uid())
+    and r.undone_at is null
     and r.state = 'running';
 end;
 $$;
 comment on function public.stop_import_run(uuid) is
   'Admin or editor only (42501). Marks the caller''s own running import as stopped.';
+
+-- ---------------------------------------------------------------------
+-- One step of a run at a time
+-- ---------------------------------------------------------------------
+
+-- A step goes on at the server after its browser has gone, so a retry or
+-- "Carry on" must wait for it. The stamp lapses, for a step that was cut off.
+create function public.claim_import_step(p_run_id uuid, p_token uuid)
+returns boolean
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
+begin
+  if (select public.current_member_role()) is null
+     or (select public.current_member_role()) not in ('admin', 'editor') then
+    raise exception 'not allowed' using errcode = '42501';
+  end if;
+  update public.import_runs as r
+  set step_token = p_token, step_at = pg_catalog.now()
+  where r.id = p_run_id
+    and r.created_by = (select auth.uid())
+    and (r.step_at is null or r.step_at < pg_catalog.now() - interval '70 seconds');
+  if found then
+    return true;
+  end if;
+  -- A run with no row yet (the first step of a review pass) has nothing to
+  -- wait for.
+  return not exists (
+    select 1 from public.import_runs as r
+    where r.id = p_run_id and r.created_by = (select auth.uid())
+  );
+end;
+$$;
+comment on function public.claim_import_step(uuid, uuid) is
+  'Admin or editor only (42501). Stamps the caller''s run for one step. False while another step holds it, for at most 70 seconds.';
+
+create function public.release_import_step(p_run_id uuid, p_token uuid)
+returns void
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
+begin
+  if (select public.current_member_role()) is null
+     or (select public.current_member_role()) not in ('admin', 'editor') then
+    raise exception 'not allowed' using errcode = '42501';
+  end if;
+  -- Only the step that holds the stamp clears it.
+  update public.import_runs as r
+  set step_token = null, step_at = null
+  where r.id = p_run_id
+    and r.created_by = (select auth.uid())
+    and r.step_token = p_token;
+end;
+$$;
+comment on function public.release_import_step(uuid, uuid) is
+  'Admin or editor only (42501). Ends the step that claimed the caller''s run with this token.';
+
+revoke execute on function public.claim_import_step(uuid, uuid) from public, anon, service_role;
+grant execute on function public.claim_import_step(uuid, uuid) to authenticated;
+revoke execute on function public.release_import_step(uuid, uuid) from public, anon, service_role;
+grant execute on function public.release_import_step(uuid, uuid) to authenticated;
 
 revoke execute on function public.start_import_run(uuid, text, integer, integer, bigint, text[])
   from public, anon, service_role;

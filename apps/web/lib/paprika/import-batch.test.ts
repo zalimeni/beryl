@@ -158,14 +158,19 @@ describe('importPaprikaBatch', () => {
     expect(saved[0]!.tags).toEqual(tags);
   });
 
-  it('loads the catalog and runs one saved-recipes lookup per batch', async () => {
+  it('loads the catalog once, and looks up the batch and then each new recipe', async () => {
     const { full } = deps();
     await importPaprikaBatch(
-      batch({}, fields(), fields({ name: 'B' }), fields({ name: 'C' })),
+      batch(
+        {},
+        fields({ source_url: null }),
+        fields({ name: 'B', source_url: null }),
+        fields({ name: 'C', source_url: null }),
+      ),
       full,
     );
     expect(full.loadIndex).toHaveBeenCalledTimes(1);
-    expect(full.findSaved).toHaveBeenCalledTimes(1);
+    expect(full.findSaved).toHaveBeenCalledTimes(4);
   });
 
   it('skips a recipe already saved by address or by title and source', async () => {
@@ -377,5 +382,61 @@ describe('paprikaFailedItem', () => {
     [paprikaFailedItem('x'.repeat(500), 1, 'no-title')],
   ])('is accepted by the attention validator', (item) => {
     expect(validateAttentionInput(item).ok).toBe(true);
+  });
+});
+
+describe('batches that overlap', () => {
+  it('saves each recipe once', async () => {
+    const stored: { id: string; title: string }[] = [];
+    const overlapping = () =>
+      deps({
+        findSaved: async () =>
+          new KnownRecipes(
+            stored.map(({ id, title }) => ({
+              title,
+              source_name: null,
+              source_url: null,
+              existing: {
+                id,
+                reviewedAt: null,
+                createdAt: '2026-11-01T10:00:00Z',
+                hasLineWork: false,
+                tags: [],
+                courses: [],
+                notes: null,
+                status: 'keep',
+                role: 'either',
+                unattendedMinutes: null,
+                excludeFromFixtures: false,
+                imagePath: null,
+                sourceName: null,
+                sourceUrl: null,
+                title,
+              },
+            })),
+          ),
+        save: async (input) => {
+          await Promise.resolve();
+          stored.push({ id: `id-${stored.length}`, title: input.title });
+          return { ok: true as const, value: `id-${stored.length - 1}` };
+        },
+        replace: async (id) => ({ ok: true as const, value: id, unchanged: true }),
+      }).full;
+    const plain = (name: string) => fields({ name, source: null, source_url: null });
+    const items = batch({}, plain('A'), plain('B'), plain('C'), plain('D'));
+    // The second batch has looked up its recipes, and then the first, still
+    // going on the server, saves all of them.
+    const second = overlapping();
+    const lookUp = second.findSaved;
+    let first: Awaited<ReturnType<typeof importPaprikaBatch>> | null = null;
+    second.findSaved = async (drafts) => {
+      const found = await lookUp(drafts);
+      first ??= await importPaprikaBatch(items, overlapping());
+      return found;
+    };
+    const result = await importPaprikaBatch(items, second);
+    expect(stored.map((recipe) => recipe.title)).toEqual(['A', 'B', 'C', 'D']);
+    expect(first!.imported).toBe(4);
+    expect(result).toMatchObject({ imported: 0, unchanged: 4 });
   });
 });

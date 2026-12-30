@@ -477,6 +477,32 @@ export async function runInstagramImport(request: RunRequest, deps: RunDeps): Pr
     }
     index ??= await deps.loadIndex();
     const rows = buildIngredientRows(parsed.data.ingredients, index);
+    // The saved posts were looked up for the whole window, which may be most
+    // of a minute ago. Look once more just before a new recipe is saved, so a
+    // call that overlaps this one does not save the post twice.
+    if (saved === null) {
+      const urls = [
+        ...instagramPostUrlVariants(link),
+        ...(outcome.kind === 'linked' ? outcome.outcome.lookupUrls : []),
+      ];
+      try {
+        saved = onlyRecipe(await deps.findExisting(urls));
+      } catch {
+        await fail(link.url, 'save-failed', outcome.caption);
+        continue;
+      }
+      if (saved === 'many') {
+        report.skipped += 1;
+        continue;
+      }
+      if (saved !== null) {
+        if (needsAsk(saved) && !request.replaceEdited) {
+          report.kept += 1;
+          report.asked.push({ url: link.url, recipeId: saved.id, title: saved.title });
+          continue;
+        }
+      }
+    }
     let result: Awaited<ReturnType<RunDeps['save']>> & { unchanged?: boolean };
     try {
       result =

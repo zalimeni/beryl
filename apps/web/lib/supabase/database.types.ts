@@ -717,6 +717,8 @@ export type Database = {
           saved_count: number | null;
           source: string;
           state: string | null;
+          step_at: string | null;
+          step_token: string | null;
           total_count: number | null;
           undone_at: string | null;
           undone_by: string | null;
@@ -738,6 +740,8 @@ export type Database = {
           saved_count?: number | null;
           source: string;
           state?: string | null;
+          step_at?: string | null;
+          step_token?: string | null;
           total_count?: number | null;
           undone_at?: string | null;
           undone_by?: string | null;
@@ -759,6 +763,8 @@ export type Database = {
           saved_count?: number | null;
           source?: string;
           state?: string | null;
+          step_at?: string | null;
+          step_token?: string | null;
           total_count?: number | null;
           undone_at?: string | null;
           undone_by?: string | null;
@@ -1745,6 +1751,13 @@ export type Database = {
       };
       can_claim_first_admin: { Args: never; Returns: boolean };
       claim_first_admin: { Args: never; Returns: undefined };
+      claim_import_step: {
+        Args: {
+          p_run_id: string;
+          p_token: string;
+        };
+        Returns: boolean;
+      };
       connector_status: { Args: never; Returns: string };
       connector_touch: { Args: never; Returns: undefined };
       correction_context_reasons: {
@@ -2010,6 +2023,13 @@ export type Database = {
           line_id: string;
           parsed: Json;
           parser_version: string;
+        };
+        Returns: undefined;
+      };
+      release_import_step: {
+        Args: {
+          p_run_id: string;
+          p_token: string;
         };
         Returns: undefined;
       };

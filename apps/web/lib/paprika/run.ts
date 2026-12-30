@@ -2,6 +2,7 @@
 // them one at a time, and keep the totals. Everything it needs from outside
 // is passed in, so it is tested with a fake server.
 
+import { sendWhenFree } from '../import-log/step-client';
 import { PaprikaReadError } from './bounded';
 import { Batcher, type BatchItem } from './batch';
 import { PAPRIKA_FILE_LIMITS, type PaprikaFileLimits } from './limits';
@@ -25,9 +26,13 @@ export interface BatchRequest {
   items: BatchItem[];
 }
 
-export type BatchResponse = { ok: true; result: BatchOutcome } | { ok: false; message: string };
+export type BatchResponse =
+  { ok: true; result: BatchOutcome } | { ok: false; message: string; busy?: true };
 
-export type Progress = { phase: 'reading' } | { phase: 'importing'; done: number; total: number };
+export type Progress =
+  | { phase: 'reading' }
+  /** `waiting`: the server is still on an earlier batch of this run. */
+  | { phase: 'importing'; done: number; total: number; waiting?: true };
 
 /** Photos over this size are made smaller first, to stay under a server action's size limit. */
 export const PHOTO_UPLOAD_MAX_BYTES = 900_000;
@@ -47,6 +52,8 @@ export interface RunInput {
   signal: AbortSignal;
   onProgress: (progress: Progress) => void;
   limits?: PaprikaFileLimits;
+  /** For the wait when the server is busy. The browser's timer unless a test says. */
+  wait?: (ms: number) => Promise<void>;
   /**
    * Called once the file is open, before anything is sent. It gives the run's
    * id and how many recipes an earlier try already read, or refuses the file.
@@ -160,7 +167,13 @@ async function walk(input: RunInput, mode: Mode): Promise<RunResult> {
   const send = async (items: BatchItem[]): Promise<boolean> => {
     let response: BatchResponse;
     try {
-      response = await input.sendBatch({ status, excludeFromFixtures, runId, items });
+      response = await sendWhenFree({
+        send: () => input.sendBatch({ status, excludeFromFixtures, runId, items }),
+        wait: input.wait ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms))),
+        onWait: () =>
+          onProgress({ phase: 'importing', done: answered, total: expected, waiting: true }),
+        signal,
+      });
     } catch {
       response = { ok: false, message: 'The connection stopped.' };
     }

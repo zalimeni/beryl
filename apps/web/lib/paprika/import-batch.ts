@@ -193,7 +193,7 @@ export async function importPaprikaBatch(
       result.skipped += 1;
       continue;
     }
-    const existing: ExistingRecipe | null = match.kind === 'saved' ? match.recipe : null;
+    let existing: ExistingRecipe | null = match.kind === 'saved' ? match.recipe : null;
 
     // An edited recipe is left alone unless the person chose to replace it.
     if (existing !== null && needsAsk(existing) && !entry.replaceEdited) {
@@ -211,6 +211,38 @@ export async function importPaprikaBatch(
     }
 
     const rows = buildIngredientRows(parsed.data.ingredients, index);
+    // Look once more just before a new recipe is saved: a batch that overlaps
+    // this one may have saved it since the lookup for the whole batch.
+    if (existing === null) {
+      let again: ReturnType<KnownRecipes['find']>;
+      try {
+        again = (await deps.findSaved([draft])).find(
+          draft.title,
+          draft.sourceName,
+          draft.sourceUrl,
+        );
+      } catch {
+        await fail(draft.title, entry.position, 'save-failed');
+        continue;
+      }
+      if (again.kind === 'ambiguous') {
+        result.skipped += 1;
+        continue;
+      }
+      if (again.kind === 'saved') {
+        existing = again.recipe;
+        if (needsAsk(existing) && !entry.replaceEdited) {
+          result.kept += 1;
+          result.asked.push({
+            position: entry.position,
+            recipeId: existing.id,
+            title: existing.title,
+          });
+          known.add(draft.title, draft.sourceName, draft.sourceUrl);
+          continue;
+        }
+      }
+    }
     let saved: SaveResult;
     try {
       saved =

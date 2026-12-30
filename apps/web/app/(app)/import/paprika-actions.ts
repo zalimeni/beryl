@@ -10,7 +10,8 @@ import { attachRecipeImageBytes } from '../../../lib/recipes/images/attach';
 import { isUuid, loadCatalog } from '../../../lib/recipes/queries';
 import { collectSaves } from '../../../lib/import-log/collect';
 import { recordImport } from '../../../lib/import-log/record';
-import { reportProgress } from '../../../lib/import-log/progress-db';
+import { claimStep, reportProgress } from '../../../lib/import-log/progress-db';
+import { STEP_BUSY } from '../../../lib/import-log/step-client';
 import { importPaprikaBatch } from '../../../lib/paprika/import-batch';
 import { parsePaprikaBatch } from '../../../lib/paprika/schema';
 import { findSavedRecipes } from '../../../lib/paprika/saved';
@@ -30,6 +31,10 @@ export async function importPaprikaBatchAction(input: unknown): Promise<BatchRes
   const batch = parsePaprikaBatch(input);
   if (batch === null)
     return { ok: false, message: 'That batch was not valid, so it was not imported.' };
+
+  // A batch goes on after its browser has gone, so "Carry on" waits for it.
+  const step = batch.runId === undefined ? null : await claimStep(batch.runId);
+  if (step !== null && !step.free) return STEP_BUSY;
 
   // Collect what is saved, to log it even if the batch stops part way.
   const saves = collectSaves(
@@ -86,6 +91,8 @@ export async function importPaprikaBatchAction(input: unknown): Promise<BatchRes
       ok: false,
       message: 'Something went wrong on our side. Run the import again to carry on.',
     };
+  } finally {
+    await step?.end();
   }
 }
 

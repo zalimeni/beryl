@@ -67,6 +67,42 @@ export async function stopRun(runId: string): Promise<void> {
   if (error) console.error('stop import run failed', { code: error.code });
 }
 
+/**
+ * Claim a run for one step. False while an earlier step of it may still be
+ * running. A failure to ask lets the step go ahead. Gives the way to end it.
+ */
+export async function claimStep(runId: string): Promise<{ free: boolean; end(): Promise<void> }> {
+  const token = crypto.randomUUID();
+  const none = async () => undefined;
+  try {
+    const supabase = await createRecipesClient();
+    const { data, error } = await supabase.rpc('claim_import_step', {
+      p_run_id: runId,
+      p_token: token,
+    });
+    if (error) {
+      console.error('claim import step failed', { code: error.code });
+      return { free: true, end: none };
+    }
+    if (data === false) return { free: false, end: none };
+    return {
+      free: true,
+      end: async () => {
+        const released = await supabase.rpc('release_import_step', {
+          p_run_id: runId,
+          p_token: token,
+        });
+        if (released.error) {
+          console.error('release import step failed', { code: released.error.code });
+        }
+      },
+    };
+  } catch {
+    console.error('claim import step threw');
+    return { free: true, end: none };
+  }
+}
+
 /** The stored post links of the member's own unfinished run, or null. */
 export async function pendingLinks(runId: string, userId: string): Promise<string[] | null> {
   const supabase = await createRecipesClient();

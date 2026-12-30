@@ -210,13 +210,16 @@ export function PaprikaImport({ runs }: { runs: readonly RecentRun[] }) {
       <div className="paprika-progress">
         <p role="status" aria-live="polite">
           {view.stopping ? 'Stopping after this batch' : text}
+          {!view.stopping && progress.phase === 'importing' && progress.waiting
+            ? '. The last step is still finishing, so we are waiting for it.'
+            : ''}
         </p>
         {progress.phase === 'importing' ? (
           <progress
             className="import-bar"
             max={progress.total}
             value={progress.done}
-            aria-hidden="true"
+            aria-label="Import progress"
           />
         ) : null}
         <p className="hint">
