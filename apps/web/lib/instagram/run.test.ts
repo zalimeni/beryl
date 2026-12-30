@@ -137,6 +137,7 @@ describe('runInstagramImport', () => {
       replaced: 0,
       unchanged: 0,
       kept: 0,
+      needCheck: 1,
       asked: [],
       unread: [],
       skipped: 0,

@@ -1,7 +1,11 @@
 'use client';
 
 import Link from 'next/link';
-import { useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
+import { useRef, useSyncExternalStore, type FormEvent } from 'react';
+import { BUSY_MESSAGE, useImportRunner, type PaprikaFile } from '../../../components/import-runner';
+import { useShownRuns } from '../../../components/recent-runs';
+import { runToCarryOn, type RecentRun } from '../../../lib/import-log/progress';
+import { postStep } from '../../../lib/import-log/step-client';
 import { CookPicture } from '../../../components/ui/logo';
 import { Notice } from '../../../components/ui/notice';
 import { ReportImportButton } from '../../../components/feedback-button';
@@ -10,7 +14,7 @@ import { keepScreenAwake } from '../../../lib/paprika/wake-lock';
 import {
   runPaprikaImport,
   runPaprikaReplace,
-  type Progress,
+  type BatchResponse,
   type RunResult,
 } from '../../../lib/paprika/run';
 import { shrinkPhoto } from '../../../lib/paprika/shrink-photo';
@@ -20,78 +24,109 @@ import {
   outcomePose,
   summaryLines,
   type AskedRecipe,
-  type Outcome,
   type Totals,
 } from '../../../lib/paprika/summary';
-import { addPaprikaPhotoAction, importPaprikaBatchAction } from './paprika-actions';
-
-type View =
-  | { kind: 'idle'; error: string | null }
-  | { kind: 'running'; progress: Progress; stopping: boolean }
-  | {
-      kind: 'finished';
-      outcome: Outcome;
-      totals: Totals;
-      message: string | null;
-      status: Status;
-      /** Edited recipes found again, waiting for the person's choice. */
-      asked: AskedRecipe[];
-    };
 
 type Status = 'keep' | 'to_try';
 type Choice = 'replace' | 'keep';
-
-/** What a second pass needs from the first. */
-interface Run {
-  file: File;
-  status: Status;
-  excludeFromFixtures: boolean;
-}
 
 async function sendPhoto(recipeId: string, photo: { bytes: Uint8Array; type: string }) {
   const form = new FormData();
   form.set('recipeId', recipeId);
   form.set('photo', new Blob([photo.bytes as BlobPart], { type: photo.type }));
-  return (await addPaprikaPhotoAction(form)).added;
+  return (await postStep<{ added: boolean }>(form)).added;
 }
 
 const noopSubscribe = () => () => undefined;
 
-export function PaprikaImport() {
+export function PaprikaImport({ runs }: { runs: readonly RecentRun[] }) {
   // The controls wait for the page to be ready, so nothing is pressed before it can work.
   const ready = useSyncExternalStore(
     noopSubscribe,
     () => true,
     () => false,
   );
-  const [view, setView] = useState<View>({ kind: 'idle', error: null });
-  const controller = useRef<AbortController | null>(null);
+  const runner = useImportRunner();
+  const {
+    paprika: view,
+    setPaprika: setView,
+    paprikaChoices: choices,
+    setPaprikaChoices: setChoices,
+    paprikaFile: lastRun,
+    paprikaAbort: controller,
+  } = runner;
+  const stopped = runToCarryOn(useShownRuns(runs));
   const fileInput = useRef<HTMLInputElement>(null);
-  const lastRun = useRef<Run | null>(null);
-  const [choices, setChoices] = useState<Record<string, Choice>>({});
 
   async function start(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    // The button that sent the form says whether to carry on a stopped run.
+    const submitter = (event.nativeEvent as SubmitEvent).submitter;
+    const resume = submitter?.getAttribute('value') === 'carry-on' ? stopped : null;
     const form = new FormData(event.currentTarget);
     const file = fileInput.current?.files?.[0];
     if (!file) {
-      setView({ kind: 'idle', error: 'Choose a file first.' });
+      setView({
+        kind: 'idle',
+        error: resume ? 'Choose the same file, then press Carry on.' : 'Choose a file first.',
+      });
       return;
     }
     const status: Status = form.get('status') === 'to_try' ? 'to_try' : 'keep';
-    const run: Run = {
+    const run: PaprikaFile = {
       file,
       status,
       excludeFromFixtures: form.get('excludeFromFixtures') === 'on',
     };
+    if (!runner.claim()) {
+      setView({ kind: 'idle', error: BUSY_MESSAGE });
+      return;
+    }
     lastRun.current = run;
     setChoices({});
-    await execute(run, (input) => runPaprikaImport(input));
+    let runId: string | null = null;
+    await execute(run, resume !== null, async (input) => {
+      const result = await runPaprikaImport({
+        ...input,
+        begin: async ({ total, fileSize }) => {
+          if (resume && (total !== resume.total || (resume.fileSize ?? fileSize) !== fileSize)) {
+            return {
+              refused:
+                'That is not the file of the stopped import. Choose the same file to carry on, or press Import recipes to start afresh.',
+            };
+          }
+          const id = resume?.id ?? crypto.randomUUID();
+          const done = resume?.done ?? 0;
+          runner.track(id);
+          // Progress is a help. A new import goes ahead if it cannot be noted.
+          const noted = await postStep<{ ok: boolean }>({
+            op: 'start',
+            runId: id,
+            source: 'paprika',
+            total,
+            done,
+            fileSize,
+            links: null,
+          }).catch(() => ({ ok: false }));
+          if (resume && !noted.ok) {
+            return { refused: 'We cannot carry that import on. Press Import recipes instead.' };
+          }
+          runId = id;
+          return { runId: id, done };
+        },
+      });
+      const unfinished = result.kind === 'finished' && result.outcome !== 'done';
+      if (unfinished && runId !== null) {
+        await postStep({ op: 'stop', runId }).catch(() => undefined);
+      }
+      return result;
+    });
   }
 
-  /** Run a pass, with the progress view, and show the summary when it ends. */
+  /** Run a pass, with the progress view, and show the summary when it ends. The place is taken. */
   async function execute(
-    run: Run,
+    run: PaprikaFile,
+    carried: boolean,
     pass: (input: Parameters<typeof runPaprikaImport>[0]) => Promise<RunResult>,
   ) {
     const abort = new AbortController();
@@ -107,7 +142,7 @@ export function PaprikaImport() {
         signal: abort.signal,
         onProgress: (progress) =>
           setView((current) => (current.kind === 'running' ? { ...current, progress } : current)),
-        sendBatch: (request) => importPaprikaBatchAction(request),
+        sendBatch: (request) => postStep<BatchResponse>({ op: 'paprika', input: request }),
         sendPhoto,
         shrinkPhoto,
       });
@@ -120,6 +155,7 @@ export function PaprikaImport() {
           totals: result.totals,
           message: result.message,
           status: run.status,
+          carried,
           asked: result.asked,
         });
       }
@@ -132,6 +168,8 @@ export function PaprikaImport() {
     } finally {
       stopAwake();
       controller.current = null;
+      runner.release();
+      runner.changed();
     }
   }
 
@@ -146,7 +184,15 @@ export function PaprikaImport() {
       setView((current) => (current.kind === 'finished' ? { ...current, asked: [] } : current));
       return;
     }
-    await execute(run, (input) => runPaprikaReplace({ ...input, positions, totals }));
+    if (!runner.claim()) {
+      setView((current) =>
+        current.kind === 'finished' ? { ...current, message: BUSY_MESSAGE } : current,
+      );
+      return;
+    }
+    await execute(run, view.kind === 'finished' && view.carried, (input) =>
+      runPaprikaReplace({ ...input, positions, totals }),
+    );
   }
 
   function cancel() {
@@ -164,12 +210,17 @@ export function PaprikaImport() {
           {view.stopping ? 'Stopping after this batch' : text}
         </p>
         {progress.phase === 'importing' ? (
-          <progress max={progress.total} value={progress.done} aria-hidden="true" />
+          <progress
+            className="import-bar"
+            max={progress.total}
+            value={progress.done}
+            aria-hidden="true"
+          />
         ) : null}
         <p className="hint">
-          Keep this page open. We ask your device to keep the screen on. If it sleeps anyway, run
-          the import again. Recipes already saved are replaced, unless you edited them. We ask about
-          those at the end.
+          You can use the rest of Beryl while this runs. We ask your device to keep the screen on.
+          Keep the app open: if it closes, the import stops and you can carry it on later with the
+          same file.
         </p>
         <div className="form-actions">
           <button
@@ -186,7 +237,7 @@ export function PaprikaImport() {
   }
 
   if (view.kind === 'finished') {
-    const { totals, outcome, message, status, asked } = view;
+    const { totals, outcome, message, status, carried, asked } = view;
     const pose = outcomePose(outcome, totals.failed);
     return (
       <Notice role="status">
@@ -196,6 +247,9 @@ export function PaprikaImport() {
             <h3>{headline(outcome)}</h3>
           </div>
           {message !== null ? <p>{message}</p> : null}
+          {carried ? (
+            <p>This carried on an earlier import. The counts are for the part read this time.</p>
+          ) : null}
           <ul>
             {summaryLines(totals).map((line) => (
               <li key={line}>{line}</li>
@@ -210,8 +264,10 @@ export function PaprikaImport() {
             />
           ) : null}
           <p>
-            <Link href={`/recipes?status=${status}`}>See the recipes</Link>, newest first. Recipes
-            added from the file are marked not yet reviewed.
+            <Link href={`/recipes?status=${status}&sort=newest&source=paprika`}>
+              See the recipes
+            </Link>
+            , newest first. Recipes added from the file are marked not yet reviewed.
           </p>
           <p>
             <Link href={toFixHref()}>Go to To fix</Link> for lines to check and recipes that did not
@@ -238,6 +294,17 @@ export function PaprikaImport() {
 
   return (
     <form className="paprika-import form" onSubmit={start} noValidate>
+      {stopped !== null ? (
+        <Notice role="status">
+          <p>{`Not to worry. An import stopped after ${stopped.done} of ${stopped.total} recipes. What came across is kept. Choose the same file below, then press Carry on.`}</p>
+          <div className="form-actions">
+            <button type="submit" value="carry-on" className="btn btn-secondary" disabled={!ready}>
+              Carry on
+            </button>
+          </div>
+        </Notice>
+      ) : null}
+
       {view.error !== null ? (
         <p id="paprika-error" role="alert" className="error">
           {view.error}

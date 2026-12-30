@@ -13,6 +13,7 @@ const report = (over: Partial<RunReport> = {}): RunReport => ({
   asked: [],
   unread: [],
   skipped: 0,
+  needCheck: 0,
   nextStart: null,
   total: 0,
   ...over,

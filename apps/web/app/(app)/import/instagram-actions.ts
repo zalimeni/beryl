@@ -8,6 +8,7 @@ import {
 } from '../../../lib/attention';
 import { collectSaves } from '../../../lib/import-log/collect';
 import { recordImport } from '../../../lib/import-log/record';
+import { reportProgress } from '../../../lib/import-log/progress-db';
 import { saveRecipeSource } from '../../../lib/recipe-sources/save';
 import { requireRole } from '../../../lib/auth/session';
 import { parseRunRequest, runInstagramImport, type RunReport } from '../../../lib/instagram/run';
@@ -69,6 +70,15 @@ export async function importInstagramPostsAction(input: unknown): Promise<Instag
       now: () => Date.now(),
     });
     await log();
+    if (request.runId !== undefined) {
+      await reportProgress(request.runId, {
+        from: request.start,
+        to: report.nextStart ?? report.total,
+        saved: report.imported.length + report.replaced,
+        toFix: report.needCheck,
+        failed: report.failed.length,
+      });
+    }
     // Saved recipes, replaced recipes, and failed items change the To fix count.
     if (report.imported.length > 0 || report.replaced > 0 || report.failed.length > 0)
       revalidatePath('/', 'layout');

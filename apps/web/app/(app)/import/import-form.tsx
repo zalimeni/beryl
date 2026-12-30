@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useActionState, useState } from 'react';
+import { useActionState, useState, type FormEvent } from 'react';
+import { useImportRunner } from '../../../components/import-runner';
 import { CookPicture } from '../../../components/ui/logo';
 import { Notice } from '../../../components/ui/notice';
 import { PARTIAL_FLAG, TIMES_REMINDER } from '../../../lib/recipes/import/messages';
@@ -16,7 +17,16 @@ interface ImportFormProps {
 }
 
 export function ImportForm({ initialUrl = '' }: ImportFormProps) {
-  const [state, action, pending] = useActionState(importRecipeAction, idleImportForm);
+  // Without JavaScript the form posts to the action. With it, the read is held
+  // by the layout's provider, so it is not lost when the person looks elsewhere.
+  const [posted, action, posting] = useActionState(importRecipeAction, idleImportForm);
+  const { link, readLink } = useImportRunner();
+  const state = link.state.status === 'idle' ? posted : link.state;
+  const pending = link.pending || posting;
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    void readLink(String(new FormData(event.currentTarget).get('url') ?? ''));
+  };
   const [replaceState, replaceAction, replacing] = useActionState(
     replaceRecipeAction,
     idleReplaceForm,
@@ -27,7 +37,7 @@ export function ImportForm({ initialUrl = '' }: ImportFormProps) {
 
   return (
     <>
-      <form action={action} className="import-form form" noValidate>
+      <form action={action} onSubmit={submit} className="import-form form" noValidate>
         {state.status === 'error' ? (
           <div className="cook-row cook-alert">
             <CookPicture pose="worried" size={72} />

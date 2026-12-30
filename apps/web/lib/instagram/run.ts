@@ -38,7 +38,7 @@ import { isRunId } from '../import-log/ids';
 import { captionForDetail } from './caption-detail';
 import type { SourceInput } from '../recipe-sources/kinds';
 import type { AttentionInput } from '../attention/validate';
-import { buildIngredientRows, type RecipeIngredientRow } from '../recipes/build-rows';
+import { buildIngredientRows, countFlagged, type RecipeIngredientRow } from '../recipes/build-rows';
 import type { FetchResult } from '@beryl/core';
 import type { ImportOutcome } from '../recipes/import/import-recipe';
 import {
@@ -163,6 +163,8 @@ export interface RunReport {
   unread: FailedPost[];
   /** Posts that match more than one saved recipe, so none was changed. */
   skipped: number;
+  /** Saved or replaced recipes with at least one ingredient line to check. */
+  needCheck: number;
   /** Where the next run starts, or null when every post was reached. */
   nextStart: number | null;
   total: number;
@@ -368,6 +370,7 @@ export async function runInstagramImport(request: RunRequest, deps: RunDeps): Pr
     asked: [],
     unread: [],
     skipped: 0,
+    needCheck: 0,
     nextStart: null,
     total: links.length,
   };
@@ -488,6 +491,7 @@ export async function runInstagramImport(request: RunRequest, deps: RunDeps): Pr
       else await fail(link.url, 'replace-failed', outcome.caption);
       continue;
     }
+    if (!result.unchanged && countFlagged(rows) > 0) report.needCheck += 1;
     await keepSource(deps, result.value, link.url, outcome.caption);
     // A picture is wanted for a new recipe, and for a saved one that has none.
     if (imageUrl !== null && deps.attachImage && (saved === null || wantsPicture(saved))) {

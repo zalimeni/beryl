@@ -47,7 +47,15 @@ export interface RunInput {
   signal: AbortSignal;
   onProgress: (progress: Progress) => void;
   limits?: PaprikaFileLimits;
+  /**
+   * Called once the file is open, before anything is sent. It gives the run's
+   * id and how many recipes an earlier try already read, or refuses the file.
+   * Without it the run is new. The review pass does not call it.
+   */
+  begin?: (file: { total: number; fileSize: number }) => Promise<Begun>;
 }
+
+export type Begun = { runId: string; done: number } | { refused: string };
 
 export interface ReplaceInput extends RunInput {
   /** The edited recipes the person chose to replace, by place in the file. */
@@ -105,16 +113,26 @@ async function walk(input: RunInput, mode: Mode): Promise<RunResult> {
     throw error;
   }
 
+  let runId: string = crypto.randomUUID();
+  let skip = 0;
+  if (!mode.replaceEdited && input.begin) {
+    const begun = await input.begin({ total: source.total, fileSize: file.size });
+    if ('refused' in begun) return { kind: 'refused', message: begun.refused };
+    ({ runId, done: skip } = begun);
+  }
+  const only =
+    skip > 0
+      ? new Set(Array.from({ length: source.total - skip }, (_, i) => skip + i + 1))
+      : mode.only;
   const expected = mode.only?.size ?? source.total;
-  let totals = mode.totals ?? emptyTotals(source.total);
-  let answered = 0;
-  const runId = crypto.randomUUID();
+  let totals = mode.totals ?? { ...emptyTotals(source.total), processed: skip };
+  let answered = skip;
   let outcome: Outcome = 'done';
   let message: string | null = null;
   const asked = new Map<string, AskedRecipe>();
   // Photos wait here, by place in the file, until their batch is answered.
   const photos = new Map<number, PaprikaPhoto>();
-  onProgress({ phase: 'importing', done: 0, total: expected });
+  onProgress({ phase: 'importing', done: answered, total: expected });
 
   const addPhotos = async (response: BatchOutcome): Promise<void> => {
     for (const target of response.photos) {
@@ -173,7 +191,7 @@ async function walk(input: RunInput, mode: Mode): Promise<RunResult> {
 
   const batcher = new Batcher();
   try {
-    for await (const entry of source.entries(mode.only)) {
+    for await (const entry of source.entries(only)) {
       if (signal.aborted) break;
       let item: BatchItem;
       if (entry.ok) {

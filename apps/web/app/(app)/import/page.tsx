@@ -1,8 +1,10 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { PageIntro } from '../../../components/page-intro';
+import { RecentRunList, WatchRuns } from '../../../components/recent-runs';
 import { Page } from '../../../components/ui/page';
 import { requireRole } from '../../../lib/auth/session';
+import { listRecentRuns } from '../../../lib/import-log/progress-db';
 import { readImportParams, type SearchParamsInput } from '../../../lib/import/params';
 import { RECIPE_EDITOR_ROLES } from '../../../lib/recipes/access';
 import { pickIntro } from '../../../lib/voice/intros';
@@ -33,8 +35,9 @@ export default async function ImportPage({
 }) {
   // Convenience check, with the same roles that decide who sees the tab. The
   // import action checks the role again, and row-level security guards the data.
-  const [, params] = await Promise.all([requireRole(RECIPE_EDITOR_ROLES), searchParams]);
+  const [viewer, params] = await Promise.all([requireRole(RECIPE_EDITOR_ROLES), searchParams]);
   const { prefillUrl } = readImportParams(params);
+  const runs = await listRecentRuns(viewer.userId);
 
   return (
     <Page back={{ href: '/recipes', label: 'Recipes' }}>
@@ -44,11 +47,21 @@ export default async function ImportPage({
         <h2 id="link-heading">Add from a link</h2>
         {/* The key makes a new `?url=` start a fresh field, not keep the old one. */}
         <ImportForm key={prefillUrl} initialUrl={prefillUrl} />
+        <RecentRunList runs={runs.link} />
       </section>
 
-      <PaprikaSection />
+      <PaprikaSection runs={runs.paprika} />
 
-      <InstagramSection />
+      <InstagramSection runs={runs.instagram} />
+
+      {/* Shares have no input here: they come from the share sheet (docs/add-recipes-async.md). */}
+      {runs.shared.length > 0 ? (
+        <section aria-labelledby="shared-heading">
+          <h2 id="shared-heading">From your phone</h2>
+          <RecentRunList runs={runs.shared} title="Recent shares" />
+        </section>
+      ) : null}
+      <WatchRuns runs={[...runs.paprika, ...runs.instagram]} />
 
       <p>
         <Link href="/import/log">Import log</Link>

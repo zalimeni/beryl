@@ -1,12 +1,16 @@
 'use client';
 
-import { pickCollection } from '@beryl/core';
+import { parseInstagramPostUrl, pickCollection } from '@beryl/core';
 import Link from 'next/link';
-import { useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
+import { useRef, useSyncExternalStore, type FormEvent } from 'react';
+import { BUSY_MESSAGE, useImportRunner } from '../../../components/import-runner';
+import { useShownRuns } from '../../../components/recent-runs';
+import { runToCarryOn, type RecentRun } from '../../../lib/import-log/progress';
+import { postStep } from '../../../lib/import-log/step-client';
 import { CookPicture } from '../../../components/ui/logo';
 import { Notice } from '../../../components/ui/notice';
 import { carryOnText, describeFailReason } from '../../../lib/instagram/messages';
-import { runCollection } from '../../../lib/instagram/loop';
+import { mergeRuns, runCollection } from '../../../lib/instagram/loop';
 import { describeExportFailure, readInstagramExportFile } from '../../../lib/instagram/read-export';
 import {
   chosenLinks,
@@ -15,16 +19,11 @@ import {
   summaryLines,
   type Choice,
 } from '../../../lib/instagram/review';
-import { type AskedPost, type RunReport } from '../../../lib/instagram/run';
+import { INSTAGRAM_RUN_LIMITS, type AskedPost, type RunReport } from '../../../lib/instagram/run';
 import { ReportImportButton } from '../../../components/feedback-button';
 import { toFixHref } from '../../../lib/nav/redirects';
 import { keepScreenAwake } from '../../../lib/paprika/wake-lock';
-import { importInstagramPostsAction } from './instagram-actions';
-
-type View =
-  | { kind: 'idle'; error: string | null; names: string[] }
-  | { kind: 'running'; reached: number; total: number }
-  | { kind: 'finished'; report: RunReport };
+import type { InstagramRunResponse } from './instagram-actions';
 
 const STOPPED_MESSAGE =
   'Not to worry. The import stopped part way. What came across is kept. Run it again.';
@@ -262,19 +261,89 @@ function ReviewEdited({
   );
 }
 
-export function InstagramImport() {
+/** The posts once each, by the address the server stores. */
+function uniqueLinks(urls: readonly string[]): string[] {
+  return [
+    ...new Set(
+      urls.flatMap((url) => {
+        const link = parseInstagramPostUrl(url);
+        return link === null ? [] : [link.url];
+      }),
+    ),
+  ];
+}
+
+interface Drive {
+  runId: string;
+  links: string[];
+  first: number;
+  /** The report of the part already done on this screen. */
+  before: RunReport | null;
+}
+
+export function InstagramImport({ runs }: { runs: readonly RecentRun[] }) {
   const ready = useSyncExternalStore(
     noopSubscribe,
     () => true,
     () => false,
   );
-  const [view, setView] = useState<View>({ kind: 'idle', error: null, names: [] });
-  const [start, setStart] = useState(1);
-  const [collection, setCollection] = useState('');
-  const [choices, setChoices] = useState<Record<string, Choice>>({});
-  const [applying, setApplying] = useState(false);
-  const [note, setNote] = useState<string | null>(null);
+  const runner = useImportRunner();
+  const {
+    instagram: view,
+    setInstagram: setView,
+    instagramStart: start,
+    setInstagramStart: setStart,
+    collection,
+    setCollection,
+    choices,
+    setChoices,
+    applying,
+    setApplying,
+    note,
+    setNote,
+  } = runner;
+  const stopped = runToCarryOn(useShownRuns(runs));
   const fileInput = useRef<HTMLInputElement>(null);
+
+  const refuse = (error: string, names: string[] = []) => setView({ kind: 'idle', error, names });
+
+  /** Call the server until every post is read. */
+  async function drive({ runId, links, first, before }: Drive) {
+    const stopAwake = keepScreenAwake();
+    try {
+      const result = await runCollection({
+        first,
+        total: links.length,
+        signal: runner.lifetime(),
+        call: (at) =>
+          postStep<InstagramRunResponse>({
+            op: 'instagram',
+            input: { links, start: at, runId },
+          }),
+        wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+        onProgress: (reached, total) => setView({ kind: 'running', reached, total }),
+      });
+      if (result.stoppedAt !== null) {
+        setStart(result.stoppedAt + 1);
+        await postStep({ op: 'stop', runId }).catch(() => undefined);
+      } else {
+        setStart(1);
+      }
+      if (result.report === null && before === null) {
+        return refuse(result.message ?? STOPPED_MESSAGE);
+      }
+      // The report says where to carry on. When the loop stopped early, that is the post it stopped at.
+      const merged =
+        before === null || result.report === null
+          ? (result.report ?? before!)
+          : mergeRuns(before, result.report);
+      setChoices({});
+      setView({ kind: 'finished', report: { ...merged, nextStart: result.stoppedAt }, runId });
+    } finally {
+      stopAwake();
+      runner.changed();
+    }
+  }
 
   async function run(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -283,77 +352,111 @@ export function InstagramImport() {
     const name = String(form.get('collection') ?? '').trim();
     const from = Number(form.get('start') ?? '1');
     setCollection(name);
-    if (!file) return setView({ kind: 'idle', error: 'Choose a file first.', names: [] });
-    if (name === '') return setView({ kind: 'idle', error: 'Enter a collection name.', names: [] });
+    if (!file) return refuse('Choose a file first.');
+    if (name === '') return refuse('Enter a collection name.');
+    if (!runner.claim()) return refuse(BUSY_MESSAGE);
 
-    const read = await readInstagramExportFile(file).catch(() => null);
-    if (read === null || !read.ok) {
-      const error =
-        read === null
-          ? 'Something went wrong while reading the file.'
-          : describeExportFailure(read.failure);
-      return setView({ kind: 'idle', error, names: [] });
-    }
-    const pick = pickCollection(read.collections, name);
-    if (!pick.ok) {
-      return setView({
-        kind: 'idle',
-        error:
+    try {
+      const read = await readInstagramExportFile(file).catch(() => null);
+      if (read === null || !read.ok) {
+        return refuse(
+          read === null
+            ? 'Something went wrong while reading the file.'
+            : describeExportFailure(read.failure),
+        );
+      }
+      const pick = pickCollection(read.collections, name);
+      if (!pick.ok) {
+        return refuse(
           pick.names.length > 0
             ? `No saved collection named "${name}". These are the collections in the file:`
             : 'The file has no saved collections.',
-        names: pick.names,
-      });
-    }
-    if (pick.posts.length === 0) {
-      return setView({ kind: 'idle', error: 'That collection has no posts in it.', names: [] });
-    }
-    const first = Number.isInteger(from) && from >= 1 && from <= pick.posts.length ? from - 1 : 0;
-
-    const links = pick.posts.map((post) => post.url);
-    const runId = crypto.randomUUID();
-    setView({ kind: 'running', reached: first, total: links.length });
-    const stopAwake = keepScreenAwake();
-    try {
-      const result = await runCollection({
-        first,
-        total: links.length,
-        call: (at) => importInstagramPostsAction({ links, start: at, runId }),
-        wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
-        onProgress: (reached, total) => setView({ kind: 'running', reached, total }),
-      });
-      if (result.report === null) {
-        setStart(result.stoppedAt === null ? 1 : result.stoppedAt + 1);
-        return setView({
-          kind: 'idle',
-          error: result.message ?? STOPPED_MESSAGE,
-          names: [],
-        });
+          pick.names,
+        );
       }
-      // The report says where to carry on. When the loop stopped early, that is the post it stopped at.
-      const report: RunReport = { ...result.report, nextStart: result.stoppedAt };
-      setStart(report.nextStart !== null ? report.nextStart + 1 : 1);
-      setChoices({});
-      setView({ kind: 'finished', report });
+      const links = uniqueLinks(pick.posts.map((post) => post.url));
+      if (links.length === 0) return refuse('That collection has no posts in it.');
+      if (links.length > INSTAGRAM_RUN_LIMITS.links) {
+        return refuse('That collection has too many posts to read.');
+      }
+      const first = Number.isInteger(from) && from >= 1 && from <= links.length ? from - 1 : 0;
+
+      const runId = crypto.randomUUID();
+      setView({ kind: 'running', reached: first, total: links.length });
+      runner.track(runId);
+      // Progress is a help. The import goes ahead if it cannot be noted.
+      await postStep({
+        op: 'start',
+        runId,
+        source: 'instagram',
+        total: links.length,
+        done: first,
+        fileSize: null,
+        links,
+      }).catch(() => undefined);
+      await drive({ runId, links, first, before: null });
     } finally {
-      stopAwake();
+      runner.release();
+    }
+  }
+
+  /** Carry on a stopped run from the post addresses stored with it: no file needed. */
+  async function carryOn(runId: string, before: RunReport | null) {
+    if (!runner.claim()) return refuse(BUSY_MESSAGE);
+    const lost =
+      'We cannot carry that import on. Choose the file again and set Start from post to where it stopped.';
+    try {
+      setView({
+        kind: 'running',
+        reached: before?.nextStart ?? stopped?.done ?? 0,
+        total: before?.total ?? stopped?.total ?? 0,
+      });
+      const { links } = await postStep<{ links: string[] | null }>({ op: 'links', runId });
+      if (links === null) return refuse(lost);
+      // The stored run knows how far it got. A report on this screen may be behind it.
+      const first = Math.max(before?.nextStart ?? 0, stopped?.id === runId ? stopped.done! : 0);
+      if (first >= links.length) return refuse(lost);
+      const { ok } = await postStep<{ ok: boolean }>({
+        op: 'start',
+        runId,
+        source: 'instagram',
+        total: links.length,
+        done: first,
+        fileSize: null,
+        links: null,
+      });
+      if (!ok) return refuse(lost);
+      setView({ kind: 'running', reached: first, total: links.length });
+      runner.track(runId);
+      await drive({ runId, links, first, before });
+    } catch {
+      refuse(STOPPED_MESSAGE);
+    } finally {
+      runner.release();
     }
   }
 
   /** Send the posts the person chose to replace, until every one is read. */
-  async function applyChoices(report: RunReport) {
+  async function applyChoices(report: RunReport, runId: string | null) {
     const links = chosenLinks(report.asked, choices);
-    if (links.length === 0) return setView({ kind: 'finished', report: closeReview(report) });
+    const closed = closeReview(report);
+    if (links.length === 0) return setView({ kind: 'finished', report: closed, runId });
+    if (!runner.claim()) return setNote(BUSY_MESSAGE);
     setApplying(true);
     const stopAwake = keepScreenAwake();
-    let merged = closeReview(report);
+    let merged = closed;
     setNote(null);
     try {
-      const runId = crypto.randomUUID();
+      const reviewId = crypto.randomUUID();
       const result = await runCollection({
         first: 0,
         total: links.length,
-        call: (at) => importInstagramPostsAction({ links, start: at, replaceEdited: true, runId }),
+        signal: runner.lifetime(),
+        call: (at) =>
+          postStep<InstagramRunResponse>({
+            op: 'instagram',
+            input: { links, start: at, replaceEdited: true, runId: reviewId },
+          }),
         wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
       });
       if (result.report !== null) merged = mergeReview(merged, result.report);
@@ -367,8 +470,10 @@ export function InstagramImport() {
     } finally {
       stopAwake();
       setApplying(false);
+      runner.release();
+      runner.changed();
     }
-    setView({ kind: 'finished', report: merged });
+    setView({ kind: 'finished', report: merged, runId });
   }
 
   if (view.kind === 'running') {
@@ -377,15 +482,18 @@ export function InstagramImport() {
         <p role="status" aria-live="polite">
           {`Read ${view.reached} of ${view.total}`}
         </p>
+        <progress className="import-bar" max={view.total} value={view.reached} aria-hidden="true" />
         <p className="hint">
-          We read one post at a time, so this takes a few minutes for a long collection. Keep this
-          page open.
+          We read one post at a time, so this takes a few minutes for a long collection. You can use
+          the rest of Beryl while it runs. Keep the app open: if it closes, the import stops and you
+          can carry it on later.
         </p>
       </div>
     );
   }
 
   if (view.kind === 'finished') {
+    const { report, runId } = view;
     return (
       <>
         {note !== null ? (
@@ -394,12 +502,15 @@ export function InstagramImport() {
           </p>
         ) : null}
         <Report
-          report={view.report}
+          report={report}
           choices={choices}
           applying={applying}
           onChoices={setChoices}
-          onApply={() => void applyChoices(view.report)}
-          onAgain={() => setView({ kind: 'idle', error: null, names: [] })}
+          onApply={() => void applyChoices(report, runId)}
+          onAgain={() => {
+            if (report.nextStart !== null && runId !== null) void carryOn(runId, report);
+            else setView({ kind: 'idle', error: null, names: [] });
+          }}
         />
       </>
     );
@@ -407,6 +518,22 @@ export function InstagramImport() {
 
   return (
     <form className="paprika-import form" onSubmit={run} noValidate>
+      {stopped !== null ? (
+        <Notice role="status">
+          <p>{`Not to worry. An import stopped after ${stopped.done} of ${stopped.total} posts. What came across is kept.`}</p>
+          <div className="form-actions">
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={!ready}
+              onClick={() => void carryOn(stopped.id, null)}
+            >
+              Carry on
+            </button>
+          </div>
+        </Notice>
+      ) : null}
+
       {view.error !== null ? (
         <div id="instagram-error" role="alert" className="error">
           <p>{view.error}</p>

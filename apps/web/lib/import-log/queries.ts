@@ -1,6 +1,8 @@
 import 'server-only';
 import { createRecipesClient, describeDbError } from '../recipes/db';
 import type { RunSource, RunSummary } from './format';
+import { runState } from './progress';
+import { isRunId } from './ids';
 
 /** Runs shown on the log page, newest first. */
 export const LOG_LIMIT = 50;
@@ -25,17 +27,26 @@ function asPreview(value: unknown): UndoPreview | null {
   return value as UndoPreview;
 }
 
-/** The newest runs, with counts from the log rows and the names of who ran them. */
-export async function listRuns(currentUserId: string): Promise<RunSummary[]> {
+const RUN_COLUMNS =
+  'id, source, label, created_by, created_at, undone_at, removed_count, kept_count, removed_ingredients, state, progress_at, done_count, total_count';
+
+/**
+ * The newest runs, with counts from the log rows and the names of who ran them.
+ * `show` is a run to list too when it is older than those, for a link to it.
+ */
+export async function listRuns(currentUserId: string, show?: string): Promise<RunSummary[]> {
   const supabase = await createRecipesClient();
   const runs = await supabase
     .from('import_runs')
-    .select(
-      'id, source, label, created_by, created_at, undone_at, removed_count, kept_count, removed_ingredients',
-    )
+    .select(RUN_COLUMNS)
     .order('created_at', { ascending: false })
     .limit(LOG_LIMIT);
   if (runs.error) throw new Error('list import runs', { cause: runs.error });
+  if (isRunId(show) && !runs.data.some((run) => run.id === show)) {
+    const older = await supabase.from('import_runs').select(RUN_COLUMNS).eq('id', show);
+    if (older.error) throw new Error('load import run', { cause: older.error });
+    runs.data.push(...older.data);
+  }
   if (runs.data.length === 0) return [];
 
   const links = await supabase
@@ -75,6 +86,7 @@ export async function listRuns(currentUserId: string): Promise<RunSummary[]> {
       removedCount: run.removed_count,
       keptCount: run.kept_count,
       removedIngredients: run.removed_ingredients,
+      unfinished: unfinished(run),
     };
   });
 }
@@ -106,4 +118,16 @@ export async function previewUndo(
     return { ok: false, message: 'Something went wrong. Try again.' };
   }
   return { ok: true, value: preview };
+}
+
+function unfinished(run: {
+  state: string | null;
+  progress_at: string | null;
+  undone_at: string | null;
+  done_count: number | null;
+  total_count: number | null;
+}): RunSummary['unfinished'] {
+  const state = runState(run, Date.now());
+  if (state !== 'running' && state !== 'stopped') return null;
+  return { state, done: run.done_count ?? 0, total: run.total_count ?? 0 };
 }

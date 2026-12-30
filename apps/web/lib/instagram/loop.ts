@@ -22,6 +22,8 @@ export interface LoopInput {
   /** Called after each call that worked, with the posts reached so far. */
   onProgress?(reached: number, total: number): void;
   retryWaitMs?: number;
+  /** Aborted when the app is left: no further call is made. */
+  signal?: AbortSignal;
 }
 
 export interface LoopResult {
@@ -46,6 +48,7 @@ export function mergeRuns(merged: RunReport, next: RunReport): RunReport {
     asked: [...merged.asked, ...next.asked],
     unread: [...merged.unread, ...next.unread],
     skipped: merged.skipped + next.skipped,
+    needCheck: merged.needCheck + next.needCheck,
     nextStart: next.nextStart,
     total: merged.total,
   };
@@ -64,6 +67,7 @@ export async function runCollection(input: LoopInput): Promise<LoopResult> {
   let merged: RunReport | null = null;
   let start = input.first;
   for (;;) {
+    if (input.signal?.aborted) return { report: merged, stoppedAt: start, message: null };
     let response = await attempt(input, start);
     if (!response.ok) {
       await input.wait(input.retryWaitMs ?? 2000);
