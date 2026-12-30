@@ -12,9 +12,10 @@
 -- item, adds what the item lacks, and gives it a better reason when this share
 -- has one. Other links behave as before.
 --
--- recipes_begin() also finds a saved post under any of those forms, so a
--- recipe saved earlier with a query in its address is not saved twice. Its
--- signature and answer do not change.
+-- recipes_begin() and recipes_save_recipe() also find a saved post under any
+-- of those forms, so a recipe saved earlier with a query in its address, or a
+-- post reached through a share link, is not saved twice. Their signatures and
+-- answers do not change.
 
 drop function public.recipes_record_failure(text, text, text, text, text);
 
@@ -44,6 +45,7 @@ declare
   old_detail jsonb;
   new_detail jsonb;
   better boolean;
+  old_reason text;
 begin
   if url is null or url !~* '^https?://' or pg_catalog.char_length(url) > 2000
      or reason is null or reason !~ '^[a-z0-9-]{1,40}$'
@@ -96,18 +98,22 @@ begin
 
   if item_id is not null then
     if post is not null then
-      -- This share says more when it read a caption the item lacks, or the
-      -- item came from a web import, which has no source and no post reason.
-      -- A reason that names where the recipe is beats "none found". An offer
-      -- by message also beats "in the pictures", never the other way round.
-      better := (
-        not old_detail ? 'caption'
-        and (caption_text is not null or not old_detail ? 'source')
-      ) or (
-        reason in ('recipe-by-message', 'recipe-in-images')
-        and old_detail ->> 'reason' in ('no-recipe', 'recipe-not-parsed')
-      ) or (
-        reason = 'recipe-by-message' and old_detail ->> 'reason' = 'recipe-in-images'
+      -- The rules of isBetterPostReason() in packages/core. An offer by
+      -- message is never replaced, and always replaces. "In the pictures"
+      -- beats "none found", never the other way round. Otherwise an item with
+      -- no caption takes the new reason when this share read a caption, or
+      -- when the item came from a web import, which has no source.
+      old_reason := coalesce(old_detail ->> 'reason', '');
+      better := old_reason <> 'recipe-by-message' and (
+        reason = 'recipe-by-message'
+        or (reason = 'recipe-in-images' and old_reason in ('no-recipe', 'recipe-not-parsed'))
+        or (
+          not old_detail ? 'caption'
+          and (caption_text is not null or not old_detail ? 'source')
+          and not (
+            old_reason = 'recipe-in-images' and reason in ('no-recipe', 'recipe-not-parsed')
+          )
+        )
       );
       -- Keys already on the item win: its text and caption are not replaced.
       new_detail := pg_catalog.jsonb_strip_nulls(pg_catalog.jsonb_build_object(
@@ -237,3 +243,131 @@ comment on function public.recipes_begin(text, text[]) is
 revoke execute on function public.recipes_begin(text, text[])
   from public, anon, authenticated;
 grant execute on function public.recipes_begin(text, text[]) to service_role;
+
+-- ---------------------------------------------------------------------
+-- recipes_save_recipe: the body of 20261130012600_share_save_picture_wanted.sql,
+-- with one change: a saved Instagram post is kept under any form of its
+-- address. recipes_begin() cannot know the post behind a share link.
+-- ---------------------------------------------------------------------
+
+create or replace function public.recipes_save_recipe(
+  device_token_hash text,
+  recipe jsonb,
+  ingredients jsonb,
+  partial boolean default false
+)
+returns jsonb
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
+declare
+  device uuid := public.recipes_device(device_token_hash);
+  fields record;
+  found_id uuid;
+  found_title text;
+  saved_id uuid;
+  -- An Instagram post or reel address, as in recipes_record_failure().
+  post_pattern constant text :=
+    '^https?://(?:www\.|m\.)?instagram\.com/(?:(?!share/)[A-Za-z0-9._]{1,30}/)?(p|reel|reels|tv)/([A-Za-z0-9_-]{5,64})/?(?:[?#].*)?$';
+  post_code text;
+begin
+  if recipe is null or pg_catalog.jsonb_typeof(recipe) <> 'object' then
+    raise exception 'recipe must be a json object' using errcode = '22023';
+  end if;
+  if ingredients is null or pg_catalog.jsonb_typeof(ingredients) <> 'array'
+     or pg_catalog.jsonb_array_length(ingredients) > 300 then
+    raise exception 'ingredients must be a json array of at most 300 lines'
+      using errcode = '22023';
+  end if;
+
+  select r.* into fields
+  from pg_catalog.jsonb_to_record(recipe) as r(
+    title text,
+    source_name text,
+    source_url text,
+    servings integer,
+    active_minutes integer,
+    steps text[]
+  );
+
+  if fields.title is null or fields.title !~ '\S' or pg_catalog.char_length(fields.title) > 200
+     or pg_catalog.char_length(fields.source_name) > 200
+     or pg_catalog.char_length(fields.source_url) > 2000
+     or (fields.source_url is not null and fields.source_url !~* '^https?://')
+     or fields.servings not between 1 and 1000
+     or fields.active_minutes not between 0 and 10080
+     or pg_catalog.cardinality(fields.steps) > 1000
+     or pg_catalog.char_length(pg_catalog.array_to_string(fields.steps, '')) > 20000 then
+    raise exception 'recipe is outside the limits' using errcode = '22023';
+  end if;
+
+  -- A recipe with the same source link, or of the same Instagram post, is
+  -- already saved: keep it.
+  post_code := (pg_catalog.regexp_match(fields.source_url, post_pattern))[2];
+  if fields.source_url is not null then
+    select rec.id, rec.title into found_id, found_title
+    from public.recipes as rec
+    where rec.source_url = fields.source_url
+       or (pg_catalog.regexp_match(rec.source_url, post_pattern))[2] = post_code
+    order by rec.updated_at desc, rec.id
+    limit 1;
+    if found_id is not null then
+      return pg_catalog.jsonb_build_object('id', found_id, 'title', found_title, 'already', true);
+    end if;
+  end if;
+
+  -- The same save path as every other import. save_recipe runs as the
+  -- caller, which here is this function's owner.
+  saved_id := public.save_recipe(
+    pg_catalog.jsonb_build_object(
+      'title', fields.title,
+      'source_name', fields.source_name,
+      'source_url', fields.source_url,
+      'servings', fields.servings,
+      'active_minutes', fields.active_minutes,
+      'steps', pg_catalog.to_jsonb(coalesce(fields.steps, '{}'::text[])),
+      'status', 'to_try',
+      'reviewed', false
+    ),
+    ingredients
+  );
+
+  -- A new recipe has no picture, and this function cannot store one (the
+  -- Edge Function has no storage rights). Ask the web app for one, as the
+  -- share replace does (issue #500, see recipes_replace_recipe()).
+  update public.recipes
+  set picture_wanted_at = pg_catalog.now()
+  where id = saved_id
+    and image_path is null;
+
+  -- The same flag as the URL import for a page that showed only a preview.
+  if coalesce(partial, false) then
+    insert into public.attention_items (kind, summary, detail, recipe_id, created_by)
+    values (
+      'recipe_incomplete',
+      'Recipe may be incomplete: the site shows only a preview.',
+      pg_catalog.jsonb_strip_nulls(pg_catalog.jsonb_build_object(
+        'reason', 'preview-only',
+        'url', fields.source_url
+      )),
+      saved_id,
+      null
+    );
+  end if;
+
+  update public.grocery_devices
+  set last_used_at = pg_catalog.now()
+  where id = device;
+
+  return pg_catalog.jsonb_build_object('id', saved_id, 'title', fields.title, 'already', false);
+end;
+$$;
+comment on function public.recipes_save_recipe(text, jsonb, jsonb, boolean) is
+  'For the recipes Edge Function. Checks the device (see recipes_device). When a recipe with the same source_url, or of the same Instagram post, is saved, returns it with already true and changes nothing. Otherwise saves a new recipe through save_recipe() from the keys title, source_name, source_url, servings, active_minutes, and steps only, as To try and not reviewed, with the given ingredient rows (at most 300), asks for a picture (sets picture_wanted_at) when the new recipe has none, and adds a recipe_incomplete To fix item when partial is true. Returns {id, title, already}. Raises SQLSTATE 28000, BR403, or 22023 (outside the limits).';
+
+revoke execute on function public.recipes_save_recipe(text, jsonb, jsonb, boolean)
+  from public, anon, authenticated;
+grant execute on function public.recipes_save_recipe(text, jsonb, jsonb, boolean)
+  to service_role;

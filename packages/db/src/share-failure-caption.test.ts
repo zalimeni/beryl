@@ -149,6 +149,37 @@ describe('recipes_record_failure for an Instagram post', () => {
     ]);
   });
 
+  const only = async () => (await items())[0]?.detail;
+
+  it('keeps an offer by message that has no caption', async () => {
+    await share(POST, 'recipe-by-message', null);
+    await share(POST, 'no-recipe', 'Later.');
+    expect(await only()).toMatchObject({ reason: 'recipe-by-message', caption: 'Later.' });
+  });
+
+  it('raises a sign-in wall to an offer by message from the copied text', async () => {
+    await share(POST, 'login-wall', null);
+    await share(POST, 'recipe-by-message', null, 'Comment for it.');
+    expect(await items()).toEqual([
+      {
+        summary: 'Summary for recipe-by-message',
+        detail: {
+          url: POST,
+          reason: 'recipe-by-message',
+          source: 'share',
+          text: 'Comment for it.',
+        },
+      },
+    ]);
+  });
+
+  it('does not take a raised web item back', async () => {
+    await seed({ url: POST, reason: 'no-recipe' });
+    await share(POST, 'recipe-by-message', null);
+    await share(POST, 'no-recipe', 'Later.');
+    expect(await only()).toEqual({ url: POST, reason: 'recipe-by-message', caption: 'Later.' });
+  });
+
   it('cleans and cuts the caption', async () => {
     await share(POST, 'no-recipe', ` a\u0007b\u200bc\u202ed\u{e0041}\r\ne\tf ${'x'.repeat(6000)}`);
     const [item] = await items();
@@ -217,5 +248,52 @@ describe('recipes_begin for an Instagram post', () => {
       status: 'error',
       code: INSUFFICIENT_PRIVILEGE,
     });
+  });
+});
+
+describe('recipes_save_recipe for an Instagram post', () => {
+  const POST = 'https://www.instagram.com/p/AbCdE12345/';
+  const REEL = 'https://www.instagram.com/reel/AbCdE12345/';
+
+  const save = async (saved: string, shared: string) => {
+    await db.query(`insert into public.recipes (title, source_url) values ('Soup', $1)`, [saved]);
+    const outcome = await run(
+      service,
+      'select public.recipes_save_recipe($1, $2::jsonb, $3::jsonb) as v',
+      [hash, JSON.stringify({ title: 'Shared soup', source_url: shared, steps: [] }), '[]'],
+    );
+    const { rows } = await db.query('select id from public.recipes');
+    return { outcome, count: rows.length };
+  };
+
+  it.each([
+    [POST, REEL],
+    [REEL, POST],
+    [`${POST}?img_index=3`, POST],
+    ['https://www.instagram.com/tv/AbCdE12345', REEL],
+  ])('keeps the recipe saved as %s when %s is shared', async (saved, shared) => {
+    expect(await save(saved, shared)).toMatchObject({
+      outcome: { status: 'ok', value: { title: 'Soup', already: true } },
+      count: 1,
+    });
+  });
+
+  it.each([
+    ['https://www.instagram.com/p/ZzZzZ99999/', POST],
+    [`${URL_A}?page=2`, URL_A],
+  ])('saves beside %s when %s is shared', async (saved, shared) => {
+    expect(await save(saved, shared)).toMatchObject({
+      outcome: { status: 'ok', value: { already: false } },
+      count: 2,
+    });
+  });
+
+  it.each([
+    ['anon', anon],
+    ['a member', user(ADMIN)],
+  ])('refuses %s', async (_name, actor) => {
+    const args = [hash, JSON.stringify({ title: 'Soup' }), '[]'];
+    const sql = 'select public.recipes_save_recipe($1, $2::jsonb, $3::jsonb) as v';
+    expect(await run(actor, sql, args)).toEqual({ status: 'error', code: INSUFFICIENT_PRIVILEGE });
   });
 });

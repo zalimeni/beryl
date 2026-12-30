@@ -51,7 +51,7 @@ The To fix item for an Instagram post keeps the caption (`detail.caption`, clean
 
 **Add from a link**, also reached by the [Safari Shortcut](install.md#send-a-recipe-link-from-safari), reads a post the same way and says the same reason on the Import page. A readable recipe opens in the editor, and a caption with no recipe and one other link imports that page (see [Import from Instagram](recipes.md#import-from-instagram)). Its To fix item has `source: "instagram"` and the caption; an open item for the post, in any form of its address, is not repeated.
 
-Both paths take `/p/`, `/reel/`, `/reels/`, and `/tv/` addresses. A `/share/...` link is first followed by the guarded page fetch to the post it redirects to; one that leads to no post is read as a web page. A post saved earlier with a query in its address is found by both.
+Both paths take `/p/`, `/reel/`, `/reels/`, and `/tv/` addresses. A `/share/...` link is first followed by the guarded page fetch to the post it redirects to; one that leads to no post is read as a web page. A post saved earlier with a query in its address is found by both. In the `recipes` function a share link names no post until it is followed, so `recipes_save_recipe` finds the saved post by its code and keeps it. When the caption of a saved post behind a share link cannot be read, a To fix item is still added.
 
 ## Sharing a saved link
 
@@ -200,19 +200,19 @@ Until 21 Nov a device had a member role instead (`groceries` or `editor`, #268).
 
 ## How the parts fit
 
-| Part                                                            | What it does                                                                                                              |
-| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `packages/core/src/add-recipes/handler.ts`                      | The request handler: checks, reading, and responses. Pure; tested by Vitest.                                              |
-| `packages/core/src/add-recipes/draft.ts`                        | Recipe limits, ingredient rows, and link variants.                                                                        |
-| `packages/core/src/add-recipes/summary.ts`                      | Notification and To fix text.                                                                                             |
-| `packages/core/src/recipe-import/url-guard.ts`, `fetch-page.ts` | The SSRF guard and guarded fetch, ported from the web app.                                                                |
-| `supabase/functions/recipes/app.ts`                             | Builds the handler: the secret key, PostgREST calls, fetch, the name lookup.                                              |
-| `supabase/functions/recipes/core/`                              | Generated copies of the core files. Do not edit.                                                                          |
-| `supabase/migrations/20261121170000_capture_share.sql`          | The rate-limit table and the four functions.                                                                              |
-| `supabase/migrations/20261125185310_rename_to_recipes.sql`      | The renames to `recipes`: the purpose, the table, and the functions.                                                      |
-| `supabase/migrations/20261129070000_share_replaces.sql`         | `recipe_is_edited`, `recipes_replace_recipe`, `recipes_ask_replace`, `import_again`.                                      |
-| `supabase/migrations/20261129201000_share_ask_hash.sql`         | `recipes_ask_replace` and its item helper take `page_hash`; Keep mine holds until the page changes.                       |
-| `supabase/migrations/20261230162800_share_failure_caption.sql`  | `recipes_record_failure` takes the caption and keeps one open item per Instagram post; `recipes_begin` finds a saved one. |
+| Part                                                            | What it does                                                                                                                                       |
+| --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/core/src/add-recipes/handler.ts`                      | The request handler: checks, reading, and responses. Pure; tested by Vitest.                                                                       |
+| `packages/core/src/add-recipes/draft.ts`                        | Recipe limits, ingredient rows, and link variants.                                                                                                 |
+| `packages/core/src/add-recipes/summary.ts`                      | Notification and To fix text.                                                                                                                      |
+| `packages/core/src/recipe-import/url-guard.ts`, `fetch-page.ts` | The SSRF guard and guarded fetch, ported from the web app.                                                                                         |
+| `supabase/functions/recipes/app.ts`                             | Builds the handler: the secret key, PostgREST calls, fetch, the name lookup.                                                                       |
+| `supabase/functions/recipes/core/`                              | Generated copies of the core files. Do not edit.                                                                                                   |
+| `supabase/migrations/20261121170000_capture_share.sql`          | The rate-limit table and the four functions.                                                                                                       |
+| `supabase/migrations/20261125185310_rename_to_recipes.sql`      | The renames to `recipes`: the purpose, the table, and the functions.                                                                               |
+| `supabase/migrations/20261129070000_share_replaces.sql`         | `recipe_is_edited`, `recipes_replace_recipe`, `recipes_ask_replace`, `import_again`.                                                               |
+| `supabase/migrations/20261129201000_share_ask_hash.sql`         | `recipes_ask_replace` and its item helper take `page_hash`; Keep mine holds until the page changes.                                                |
+| `supabase/migrations/20261230162800_share_failure_caption.sql`  | `recipes_record_failure` takes the caption and keeps one open item per Instagram post; `recipes_begin` and `recipes_save_recipe` find a saved one. |
 
 ### Shared code
 
