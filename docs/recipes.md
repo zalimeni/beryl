@@ -387,7 +387,7 @@ The change is one call per 200 selected recipes to `public.set_recipes_status(re
 2. Press **Tag**. A panel opens with one box, **Tag name**, which suggests the tags in use. You can also type a new one, such as "bad title".
 3. Press **Add tag** or **Remove tag**. Enter in the box adds the tag.
 
-The bar says what happened, such as "Added “bad title” to 3 recipes.", and links to the list filtered by that tag. The ticks clear. After an error they stay.
+The bar says what happened, such as "Added “bad title” to 3 recipes.", and links to the list filtered by that tag. The ticks clear. After an error they stay. When the change empties a filtered list, the bar and its message stay.
 
 The tag is cleaned as the editor cleans it: lowercase, single spaces, 1 to 40 characters. It cannot have a comma. Stored tags are all lowercase, so no two differ only by case. A recipe keeps its other tags and has at most 20. When one ticked recipe has no room, nothing in that call changes.
 

@@ -195,3 +195,29 @@ describe('the select bar', () => {
     expect(bar).not.toContain('Retire');
   });
 });
+
+describe('an empty list', () => {
+  async function renderEmpty(select: boolean): Promise<string> {
+    data.items = [];
+    const filters = parseFilters({ tag: 'bad title', ...(select ? { select: '1' } : {}) });
+    const { prelude } = await prerender(await RecipeResults({ filters }));
+    return await new Response(prelude).text();
+  }
+
+  // Removing a tag from every recipe in a list filtered by it lands here. The
+  // form holds the result line, so it must not be replaced.
+  it('keeps the form, the bar, and Done in select mode', async () => {
+    const markup = await renderEmpty(true);
+    const form = markup.slice(markup.indexOf('<form'), markup.indexOf('</form>'));
+    expect(form).toContain('No recipes match these filters.');
+    expect(form).toContain('class="bulk-bar"');
+    expect(markup).toContain('>Done</a>');
+  });
+
+  it('is only the note outside select mode', async () => {
+    const markup = await renderEmpty(false);
+    expect(markup).toContain('No recipes match these filters.');
+    expect(markup).not.toContain('<form');
+    expect(markup).not.toContain('select-toggle');
+  });
+});

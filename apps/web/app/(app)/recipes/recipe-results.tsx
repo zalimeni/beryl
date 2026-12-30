@@ -145,12 +145,16 @@ export async function RecipeResults({ filters }: { filters: RecipeFilters }) {
 
   return (
     <>
-      {items.length > 0 ? <SelectToggle filters={filters} /> : null}
-      {items.length === 0 ? (
+      {items.length > 0 || filters.select ? <SelectToggle filters={filters} /> : null}
+      {/* In select mode the form stays when the list empties, as when a tag
+          comes off every recipe filtered by it, so the result line stays. */}
+      {items.length === 0 && !filters.select ? (
         <EmptyList filtered={filtered} />
       ) : (
         <BulkStatusForm selecting={filters.select} tags={tags}>
-          {density === 'compact' ? (
+          {items.length === 0 ? (
+            <EmptyList filtered={filtered} />
+          ) : density === 'compact' ? (
             <Card flush>
               <ul className="row-list" data-select={filters.select ? '' : undefined}>
                 {items.map((recipe) => (
