@@ -117,6 +117,16 @@ describe('create_recipe', () => {
     expect(offsets).toEqual(['0', '1000']);
   });
 
+  /** Whether the parts of a `like` pattern that starts and ends with `*` appear in order. */
+  function inOrder(text: string, parts: readonly string[]): boolean {
+    let from = 0;
+    return parts.every((part) => {
+      const at = text.indexOf(part, from);
+      from = at + part.length;
+      return at >= 0;
+    });
+  }
+
   /** A db that holds one recipe and applies the source address filter. */
   function savedDb(saved: string) {
     const calls: string[] = [];
@@ -126,9 +136,7 @@ describe('create_recipe', () => {
         if (table !== 'recipes' || filter === null) return [];
         const like = filter.startsWith('like.') ? filter.slice(5) : null;
         const matches =
-          like === null
-            ? filter.includes(`"${saved}"`)
-            : new RegExp(like.replace(/[.?]/g, '\\$&').replace(/\*/g, '.*')).test(saved);
+          like === null ? filter.includes(`"${saved}"`) : inOrder(saved, like.split('*'));
         return matches ? [{ id: NEW_ID, title: 'Saved before', source_url: saved }] : [];
       },
       rpc: async (fn) => {
