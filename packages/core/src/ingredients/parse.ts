@@ -14,7 +14,7 @@ import {
   readUnit,
   tokenize,
 } from './measure';
-import { cleanLine, collapseSpace } from './normalize';
+import { cleanLine, collapseSpace, dropParentheses } from './normalize';
 import { readAmount, type Amount, type Read } from './numbers';
 import { resolvePepper } from './pepper';
 import { takeLeadingNotes, takeParens, takeTrailingNotes, type Draft } from './notes';
@@ -55,8 +55,7 @@ function readHeader(raw: string): string | null {
   if (/\d/.test(text) || text.includes(',')) return null;
   const isHeader = HEADER_FOR.test(text) || (text.endsWith(':') && text.split(' ').length <= 4);
   if (!isHeader) return null;
-  const name = text
-    .replace(/\([^)]*\)/g, ' ')
+  const name = dropParentheses(text)
     .replace(/^for\s+(?:the\s+)?/i, '')
     .replace(/:$/, '');
   return collapseSpace(name).toLowerCase() || null;

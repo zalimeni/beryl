@@ -113,3 +113,20 @@ export function cleanLine(raw: string): string {
   text = text.replace(/[.;:*]+$/, '');
   return collapseSpace(text);
 }
+
+/**
+ * Replace each "(...)" with a space, from each "(" to the next ")". The same
+ * result as replacing /\([^)]*\)/g, but in one pass: that pattern takes
+ * quadratic time on a long run of "(" with no ")".
+ */
+export function dropParentheses(text: string): string {
+  let out = '';
+  let done = 0;
+  for (;;) {
+    const open = text.indexOf('(', done);
+    const close = open === -1 ? -1 : text.indexOf(')', open + 1);
+    if (close === -1) return out + text.slice(done);
+    out += `${text.slice(done, open)} `;
+    done = close + 1;
+  }
+}
