@@ -412,22 +412,30 @@ begin
       pg_catalog.regexp_replace(one ->> 'name', '\s+', ' ', 'g')
     ));
     if wanted = '' or pg_catalog.char_length(wanted) > 100
-       or wanted ~ '[[:cntrl:]]' then
+       or wanted ~ '[\u0001-\u001f\u007f-\u009f]' then
       raise exception 'name must be 1 to 100 characters, without control characters'
         using errcode = '22023';
     end if;
 
+    -- Counted and checked as sent, before repeats are removed.
+    if pg_catalog.jsonb_array_length(coalesce(one -> 'aliases', '[]'::jsonb)) > 10 then
+      raise exception 'give at most 10 aliases' using errcode = '22023';
+    end if;
+    if exists (
+      select 1
+      from pg_catalog.jsonb_array_elements(coalesce(one -> 'aliases', '[]'::jsonb)) as a
+      where pg_catalog.jsonb_typeof(a.value) <> 'string'
+    ) then
+      raise exception 'each alias must be text' using errcode = '22023';
+    end if;
     select coalesce(pg_catalog.array_agg(distinct pg_catalog.lower(pg_catalog.btrim(
              pg_catalog.regexp_replace(a.value, '\s+', ' ', 'g')
            ))), '{}')
     into alias_list
     from pg_catalog.jsonb_array_elements_text(coalesce(one -> 'aliases', '[]'::jsonb)) as a;
-    if pg_catalog.cardinality(alias_list) > 10 then
-      raise exception 'give at most 10 aliases' using errcode = '22023';
-    end if;
     foreach one_alias in array alias_list loop
       if one_alias = '' or pg_catalog.char_length(one_alias) > 100
-         or one_alias ~ '[[:cntrl:]]' or one_alias = wanted then
+         or one_alias ~ '[\u0001-\u001f\u007f-\u009f]' or one_alias = wanted then
         raise exception 'an alias must be 1 to 100 characters, different from the name'
           using errcode = '22023';
       end if;
