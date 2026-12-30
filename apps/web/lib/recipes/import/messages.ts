@@ -2,6 +2,8 @@
 // person typed or anything from the fetched page.
 
 import type { FetchFailure } from '@beryl/core';
+import { describeFailReason } from '../../instagram/messages';
+import type { FailReason } from '../../instagram/run';
 
 export const NO_RECIPE_MESSAGE = 'This page has no recipe data we can read.';
 
@@ -59,4 +61,18 @@ export function describeFetchFailure(failure: FetchFailure): string {
     case 'unreachable':
       return 'We could not reach that site. Check the web address and try again.';
   }
+}
+
+/** Why an Instagram post gave no recipe: the export import's reasons, and two more. */
+export type PostFailReason = FailReason | 'no-recipe' | 'recipe-in-images';
+
+const POST_MESSAGES: Partial<Record<PostFailReason, string>> = {
+  'no-recipe': 'The caption has no recipe we could read.',
+  'recipe-not-parsed': 'The caption mentions a recipe, but we could not read one.',
+  'recipe-in-images': 'The recipe may be in the pictures. Open the post to copy it in.',
+};
+
+/** One short sentence for a post with no recipe, on the form and on its To fix item. */
+export function describePostFailure(reason: PostFailReason): string {
+  return POST_MESSAGES[reason] ?? describeFailReason(reason as FailReason);
 }

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   instagramPostUrlVariants,
+  isBetterPostReason,
+  shareLanding,
   isSavedCollectionsEntry,
   parseInstagramPostUrl,
   pickCollection,
@@ -42,6 +44,9 @@ describe('parseInstagramPostUrl', () => {
     ['http://m.instagram.com/p/AAAAA11111/?igsh=abc#x', P1],
     ['https://www.instagram.com/example.cook/reel/BBBBB22222/', P2],
     ['  https://www.instagram.com/p/AAAAA11111/  ', P1],
+    ['https://www.instagram.com/reels/BBBBB22222/', P2],
+    ['https://www.instagram.com/example.cook/reels/BBBBB22222/', P2],
+    ['https://www.instagram.com/tv/AAAAA11111/', P1],
   ])('reads %s', (raw, url) => {
     expect(parseInstagramPostUrl(raw)?.url).toBe(url);
   });
@@ -49,7 +54,9 @@ describe('parseInstagramPostUrl', () => {
   it.each([
     ['https://www.instagram.com/example.cook/'],
     ['https://www.instagram.com/stories/example.cook/123/'],
-    ['https://www.instagram.com/tv/AAAAA11111/'],
+    ['https://www.instagram.com/share/p/AAAAA11111/'],
+    ['https://www.instagram.com/share/AAAAA11111/'],
+    ['https://www.instagram.com/constructor/AAAAA11111/'],
     ['https://evil.example/p/AAAAA11111/'],
     ['https://www.instagram.com.evil.example/p/AAAAA11111/'],
     ['https://user:pw@www.instagram.com/p/AAAAA11111/'],
@@ -293,5 +300,51 @@ describe('readInstagramExport, new shape', () => {
       ok: true,
       posts: [{ url: P1 }],
     });
+  });
+});
+
+describe('isBetterPostReason', () => {
+  it.each([
+    // kept reason, kept caption, kept source, new reason, new caption, replaces
+    ['no-recipe', false, false, 'recipe-by-message', true, true],
+    ['login-wall', false, true, 'recipe-by-message', false, true],
+    ['recipe-by-message', false, true, 'no-recipe', true, false],
+    ['recipe-by-message', false, false, 'recipe-in-images', true, false],
+    ['no-recipe', true, true, 'recipe-in-images', true, true],
+    ['recipe-in-images', false, true, 'no-recipe', true, false],
+    ['login-wall', false, true, 'no-recipe', true, true],
+    ['no-recipe', false, false, 'login-wall', false, true],
+    ['no-recipe', false, true, 'login-wall', false, false],
+    ['several-links', true, true, 'recipe-not-parsed', true, false],
+  ])('%s (%s, %s) then %s (%s): %s', (reason, caption, source, next, nextCaption, better) => {
+    expect(
+      isBetterPostReason(
+        { reason, hasCaption: caption, hasSource: source },
+        { reason: next, hasCaption: nextCaption },
+      ),
+    ).toBe(better);
+  });
+});
+
+describe('shareLanding', () => {
+  const LOGIN = 'https://www.instagram.com/accounts/login/';
+
+  it.each([
+    [P1, P1],
+    [`${LOGIN}?next=%2Fp%2FAAAAA11111%2F%3Fimg_index%3D2`, `${P1}?img_index=2`],
+    [`${LOGIN}?next=${encodeURIComponent(P2)}`, P2],
+  ])('reads the post from %s', (finalUrl, url) => {
+    expect(shareLanding(finalUrl)).toMatchObject({ kind: 'post', url });
+  });
+
+  it.each([
+    [LOGIN, 'login-wall'],
+    [`${LOGIN}?next=%2Fexample.cook%2F`, 'login-wall'],
+    [`${LOGIN}?next=${encodeURIComponent('https://evil.example/p/AAAAA11111/')}`, 'login-wall'],
+    [`${LOGIN}?next=%2F%2Fevil.example%2Fp%2FAAAAA11111%2F`, 'login-wall'],
+    ['https://evil.example/accounts/login/?next=/p/AAAAA11111/', 'other'],
+    ['https://www.instagram.com/share/p/AAAAA11111/', 'other'],
+  ])('reads %s as %s', (finalUrl, kind) => {
+    expect(shareLanding(finalUrl)).toEqual({ kind });
   });
 });

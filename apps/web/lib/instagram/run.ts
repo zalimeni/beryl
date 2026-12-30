@@ -211,14 +211,14 @@ export interface RunDeps {
   now(): number;
 }
 
-type PostOutcome =
+export type PostOutcome =
   | { kind: 'recipe'; recipe: CaptionRecipe; author: string | null; caption: string }
   | { kind: 'linked'; outcome: Extract<ImportOutcome, { ok: true }>; caption: string }
-  | { kind: 'no-recipe'; byMessage?: boolean }
+  | { kind: 'no-recipe'; byMessage?: boolean; caption: string }
   | { kind: 'failed'; reason: FailReason; caption?: string };
 
 /** Import the one page a caption links to. Never throws. */
-async function readLinkedPage(url: string, caption: string, deps: RunDeps): Promise<PostOutcome> {
+async function readLinkedPage(url: string, caption: string, deps: PostDeps): Promise<PostOutcome> {
   let outcome: ImportOutcome;
   try {
     outcome = await deps.importLinked(url);
@@ -233,8 +233,14 @@ async function readLinkedPage(url: string, caption: string, deps: RunDeps): Prom
   };
 }
 
-/** Fetch one post page and read its caption. Never throws. */
-async function readPost(link: InstagramPostLink, deps: RunDeps): Promise<PostOutcome> {
+/** What reading one post needs. */
+export type PostDeps = Pick<RunDeps, 'fetchPage' | 'importLinked'>;
+
+/**
+ * Fetch one post page and read its caption. Never throws. "Add from a link"
+ * reads a post with this too.
+ */
+export async function readPost(link: InstagramPostLink, deps: PostDeps): Promise<PostOutcome> {
   let fetched: FetchResult;
   try {
     fetched = await deps.fetchPage(link.url);
@@ -261,9 +267,11 @@ async function readPost(link: InstagramPostLink, deps: RunDeps): Promise<PostOut
       caption: caption.text,
     };
   }
-  if (reading.kind === 'no-recipe') return reading;
+  if (reading.kind === 'no-recipe') return { kind: 'no-recipe', caption: caption.text };
   // The post offers the recipe by comment or message: nothing to read or fix.
-  if (reading.reason === 'recipe-by-message') return { kind: 'no-recipe', byMessage: true };
+  if (reading.reason === 'recipe-by-message') {
+    return { kind: 'no-recipe', byMessage: true, caption: caption.text };
+  }
   const links = findCaptionLinks(caption.text);
   if (links.length === 0) return { kind: 'failed', reason: reading.reason, caption: caption.text };
   const [only] = links;
@@ -315,15 +323,11 @@ const SUMMARIES: Partial<Record<FailReason, string>> = {
  * caption when the post gave one. The caption is untrusted: it is cut and
  * cleaned here, and shown only as plain text.
  */
-export function instagramFailedItem(
-  url: string,
-  reason: FailReason,
-  caption?: string,
-): AttentionInput {
+export function instagramFailedItem(url: string, reason: string, caption?: string): AttentionInput {
   const text = caption === undefined ? '' : captionForDetail(caption);
   return {
     kind: 'import_failed',
-    summary: SUMMARIES[reason] ?? 'Import from an Instagram post did not finish.',
+    summary: SUMMARIES[reason as FailReason] ?? 'Import from an Instagram post did not finish.',
     detail: { url, reason, source: 'instagram', ...(text === '' ? {} : { caption: text }) },
   };
 }

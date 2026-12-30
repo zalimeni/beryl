@@ -13,14 +13,14 @@ Issue: #252. A design for async shares, with every share listed on the Import pa
 
 What Beryl does with the link:
 
-- **An Instagram post or reel link.** Beryl fetches the public post and reads the caption, the same way as the Instagram import. Instagram often shows a sign-in page instead. Then Beryl reads the copied text, but only when the text belongs to this post: it has this post's link (the `/p/` or `/reel/` form, with or without `?igsh=` and the like), or the request says the text is the shared input and not the clipboard (`text_source` is `share`). Any other text might be left over from something else, so it is never saved as this post's recipe. It goes to To fix with the link.
+- **An Instagram post or reel link.** Beryl drops the query and fragment (`?img_index=3`, `?igsh=...`), so one post has one address, `https://www.instagram.com/p/<code>/` or `/reel/<code>/`. It fetches the public post and reads the caption, the same way as the Instagram import. Instagram often shows a sign-in page instead. Then Beryl reads the copied text, but only when the text belongs to this post: it has this post's link (the `/p/` or `/reel/` form, with or without `?igsh=` and the like), or the request says the text is the shared input and not the clipboard (`text_source` is `share`). Any other text might be left over from something else, so it is never saved as this post's recipe. It goes to To fix with the link.
 - **Any other link.** Beryl runs the normal URL import: it fetches the page with the same guards and reads its recipe data. The copied text is never used to save a recipe from such a link. If the page has no recipe, or cannot be fetched, the link and the text go to To fix.
 - **A recipe is found.** Beryl saves it as To try, not reviewed, with the link as its source. Its ingredient lines are read and matched like any import. A page that shows only a preview gets the same "may be incomplete" flag as the URL import.
 - **The link is already saved, and nobody has edited the recipe.** Beryl reads the page again and replaces the saved recipe with it, so fixes to the reader reach recipes shared earlier. See "Sharing a saved link" below.
 - **The link is already saved, and the recipe has been edited.** Beryl keeps it and adds a To fix item, "Imported again; replace?", with Replace and Keep mine. It reads the page only to fingerprint it (below); nothing is saved from it. After Keep mine (`detail.resolution = "kept"`) and an unchanged page, no item is filed and the answer is "already saved" (`recipes_ask_replace` returns `reason: "kept"`).
 - **An Instagram post that is already saved.** Beryl never replaces it from a share and adds no To fix item: the caption may come from text the device sent, not from the post. It says the post is already saved.
 - **The page cannot be read now, or shows only a preview.** A saved recipe is left as it is, and Beryl says it is already saved.
-- **No recipe is found, or the text does not belong to the post.** Beryl adds a "To fix" item with the link, a reason code, and the copied text, so nothing is lost. Only one open item is kept per link.
+- **No recipe is found, or the text does not belong to the post.** Beryl adds a "To fix" item with the link, a reason code, and the copied text, so nothing is lost. Only one open item is kept per link, and per Instagram post. See [Why a post failed](#why-a-post-failed).
 
 The notification lines:
 
@@ -31,6 +31,27 @@ The notification lines:
 | Replaced      | `Beryl: updated "<title>" from the page.`                                                   |
 | Asked         | `Beryl: "<title>" is already saved, and you have changed it. Replace or keep it in To fix.` |
 | To fix        | `Beryl: no recipe found. The link is in To fix.`                                            |
+
+## Why a post failed
+
+The To fix item for an Instagram post keeps the caption (`detail.caption`, cleaned and cut to 5,000 characters) and says why:
+
+| Reason              | Summary on the item                                                |
+| ------------------- | ------------------------------------------------------------------ |
+| `recipe-by-message` | `The post offers the recipe by message only.`                      |
+| `recipe-in-images`  | `The recipe may be in the pictures. Open the post to copy it in.`  |
+| `recipe-not-parsed` | `A shared post mentions a recipe, but we could not read one.`      |
+| `no-recipe`         | `A shared Instagram post had no recipe we could read.`             |
+| `login-wall`        | `Instagram asked for a sign-in, so the caption could not be read.` |
+| `no-caption`        | `The page had no caption we could read.`                           |
+
+- An offer by message wins over every other reason. Then the reason of the post's own caption, when it was read. Then the reason of the copied text.
+- `recipe-in-images` replaces `no-recipe` and `recipe-not-parsed` when the shared link has `img_index`, which Instagram adds for a post with several pictures. A link without it keeps the caption reason. Beryl does not count the pictures on the page.
+- A second share of the same post, in any link form, reuses the open item. It adds a missing caption or copied text, and changes the reason when it knows more.
+
+**Add from a link**, also reached by the [Safari Shortcut](install.md#send-a-recipe-link-from-safari), reads a post the same way and says the same reason on the Import page. A readable recipe opens in the editor, and a caption with no recipe and one other link imports that page (see [Import from Instagram](recipes.md#import-from-instagram)). Its To fix item has `source: "instagram"` and the caption; an open item for the post, in any form of its address, is not repeated.
+
+Both paths take `/p/`, `/reel/`, `/reels/`, and `/tv/` addresses. A `/share/...` link is first followed by the guarded page fetch to the post it redirects to; one that ends on Instagram's sign-in page uses the post named in its `next` value, or else gives `login-wall`; one that leads anywhere else is read as a web page. A post saved earlier with a query in its address is found by both. In the `recipes` function a share link names no post until it is followed, so `recipes_save_recipe` finds the saved post by its code and keeps it. When the caption of a saved post behind a share link cannot be read, a To fix item is still added.
 
 ## Sharing a saved link
 
@@ -173,24 +194,25 @@ Until 21 Nov a device had a member role instead (`groceries` or `editor`, #268).
 - A recipe, through `save_recipe`, the same save path as every import. With it, a `recipe_incomplete` To fix item when the page shows only a preview.
 - With it, the recipe's source data (`recipes_save_source`): the reader view of the shared page, or the shared text of an Instagram post. Best effort, and a failure never changes the answer. See [Recipes](recipes.md#source-data).
 - For a saved link: the replace above, or an `import_again` To fix item for an edited recipe.
-- Or an `import_failed` To fix item with `detail` = `{url, reason, source: "share", text}`. The link has no user name, password, or fragment.
+- Or an `import_failed` To fix item with `detail` = `{url, reason, source: "share", text, caption}`. The link has no user name, password, or fragment, and an Instagram link has no query. `caption` is only for an Instagram post whose caption was read.
 - `grocery_devices.last_used_at` on each accepted call.
 - `recipes_rate_limits`: one row per device with the window start and the count. No API role can read it.
 
 ## How the parts fit
 
-| Part                                                            | What it does                                                                                        |
-| --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `packages/core/src/add-recipes/handler.ts`                      | The request handler: checks, reading, and responses. Pure; tested by Vitest.                        |
-| `packages/core/src/add-recipes/draft.ts`                        | Recipe limits, ingredient rows, and link variants.                                                  |
-| `packages/core/src/add-recipes/summary.ts`                      | Notification and To fix text.                                                                       |
-| `packages/core/src/recipe-import/url-guard.ts`, `fetch-page.ts` | The SSRF guard and guarded fetch, ported from the web app.                                          |
-| `supabase/functions/recipes/app.ts`                             | Builds the handler: the secret key, PostgREST calls, fetch, the name lookup.                        |
-| `supabase/functions/recipes/core/`                              | Generated copies of the core files. Do not edit.                                                    |
-| `supabase/migrations/20261121170000_capture_share.sql`          | The rate-limit table and the four functions.                                                        |
-| `supabase/migrations/20261125185310_rename_to_recipes.sql`      | The renames to `recipes`: the purpose, the table, and the functions.                                |
-| `supabase/migrations/20261129070000_share_replaces.sql`         | `recipe_is_edited`, `recipes_replace_recipe`, `recipes_ask_replace`, `import_again`.                |
-| `supabase/migrations/20261129201000_share_ask_hash.sql`         | `recipes_ask_replace` and its item helper take `page_hash`; Keep mine holds until the page changes. |
+| Part                                                            | What it does                                                                                                                                       |
+| --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/core/src/add-recipes/handler.ts`                      | The request handler: checks, reading, and responses. Pure; tested by Vitest.                                                                       |
+| `packages/core/src/add-recipes/draft.ts`                        | Recipe limits, ingredient rows, and link variants.                                                                                                 |
+| `packages/core/src/add-recipes/summary.ts`                      | Notification and To fix text.                                                                                                                      |
+| `packages/core/src/recipe-import/url-guard.ts`, `fetch-page.ts` | The SSRF guard and guarded fetch, ported from the web app.                                                                                         |
+| `supabase/functions/recipes/app.ts`                             | Builds the handler: the secret key, PostgREST calls, fetch, the name lookup.                                                                       |
+| `supabase/functions/recipes/core/`                              | Generated copies of the core files. Do not edit.                                                                                                   |
+| `supabase/migrations/20261121170000_capture_share.sql`          | The rate-limit table and the four functions.                                                                                                       |
+| `supabase/migrations/20261125185310_rename_to_recipes.sql`      | The renames to `recipes`: the purpose, the table, and the functions.                                                                               |
+| `supabase/migrations/20261129070000_share_replaces.sql`         | `recipe_is_edited`, `recipes_replace_recipe`, `recipes_ask_replace`, `import_again`.                                                               |
+| `supabase/migrations/20261129201000_share_ask_hash.sql`         | `recipes_ask_replace` and its item helper take `page_hash`; Keep mine holds until the page changes.                                                |
+| `supabase/migrations/20261230162800_share_failure_caption.sql`  | `recipes_record_failure` takes the caption and keeps one open item per Instagram post; `recipes_begin` and `recipes_save_recipe` find a saved one. |
 
 ### Shared code
 
@@ -199,6 +221,8 @@ The function runs the shared core code directly. Its files are copied into `supa
 The web app still has its own copy of the URL guard and the fetch in `apps/web/lib/recipes/import/`. The core copies pass the web copies' tests. Moving the web app to the core copies is a follow-up.
 
 ## Deploy
+
+The function and its migrations do not go live at the same moment. An older function works with the newer `recipes_record_failure`, because `caption` has a default. A newer function on an older database gets `PGRST202` and records the item again without the caption.
 
 The function is declared in `supabase/config.toml` with `verify_jwt = false`, so the GitHub integration deploys it on merge. The Shortcut sends a Beryl device token, not a Supabase JWT, so the gateway check would refuse every call. The function checks the token itself.
 
