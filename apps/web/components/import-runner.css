@@ -52,6 +52,10 @@ body.cook-focus .import-sign {
   padding: var(--space-2) 0;
 }
 
+.recent-runs li a {
+  text-decoration: none;
+}
+
 .recent-runs span {
   color: var(--muted);
   font-size: var(--text-small);

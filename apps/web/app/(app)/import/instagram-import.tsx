@@ -46,6 +46,7 @@ function Report({
   onChoices,
   onApply,
   onAgain,
+  carried,
 }: {
   report: RunReport;
   choices: Record<string, Choice>;
@@ -53,6 +54,7 @@ function Report({
   onChoices: (choices: Record<string, Choice>) => void;
   onApply: () => void;
   onAgain: () => void;
+  carried: boolean;
 }) {
   const { imported, noRecipe, noRecipeByMessage, failed, unread, asked, nextStart, total } = report;
   return (
@@ -67,6 +69,9 @@ function Report({
           <h3>{imported.length + report.replaced > 0 ? 'There we are.' : 'All read.'}</h3>
         </div>
         {nextStart !== null ? <p>{carryOnText(nextStart, total)}</p> : null}
+        {carried ? (
+          <p>This carried on an earlier import. The counts are for the part read this time.</p>
+        ) : null}
         <ul>
           {summaryLines(report).map((line) => (
             <li key={line}>{line}</li>
@@ -279,6 +284,8 @@ interface Drive {
   first: number;
   /** The report of the part already done on this screen. */
   before: RunReport | null;
+  /** True when this pass reads only the rest of a run whose first part is not on screen. */
+  carried: boolean;
 }
 
 export function InstagramImport({ runs }: { runs: readonly RecentRun[] }) {
@@ -308,7 +315,7 @@ export function InstagramImport({ runs }: { runs: readonly RecentRun[] }) {
   const refuse = (error: string, names: string[] = []) => setView({ kind: 'idle', error, names });
 
   /** Call the server until every post is read. */
-  async function drive({ runId, links, first, before }: Drive) {
+  async function drive({ runId, links, first, before, carried }: Drive) {
     const stopAwake = keepScreenAwake();
     try {
       const result = await runCollection({
@@ -338,7 +345,12 @@ export function InstagramImport({ runs }: { runs: readonly RecentRun[] }) {
           ? (result.report ?? before!)
           : mergeRuns(before, result.report);
       setChoices({});
-      setView({ kind: 'finished', report: { ...merged, nextStart: result.stoppedAt }, runId });
+      setView({
+        kind: 'finished',
+        report: { ...merged, nextStart: result.stoppedAt },
+        runId,
+        carried,
+      });
     } finally {
       stopAwake();
       runner.changed();
@@ -394,7 +406,7 @@ export function InstagramImport({ runs }: { runs: readonly RecentRun[] }) {
         fileSize: null,
         links,
       }).catch(() => undefined);
-      await drive({ runId, links, first, before: null });
+      await drive({ runId, links, first, before: null, carried: false });
     } finally {
       runner.release();
     }
@@ -402,6 +414,7 @@ export function InstagramImport({ runs }: { runs: readonly RecentRun[] }) {
 
   /** Carry on a stopped run from the post addresses stored with it: no file needed. */
   async function carryOn(runId: string, before: RunReport | null) {
+    const carried = view.kind === 'finished' ? view.carried : before === null;
     if (!runner.claim()) return refuse(BUSY_MESSAGE);
     const lost =
       'We cannot carry that import on. Choose the file again and set Start from post to where it stopped.';
@@ -428,7 +441,7 @@ export function InstagramImport({ runs }: { runs: readonly RecentRun[] }) {
       if (!ok) return refuse(lost);
       setView({ kind: 'running', reached: first, total: links.length });
       runner.track(runId);
-      await drive({ runId, links, first, before });
+      await drive({ runId, links, first, before, carried });
     } catch {
       refuse(STOPPED_MESSAGE);
     } finally {
@@ -437,10 +450,10 @@ export function InstagramImport({ runs }: { runs: readonly RecentRun[] }) {
   }
 
   /** Send the posts the person chose to replace, until every one is read. */
-  async function applyChoices(report: RunReport, runId: string | null) {
+  async function applyChoices(report: RunReport, runId: string | null, carried: boolean) {
     const links = chosenLinks(report.asked, choices);
     const closed = closeReview(report);
-    if (links.length === 0) return setView({ kind: 'finished', report: closed, runId });
+    if (links.length === 0) return setView({ kind: 'finished', report: closed, runId, carried });
     if (!runner.claim()) return setNote(BUSY_MESSAGE);
     setApplying(true);
     const stopAwake = keepScreenAwake();
@@ -473,7 +486,7 @@ export function InstagramImport({ runs }: { runs: readonly RecentRun[] }) {
       runner.release();
       runner.changed();
     }
-    setView({ kind: 'finished', report: merged, runId });
+    setView({ kind: 'finished', report: merged, runId, carried });
   }
 
   if (view.kind === 'running') {
@@ -493,7 +506,7 @@ export function InstagramImport({ runs }: { runs: readonly RecentRun[] }) {
   }
 
   if (view.kind === 'finished') {
-    const { report, runId } = view;
+    const { report, runId, carried } = view;
     return (
       <>
         {note !== null ? (
@@ -506,7 +519,8 @@ export function InstagramImport({ runs }: { runs: readonly RecentRun[] }) {
           choices={choices}
           applying={applying}
           onChoices={setChoices}
-          onApply={() => void applyChoices(report, runId)}
+          onApply={() => void applyChoices(report, runId, carried)}
+          carried={carried}
           onAgain={() => {
             if (report.nextStart !== null && runId !== null) void carryOn(runId, report);
             else setView({ kind: 'idle', error: null, names: [] });

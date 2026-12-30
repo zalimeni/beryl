@@ -10,6 +10,7 @@ import { CookPicture } from '../../../components/ui/logo';
 import { Notice } from '../../../components/ui/notice';
 import { ReportImportButton } from '../../../components/feedback-button';
 import { toFixHref } from '../../../lib/nav/redirects';
+import { BATCH_RECIPES } from '../../../lib/paprika/limits';
 import { keepScreenAwake } from '../../../lib/paprika/wake-lock';
 import {
   runPaprikaImport,
@@ -112,7 +113,8 @@ export function PaprikaImport({ runs }: { runs: readonly RecentRun[] }) {
             return { refused: 'We cannot carry that import on. Press Import recipes instead.' };
           }
           runId = id;
-          return { runId: id, done };
+          // The last batch is sent again: a reload can lose its pictures.
+          return { runId: id, done: Math.max(0, done - BATCH_RECIPES) };
         },
       });
       const unfinished = result.kind === 'finished' && result.outcome !== 'done';

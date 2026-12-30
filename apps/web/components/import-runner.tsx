@@ -58,7 +58,13 @@ export type InstagramView =
   | { kind: 'idle'; error: string | null; names: string[] }
   | { kind: 'running'; reached: number; total: number }
   /** `runId` is set when the stopped run can be carried on from its stored links. */
-  | { kind: 'finished'; report: RunReport; runId: string | null };
+  | {
+      kind: 'finished';
+      report: RunReport;
+      runId: string | null;
+      /** True when the report is for the part read after a reload only. */
+      carried: boolean;
+    };
 
 export interface LinkRead {
   state: ImportFormState;
